@@ -148,6 +148,18 @@
    "refused": "overlap: jobs 132408973865 and 1 overlap on lane 'plan' of run 43582153525"
   },
   {
+   "plant": "carry relabelled to a fabricated lane, no lane inventory",
+   "refused": "lane: job 132576017459 claims lane 'fabricated' with no independent lane inventory entry (HOLD)"
+  },
+  {
+   "plant": "explicit lane contradicting the lane inventory",
+   "refused": "lane: job 132576017459 claims lane 'fabricated', the inventory assigns 'plan'"
+  },
+  {
+   "plant": "lane inventory naming a job the extract does not hold",
+   "refused": "lane: lane inventory names job 999999999999, which the extract does not hold"
+  },
+  {
    "plant": "duplicate JSON key",
    "refused": "json: duplicate keys ['id']"
   },

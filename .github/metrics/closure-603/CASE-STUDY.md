@@ -24,7 +24,7 @@ LexLean's acceptance gate is a mandatory, complete proof gate. It runs Lean-veri
 | Standard-private equivalent (per-job rounded, per SKU) | **$1,233.541** (per PR median $26.38, p90 $40.38, p95 $45.55) |
 | Final-head gates green on the first attempt | 32 / 50; 6 needed a retry; 14 ended not-success |
 
-**Correction to the frozen figure (not a rewrite of it).** The frozen corrected ledger says 88,298.354 min. Four runs counted jobs that were *cancelled while still waiting for a runner*: they have a start→cancel interval but no runner was ever assigned. The largest is a 297.68-minute macOS Intel lane waiting for capacity. Under the committed replays' own allocation rule (`runner == null` means not allocated), those intervals are queue time, not allocation. The difference is 527.671 min (0.598%). The frozen file is unchanged, and this correction is recorded beside it (`before/ledger.json`, `delta_minutes_vs_frozen`).
+**Correction to the frozen figure (not a rewrite of it).** The frozen corrected ledger says 88,298.354 min. Four runs counted jobs that were *cancelled while still waiting for a runner*: they have a start→cancel interval but no runner was ever assigned. The largest is a 297.68-minute macOS Intel lane waiting for capacity. Under the committed replays' own allocation rule (`runner == null` means not allocated), those intervals are not allocation. They are reported as an **observed unallocated-wait proxy**, which is not verified runner queue time. The difference is 527.671 min (0.598%). The frozen file is unchanged, and this correction is recorded beside it (`before/ledger.json`, `delta_minutes_vs_frozen`).
 
 **Independent agreement.** All 17 runs previously verified in the four tranche receipts match this reconstruction exactly on seconds and cost (17/17). That includes the 5 two-attempt runs whose 276 carried rows were deduplicated. The two retries that timed out during that collection (43709771141, 43582153525) were read in full here.
 
@@ -60,7 +60,7 @@ The attribution boundary is the owner's, from the 2026-11-24 rule in #603. A→B
 
 | Phase | Outcome | Evidence |
 | --- | --- | --- |
-| B1: generic scheduling/recovery (DOD-6) | **NO_MEASURED_WIN** (owner-closed). Elapsed time fell 39.5% and summed queue time 89.3%, while allocation rose 0.53%; the change is confounded. | 7204215732, `replay-b1-production` (13 controls refused) |
+| B1: generic scheduling/recovery (DOD-6) | **NO_MEASURED_WIN** (owner-closed). Elapsed time fell 39.5% and the summed observed unallocated-wait proxy 89.3%, while allocation rose 0.53%; the change is confounded. | 7204215732, `replay-b1-production` (13 controls refused) |
 | B2: generic batching (DOD-8) | **No demonstrable benefit** (section 4) | `dod8/`, `ci-b2-*` receipts |
 | C: Rust-specific tuning (DOD-7) | Qualified adoption: rendering 321.3→14.2 s byte-identical locally; two-thread cap measured negative; Linux ARM lane partition. | Ready 46111078866 |
 | Production qualification | Ready 94 jobs: 91 success + 3 planned Intel skips, inventory identical to the derived roster; repro green; postmerge Intel 8/8 | `lifecycle-624/`, 7242149867 |
@@ -191,7 +191,7 @@ The model above then says which side of the conditional break-even the repositor
 | `DISCOVERY_ONLY` | 27 | Search summaries, which cannot support a claim. |
 | `EXCLUDED_UNAVAILABLE` | 2 | Not retrieved. |
 
-- **No record in this register is, by itself, admissible evidence.** External claims below rest on the review lane's independent, authorized retrievals of 2026-11-28 (#603 7242776678), cited as that lane's findings. Claim-level replacement records remain to be written.
+- **No record in this register is, by itself, admissible evidence.** External claims below rest on the review lane's independent, authorized retrievals of 2026-11-28 (#603 7242776678), cited as that lane's findings. Claim-level replacement records are **partially written**: K-01..K-23 in `dod9/CLAIM-REGISTER.md`. The register is not complete, and has no owner acceptance.
 
 **The ten groups:**
 
@@ -211,7 +211,7 @@ The model above then says which side of the conditional break-even the repositor
 | BS-39 | 1,640.3 s | 13.5% | 1,021.97 s |
 
 - **Measurement types differ.** The Intel figures are intervals between successive completion lines of serialized cases. They approximate each case's wall time; they are not direct CPU, lock-held or start-time measurements. The Linux figures are `finished in` times of single-case harness runs.
-- The Intel host is platform-bound: it skips the evaluator, seeded runs and planted defects that the Linux normative host also runs. It still takes about twice as long. So the shared work (lowering, the rustc differential, the export check) is where the time goes.
+- The Intel host is platform-bound: it skips the evaluator, seeded runs and planted defects that the Linux normative host also runs. It still takes about twice as long. That makes it a **hypothesis** that the shared work (lowering, the rustc differential, the export check) is where the time goes. Section 5a's local phase measurements test it.
 - **What this does and does not show.** A partition cannot be shorter than its longest case. But the case's *internal* work is not yet profiled, and it may itself parallelize: its rustc differential builds a workspace with a hard-coded `--jobs 2`. Nor is it shown that a different runner or more cores cannot change its runtime.
 - The remaining opportunity is **local profiling of BS-36, then BS-07 and BS-39**, on tree `95f216a2` (section 5a). Any change must:
   - keep the inventory and outputs byte-identical;
@@ -227,6 +227,62 @@ The model above then says which side of the conditional break-even the repositor
 | 9b | Partially met | Not met automatically by covering ten groups. Needs claim-level replacement records from admissible retrievals, stronger independent and negative empirical sources, a self-hosted assessment and separation of Lean versus Rust time |
 | 9c | Partially met | No controlled cross-stack experiment; the final configuration's percentiles rest on one run |
 | 9d | Partially met | Needs owner disposition of the bounded no-adoption decision and of the profiling opportunity |
+
+## 5a. BS-36 local phase profile (Workstream A)
+
+**Identity:**
+- source `c9e05139`, tree `95f216a2`, `semantic_print.rs` blob `f7905cef`, `rust_validate.rs` `9e6adf5c`, `stack_bounds.rs` `be32d197`;
+- the qualified test binary `conformance-29863b151ec1d5a7`, the **same binary hash as the hosted lane's**;
+- rustc 1.97.1 (`8bab26f4f`), with the default rust-lld linker observed;
+- Lean 4.32.2 (`f3b06c70`) at `~/.elan`.
+
+**Host:** this session's container: 4 processors, 16 GiB, no swap configured. The environment is the hosted lane's (`CARGO_INCREMENTAL=0`) plus case telemetry.
+
+**Method:** `prof-tools/profile_case.py` runs `<binary> --exact conformance_bs_36 --nocapture --test-threads=1`. It samples `/proc` every 0.5 s for the process tree (CPU, RSS and each child's crate name), host memory, swap and disk, and timestamps every phase line monotonically. The lock wait is zero, because the case runs alone; the HEAVY mutex and memory admission are uncontended.
+
+**Runs:**
+- **Run 1 is invalid and excluded.** It inherited incremental compilation, which the hosted lane disables, and it exhausted the disk.
+- **Run 2 is valid up to the export.** Its production export did not run: the pinned Lean toolchain had been removed from this container by this lane's own cleanup (a symlink into a deleted scratch directory). The case **correctly refused** to pass vacuously on the normative host. The toolchain was then restored from the official release, matching the archive SHA-256 recorded at first download (`5f2069e6…72aa`).
+- **Run 3** repeats the whole case with Lean present.
+
+**Run 2 phases.** Boundaries come from the case's own markers, the subprocess observations and the sampler.
+
+| Phase | Wall | Evidence |
+| --- | ---: | --- |
+| corpus construction (320 vectors, 531 modules, 12,699 declarations, 1,000 seeded edits) | 55.2 s | marker |
+| project check, lowering of both roots, evaluator agreement (977 + 205 runs) | 17.9 s | markers |
+| 29 planted defects, each detected | ≈210 s | markers (≈7.2 s each) |
+| harness rendering and filesystem writes (3,659 crates, 1.5 GB of source) | ≈146 s | differential start (285.5 s) to the first `cargo` (431.5 s) |
+| **`cargo build --jobs 2` of 2 packages and 3,659 harness binaries** | **4,362 s (86.3%)** | `cargo` life; marker at 4,794.0 s |
+| serial execution and oracle comparison of 3,659 binaries | 207.5 s | marker; harness processes |
+| stack-bound observation (ordinary mode, 3,659 calls) | ≈21 s | the test process at 1.0 core, no children |
+| deletion of the temporary workspace (≈23 GB) | ≈17 s | disk-free samples |
+| production export validation | not reached in run 2 | see run 3 |
+| **total** | **5,052.8 s** | |
+
+**Build anatomy (run 2):**
+- **rustc:** 3,659 harness rustc processes plus the 2 package crates.
+  - Harness rustc CPU totals 7,590 s, against a build wall of 4,352 s.
+  - Mean busy cores are 1.75 of 4 (43.6% host utilization). Two rustc processes were live in 99.6% of samples: **the `--jobs 2` cap, not rustc, set the build's concurrency.**
+  - Harness rustc observed life: p50 1.7 s, p90 2.5 s. The peak harness rustc RSS is 682 MiB.
+  - The two package crates took 0.5 s each.
+- **Linking:** linker processes (rust-lld via cc/collect2) were mostly shorter than the sampling interval, so their share is not separable here (B2 and B3 below measure it directly).
+- **Execution:** each harness ran in about 57 ms.
+- **Resources:**
+  - peak test-process RSS 5.4 GiB; peak tree RSS 6.6 GiB;
+  - minimum available memory 8.27 GiB; swap 0;
+  - peak disk use about 26 GB (hosted: +26 GB, measured by the hosted sampler).
+
+**Why so many binaries:** every rustc run carries the committed schema (`RUSTC_EVERY`: "each run carries the schema, so the corpus is sampled to stay within the memory of a host"). Each run therefore fills a 60,000-weight chunk on its own, giving **3,659 runs → 3,659 chunks → 3,659 binaries**.
+
+**History of `--jobs 2`:** it was introduced in `3bee0bbe` (2026-10-18, "Spread the compiled differential over harness binaries of one package"), together with the chunking, because one harness holding the whole corpus was killed for memory. **It is a memory safeguard, not a tuning default.** Raising it is outside B1–B3. It would need its own memory evidence on every native host, including the 16 GiB Linux ARM host whose `moves` lane already reaches the swap warning, and owner approval.
+
+**What this establishes:**
+- The section 5 hypothesis is confirmed for this case: the shared compiled differential dominates.
+- Rust compilation and linking of the harnesses is **≈86%** of BS-36's wall time here. Execution is about 4%, and stack observation and corpus phases together are under 10%.
+- **Rust-specific:** harness compilation (rustc), linking and debug information.
+- **Harness-specific:** one binary per run, serial execution, the per-binary stack check and the job cap.
+- **Provider:** core count, memory and disk.
 
 ## 6. DOD-10: economics
 
@@ -281,6 +337,30 @@ The rate snapshot is the one recorded in the tranche receipts and in #603 724211
 
 **Concentration:** macOS is 13.5% of runner time but **60.3%** of the standard-private cost. Native macOS coverage is mandatory (SPEC §8.3), so this informs a private adopter's budgeting, not a reason to drop obligations.
 
+## 6b. Historical runner concurrency and self-hosted capacity (DOD-9/10)
+
+`tools/concurrency.py` → `dod9/concurrency.json` (input bound to sha256 `49cc7d68…0cca`).
+- **Inputs:** the 3,631 BEFORE executions, carried duplicates removed, as half-open intervals.
+- **Span:** 2026-11-14T10:02:59Z to 2026-11-23T02:11:27Z, which is 208.1411 h, idle included.
+- **Agreement:** the review lane (#603 7243810509) computed the same values independently.
+
+| SKU | Job-hours | Mean concurrent | p95 | p99 | Peak | Fixed peak-fleet occupancy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ubuntu-24.04 | 1,071.249 | 5.147 | 34 | 40 | 48 | 10.72% |
+| ubuntu-24.04-arm | 74.200 | 0.356 | 2 | 2 | 3 | 11.88% |
+| windows-2022 | 119.712 | 0.575 | 4 | 6 | 10 | 5.75% |
+| macos-15 | 98.180 | 0.472 | 2 | 3 | 5 | 9.43% |
+| macos-15-intel | 99.505 | 0.478 | 3 | 4 | 5 | 9.56% |
+
+- **Peaks:** the SKU peaks sum to 71 slots, but the simultaneous all-SKU peak is 56. A hypothetical fixed fleet sized to each SKU's peak would be **9.90%** occupied.
+- **Above p95:** caps at each SKU's p95 sum to 45 slots. Occupancy above them integrates to **65.301 slot-hours**. That is observed overflow if historical start times were kept, **not** queue delay.
+- **What this is not:** queue delay, capacity demand, physical core equivalence, future load or a peak guarantee. It covers only the selected exact-final-head workload; other CI activity is omitted.
+- **Economics:** standard hosted compute for this public repository is **$0 by policy** (K-02), so self-hosting cannot lower that charge. A self-hosted case would have to rest on latency, capacity or control, measured separately, and on a TCO that includes hardware, depreciation, operator time, isolation, logs, network and storage. **No TCO is estimated and no saving is claimed.**
+- **Security (K-23):** the provider discourages self-hosted runners for public repositories, because untrusted pull requests can compromise persistent runners. JIT runners still need clean infrastructure, and unmatched jobs can queue for up to 24 h. **Recommendation:**
+  - no persistent public-PR runner pilot;
+  - hosted direct qualification stays the default;
+  - isolated, trusted local profiling stays within the existing bounds.
+
 ## 7. Independent replay (DOD-10a)
 
 All six committed replay scripts were run standalone from `/tmp` with Node 22.23.5, from the advisory checkout `c477ee1c`. Outputs are in `replay/`, and the 13 input blob pins were each verified independently with `git hash-object` (13/13 match).
@@ -330,7 +410,7 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
   - a cancelled row's positive interval is reported as an **observed unallocated-wait proxy** (102,824 s in BEFORE). It is not proven runner queue time, because dependencies, approvals and provider timestamps can confound it;
   - an allocated row's negative duration is refused.
 - **Results:** both datasets replay to the totals in section 1 and section 3, and both pass `--expect` with input binding against `before/expected.json` and `lifecycle-624/expected.json`.
-- **Self-test:** 39 planted defects, each refused **at its intended boundary**:
+- **Self-test:** 42 planted defects, each refused **at its intended boundary**:
   - missing, extra and duplicate run;
   - missing row, wrong page count and an unread run;
   - duplicate job and wrong head;
@@ -344,6 +424,7 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
   - a carry with a changed runner, on the review lane's actual carried record (job 132576017459, run 43582153525);
   - zero, negative, string, float and boolean job ID;
   - an unallocated row carrying an allocated execution's identity, and an overlapping distinct window on one lane;
+  - a carry relabelled to a fabricated lane with no lane inventory, an explicit lane contradicting the inventory, and an inventory naming a job the extract lacks;
   - duplicate JSON key and invalid mode;
   - altered input bytes and an altered total.
 
@@ -353,10 +434,11 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
   - the actual carried record spelling its instants `+00:00` instead of `Z`.
 
   Those three leave every total unchanged. The remaining two move exactly one execution:
-  - parallel same-name jobs on distinct explicit lanes;
+  - parallel same-name jobs on distinct explicit lanes, **accepted only because a lane inventory assigns them**;
   - a sequential retry on one lane with touching windows.
 
-  The lifecycle dataset has no carried execution, so its four carry plants and two carry positives are not applicable: 35 of 39 refused, 3 positives accepted.
+  The lifecycle dataset has no carried execution, so its six carry plants and two carry positives are not applicable: 36 of 42 refused, 3 positives accepted.
+- **Lane binding (#642 7244090966):** an explicit `lane` is accepted only from an independent lane inventory (`--lanes`, digest-bound under `--expect`, which then must pin it). The fixed frozen evidence uses no lane field: the name is the lane, valid for these extracts only.
 - **Defects the controls found, both fixed:**
   - The first version keyed carries on the outcome, so a carried row with a changed outcome counted as a second execution.
   - The second version tracked only the origin attempt. The review lane's counterexample was a distinct-ID copy of BEFORE job 132576017459 (run 43582153525, attempt 2). That version **accepted** it, counting 417 carries; the current version refuses it at `carry`.
@@ -387,12 +469,64 @@ Raw provider pages are not committed (305 files); their SHA-256 digests are in `
 - **Live check (2026-11-28T16:46Z):** `release/v0.5` is unchanged since activation, and the search `repo:UOR-Foundation/lexlean is:pr is:merged merged:>2026-11-28T08:07:48Z` returns `total_count 0` (`incomplete_results false`). **No AFTER cohort exists.** None is fabricated, and DOD-10b stays open.
 - **Protocol:**
   - The cohort is the first 50 ordinary merged PRs after activation, with BEFORE's inclusion rule: exact-final-head runs, all attempts, and postmerge recorded separately.
-  - Three scopes are recorded separately: comparable exact-final-head, obligation-complete, and full lifecycle.
-  - The same fetcher and analyzer are used (`tools/`), with deduplication by execution identity and never-allocated waits treated as queue, not allocation.
+  - **Four non-interchangeable scopes** are recorded separately (section 8a):
+    1. exact-final-head allocation;
+    2. strictly premerge allocation;
+    3. obligation-complete qualification;
+    4. full development lifecycle.
+
+    Event type, commit identity, obligation mapping and temporal boundary are separate fields. No AFTER figure in one scope is ever compared with a BEFORE figure in another.
+  - Acquisition uses the same read-only fetcher (`tools/fetch_before.py`), and accounting uses the **corrected fail-closed replay** (`tools/replay_compact.py`), not the superseded `analyze_before.py`.
+  - Deduplication is by canonical execution identity. Never-allocated intervals are reported as an observed unallocated-wait proxy, never as allocation and never as verified queue time.
+  - Obligations are accounted per configuration.
   - Each PR records its configuration-blob hash. PRs under a different configuration form their own stratum.
-  - Report p50, p90 and p95 with denominators, plus missing and censored runs, retries, failures and cancellations, queue time, critical path, time to first actionable failure and time to green.
+  - Report p50, p90 and p95 with denominators, plus missing and censored runs, retries, failures and cancellations, the observed unallocated-wait proxy, critical path, time to first actionable failure and time to green.
   - Draw no causal percentage across unmatched workloads. State the corpus growth (IDs and bootstrap cases) as a confounder.
   - Keep CI metrics distinct from DORA production metrics.
+
+## 8a. Four measurement scopes and the post-merge share of BEFORE (DOD-10b)
+
+**Finding (#603 7243871168, reproduced exactly here).** Exact-final-head attribution is not premerge execution.
+- **Method** (`tools/temporal_scope.py` → `dod10/temporal-scope.json`): every BEFORE execution [a, b) is split at its PR's `merged_at` into a premerge part, max(0, min(b, m) − a), and a post-merge part, max(0, b − max(a, m)).
+- **Inputs:** bound to sha256 `10e98355…b420` (frozen inventory, git blob `6978133b`) and `49cc7d68…0cca` (extract).
+- **Conservation:** holds per PR and in aggregate.
+
+| Portion | Jobs | Seconds |
+| --- | ---: | ---: |
+| completed at or before merge | 2,892 | 4,065,753 |
+| crossed merge | 109 | 280,402 (33,428 pre, 246,974 post) |
+| started at or after merge | 630 | 920,086 |
+| **exact-final-head total (frozen)** | **3,631** | **5,266,241** |
+| strictly premerge portion | — | 4,099,181 |
+| post-merge portion | — | **1,167,060 (22.16%)** |
+
+- **Spread:** 15 of the 50 PRs have post-merge allocation within this scope.
+- **Per-PR median:** exact-final-head 1,776.35 min; strictly premerge 1,441.642 min, which is 18.84% lower **purely from the scope**.
+- **By base:**
+  - release/v0.4: 10.86% post-merge (5 of 25 PRs);
+  - release/v0.5: 17.03% (1 of 7);
+  - main: 37.42% (9 of 16).
+- **By workflow** (post-merge seconds):
+  - `pull_request:ci` 1,143,409;
+  - `push:regenerate` 19,897;
+  - `workflow_dispatch:regenerate` 2,722;
+  - `pull_request:reproducibility` 1,032.
+- **Run coverage:** 117 of the 128 frozen runs have job rows; 11 have none.
+- **Controls (12/12 pass):** before, after and crossing; both exact merge boundaries; zero duration; refusal of negative duration, missing timestamps and naive timestamps; per-PR conservation; reconciliation with the frozen total; inventory membership.
+
+**The four scopes stay separate and are never compared across:**
+
+| Scope | BEFORE value | Status |
+| --- | --- | --- |
+| 1. exact-final-head allocation | 5,266,241 s (frozen; unchanged) | computed |
+| 2. strictly premerge allocation | 4,099,181 s | computed (a separate view) |
+| 3. obligation-complete qualification | — | **not computed.** Owed postmerge exact-tree and native validation is not derivable from timestamps, and post-merge allocation is not automatically an obligation. |
+| 4. full development lifecycle | — | **not computed.** Earlier revisions, recovery and regeneration fall outside this extract. |
+
+**Rules for comparison:**
+- A run's event type is not a temporal boundary. Two `pull_request` CI runs were created at or after their merge, re-verified here: #584's run 44534653426 two seconds after, and #587's run 44544723678 in the same second (14:31:46Z).
+- Minute-ceiling cost applies to whole executions, so any time-proportional split of a crossing job is a modeled allocation, not a second bill.
+- **No AFTER figure in one scope may be compared with a BEFORE figure in another.** Above all, never compare premerge AFTER against full exact-head BEFORE: that would manufacture an 18–22% saving from the scope alone. The frozen baseline is not rewritten.
 
 ## 9. Assurance, security and release integrity
 
@@ -406,11 +540,11 @@ Raw provider pages are not committed (305 files); their SHA-256 digests are in `
 
 ## 10. Methodology (repository-agnostic)
 
-1. **Measure first.** Reconstruct allocation from raw provider pages of every attempt, and deduplicate by execution identity, never by job ID. A job cancelled before a runner was assigned is queue time, not allocation.
+1. **Measure first.** Reconstruct allocation from raw provider pages of every attempt, and deduplicate by a canonical execution identity, never by job ID or mutable runner metadata. A job cancelled before a runner was assigned is not allocation. Its interval is an observed unallocated-wait proxy, not verified queue time.
 2. **Separate the phases** (generic scheduling, batching, stack-specific tuning). Freeze each before the next, and never double-count.
 3. **Prefer exact-tree custody to speculative reuse.** Any composite is a new tree and needs a new full gate.
 4. **Before admitting batching, measure the failure rate and how failures are attributed.** The answer flips around break-even (≈0.25 here).
-5. **Find the longest indivisible unit** (here, one serialized test case). No partitioning, larger runner or test runner beats it.
+5. **Find the longest serialized unit** (here, one test case held by a memory lock). With its within-case runtime unchanged, it is a **lower bound on the current schedule**: no lane partition beats it. It is not shown to be indivisible. Its internal work (for example its compiler subprocesses) may parallelize or shrink, and a different runner may change it. Profile it before buying capacity.
 6. **Price per SKU with per-job rounding,** and keep public-actual, private-standard, capacity-comparable and self-hosted models apart. OS skew such as macOS dominates private cost.
 7. **Treat every skipped, held or approval-required state as not success.** In repair and dispatch, stop at the first red job and make no unauthorized retries. This is a control on what the operator does next, not a global cancel of collect-all matrices that are designed to report every failure.
 
@@ -445,8 +579,34 @@ The two warning rows restore the owner-approved #637 CI-04 thresholds. The earli
 | 8b govern/falsify | Exact-tree custody fact; 22 selected PRs, 0 approved multi-member batches; receipt validator refusals | Met |
 | 8c pilot/measure | #607/#609 receipts re-verified; full #624 lifecycle | Met (observational, no counterfactual) |
 | 8d decide/deliver | **Open** by owner direction; direct default retained; #631 adopted; #628 deferred | Open: comparative research continues (`dod8/`) |
-| 9a–9d | Section 5 | **Open.** 9a–9d each partially met; the admissible claim register is still to be built |
-| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed, input-bound `replay_compact.py` with 39/39 BEFORE refusals and 5 positive controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
-| 10b sustained outcomes | Protocol and activation identity only; 0 AFTER PRs | **Open** (no fabricated cohort) |
+| 9a–9d | Section 5; `dod9/CLAIM-REGISTER.md` K-01..K-24 (including the peer-reviewed K-22, the self-hosted security K-23 and the historical concurrency K-24) | **Open.** 9a–9d each partially met; the admissible claim register is partially built |
+| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed, input-bound `replay_compact.py` with 42/42 BEFORE refusals and 5 positive controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
+| 10b sustained outcomes | Protocol and activation identity; four measurement scopes and BEFORE's 22.16% post-merge share (section 8a); 0 AFTER PRs | **Open** (no fabricated cohort) |
 | 10c case study | This document | Draft; independent technical review pending |
 | 10d transfer and close | Section 10, plus anonymized lessons (`CI-GUARD-LESSONS.md`) | Draft; upstream posting held for owner direction |
+
+### 13a. Status by stage
+
+The stages:
+- **Impl** — implementation complete;
+- **Local** — locally qualified (executed here, with positive and negative controls);
+- **Review** — independently reviewed by the review lane;
+- **Prod** — production qualified (a hosted Ready gate on a production head);
+- **Accepted** — formally accepted by the owner.
+
+"n/a" means the stage does not apply, because nothing is proposed for production.
+
+| Criterion | Impl | Local | Review | Prod | Accepted |
+| --- | --- | --- | --- | --- | --- |
+| DOD-1..7 | yes | yes | yes | yes | **yes** (owner; formal 7/10) |
+| 8a classify/simulate | yes (v3 batch, v4 speculation) | yes (v4: 25/25 controls; pinned inputs) | yes (arithmetic PASS, 7244090966) | n/a | no |
+| 8b govern/falsify | yes | yes | yes | n/a | no |
+| 8c pilot/measure | yes (observational) | yes | yes | yes (the #624 lifecycle ran in production) | no |
+| 8d decide/deliver | partial (conditional recommendations; direct default) | n/a | partial | n/a | no (open by owner direction) |
+| 9a–9d | partial (K-01..K-24) | n/a | partial | n/a | no |
+| 10a replay | yes | yes (42/42 + 5 positives; lane binding to an inventory added at this head) | yes for the fixed corpus (7244090966); the lane-binding follow-up awaits re-review | n/a | no |
+| 10b sustained outcomes | protocol yes; cohort **no** (0/50) | scope tool yes (12/12) | scope finding reproduced both ways | no | no |
+| 10c case study | draft | n/a | partial | n/a | no |
+| 10d transfer | drafts (lessons, requirements) | n/a | partial | n/a | no (posting held) |
+| BS-36 profiling (A) | run 2 measured to the export (section 5a); run 3 in progress | yes, one valid repetition | not yet | n/a | no |
+| Optimization candidates B1–B3 | not started | — | — | **not proposed for production until locally qualified and owner-authorized** | no |

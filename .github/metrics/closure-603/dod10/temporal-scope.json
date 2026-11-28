@@ -1,0 +1,135 @@
+{
+ "after_merge_portion_of_exact_head_s": 1167060.0,
+ "after_merge_share_pct": 22.16,
+ "by_base": {
+  "claude/render-lean": {
+   "post_s": 0.0,
+   "post_share_pct": 0.0,
+   "pre_s": 2658.0,
+   "prs": 1,
+   "prs_with_post": 0
+  },
+  "claude/term-emitter-phase0-c376e4": {
+   "post_s": 0.0,
+   "post_share_pct": 0.0,
+   "pre_s": 444.0,
+   "prs": 1,
+   "prs_with_post": 0
+  },
+  "main": {
+   "post_s": 759171.0,
+   "post_share_pct": 37.42,
+   "pre_s": 1269710.0,
+   "prs": 16,
+   "prs_with_post": 9
+  },
+  "release/v0.4": {
+   "post_s": 251543.0,
+   "post_share_pct": 10.86,
+   "pre_s": 2064497.0,
+   "prs": 25,
+   "prs_with_post": 5
+  },
+  "release/v0.5": {
+   "post_s": 156346.0,
+   "post_share_pct": 17.03,
+   "pre_s": 761872.0,
+   "prs": 7,
+   "prs_with_post": 1
+  }
+ },
+ "controls": [
+  {
+   "control": "entirely before merge is all pre",
+   "ok": true
+  },
+  {
+   "control": "entirely after merge is all post",
+   "ok": true
+  },
+  {
+   "control": "crossing merge splits exactly",
+   "ok": true
+  },
+  {
+   "control": "ending exactly at merge is all pre",
+   "ok": true
+  },
+  {
+   "control": "starting exactly at merge is all post",
+   "ok": true
+  },
+  {
+   "control": "zero duration contributes nothing",
+   "ok": true
+  },
+  {
+   "control": "negative duration is refused",
+   "ok": true
+  },
+  {
+   "control": "missing timestamp is refused",
+   "ok": true
+  },
+  {
+   "control": "naive timestamp is refused",
+   "ok": true
+  },
+  {
+   "control": "per-PR conservation pre + post = total",
+   "ok": true
+  },
+  {
+   "control": "aggregate reconciles with the frozen 5,266,241 s",
+   "ok": true,
+   "total": 5266241.0
+  },
+  {
+   "control": "every PR with allocation is in the frozen inventory and every allocated PR is counted",
+   "inventory_prs": 50,
+   "ok": true,
+   "prs_with_allocation": 50
+  }
+ ],
+ "crossing_jobs_split_s": {
+  "post": 246974.0,
+  "pre": 33428.0
+ },
+ "inputs_sha256": {
+  "frozen": "10e98355dbc6127e1e032af6ea8aa01be99b8c48cc3670bb229c52747cb7b420",
+  "jobs": "49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"
+ },
+ "inventory_runs": 128,
+ "jobs": {
+  "after": 630,
+  "before": 2892,
+  "cross": 109,
+  "jobs": 3631
+ },
+ "limitations": [
+  "a run's event type is not a temporal boundary",
+  "post-merge allocation is not automatically an owed obligation",
+  "seconds only; minute-ceiling cost applies to whole executions"
+ ],
+ "median_per_pr_min": {
+  "exact_final_head": 1776.35,
+  "strictly_premerge": 1441.642
+ },
+ "post_merge_seconds_by_event_workflow": {
+  "pull_request:ci": 1143409.0,
+  "pull_request:reproducibility": 1032.0,
+  "push:regenerate": 19897.0,
+  "workflow_dispatch:regenerate": 2722.0
+ },
+ "prs": 50,
+ "prs_with_post_merge_allocation": 15,
+ "runs_with_job_rows": 117,
+ "runs_without_job_rows": 11,
+ "schema": "lexlean/closure-603-temporal-scope/1",
+ "scopes": {
+  "1_exact_final_head_allocation_s": 5266241.0,
+  "2_strictly_premerge_allocation_s": 4099181.0,
+  "3_obligation_complete": "not computed: owed postmerge exact-tree/native obligations are not derivable from timestamps",
+  "4_full_development_lifecycle": "not computed: earlier revisions, recovery and regeneration are outside this extract"
+ }
+}

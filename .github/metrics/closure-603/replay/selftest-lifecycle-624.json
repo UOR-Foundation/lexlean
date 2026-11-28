@@ -132,6 +132,10 @@
    "refused": "overlap: jobs 138999162243 and 1 overlap on lane 'relock identity' of run 45553257924"
   },
   {
+   "plant": "lane inventory naming a job the extract does not hold",
+   "refused": "lane: lane inventory names job 999999999999, which the extract does not hold"
+  },
+  {
    "plant": "duplicate JSON key",
    "refused": "json: duplicate keys ['id']"
   },
@@ -163,6 +167,14 @@
   },
   {
    "plant": "carried row with a changed runner (actual carry record)",
+   "reason": "no carried execution in this dataset"
+  },
+  {
+   "plant": "carry relabelled to a fabricated lane, no lane inventory",
+   "reason": "no carried execution in this dataset"
+  },
+  {
+   "plant": "explicit lane contradicting the lane inventory",
    "reason": "no carried execution in this dataset"
   }
  ],

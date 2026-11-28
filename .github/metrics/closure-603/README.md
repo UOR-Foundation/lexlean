@@ -13,6 +13,9 @@ Evidence package for #603's DOD-8, DOD-9 and DOD-10. It is advisory only: no wor
 | `dod9/` | External evidence challenge, its source register with admissibility, and `CLAIM-REGISTER.md` |
 | `replay/` | Outputs of the six committed replay scripts run standalone, plus the fail-closed replay and self-test outputs |
 | `tools/` | `fetch_before.py`, `analyze_before.py` (superseded), `batch_replay.py`, `batch_model_v2.py` (superseded), `batch_model_v3.py`, `batch_model_v4.py`, `replay_compact.py` |
+| `dod9/concurrency.json` | Historical runner concurrency of the BEFORE executions (`tools/concurrency.py`) |
+| `dod10/temporal-scope.json` | Premerge and post-merge split of the BEFORE exact-final-head allocation, and the four scopes (`tools/temporal_scope.py`) |
+| `profile/` | BS-36 local phase profile receipts (run 2), the profiling tools, and the overlap log |
 | `raw-page-sha256.json` | SHA-256 of every raw provider page read (305), which are not committed |
 
 ## Fail-closed replay (offline, Python stdlib)
@@ -25,7 +28,9 @@ python3 -I tools/replay_compact.py --self-test before/jobs.jsonl before/fetch-in
 python3 -I tools/replay_compact.py replay lifecycle-624/jobs.jsonl lifecycle-624/fetch-index.json lifecycle-624/runs.json --expect lifecycle-624/expected.json
 python3 -I tools/replay_compact.py --self-test lifecycle-624/jobs.jsonl lifecycle-624/fetch-index.json lifecycle-624/runs.json
 python3 -I tools/batch_model_v3.py ../ci-batching-sensitivity-dod8-20261124.json 400   # exits 1 if a control fails
-python3 -I tools/batch_model_v4.py ../ci-batching-sensitivity-dod8-20261124.json before/jobs.jsonl 400   # exits 1 if a control fails
+python3 -I tools/batch_model_v4.py ../ci-batching-sensitivity-dod8-20261124.json before/jobs.jsonl 400   # pinned inputs; exits 1 if a control fails
+python3 -I tools/temporal_scope.py ../ci-before-pr50-runs.json before/jobs.jsonl   # pinned inputs; 12 controls
+python3 -I tools/concurrency.py before/jobs.jsonl   # pinned input
 ```
 
 Every command exits 0, and each output matches the committed file in `replay/` or `dod8/` (the replay outputs as JSON; the self-tests and model byte for byte). `--expect` also binds the SHA-256 of each input file.

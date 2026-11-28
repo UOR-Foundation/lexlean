@@ -1,0 +1,71 @@
+{
+ "all_sku": {
+  "excess_slot_hours_above_sku_p95": 65.301,
+  "fixed_sku_peak_fleet_occupancy_pct": 9.9,
+  "simultaneous_peak": 56,
+  "sum_of_sku_p95": 45,
+  "sum_of_sku_peaks": 71
+ },
+ "by_sku": {
+  "macos-15": {
+   "excess_slot_hours_above_p95": 7.944,
+   "fixed_peak_fleet_occupancy_pct": 9.43,
+   "job_hours": 98.18,
+   "mean_concurrent": 0.472,
+   "p95": 2,
+   "p99": 3,
+   "peak": 5
+  },
+  "macos-15-intel": {
+   "excess_slot_hours_above_p95": 4.874,
+   "fixed_peak_fleet_occupancy_pct": 9.56,
+   "job_hours": 99.505,
+   "mean_concurrent": 0.478,
+   "p95": 3,
+   "p99": 4,
+   "peak": 5
+  },
+  "ubuntu-24.04": {
+   "excess_slot_hours_above_p95": 34.908,
+   "fixed_peak_fleet_occupancy_pct": 10.72,
+   "job_hours": 1071.249,
+   "mean_concurrent": 5.147,
+   "p95": 34,
+   "p99": 40,
+   "peak": 48
+  },
+  "ubuntu-24.04-arm": {
+   "excess_slot_hours_above_p95": 1.369,
+   "fixed_peak_fleet_occupancy_pct": 11.88,
+   "job_hours": 74.2,
+   "mean_concurrent": 0.356,
+   "p95": 2,
+   "p99": 2,
+   "peak": 3
+  },
+  "windows-2022": {
+   "excess_slot_hours_above_p95": 16.206,
+   "fixed_peak_fleet_occupancy_pct": 5.75,
+   "job_hours": 119.712,
+   "mean_concurrent": 0.575,
+   "p95": 4,
+   "p99": 6,
+   "peak": 10
+  }
+ },
+ "executions": 3631,
+ "inputs_sha256": {
+  "jobs": "49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"
+ },
+ "limitations": [
+  "observed occupancy of the selected exact-final-head workload only; other CI activity omitted",
+  "not queue delay, capacity demand, physical core equivalence or a peak guarantee",
+  "public standard hosted compute is $0 by policy; self-hosting cannot reduce that charge",
+  "no self-hosted TCO is estimated"
+ ],
+ "span": [
+  "2026-11-14T10:02:59+00:00",
+  "2026-11-23T02:11:27+00:00"
+ ],
+ "span_hours": 208.1411
+}

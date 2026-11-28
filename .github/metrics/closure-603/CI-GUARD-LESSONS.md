@@ -77,6 +77,23 @@ The executable form of these lessons is `CI-GUARD-REQUIREMENTS.md`.
    - Warn before a lane reaches its timeout and before memory headroom or swap reaches a level that risks an OOM kill.
    - Reopen on a correctness, timeout or OOM failure, or when two comparable runs cross a warning. A single near-miss is a signal to profile, not to raise the bound.
 
+10. **Keep measurement scopes apart; attribution by commit is not attribution by time.**
+    - *Evidence: measured, one consumer; reproduced by two independent lanes.*
+    - Work attributed to a PR's final head can run after the merge, and in one cohort a material share of it did. Clip each execution at the merge instant, with conservation per PR, as a separate view. Never rewrite the frozen total.
+    - Report four scopes separately: exact-final-head, strictly premerge, obligation-complete, and full lifecycle. Comparing a premerge AFTER with an exact-head BEFORE manufactures a saving from the scope alone.
+    - Event type is not a temporal boundary, and post-merge allocation is not automatically an obligation.
+
+11. **Self-hosting a public repository is a security decision before it is a cost decision.**
+    - *Evidence: provider guidance; historical occupancy.*
+    - Where hosted standard compute is free by policy, self-hosting cannot lower that charge. Any case for it rests on latency, capacity or control, measured separately, and on a total cost of ownership that must itself be measured.
+    - The provider discourages persistent self-hosted runners for public repositories, because untrusted pull requests can compromise them.
+    - Historical occupancy of a selected workload is not demand. A fleet sized to each runner type's peak can sit mostly idle, while one sized to a percentile overflows: that overflow is not queue delay.
+
+12. **Profile the critical case into phases before changing it.**
+    - *Evidence: measured, one consumer.*
+    - In one consumer, one test case was dominated by compiling thousands of tiny generated binaries under a fixed build job cap. Rendering, execution, validation and corpus work were each a small fraction.
+    - A fixed job cap is often a memory safeguard. Raising it is a resource decision that needs its own memory evidence; it is not a free speed-up.
+
 **Negative and inconclusive findings (kept on purpose).**
 - No natural post-change cohort existed when this was written, so no sustained saving is claimed.
 - No billing evidence was accessible.

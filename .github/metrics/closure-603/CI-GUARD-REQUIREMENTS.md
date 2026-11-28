@@ -4,7 +4,7 @@ These are repository-agnostic. They are derived from `CI-GUARD-LESSONS.md`. They
 
 - Each requirement is testable offline from supplied evidence.
 - Each scenario is a Given/When/Then statement, and comes with a positive control (it must be accepted) and a negative control (a planted defect it must refuse).
-- `tools/replay_compact.py --self-test` is a reference implementation of FR-1 to FR-4 and FR-16. It has 39 plants, each refused at its own boundary, and 5 positive controls that must be accepted, each moving only the totals it names.
+- `tools/replay_compact.py --self-test` is a reference implementation of FR-1 to FR-4 and FR-16. It has 42 plants, each refused at its own boundary, and 5 positive controls that must be accepted, each moving only the totals it names.
 
 ## Evidence replay
 
@@ -28,7 +28,7 @@ Unknown evidence is never counted as zero.
 - A never-allocated job's negative interval is counted as a provider inconsistency and never used as a duration.
 
 **FR-4 Carried executions.** Rows with the same execution identity count once. The identity is (stable lane, canonical UTC start, canonical UTC completion) within one run. The runner is mutable metadata and is checked, not keyed on. Timestamps are compared as instants, never as strings.
-- A lane is an explicit stable identifier. A job name is acceptable only as a candidate lane that has been shown collision-free for the supplied corpus; that is not a general provider identity.
+- A lane is an explicit stable identifier, **bound to an independently established lane inventory** whose digest is pinned with the evidence. A row that claims a lane without an inventory entry, or against the one the inventory gives, is held, so relabelling cannot create executions. A job name is acceptable only as a candidate lane that has been shown collision-free for the supplied corpus; that is not a general provider identity.
 - A carried copy's runner must equal the origin's.
 - Each attempt may hold a given execution at most once, so the set of attempts holding it is tracked, not only the first.
 - A carried copy's canonical (sorted) label set must equal the origin's.
@@ -76,6 +76,14 @@ It never emits a single universal threshold.
 - Report the definition used: a proxy (arrival plus span) or historical intervals (half-open).
 - Keep per-edge and coalesced invalidation charging as separate, labelled assumptions.
 
+**FR-18 Measurement scopes.** Allocation is reported in four non-interchangeable scopes:
+1. exact-final-head;
+2. strictly premerge (each execution clipped at the merge instant, with per-PR conservation);
+3. obligation-complete;
+4. full lifecycle.
+
+Event type, commit identity, obligation mapping and temporal boundary are separate fields. A comparison across scopes is refused, and post-merge allocation is never assumed to be an obligation.
+
 **FR-11 Attributed inputs.** If per-member failure probabilities are cohort proxies rather than attributed causes, the assessment says so and does not recommend adoption on that basis alone.
 
 **FR-12 Composite custody.** Under exact-tree custody, every composite is charged a complete gate, and a failed composite is charged its resolution policy.
@@ -120,3 +128,6 @@ Recommend reopening the lane's design on a correctness, timeout or OOM failure, 
 | AS-18 | A gate with 1,000 compute-minutes and a 10-minute elapsed window, and a successor arriving at minute 20 | overlap is evaluated | no edge |
 | AS-19 | Windows [0, 10) and [10, 20) | overlap is evaluated | no edge |
 | AS-20 | Two failed predecessors of one successor | invalidation is charged | per edge charges 2 gates, coalesced charges 1 |
+| AS-21 | A carried row relabelled onto a fabricated lane, with no lane inventory | replay runs | replay fails at `lane` |
+| AS-22 | An execution crossing the merge instant | the scope split runs | its pre and post parts sum to its duration exactly |
+| AS-23 | A premerge AFTER figure and an exact-final-head BEFORE figure | a comparison is requested | it is refused as cross-scope |

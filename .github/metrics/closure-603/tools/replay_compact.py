@@ -14,6 +14,8 @@ WHICH bytes are replayed, not their provenance.
 
 Checks (each has a planted negative control in --self-test):
   json         every input parses with no duplicate object keys
+  lane         an explicit lane is backed by the lane inventory; the
+               inventory names only jobs the extract holds, each once
   mode         the mode and argument count are exactly one of the two usages
   binding      with --expect, the SHA-256 of each input file equals the one
                pinned in expected.json's "inputs"
@@ -54,8 +56,10 @@ Checks (each has a planted negative control in --self-test):
                intersect (half-open); sequential retries on a lane are valid
                and so are parallel jobs on DISTINCT lanes
 
-Lane: a row's explicit "lane" (a non-empty string) when present, else its job
-name. The name is a candidate lane established for THESE fixed extracts only:
+Lane: a row's explicit "lane" only when an independent lane inventory
+(--lanes, bound by digest under --expect) assigns that job that lane; else
+its job name, and an explicit lane without an inventory entry is refused at
+`lane` (HOLD), so relabelling cannot create executions. The name is a candidate lane established for THESE fixed extracts only:
 the #603 review lane (7243785314) found zero same-window runner conflicts,
 zero mixed allocated/unallocated identities and zero overlapping distinct
 windows within any (run, name) in either corpus. It is not a general
@@ -90,7 +94,7 @@ NOMINAL_4CORE = {"ubuntu-24.04": 0.012, "ubuntu-24.04-arm": 0.008, "windows-2022
                  "macos-15": 0.062, "macos-15-intel": 0.062}
 CONCLUSIONS = {"success", "failure", "cancelled", "skipped"}
 REVIEW_CARRY = (132408973865, 132576017459)  # run 43582153525 'plan': attempt 1 origin, attempt 2 carry
-USAGE = ("usage: replay_compact.py replay <jobs.jsonl> <fetch-index.json> <frozen-runs.json> [--expect expected.json]\n"
+USAGE = ("usage: replay_compact.py replay <jobs.jsonl> <fetch-index.json> <frozen-runs.json> [--lanes lanes.json] [--expect expected.json]\n"
          "       replay_compact.py --self-test <jobs.jsonl> <fetch-index.json> <frozen-runs.json>")
 
 
@@ -150,10 +154,36 @@ def frozen_runs(doc):
     return out
 
 
-def lane_of(j):
-    lane = j.get("lane", j["name"])
+def lane_of(j, lanes=None):
+    """The job's lane. An explicit lane is only accepted when an independent
+    lane inventory (--lanes, digest-bound under --expect) assigns that job
+    that lane: a caller cannot relabel a row onto a fresh lane to escape the
+    carry and overlap checks. Without an inventory the lane is the name."""
+    if lanes is not None and j["id"] in lanes:
+        lane = lanes[j["id"]]
+        require("lane" not in j or j["lane"] == lane, "lane",
+                f"job {j['id']} claims lane {j['lane']!r}, the inventory assigns {lane!r}")
+    else:
+        require("lane" not in j, "lane",
+                f"job {j['id']} claims lane {j.get('lane')!r} with no independent lane inventory entry (HOLD)")
+        lane = j["name"]
     require(isinstance(lane, str) and lane, "identity", f"job {j['id']} lane {lane!r}")
     return lane
+
+
+def lane_inventory(doc, rows):
+    """{job id: lane} from an independent inventory document
+    {"schema": ..., "lanes": [{"job": id, "lane": name}, ...]}."""
+    require(isinstance(doc, dict) and isinstance(doc.get("lanes"), list), "lane", "lane inventory has no lanes list")
+    ids = {j["id"] for j in rows}
+    out = {}
+    for entry in doc["lanes"]:
+        job, lane = entry.get("job"), entry.get("lane")
+        require(is_int(job) and job > 0 and isinstance(lane, str) and lane, "lane", f"lane entry {entry!r}")
+        require(job not in out, "lane", f"job {job} assigned twice in the lane inventory")
+        require(job in ids, "lane", f"lane inventory names job {job}, which the extract does not hold")
+        out[job] = lane
+    return out
 
 
 def sku_of(j):
@@ -165,7 +195,7 @@ def sku_of(j):
     return known[0]
 
 
-def replay(rows, index, frozen):
+def replay(rows, index, frozen, lanes=None):
     inventory = frozen_runs(frozen)
     entries = {}
     for e in index:
@@ -230,7 +260,7 @@ def replay(rows, index, frozen):
                 # positive interval is a wait proxy (not proven queue time);
                 # a negative one is a provider inconsistency and never used.
                 if j.get("started_at") and j.get("completed_at"):
-                    ident = (lane_of(j), ts(j["started_at"], ""), ts(j["completed_at"], ""))
+                    ident = (lane_of(j, lanes), ts(j["started_at"], ""), ts(j["completed_at"], ""))
                     require(ident not in executed, "allocation",
                             f"job {j['id']} is unallocated with the identity of an allocated execution")
                     unallocated_ids.add(ident)
@@ -247,7 +277,7 @@ def replay(rows, index, frozen):
             # origin rather than keyed on, so an altered label or outcome on a
             # carried row is refused instead of counted as a second execution.
             start, end = ts(j["started_at"], f"job {j['id']}"), ts(j["completed_at"], f"job {j['id']}")
-            key = (lane_of(j), start, end)
+            key = (lane_of(j, lanes), start, end)
             labels = tuple(sorted(j["labels"]))
             require(key not in unallocated_ids, "allocation",
                     f"job {j['id']} is allocated with the identity of an unallocated row")
@@ -313,11 +343,16 @@ def expect(totals, expected):
 
 
 def parse_args(argv):
-    """(mode, jobs, index, frozen, expect_path or None), or Refused('mode')."""
-    if len(argv) == 4 and argv[0] in ("--self-test", "replay"):
-        return argv[0], argv[1], argv[2], argv[3], None
-    if len(argv) == 6 and argv[0] == "replay" and argv[4] == "--expect":
-        return argv[0], argv[1], argv[2], argv[3], argv[5]
+    """(mode, jobs, index, frozen, {"--expect": path, "--lanes": path}), or Refused('mode')."""
+    if len(argv) == 4 and argv[0] == "--self-test":
+        return argv[0], argv[1], argv[2], argv[3], {}
+    if len(argv) >= 4 and argv[0] == "replay" and len(argv) % 2 == 0:
+        flags = {}
+        for flag, value in zip(argv[4::2], argv[5::2]):
+            if flag not in ("--expect", "--lanes") or flag in flags:
+                raise Refused(f"mode: {argv!r}\n{USAGE}")
+            flags[flag] = value
+        return argv[0], argv[1], argv[2], argv[3], flags
     raise Refused(f"mode: {argv!r}\n{USAGE}")
 
 
@@ -387,6 +422,8 @@ def self_test(rows, index, frozen, raws):
         for j in r:
             if j["id"] == single["id"]:
                 j["lane"] = single["name"] + "#1"
+        return lane_inventory({"lanes": [{"job": single["id"], "lane": single["name"] + "#1"},
+                                         {"job": 1, "lane": single["name"] + "#2"}]}, r)
 
     def sequential_retry(r, i, f):
         add_copy(single, started_at=single["completed_at"], completed_at=shift(single["completed_at"], 60))(r, i, f)
@@ -438,13 +475,19 @@ def self_test(rows, index, frozen, raws):
          add_copy(pick, runner_id=None, conclusion="cancelled", labels=[])),
         ("overlapping distinct window on one lane", "overlap", add_copy(pick, started_at=shift(pick["started_at"], 1),
                                                                       completed_at=shift(pick["completed_at"], 1))),
+        ("carry relabelled to a fabricated lane, no lane inventory", "lane",
+         mutate_row(carried, lambda j: j.update(lane="fabricated"))),
+        ("explicit lane contradicting the lane inventory", "lane", "lane-conflict"),
+        ("lane inventory naming a job the extract does not hold", "lane", "lane-foreign"),
         ("duplicate JSON key", "json", "json"),
         ("invalid mode", "mode", "mode"),
         ("altered input bytes", "binding", "binding"),
         ("altered total", "expected", "expected"),
     ]
     needs_carry = {"carried failure", "carried conflicting labels", "later-attempt duplicate of a carry",
-                   "carried row with a changed runner (actual carry record)"}
+                   "carried row with a changed runner (actual carry record)",
+                   "carry relabelled to a fabricated lane, no lane inventory",
+                   "explicit lane contradicting the lane inventory"}
     refused, not_applicable, accepted_controls = [], [], []
     for name, boundary, change in plants:
         if name in needs_carry and carried is None:
@@ -454,6 +497,13 @@ def self_test(rows, index, frozen, raws):
         try:
             if change == "json":
                 parse('{"id": 1, "id": 2}', "planted row")
+            elif change == "lane-conflict":
+                for j in r:
+                    if j["id"] == carried["id"]:
+                        j["lane"] = "fabricated"
+                replay(r, i, f, lane_inventory({"lanes": [{"job": carried["id"], "lane": carried["name"]}]}, r))
+            elif change == "lane-foreign":
+                lane_inventory({"lanes": [{"job": 999999999999, "lane": "x"}]}, r)
             elif change == "mode":
                 parse_args(["--replay", "a", "b", "c"])
             elif change == "binding":
@@ -483,9 +533,9 @@ def self_test(rows, index, frozen, raws):
         positives.append(("carried row spelling its instants +00:00 instead of Z (actual carry record)", offset_spelling, {}))
     for name, change, allowed in positives:
         r, i, f = copy.deepcopy(rows), copy.deepcopy(index), copy.deepcopy(frozen)
-        change(r, i, f)
+        lanes = change(r, i, f)
         try:
-            again = replay(r, i, f)
+            again = replay(r, i, f, lanes if isinstance(lanes, dict) else None)
         except Refused as error:
             raise SystemExit(f"positive control {name!r} was REFUSED: {error}")
         for key, delta in allowed.items():
@@ -503,15 +553,19 @@ def self_test(rows, index, frozen, raws):
 
 def main():
     try:
-        mode, jobs, index, frozen, expect_path = parse_args(sys.argv[1:])
+        mode, jobs, index, frozen, flags = parse_args(sys.argv[1:])
+        expect_path = flags.get("--expect")
         raws = {name: open(path, "rb").read() for name, path in (("jobs", jobs), ("index", index), ("frozen", frozen))}
+        if "--lanes" in flags:
+            raws["lanes"] = open(flags["--lanes"], "rb").read()
         rows = load_bytes(raws["jobs"], jobs, lines=True)
         idx = load_bytes(raws["index"], index)
         fro = load_bytes(raws["frozen"], frozen)
         if mode == "--self-test":
             print(json.dumps(self_test(rows, idx, fro, raws), indent=1))
             return
-        totals = replay(rows, idx, fro)
+        lanes = lane_inventory(load_bytes(raws["lanes"], flags["--lanes"]), rows) if "lanes" in raws else None
+        totals = replay(rows, idx, fro, lanes)
         totals["inputs"] = digests(raws)
         if expect_path:
             expected = load_bytes(open(expect_path, "rb").read(), expect_path)

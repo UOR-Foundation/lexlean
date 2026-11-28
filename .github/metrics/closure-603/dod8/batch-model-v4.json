@@ -13,6 +13,11 @@
   "post": 0.0,
   "post_per": "member"
  },
+ "inputs_sha256": {
+  "sensitivity": "f4e50cabff6189625ba98f3d22b9a30d0ea15268fc8aa48caffbe8218e4e3714",
+  "jobs": "49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"
+ },
+ "v3_cells": "this file repeats 18 of v3's 52 batching cells (the p_det and rho sweeps), byte-identical; the other 34 (p_conf, p_inval, urgent, post, post_per, rho 0.25/0.5) are preserved only in batch-model-v3.json",
  "observed_inputs": {
   "arrivals": 22,
   "arrival_minutes": 33998.731,
@@ -497,9 +502,19 @@
    "refused": "PR id 0 is not a positive integer"
   },
   {
+   "control": "a selected run with no allocated interval (missing repro leg) is refused",
+   "ok": true,
+   "refused": "PR 1: repro_run 12 has no allocated job interval"
+  },
+  {
+   "control": "inputs differing from the pinned digests are refused",
+   "ok": true,
+   "refused": "jobs is 4aa009153649a0a7c1425387f3da9c72330ad069ea9f69ce1640abe46f92a83b, pinned 49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"
+  },
+  {
    "control": "missing window is refused",
    "ok": true,
-   "refused": "PR 1: no allocated job interval"
+   "refused": "PR 1: ci_run 11 has no allocated job interval"
   },
   {
    "control": "negative window is refused",
@@ -511,7 +526,7 @@
    "ok": true
   },
   {
-   "control": "historical envelopes and individual job intervals flag the same edges",
+   "control": "FIXED-CORPUS INVARIANT (not a general requirement): historical envelopes and individual job intervals flag the same edges",
    "ok": true
   }
  ],

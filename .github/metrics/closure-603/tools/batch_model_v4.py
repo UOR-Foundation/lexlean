@@ -41,9 +41,14 @@ repro_run) and the committed BEFORE compact extract (allocated job
 intervals: runner_id > 0). Timestamps must carry a zone and are compared as
 canonical UTC datetimes.
 
+Fixed evidence only: both inputs must equal their pinned SHA-256 (PINNED);
+every selected ci_run and repro_run must contribute at least one allocated
+interval. This is not a generic ingestion tool.
+
 Usage: python3 -I batch_model_v4.py <sensitivity.json> <before/jobs.jsonl> [trials]
 Exit 1 if any control fails or an input is refused.
 """
+import hashlib
 import json
 import random
 import sys
@@ -238,6 +243,20 @@ class Refused(Exception):
     pass
 
 
+# The fixed evidence this model is defined over (#603 7244218966 verified
+# both independently). A different input is refused, not silently modeled.
+PINNED = {"sensitivity": "f4e50cabff6189625ba98f3d22b9a30d0ea15268fc8aa48caffbe8218e4e3714",
+          "jobs": "49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"}
+
+
+def bind(raws):
+    got = {k: hashlib.sha256(v).hexdigest() for k, v in raws.items()}
+    for k, digest in got.items():
+        if digest != PINNED[k]:
+            raise Refused(f"{k} is {digest}, pinned {PINNED[k]}")
+    return got
+
+
 def aware(value, where):
     if not isinstance(value, str):
         raise Refused(f"{where}: {value!r} is not a timestamp string")
@@ -260,14 +279,22 @@ def windows_from_jobs(rows, jobs):
         for key in ("ci_run", "repro_run"):
             runs.setdefault(r[key], set()).add(r["pr"])
     out = {r["pr"]: [] for r in rows}
+    covered = {run: 0 for run in runs}
     for j in jobs:
         if j["run_id"] in runs and isinstance(j.get("runner_id"), int) and not isinstance(j["runner_id"], bool) and j["runner_id"] > 0:
+            covered[j["run_id"]] += 1
             a = aware(j["started_at"], f"job {j['id']} started_at")
             b = aware(j["completed_at"], f"job {j['id']} completed_at")
             if b < a:
                 raise Refused(f"job {j['id']} negative interval")
             for pr in runs[j["run_id"]]:
                 out[pr].append((a, b))
+    # Every selected CI and reproduction run must contribute: a missing leg
+    # would silently shorten a window instead of failing.
+    for r in rows:
+        for key in ("ci_run", "repro_run"):
+            if not covered[r[key]]:
+                raise Refused(f"PR {r['pr']}: {key} {r[key]} has no allocated job interval")
     result = {}
     for pr, ivs in out.items():
         if not ivs:
@@ -400,6 +427,18 @@ def temporal_controls():
             check(f"{name} is refused", False)
         except Refused as error:
             check(f"{name} is refused", True, refused=str(error))
+    try:
+        windows_from_jobs([{"pr": 1, "ci_run": 11, "repro_run": 12}],
+                          [{"id": 1, "run_id": 11, "runner_id": 5, "started_at": "2026-01-01T00:00:00Z",
+                            "completed_at": "2026-01-01T01:00:00Z"}])
+        check("a selected run with no allocated interval (missing repro leg) is refused", False)
+    except Refused as error:
+        check("a selected run with no allocated interval (missing repro leg) is refused", True, refused=str(error))
+    try:
+        bind({"jobs": b"altered", "sensitivity": b"{}"})
+        check("inputs differing from the pinned digests are refused", False)
+    except Refused as error:
+        check("inputs differing from the pinned digests are refused", True, refused=str(error))
     for name, jobs in (("missing window", []),
                        ("negative window", [{"id": 1, "run_id": 11, "runner_id": 5, "started_at": "2026-01-01T01:00:00Z",
                                              "completed_at": "2026-01-01T00:00:00Z"}])):
@@ -461,8 +500,14 @@ def controls_v3(rows, base, trials):
 
 
 def main():
-    doc = json.load(open(sys.argv[1]))
-    jobs = [json.loads(line) for line in open(sys.argv[2]) if line.strip()]
+    raws = {"sensitivity": open(sys.argv[1], "rb").read(), "jobs": open(sys.argv[2], "rb").read()}
+    try:
+        inputs = bind(raws)
+    except Refused as error:
+        print(f"REFUSED {error}", file=sys.stderr)
+        sys.exit(1)
+    doc = json.loads(raws["sensitivity"])
+    jobs = [json.loads(line) for line in raws["jobs"].decode().splitlines() if line.strip()]
     trials = int(sys.argv[3]) if len(sys.argv) > 3 else 400
     rows = doc["rows"]
     base = {"p_det": 0.12, "rho": 0.0, "p_infra": 0.05, "r_infra": 0.3, "p_conf": 0.0, "p_inval": 0.0,
@@ -478,11 +523,13 @@ def main():
     v3_equal = abs(speculative_v3(s, rows)[0] - speculative(s, rows, sets["aggregate_runner_proxy"], "per_edge")[0]) < 1e-6
     checks = controls_v3(rows, base, 200) + temporal_controls()
     checks.append({"control": "v3 speculation equals aggregate_runner_proxy x per_edge", "ok": v3_equal})
-    checks.append({"control": "historical envelopes and individual job intervals flag the same edges",
+    checks.append({"control": "FIXED-CORPUS INVARIANT (not a general requirement): historical envelopes and individual job intervals flag the same edges",
                    "ok": sets["historical_interval"] == sets["historical_job_pairs"]})
     spans = {pr: round((w["envelope"][1] - w["envelope"][0]).total_seconds() / 60, 3) for pr, w in windows.items()}
     result = {"schema": "lexlean/closure-603-batch-model/4", "supersedes": "batch_model_v3.py speculation (aggregate-minutes overlap)",
-              "trials_per_cell": trials, "base": base,
+              "trials_per_cell": trials, "base": base, "inputs_sha256": inputs,
+              "v3_cells": "this file repeats 18 of v3's 52 batching cells (the p_det and rho sweeps), byte-identical; "
+                          "the other 34 (p_conf, p_inval, urgent, post, post_per, rho 0.25/0.5) are preserved only in batch-model-v3.json",
               "observed_inputs": {"arrivals": len(rows), "arrival_minutes": round(sum(r["job_minutes"] for r in rows), 3),
                                   "B_with_preflight": round(sum(solo(r) for r in rows), 3),
                                   "postmerge_default_minutes": POST_DEFAULT, "next_two_relationships": relationships,

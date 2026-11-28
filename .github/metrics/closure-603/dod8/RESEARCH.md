@@ -147,7 +147,7 @@ The speculative column is kept as history only. Its overlap test is the v3 aggre
 
 Every analytic figure equals the review lane's independent reconstruction. Monte Carlo (400 matched trials) agrees within noise. Its per-edge and coalesced historical cells differ slightly only because they draw infrastructure under different gate keys.
 
-**Controls:** all 23 pass.
+**Controls:** all 25 pass. Two were added at this head: a selected run with no allocated interval is refused (a missing reproduction leg can no longer silently shorten a window), and inputs differing from the pinned digests are refused.
 - v3's 8.
 - 13 synthetic temporal controls:
   - the aggregate proxy's false positive (1,000 compute-minutes, 10 elapsed minutes, successor at minute 20);
@@ -160,7 +160,11 @@ Every analytic figure equals the review lane's independent reconstruction. Monte
   - refusal of a naive arrival, a duplicate PR, a nonpositive PR, a missing window and a negative window.
 - 2 integration checks:
   - v3's speculation equals aggregate × per edge;
-  - envelopes and job intervals flag the same edges.
+  - envelopes and job intervals flag the same edges. This is a **fixed-corpus invariant** of these inputs, not a general requirement.
+
+**Fixed evidence only.** v4 refuses any input whose SHA-256 differs from the pinned sensitivity (`f4e50cab…3714`) or extract (`49cc7d68…0cca`), both verified independently by the review lane (#603 7244218966). All 44 selected CI and reproduction runs contribute allocated intervals. v4 is not a generic ingestion tool.
+
+**Coverage of v3:** v4 repeats **18 of v3's 52 batching cells** (the p_det sweep and rho 0 and 1), byte-identical. The other 34 (rho 0.25 and 0.5, p_conf, p_inval, urgent, post, post_per) are preserved only in `batch-model-v3.json`, which stays current for them.
 
 **Limits (binding):**
 - Historical overlap is **not** speculative eligibility, prefix identity or invalidation causality.
@@ -204,8 +208,8 @@ Inputs: the sensitivity is git blob `d26efe4ccf2c92ac697c867639d17333603f4022`, 
 
 | File | SHA-256 |
 | --- | --- |
-| `tools/batch_model_v4.py` | `83ceed3563b7d26f2590cc04755ed59559ace9d7feebb84f1115e62e0499d0b2` |
-| `dod8/batch-model-v4.json` | `b704c019afa370628e5e0896d6b11ad6ec072f3a9584c7c5f0732a129abbe869` |
+| `tools/batch_model_v4.py` | `6c303f32bfba266bb330505929f8459a6deb748fad3915a41f7cae445d098af2` |
+| `dod8/batch-model-v4.json` | `bb143470f5c99bcb6a2b7f56f549828f94db506640245b50f3c8420cc5e3b970` |
 | `tools/batch_model_v3.py` (batch cells current; speculation withdrawn) | `c186268dd762ffd0427f6cdca01463894c03635a88c5e8a7e22a198726eb128e` |
 | `dod8/batch-model-v3.json` | `96ea1706fe70e0d54321aa6923abb04627fbee0793344c5b67b1ee588c6b3f35` |
 | `tools/batch_model_v2.py` (superseded) | `1cde1616cf65e122d401c416e4656b9148edc9250aa48f97af2307d14174ab91` |

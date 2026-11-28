@@ -1,0 +1,2 @@
+2026-11-28T17:29:34Z batch_model_v2 ran at nice 19 during bs36-run1
+2026-11-28T19:28:18Z run3: batch_model_v4 rerun (1 core, ~40 s) and replay self-tests overlapped run 3's first minutes

@@ -1,0 +1,63 @@
+     0.135 
+     0.135 running 1 test
+    55.342 test conformance_bs_36 ... BS-36: 320 vectors (312 at a position, 8 modules), 531 committed modules with 12699 declarations (465 and 2113 declarations, 197 and 426 modules under the evaluator and rustc), 200 and 800 seeded edits (55.205226035s)
+    69.248 BS-36: printAt: the evaluator agrees on 977 runs (69.112003388s)
+    73.267 BS-36: printSemanticModule: the evaluator agrees on 205 runs (73.131145627s)
+    80.401 BS-36: plant detected: a keyword may name a variable: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+    87.624 BS-36: plant detected: a leading zero is canonical: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+    94.865 BS-36: plant detected: minus zero is canonical: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   102.289 BS-36: plant detected: capitals are hexadecimal: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   109.541 BS-36: plant detected: odd hexadecimal is canonical: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   117.349 BS-36: plant detected: the integer spelling of int8: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   124.800 BS-36: plant detected: an implication of left and right: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   131.842 BS-36: plant detected: the operator of a conjunction of propositions: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   138.652 BS-36: plant detected: an extra member keeps the readable form: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   145.739 BS-36: plant detected: empty type arguments are readable: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   153.206 BS-36: plant detected: a call may name a keyword: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   160.044 BS-36: plant detected: the captures are always written: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   167.597 BS-36: plant detected: a lambda parameter needs no name: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   174.841 BS-36: plant detected: a let binder may have a member more: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   181.913 BS-36: plant detected: the module of a member is dropped: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   188.679 BS-36: plant detected: a local member spelled like a type is readable: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   195.827 BS-36: plant detected: a qualified member spelled like a type is generic: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   203.243 BS-36: plant detected: Map is no applied type: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   210.317 BS-36: plant detected: the product is spelled with a comma: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   217.700 BS-36: plant detected: the parameter types of a function are comma separated: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   224.760 BS-36: plant detected: a match is not grouped: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   232.168 BS-36: plant detected: a match branch is not indented: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   239.390 BS-36: plant detected: a record field is written with a colon: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   246.904 BS-36: plant detected: the checks are written without with: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   253.825 BS-36: plant detected: a declaration's members are at no position: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   261.103 BS-36: plant detected: the proof position is any: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   268.848 BS-36: plant detected: modules are not separated by an empty line: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   276.203 BS-36: plant detected: the spec need not be a string: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+   282.950 BS-36: plant detected: a module may have a member more: run 0 on #4{#7{"$defs", #4{#7{"artifactSchema", #4{#7{"oneOf", #3{#6{#4{#7{"additionalProperties", #0{false}, #7{"properties", #4{#7{"kind", #4{#7{"const", #2{"
+  4794.002 BS-36: oracle: rustc built the packages and 3659 harness binaries (4508.511761536s)
+  5002.287 BS-36: oracle: 3659 rustc runs agree with the oracle (4716.79654437s)
+  5042.436 BS-36: 3659 rustc runs agree (5042.299583328s)
+  5042.436 
+  5042.436 thread '<unnamed>' (6275) panicked at crates/conformance/src/support.rs:2936:5:
+  5042.436 BS-36: the normative host (Linux x86-64) must have leanprover/lean4:v4.32.2 installed; a Lean-backed case never passes vacuously here (§8.3)
+  5042.436 stack backtrace:
+  5043.267    0: __rustc::rust_begin_unwind
+  5043.267              at /rustc/8bab26f4f68e0e26f0bb7960be334d5b520ea452/library/std/src/panicking.rs:689:5
+  5043.267    1: core::panicking::panic_fmt
+  5043.267              at /rustc/8bab26f4f68e0e26f0bb7960be334d5b520ea452/library/core/src/panicking.rs:80:14
+  5043.281    2: repo_conformance::support::lean_backed
+  5043.281              at ./src/support.rs:2936:5
+  5043.300    3: repo_conformance::cases::bootstrap::semantic_print::case
+  5043.300              at ./src/cases/bootstrap/semantic_print.rs:1153:9
+  5043.306    4: case
+  5043.306              at ./src/cases/bootstrap.rs:2696:20
+  5043.310    5: repo_conformance::cases::bootstrap::run::{closure#0}
+  5043.310              at ./src/cases/bootstrap.rs:1756:24
+  5043.519 note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+  5052.074 FAILED
+  5052.074 
+  5052.074 failures:
+  5052.074 
+  5052.074 failures:
+  5052.074     conformance_bs_36
+  5052.074 
+  5052.074 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 548 filtered out; finished in 5051.94s
+  5052.074 
