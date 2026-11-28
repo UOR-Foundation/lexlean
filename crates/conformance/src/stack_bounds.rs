@@ -504,12 +504,33 @@ mod tests {
     }
 
     #[test]
-    fn the_committed_record_holds_both_bs36_subjects() {
+    fn both_bs36_subjects_are_recursive_with_valid_rows() {
+        // BS-36's two roots must be recursive packages of the committed
+        // bootstrap export, so the deduplicated check is not vacuous, and
+        // each must carry a positive bound in the committed record.
+        let recursive = recursive_packages();
         let record = load();
+        assert_eq!(record.spec, SPEC);
+        assert_eq!(usize::try_from(record.granule).ok(), Some(GRANULE));
         for subject in ["bootstrap/print_at", "bootstrap/print_semantic_module"] {
-            if recursive_packages().contains(subject) {
-                assert!(required(&record, subject).is_ok(), "{subject}");
-            }
+            assert!(
+                recursive.contains(subject),
+                "{subject} is not a recursive package"
+            );
+            let row = record
+                .rows
+                .get(subject)
+                .unwrap_or_else(|| panic!("{subject} has no row"));
+            assert!(row.debug > 0, "{subject}: a zero bound");
+            assert_eq!(
+                row.debug % record.granule,
+                0,
+                "{subject}: a bound off the granule"
+            );
+            let needed = required(&record, subject).expect("a recorded bound");
+            assert!(needed >= usize::try_from(row.debug).expect("a bound fits"));
+            assert!(check(&record, subject, needed).is_ok());
+            assert!(check(&record, subject, needed - 1).is_err());
         }
     }
 
