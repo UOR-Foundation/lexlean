@@ -1459,6 +1459,10 @@ class Translator:
                 if init is None:                              # `let x;`: assigned before any use, so a placeholder is unobservable
                     if pat[0] != 'pid': raise Unsupported('a deferred let of a pattern')
                     init = ('__deferred',)
+                if ty == ('path', 'i128', []) and init[0] == 'bin' and init[1] == '<<' and init[2][0] == 'int':
+                    # `let m: i128 = 1 << n`: a shift has its left operand's type, so the annotation types the
+                    # literal, as rustc does. Without this the literal is read as a number of no width and refused
+                    init = ('bin', '<<', ('cast', init[2], ty), init[3])
                 if init[0] == 'closure' and pat[0] == 'pid':
                     env2 = dict(env); env2[pat[1]] = (None, ('Closure', init, env))
                     if self.effectful(init[2]): self.eff_closures.add(pat[1])

@@ -566,7 +566,8 @@ pub fn wide_probe(na: bool, x: u64, nb: bool, y: u64, bits: u32) -> String {
     let a = signed(na, x);
     let b = signed(nb, y);
     let modulus = 1_i128 << bits;
-    format!("{};{};{};{};{};{};{}", a + b, a - b, a * b, a / b, a % b, a.rem_euclid(b), modulus - a)
+    let annotated: i128 = 1 << bits;
+    format!("{};{};{};{};{};{};{};{}", a + b, a - b, a * b, a / b, a % b, a.rem_euclid(b), modulus - a, annotated - a)
 }
 
 /// numbers in hexadecimal of either case and padded with zeros to a width, and a code point so written.

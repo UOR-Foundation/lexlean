@@ -222,7 +222,7 @@ wide_cases = [(rng.random() < 0.5, some_u64(), rng.random() < 0.5, max(1, some_u
 for na, x, nb, y, bits in wide_cases:
     a, b = (-x if na else x), (-y if nb else y)
     q = abs(a) // abs(b) * (-1 if (a < 0) != (b < 0) else 1)
-    out.append('wide ' + hx(';'.join(map(str, [a + b, a - b, a * b, q, a - q * b, a % abs(b), (1 << bits) - a]))))
+    out.append('wide ' + hx(';'.join(map(str, [a + b, a - b, a * b, q, a - q * b, a % abs(b), (1 << bits) - a, (1 << bits) - a]))))
 # hex_probe: hexadecimal and zero-padded numbers
 hex_cases = [(n, t) for n, (t, _) in zip([0, 1, 9, 10, 15, 16, 255, 256, 4095, 4096, 65535, 65536, 1048576, 3735928559, 2**40 + 11], range_cases + range_cases)]
 for n, t in hex_cases:
