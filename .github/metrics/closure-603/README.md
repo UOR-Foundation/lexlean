@@ -9,10 +9,10 @@ Evidence package for #603's DOD-8, DOD-9 and DOD-10. It is advisory only: no wor
 | `CI-GUARD-REQUIREMENTS.md` | Repository-agnostic functional requirements and acceptance scenarios (draft, not posted) |
 | `before/` | 128-run BEFORE reconstruction: fetch index, per-run ledger, compact per-job extract (4,389 rows), pinned `expected.json`, and `baselines.json` (frozen beside corrected) |
 | `lifecycle-624/` | #624 full hosted lifecycle: 41 runs, ledger, fetch index, compact per-job extract (556 rows), pinned `expected.json` |
-| `dod8/` | Batching replay (f = 0, 0.12, 0.36, break-even), the extended model output `batch-model-v3.json` (matched scenarios; `batch-model-v2.json` kept, superseded), and `RESEARCH.md` |
+| `dod8/` | Batching replay (f = 0, 0.12, 0.36, break-even), the matched model output `batch-model-v3.json` (its speculation withdrawn), `batch-model-v4.json` (speculation with elapsed-time overlap), `batch-model-v2.json` (kept, superseded), and `RESEARCH.md` |
 | `dod9/` | External evidence challenge, its source register with admissibility, and `CLAIM-REGISTER.md` |
 | `replay/` | Outputs of the six committed replay scripts run standalone, plus the fail-closed replay and self-test outputs |
-| `tools/` | `fetch_before.py`, `analyze_before.py` (superseded), `batch_replay.py`, `batch_model_v2.py` (superseded), `batch_model_v3.py`, `replay_compact.py` |
+| `tools/` | `fetch_before.py`, `analyze_before.py` (superseded), `batch_replay.py`, `batch_model_v2.py` (superseded), `batch_model_v3.py`, `batch_model_v4.py`, `replay_compact.py` |
 | `raw-page-sha256.json` | SHA-256 of every raw provider page read (305), which are not committed |
 
 ## Fail-closed replay (offline, Python stdlib)
@@ -25,6 +25,7 @@ python3 -I tools/replay_compact.py --self-test before/jobs.jsonl before/fetch-in
 python3 -I tools/replay_compact.py replay lifecycle-624/jobs.jsonl lifecycle-624/fetch-index.json lifecycle-624/runs.json --expect lifecycle-624/expected.json
 python3 -I tools/replay_compact.py --self-test lifecycle-624/jobs.jsonl lifecycle-624/fetch-index.json lifecycle-624/runs.json
 python3 -I tools/batch_model_v3.py ../ci-batching-sensitivity-dod8-20261124.json 400   # exits 1 if a control fails
+python3 -I tools/batch_model_v4.py ../ci-batching-sensitivity-dod8-20261124.json before/jobs.jsonl 400   # exits 1 if a control fails
 ```
 
 Every command exits 0, and each output matches the committed file in `replay/` or `dod8/` (the replay outputs as JSON; the self-tests and model byte for byte). `--expect` also binds the SHA-256 of each input file.

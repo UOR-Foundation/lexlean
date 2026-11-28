@@ -24,10 +24,14 @@ Checks (each has a planted negative control in --self-test):
   attempt      the frozen attempt count is a positive integer (not a bool),
                and each row's run_attempt is a positive integer no higher
   terminal     every row is completed with a known conclusion
+  jobid        every job id and run id is a positive integer (not a bool,
+               string or float)
   unique       no job id occurs twice
   runner       runner_id is null or 0 (never allocated) or a positive integer
                (not a bool, string or negative number)
-  timestamp    every timestamp present is ISO 8601 with an explicit zone
+  timestamp    every timestamp present is ISO 8601 with an explicit zone; it
+               is compared as a canonical UTC instant, so 'Z' and '+00:00'
+               (or any equivalent offset) name the same time
   sku          an allocated row carries exactly one label with a dated rate
   duration     an allocated row's completed_at is not before its started_at
   unallocated  a row without a runner is skipped or cancelled and is never
@@ -36,12 +40,27 @@ Checks (each has a planted negative control in --self-test):
                queue time: dependencies, approvals and provider timestamps
                can confound it. Negative intervals (a provider inconsistency
                on rows that never ran) are counted, never used.
-  carry        one execution is one (name, runner, start, completion) in a
-               run. A later row with that identity is a carried success,
-               counted once, only if: its canonical (sorted) label set equals
-               the origin's; its attempt holds no earlier copy of the
-               execution (every attempt may hold it at most once); and both
-               rows succeeded. Anything else is ambiguous and refused.
+  carry        one execution is one (lane, canonical start, canonical
+               completion) in a run. The runner is NOT part of the identity:
+               it is mutable metadata checked against the origin. A later row
+               with that identity is a carried success, counted once, only
+               if: its runner equals the origin's; its canonical (sorted)
+               label set equals the origin's; its attempt holds no earlier
+               copy (every attempt may hold an execution at most once); and
+               both rows succeeded. Anything else is ambiguous and refused.
+  allocation   an unallocated row never has the exact identity of an
+               allocated execution
+  overlap      distinct allocated windows on one lane of a run never
+               intersect (half-open); sequential retries on a lane are valid
+               and so are parallel jobs on DISTINCT lanes
+
+Lane: a row's explicit "lane" (a non-empty string) when present, else its job
+name. The name is a candidate lane established for THESE fixed extracts only:
+the #603 review lane (7243785314) found zero same-window runner conflicts,
+zero mixed allocated/unallocated identities and zero overlapping distinct
+windows within any (run, name) in either corpus. It is not a general
+provider job identity; parallel same-name jobs elsewhere need an explicit
+stable lane, or they are refused at `overlap` (HOLD).
   expected     with --expect, the totals equal expected.json exactly
 
 Rates are the provider's published standard private per-minute rates,
@@ -62,7 +81,7 @@ import hashlib
 import json
 import math
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 RATE_DATE = "2026-11-28"
 STANDARD = {"ubuntu-24.04": 0.006, "ubuntu-24.04-arm": 0.005, "windows-2022": 0.010,
@@ -70,6 +89,7 @@ STANDARD = {"ubuntu-24.04": 0.006, "ubuntu-24.04-arm": 0.005, "windows-2022": 0.
 NOMINAL_4CORE = {"ubuntu-24.04": 0.012, "ubuntu-24.04-arm": 0.008, "windows-2022": 0.022,
                  "macos-15": 0.062, "macos-15-intel": 0.062}
 CONCLUSIONS = {"success", "failure", "cancelled", "skipped"}
+REVIEW_CARRY = (132408973865, 132576017459)  # run 43582153525 'plan': attempt 1 origin, attempt 2 carry
 USAGE = ("usage: replay_compact.py replay <jobs.jsonl> <fetch-index.json> <frozen-runs.json> [--expect expected.json]\n"
          "       replay_compact.py --self-test <jobs.jsonl> <fetch-index.json> <frozen-runs.json>")
 
@@ -115,7 +135,7 @@ def ts(value, where):
     except ValueError:
         raise Refused(f"timestamp: {where}: {value!r} is not ISO 8601") from None
     require(parsed.tzinfo is not None, "timestamp", f"{where}: {value!r} has no time zone")
-    return parsed.timestamp()
+    return parsed.astimezone(timezone.utc)
 
 
 def frozen_runs(doc):
@@ -128,6 +148,12 @@ def frozen_runs(doc):
         require(is_int(a) and a >= 1, "attempt", f"run {run['id']} frozen attempt {a!r}")
         out[run["id"]] = (run["head_sha"], a)
     return out
+
+
+def lane_of(j):
+    lane = j.get("lane", j["name"])
+    require(isinstance(lane, str) and lane, "identity", f"job {j['id']} lane {lane!r}")
+    return lane
 
 
 def sku_of(j):
@@ -151,6 +177,8 @@ def replay(rows, index, frozen):
     by_run = {}
     seen_ids = set()
     for j in rows:
+        require(is_int(j.get("id")) and j["id"] > 0, "jobid", f"job id {j.get('id')!r} is not a positive integer")
+        require(is_int(j.get("run_id")) and j["run_id"] > 0, "jobid", f"job {j['id']} run id {j.get('run_id')!r}")
         require(j["id"] not in seen_ids, "unique", f"job {j['id']} twice")
         seen_ids.add(j["id"])
         require(j["run_id"] in inventory, "membership", f"job {j['id']} names run {j['run_id']} outside the inventory")
@@ -174,6 +202,8 @@ def replay(rows, index, frozen):
             totals["empty_runs"] += 1
         represented = set()
         executed = {}
+        unallocated_ids = set()
+        windows = {}
         for j in got:
             a = j["run_attempt"]
             require(is_int(a) and 1 <= a <= attempts, "attempt", f"job {j['id']} attempt {a!r} outside 1..{attempts}")
@@ -200,7 +230,11 @@ def replay(rows, index, frozen):
                 # positive interval is a wait proxy (not proven queue time);
                 # a negative one is a provider inconsistency and never used.
                 if j.get("started_at") and j.get("completed_at"):
-                    wait = ts(j["completed_at"], "") - ts(j["started_at"], "")
+                    ident = (lane_of(j), ts(j["started_at"], ""), ts(j["completed_at"], ""))
+                    require(ident not in executed, "allocation",
+                            f"job {j['id']} is unallocated with the identity of an allocated execution")
+                    unallocated_ids.add(ident)
+                    wait = (ident[2] - ident[1]).total_seconds()
                     if wait < 0:
                         totals["unallocated_negative_interval_rows"] += 1
                         totals["unallocated_min_interval_seconds"] = min(totals["unallocated_min_interval_seconds"], wait)
@@ -212,12 +246,17 @@ def replay(rows, index, frozen):
             # exact interval. Labels and outcome are checked against the
             # origin rather than keyed on, so an altered label or outcome on a
             # carried row is refused instead of counted as a second execution.
-            key = (j["name"], runner, j["started_at"], j["completed_at"])
+            start, end = ts(j["started_at"], f"job {j['id']}"), ts(j["completed_at"], f"job {j['id']}")
+            key = (lane_of(j), start, end)
             labels = tuple(sorted(j["labels"]))
+            require(key not in unallocated_ids, "allocation",
+                    f"job {j['id']} is allocated with the identity of an unallocated row")
             if key in executed:
                 origin = executed[key]
                 require(a not in origin["attempts"], "carry",
                         f"job {j['id']} repeats an execution already present in attempt {a}")
+                require(runner == origin["runner"], "carry",
+                        f"job {j['id']} carries runner {origin['runner']} as {runner}")
                 require(labels == origin["labels"], "carry",
                         f"job {j['id']} carries labels {list(labels)} as {list(origin['labels'])}")
                 require(j["conclusion"] == "success" and origin["conclusion"] == "success", "carry",
@@ -225,8 +264,9 @@ def replay(rows, index, frozen):
                 origin["attempts"].add(a)
                 totals["carried"] += 1
                 continue
-            executed[key] = {"attempts": {a}, "labels": labels, "conclusion": j["conclusion"]}
-            seconds = ts(j["completed_at"], f"job {j['id']}") - ts(j["started_at"], f"job {j['id']}")
+            executed[key] = {"attempts": {a}, "labels": labels, "conclusion": j["conclusion"], "runner": runner}
+            windows.setdefault(key[0], []).append((start, end, j["id"]))
+            seconds = (end - start).total_seconds()
             require(seconds >= 0, "duration", f"job {j['id']} duration {seconds}")
             minutes = math.ceil(seconds / 60)
             totals["executions"] += 1
@@ -238,6 +278,11 @@ def replay(rows, index, frozen):
             g["executions"] += 1
             g["seconds"] += seconds
             g["billed_minutes"] += minutes
+        for lane, spans in windows.items():
+            spans.sort()
+            for (a0, a1, aid), (b0, b1, bid) in zip(spans, spans[1:]):
+                require(not (b0 < a1), "overlap",
+                        f"jobs {aid} and {bid} overlap on lane {lane!r} of run {run_id}")
         totals["represented_attempts"] += len(represented)
         for a in range(1, attempts + 1):
             if got and a not in represented:
@@ -281,7 +326,10 @@ def self_test(rows, index, frozen, raws):
     pick = next(j for j in rows if j.get("runner_id"))
     carried, origin = None, None
     seen = {}
-    for j in sorted(rows, key=lambda j: (j["run_id"], j["run_attempt"], j["id"])):
+    named = {j["id"]: j for j in rows}
+    if REVIEW_CARRY[0] in named and REVIEW_CARRY[1] in named:  # #642 7243783855
+        origin, carried = named[REVIEW_CARRY[0]], named[REVIEW_CARRY[1]]
+    for j in [] if carried else sorted(rows, key=lambda j: (j["run_id"], j["run_attempt"], j["id"])):
         if not j.get("runner_id"):
             continue
         k = (j["run_id"], j["name"], j["runner_id"], j["started_at"], j["completed_at"])
@@ -290,6 +338,17 @@ def self_test(rows, index, frozen, raws):
             break
         seen[k] = j
     idle = next(j for j in rows if not j.get("runner_id"))
+    # A single-occurrence allocated row (no carry), for the lane controls.
+    windows_seen = {}
+    for j in rows:
+        if j.get("runner_id"):
+            k = (j["run_id"], j["name"], ts(j["started_at"], ""), ts(j["completed_at"], ""))
+            windows_seen[k] = windows_seen.get(k, 0) + 1
+    single = next(j for j in rows if j.get("runner_id")
+                  and windows_seen[(j["run_id"], j["name"], ts(j["started_at"], ""), ts(j["completed_at"], ""))] == 1)
+
+    def shift(stamp, seconds):
+        return (ts(stamp, "") + timedelta(seconds=seconds)).isoformat().replace("+00:00", "Z")
 
     def entry(i, run):
         return next(e for e in i if e["run"] == run)
@@ -315,6 +374,22 @@ def self_test(rows, index, frozen, raws):
             runs = [run for row in f["rows"] for run in row["runs"]] if "rows" in f else f["selected"]
             runs[0]["run_attempt"] = value
         return apply
+
+    def offset_spelling(r, i, f):
+        for j in r:
+            if j["id"] == carried["id"]:
+                j["started_at"] = j["started_at"].replace("Z", "+00:00")
+                j["completed_at"] = j["completed_at"].replace("Z", "+00:00")
+
+    def distinct_lanes(r, i, f):
+        add_copy(single, started_at=shift(single["started_at"], 1), completed_at=shift(single["completed_at"], 1),
+                 lane=single["name"] + "#2")(r, i, f)
+        for j in r:
+            if j["id"] == single["id"]:
+                j["lane"] = single["name"] + "#1"
+
+    def sequential_retry(r, i, f):
+        add_copy(single, started_at=single["completed_at"], completed_at=shift(single["completed_at"], 60))(r, i, f)
 
     def reorder_labels(r, i, f):
         for j in r:
@@ -352,12 +427,24 @@ def self_test(rows, index, frozen, raws):
          mutate_row(carried, lambda j: j.update(labels=["windows-2022" if j["labels"] != ["windows-2022"] else "ubuntu-24.04"]))),
         ("later-attempt duplicate of a carry", "carry", add_copy(carried)),
         ("same-attempt repeat", "carry", add_copy(pick)),
+        ("carried row with a changed runner (actual carry record)", "carry",
+         mutate_row(carried, lambda j: j.update(runner_id=j["runner_id"] + 1))),
+        ("zero job id", "jobid", mutate_row(pick, lambda j: j.update(id=0))),
+        ("negative job id", "jobid", mutate_row(pick, lambda j: j.update(id=-7))),
+        ("string job id", "jobid", mutate_row(pick, lambda j: j.update(id=str(j["id"])))),
+        ("float job id", "jobid", mutate_row(pick, lambda j: j.update(id=float(j["id"])))),
+        ("boolean job id", "jobid", mutate_row(pick, lambda j: j.update(id=True))),
+        ("unallocated row with an allocated execution's identity", "allocation",
+         add_copy(pick, runner_id=None, conclusion="cancelled", labels=[])),
+        ("overlapping distinct window on one lane", "overlap", add_copy(pick, started_at=shift(pick["started_at"], 1),
+                                                                      completed_at=shift(pick["completed_at"], 1))),
         ("duplicate JSON key", "json", "json"),
         ("invalid mode", "mode", "mode"),
         ("altered input bytes", "binding", "binding"),
         ("altered total", "expected", "expected"),
     ]
-    needs_carry = {"carried failure", "carried conflicting labels", "later-attempt duplicate of a carry"}
+    needs_carry = {"carried failure", "carried conflicting labels", "later-attempt duplicate of a carry",
+                   "carried row with a changed runner (actual carry record)"}
     refused, not_applicable, accepted_controls = [], [], []
     for name, boundary, change in plants:
         if name in needs_carry and carried is None:
@@ -386,20 +473,30 @@ def self_test(rows, index, frozen, raws):
         raise SystemExit(f"plant {name!r} was ACCEPTED")
     # Positive controls: semantics-preserving changes must be accepted and
     # must not move any total.
-    positives = [("rows in reverse order", lambda r, i, f: r.reverse())]
+    # Each positive control names the totals it is allowed to move.
+    more = {"executions": 1}
+    positives = [("rows in reverse order", lambda r, i, f: r.reverse(), {}),
+                 ("parallel same-name jobs on distinct explicit lanes", distinct_lanes, more),
+                 ("sequential retry on one lane (touching windows)", sequential_retry, more)]
     if carried is not None:
-        positives.append(("carried row with reordered canonical labels", reorder_labels))
-    for name, change in positives:
+        positives.append(("carried row with reordered canonical labels", reorder_labels, {}))
+        positives.append(("carried row spelling its instants +00:00 instead of Z (actual carry record)", offset_spelling, {}))
+    for name, change, allowed in positives:
         r, i, f = copy.deepcopy(rows), copy.deepcopy(index), copy.deepcopy(frozen)
         change(r, i, f)
         try:
             again = replay(r, i, f)
         except Refused as error:
             raise SystemExit(f"positive control {name!r} was REFUSED: {error}")
-        moved = sorted(k for k in good if again.get(k) != good[k])
+        for key, delta in allowed.items():
+            if again[key] != good[key] + delta:
+                raise SystemExit(f"positive control {name!r}: {key} {again[key]}, expected {good[key] + delta}")
+        volatile = {"executions", "rows", "seconds", "billed_minutes", "standard_usd", "nominal4core_usd", "by_sku"} if allowed else set()
+        moved = sorted(k for k in good if k not in volatile and again.get(k) != good[k])
         if moved:
             raise SystemExit(f"positive control {name!r} moved {moved}")
-        accepted_controls.append({"control": name, "totals_unchanged": True})
+        accepted_controls.append({"control": name, "accepted": True,
+                                  "moved": {k: again[k] - good[k] for k in allowed} or "no total moved"})
     return {"baseline": {k: good[k] for k in ("runs", "rows", "executions", "seconds", "standard_usd")},
             "refused": refused, "not_applicable": not_applicable, "accepted": accepted_controls}
 

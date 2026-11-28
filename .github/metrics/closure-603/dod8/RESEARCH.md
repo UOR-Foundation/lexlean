@@ -10,7 +10,7 @@ Every external statement below is tagged with its evidence class.
 | --- | --- | --- |
 | **P** | Primary source, fully retrieved by the independent review lane on 2026-11-28 (#603 comments 7242776678 and 7243205567; claim records K-01..K-21 in `dod9/CLAIM-REGISTER.md`) | Yes, at the level that comment states |
 | **D** | Discovery only: a search-engine summary read in this session on 2026-11-28. The primary page was not retrievable here (proxy 403 on external fetch). | **No.** It is a lead to retrieve, not evidence. |
-| **M** | Output of `tools/batch_model_v3.py` (matched scenarios; v2 superseded) | Model output only: conditional, never a measurement |
+| **M** | Output of `tools/batch_model_v3.py` (matched batch scenarios) and `tools/batch_model_v4.py` (speculation with elapsed-time overlap; v3 speculation and v2 superseded) | Model output only: conditional, never a measurement |
 | **O** | Observed in this repository's own runs | Yes, for this repository only |
 
 No external effect percentage is imported anywhere in this file.
@@ -66,7 +66,7 @@ There are 400 trials per cell, with seeds keyed by cell. Base parameters:
 
 **Columns:** mean of trial ratios / ratio of mean costs, against direct gating; p05 to p95 of the trial ratio; the matched win fraction.
 
-| Sweep | batch(2,6h) | batch(3,12h) | speculative (window 2, overlap only) |
+| Sweep | batch(2,6h) | batch(3,12h) | speculative (v3; **withdrawn**: aggregate-minutes overlap proxy, see 3a) |
 | --- | --- | --- | --- |
 | p_det = 0 | −27.3 / −27.3% [−29.1, −24.9] 1.00 | −40.9 / −40.9% [−42.6, −38.5] 1.00 | 0.0% (tie in every trial) |
 | p_det = 0.05 | −20.8 / −20.5% [−28.2, −6.2] 0.99 | −30.7 / −30.2% 0.99 | +6.5 / +6.8% (never wins) |
@@ -82,6 +82,8 @@ There are 400 trials per cell, with seeds keyed by cell. Base parameters:
 | post = 507.3, one per member | −9.6 / −9.3% 0.89 | −14.4 / −13.9% 0.92 | +11.2 / +11.5% |
 | post = 507.3, one per composite | −15.1 / −14.8% 0.96 | −21.7 / −21.2% 0.97 | +11.3 / +11.6% |
 
+The speculative column is kept as history only. Its overlap test is the v3 aggregate-runner-minutes proxy that section 3a withdraws.
+
 **Staging wait** (minutes, mean / p95):
 
 | Strategy | Base, all members | urgent = 0.5, all members (bypass = 0) | urgent = 0.5, batched members only |
@@ -96,7 +98,7 @@ There are 400 trials per cell, with seeds keyed by cell. Base parameters:
    - Correlation moves the crossover in batching's favour; invalidation and conflicts move it against.
    - **Do not adopt either as a policy threshold.** Neither is measured, and no attributed member failure probability exists.
 2. **The spread is wide even when the mean favours batching.** At p_det = 0.12, batch(2,6h) loses to direct on the same workload in about 12% of trials (p95 +3.1%). The v2 figure of "22%" overstated the losses through unmatched draws.
-3. **Within this model, speculation never saves compute.** It ties direct exactly when nothing fails, and each defect adds reruns of the overlapping entries behind it. This agrees in sign with the Uber 2025 source (class P). The model has no capacity, conflicts, invalidation, urgency or queue latency for speculation, so **no provider latency or throughput claim follows**.
+3. **Within this model, speculation never saves compute.** It ties direct exactly when nothing fails, and each defect adds reruns of the overlapping entries behind it. This agrees in sign with the Uber 2025 source (class P). **Its size depends on how overlap is measured** (section 3a): it is about a third as large on elapsed windows as on v3's aggregate-minutes proxy. The model has no capacity, conflicts, invalidation, urgency or queue latency for speculation, so **no provider latency or throughput claim follows**.
 4. **Postmerge obligations favour batching only when a composite lands as one push.** That is a property of the repository's release automation, not of the queue.
 5. **Batching's compute saving is bought with staging wait.** It is about 3 hours for pairs and 7.5 hours for triples on average, before any failure.
 
@@ -109,6 +111,63 @@ There are 400 trials per cell, with seeds keyed by cell. Base parameters:
 - speculation ignores `p_conf`, `p_inval` and `urgent` by construction;
 - **zero real composites were evidence-eligible**, and that stays binding;
 - the 12% and 36% values are whole-cohort PR outcome proxies, and every probability above is a swept parameter.
+
+## 3a. Speculation with elapsed-time overlap (v4)
+
+**Correction** (#642 reviews 7243724610 and 7243753016; #603 7243722874 and 7243754769):
+- v3's `speculative()` set a gate's finish to arrival + `solo(r)`, where `solo(r)` is its **aggregate allocated runner-minutes** plus preflight. That is compute, not elapsed time: a CI matrix runs jobs concurrently.
+- Per pair, compute plus preflight is a median **6.2×** the elapsed span (range 2.2× to 12.9×).
+- v4 keeps **compute** (what a rerun costs) and **elapsed windows** (when a gate was in flight) as separate inputs, and no edge depends on compute (a control).
+- v4's batch cells are byte-identical to v3's.
+
+**Elapsed windows (class O):** for each selected PR, the first allocated start to the last allocated completion over its CI and reproduction runs. They come from the committed BEFORE extract (runner_id > 0; carried duplicates do not move the extrema), compared as canonical UTC instants.
+
+**Edges** over the 38 same-line next-two relationships, ordered by (arrival, PR):
+
+| Definition | Rule | Edges | Successors | With 2 predecessors |
+| --- | --- | --- | --- | --- |
+| aggregate-runner proxy (v3, history) | arrival(v) < arrival(u) + solo(u) | 31 | 17 | 14 |
+| elapsed-span proxy | arrival(v) < arrival(u) + span(u) | 12 | 10 | 2 |
+| historical allocated envelopes | half-open intersection of the two envelopes | 10 | 10 | 0 |
+| historical job intervals (corroboration) | some allocated job interval of u intersects one of v | 10 | 10 | 0 |
+
+**Charging, two separate assumptions:**
+- **per edge:** every failed predecessor charges one full successor gate;
+- **coalesced:** one charge per affected successor, if it did not restart between invalidations.
+
+**Analytic ratio-of-means increment.** Assumptions: independent marginal defect p, one repair per failed member, zero postmerge, equal proportional infrastructure expectation, B = 34,218.731 min.
+- per edge: Σ c(v)·n(v)·p / ((1+p)·B)
+- coalesced: Σ c(v)·(1 − (1−p)^n(v)) / ((1+p)·B)
+
+| Definition | p = 0.12, per edge / coalesced | p = 0.36, per edge / coalesced | Monte Carlo at 0.12, per edge / coalesced |
+| --- | --- | --- | --- |
+| aggregate proxy | +15.154 / +14.330% | +37.440 / +31.328% | +15.29 / +14.50% |
+| elapsed-span proxy | +5.754 / +5.642% | +14.216 / +13.385% | +5.67 / +5.58% |
+| historical intervals | +4.819 / +4.819% | +11.907 / +11.907% | +4.69 / +4.74% |
+
+Every analytic figure equals the review lane's independent reconstruction. Monte Carlo (400 matched trials) agrees within noise. Its per-edge and coalesced historical cells differ slightly only because they draw infrastructure under different gate keys.
+
+**Controls:** all 23 pass.
+- v3's 8.
+- 13 synthetic temporal controls:
+  - the aggregate proxy's false positive (1,000 compute-minutes, 10 elapsed minutes, successor at minute 20);
+  - true overlap;
+  - touching intervals and a zero-length window (no overlap);
+  - different release lines;
+  - edges independent of compute;
+  - two failed predecessors (per edge 2 gates, coalesced 1);
+  - equivalent time-zone offsets;
+  - refusal of a naive arrival, a duplicate PR, a nonpositive PR, a missing window and a negative window.
+- 2 integration checks:
+  - v3's speculation equals aggregate × per edge;
+  - envelopes and job intervals flag the same edges.
+
+**Limits (binding):**
+- Historical overlap is **not** speculative eligibility, prefix identity or invalidation causality.
+- Two selected reproduction workflows (#535 and #540) predate the CI arrival proxy, and three selected pairs include a retry.
+- No capacity, queue latency, cancellation timing or partial-work cost is modeled.
+- Per edge and coalesced are assumptions, not bounds.
+- A real merge-queue model needs arrival eligibility, capacity, prefix identity, and cancellation and restart progression.
 
 ## 4. Conditional recommendations
 
@@ -138,11 +197,16 @@ These are conditions for reopening, not a decision. **Direct gating stays the de
 ```
 cd .github/metrics/closure-603
 python3 -I tools/batch_model_v3.py ../ci-batching-sensitivity-dod8-20261124.json 400 > dod8/batch-model-v3.json   # byte-identical on rerun; exit 1 if a control fails
+python3 -I tools/batch_model_v4.py ../ci-batching-sensitivity-dod8-20261124.json before/jobs.jsonl 400 > dod8/batch-model-v4.json   # byte-identical on rerun; exit 1 if a control fails
 ```
+
+Inputs: the sensitivity is git blob `d26efe4ccf2c92ac697c867639d17333603f4022`, and the BEFORE extract is git blob `3bf58ea58d2584e47c2d21a405eace605f382680` (sha256 `49cc7d68…0cca`).
 
 | File | SHA-256 |
 | --- | --- |
-| `tools/batch_model_v3.py` | `c186268dd762ffd0427f6cdca01463894c03635a88c5e8a7e22a198726eb128e` |
+| `tools/batch_model_v4.py` | `83ceed3563b7d26f2590cc04755ed59559ace9d7feebb84f1115e62e0499d0b2` |
+| `dod8/batch-model-v4.json` | `b704c019afa370628e5e0896d6b11ad6ec072f3a9584c7c5f0732a129abbe869` |
+| `tools/batch_model_v3.py` (batch cells current; speculation withdrawn) | `c186268dd762ffd0427f6cdca01463894c03635a88c5e8a7e22a198726eb128e` |
 | `dod8/batch-model-v3.json` | `96ea1706fe70e0d54321aa6923abb04627fbee0793344c5b67b1ee588c6b3f35` |
 | `tools/batch_model_v2.py` (superseded) | `1cde1616cf65e122d401c416e4656b9148edc9250aa48f97af2307d14174ab91` |
 | `dod8/batch-model-v2.json` (superseded) | `1c4a223f9a049b1f13dde38099ac8d47085758b0e40d3b441073c8ff99e43d1f` |

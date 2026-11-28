@@ -114,7 +114,36 @@ All nine scenarios are in `dod8/`.
   - **Invalidation during staging** at 0.5 turns batch(2,6h) to +2.3%. Conflicts at 0.5 cut the saving to −6.6%.
   - **Urgent bypass** at 50% cuts it to −4.1%.
   - **Landing a composite as one push** adds about 5.5 points (−15.1% against −9.6%).
-  - **Speculation** (window 2, actual arrival overlap only) costs exactly what direct costs when nothing fails, and only adds reruns otherwise (+14.7% at 0.12). In this model it is a latency tool, not a compute saver; it does not model capacity, conflicts, invalidation or urgency.
+  - **Speculation: v3's figure is withdrawn** (#642 reviews 7243724610 and 7243753016). v3 decided overlap by adding a gate's *aggregate runner-minutes* to its arrival. That is compute, not elapsed time, because a CI matrix runs its jobs concurrently. Across the 22 pairs, compute plus preflight is a median 6.2× the elapsed span (range 2.2× to 12.9×).
+  - **v4** (`tools/batch_model_v4.py`, `dod8/batch-model-v4.json`) keeps compute (what a rerun costs) and elapsed windows (when a gate was in flight) as **separate inputs**. The windows come from the committed BEFORE extract: the first allocated start to the last allocated completion over each PR's CI and reproduction runs.
+  - **Edges flagged** among the 38 same-line next-two relationships:
+
+    | Overlap definition | Edges | Successors | With two predecessors |
+    | --- | --- | --- | --- |
+    | v3 aggregate-runner proxy (history) | 31 | 17 | 14 |
+    | arrival plus elapsed-span proxy | 12 | 10 | 2 |
+    | intersecting historical allocated envelopes | 10 | 10 | 0 |
+
+    Individual allocated job intervals (half-open) flag the same 10 edges.
+  - **Charging** is a separate assumption: per edge, or one charge per affected successor (coalesced).
+  - **Analytic ratio-of-means increments** at p = 0.12 / 0.36. These reproduce the review lane's independent figures exactly, and Monte Carlo agrees within noise.
+
+    | Overlap definition | Per edge | Coalesced |
+    | --- | --- | --- |
+    | aggregate proxy | +15.154% / +37.440% | +14.330% / +31.328% |
+    | elapsed-span proxy | +5.754% / +14.216% | +5.642% / +13.385% |
+    | historical intervals | +4.819% / +11.907% | +4.819% / +11.907% |
+  - **What none of these is:** a measured queue outcome, a physical bound, speculative eligibility or invalidation causality. Two selected reproduction workflows predate the CI arrival proxy, and three pairs include a retry. Under every definition, speculation in this model costs exactly what direct gating costs when nothing fails, and adds reruns otherwise. It models no capacity, latency, prefix identity, cancellation timing or partial work.
+  - **All 23 controls pass:** v3's 8, plus 13 synthetic temporal controls and 2 integration checks. The temporal controls cover:
+    - the old predicate's false positive;
+    - true overlap, and touching and zero-length windows;
+    - cross-release, and the cost-independence of the edges;
+    - two failed predecessors charged twice per edge but once coalesced;
+    - equivalent time-zone offsets;
+    - refusal of naive, duplicate, nonpositive, missing and negative inputs.
+
+    The integration checks: v3's speculation equals the aggregate proxy charged per edge, and the envelopes and individual job intervals flag the same edges.
+  - The batch cells are byte-identical to v3's.
   - **Staging wait over all members:** batch(2,6h) 185 min (p95 360); batch(3,12h) 453.5 min (p95 720). With urgent bypass at 50%, all-member and batched-only waits are 120 and 239 min for batch(2,6h).
   - **Noise:** the same base parameters under different seeds vary by about ±1 point.
 
@@ -271,14 +300,29 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
   - with `--expect`, the SHA-256 of each input file must equal the digest pinned in `expected.json`;
   - exact frozen run membership, and page and job counts against the fetch index;
   - head identity, and positive integer attempts (frozen and per row) within the frozen count;
-  - terminal status, unique job IDs, a valid runner ID, and zoned timestamps;
+  - terminal status, positive-integer and unique job and run IDs, a valid runner ID, and zoned timestamps compared as canonical UTC instants;
   - exactly one rated SKU label, and nonnegative allocated duration;
   - never-allocated jobs only skipped or cancelled;
   - carried successes counted once.
-- **Carry rule:** one execution is one name, runner and exact interval within a run. A later copy is valid only if:
+- **Execution identity:** an execution is one (lane, canonical UTC start, canonical UTC completion) within a run.
+  - The lane is a row's explicit `lane` field when present, else the job name.
+  - The name is a *candidate* lane, valid for these fixed extracts only. In both corpora, independently re-derived here, there are:
+    - zero runner conflicts at an identical window;
+    - zero mixed allocated/unallocated identities;
+    - zero overlapping distinct windows within any (run, name);
+    - zero invalid or duplicate job IDs.
+
+    BEFORE has 4,047 allocated rows in 3,625 (run, name) groups and 3,631 windows; lifecycle has 229, 229 and 229.
+  - The runner is **not** part of the identity: it is mutable metadata, checked against the origin.
+- **Carry rule:** a later copy is valid only if:
   - it comes from an attempt that does not already hold that execution;
+  - its runner equals the origin's;
   - its sorted label set equals the origin's;
   - both rows succeeded.
+- **Further refusals:**
+  - an unallocated row with an allocated execution's exact identity;
+  - two distinct allocated windows that intersect on one lane (half-open).
+  - Sequential retries on a lane, and parallel jobs on distinct explicit lanes, are accepted. Parallel same-name jobs without an explicit lane are held at `overlap` rather than guessed apart.
 - **Pinned totals:** checked when `--expect` is given.
 - **What this does not establish:** consistency between the index and the extract does not show how each provider page was acquired. Binding fixes which bytes are replayed, not where they came from.
 - **Never-allocated rows:**
@@ -286,7 +330,7 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
   - a cancelled row's positive interval is reported as an **observed unallocated-wait proxy** (102,824 s in BEFORE). It is not proven runner queue time, because dependencies, approvals and provider timestamps can confound it;
   - an allocated row's negative duration is refused.
 - **Results:** both datasets replay to the totals in section 1 and section 3, and both pass `--expect` with input binding against `before/expected.json` and `lifecycle-624/expected.json`.
-- **Self-test:** 31 planted defects, each refused **at its intended boundary**:
+- **Self-test:** 39 planted defects, each refused **at its intended boundary**:
   - missing, extra and duplicate run;
   - missing row, wrong page count and an unread run;
   - duplicate job and wrong head;
@@ -297,13 +341,30 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
   - unknown and doubly rated SKU, and negative duration;
   - unallocated success;
   - carried failure, carried conflicting labels, a later-attempt duplicate of a carry, and a same-attempt repeat;
+  - a carry with a changed runner, on the review lane's actual carried record (job 132576017459, run 43582153525);
+  - zero, negative, string, float and boolean job ID;
+  - an unallocated row carrying an allocated execution's identity, and an overlapping distinct window on one lane;
   - duplicate JSON key and invalid mode;
   - altered input bytes and an altered total.
 
-  Two positive controls must leave every total unchanged: rows in reverse order, and a carried row with reordered labels. The lifecycle dataset has no carried execution, so its three carry plants are reported as not applicable (28 of 31 refused).
+  **Five positive controls must be accepted:**
+  - rows in reverse order;
+  - a carried row with reordered labels;
+  - the actual carried record spelling its instants `+00:00` instead of `Z`.
+
+  Those three leave every total unchanged. The remaining two move exactly one execution:
+  - parallel same-name jobs on distinct explicit lanes;
+  - a sequential retry on one lane with touching windows.
+
+  The lifecycle dataset has no carried execution, so its four carry plants and two carry positives are not applicable: 35 of 39 refused, 3 positives accepted.
 - **Defects the controls found, both fixed:**
   - The first version keyed carries on the outcome, so a carried row with a changed outcome counted as a second execution.
   - The second version tracked only the origin attempt. The review lane's counterexample was a distinct-ID copy of BEFORE job 132576017459 (run 43582153525, attempt 2). That version **accepted** it, counting 417 carries; the current version refuses it at `carry`.
+  - The third version (`a16290a9`) keyed executions on the runner and on the raw timestamp strings. On the same actual record (runner 1000133155, 10:02:59Z–10:03:44Z), **both** review counterexamples were accepted *as an extra execution* (3,632 executions, 415 carries, +45 s):
+    - changing the carry's runner to 1000133156;
+    - spelling its instants `+00:00`.
+
+    The current version **refuses** the first at `carry` and **preserves** the second as one carried execution: 3,631 executions, 416 carries, totals unchanged.
 - **`tools/analyze_before.py` is superseded:** it skips unknown SKUs and sums incomplete runs. It is kept only because it produced `before/ledger.json`.
 - **Baselines:** the original frozen baseline (blob `eac10747`, 88,298.354 min) and the corrected derived one (87,770.683 min) are both recorded in `before/baselines.json`.
 
@@ -380,12 +441,12 @@ The two warning rows restore the owner-approved #637 CI-04 thresholds. The earli
 
 | Criterion | Evidence here | Status (recommendation; owner decides) |
 | --- | --- | --- |
-| 8a classify/simulate | Exact replay of 9 scenarios; cohort-proxy sensitivities; extended Monte Carlo with correlated, infrastructure, conflict, invalidation, speculation, urgency and postmerge mechanisms | Substantially met. Attributed member failure data does not exist. |
+| 8a classify/simulate | Exact replay of 9 scenarios; cohort-proxy sensitivities; matched Monte Carlo (v3) with correlated, infrastructure, conflict, invalidation, urgency and postmerge mechanisms; v4 speculation with separate elapsed and compute inputs (31 / 12 / 10 edges; per-edge and coalesced charging; analytic and Monte Carlo agree) | Substantially met. Attributed member failure data and real speculative eligibility do not exist. |
 | 8b govern/falsify | Exact-tree custody fact; 22 selected PRs, 0 approved multi-member batches; receipt validator refusals | Met |
 | 8c pilot/measure | #607/#609 receipts re-verified; full #624 lifecycle | Met (observational, no counterfactual) |
 | 8d decide/deliver | **Open** by owner direction; direct default retained; #631 adopted; #628 deferred | Open: comparative research continues (`dod8/`) |
 | 9a–9d | Section 5 | **Open.** 9a–9d each partially met; the admissible claim register is still to be built |
-| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed, input-bound `replay_compact.py` with 31/31 BEFORE refusals and 2 positive controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
+| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed, input-bound `replay_compact.py` with 39/39 BEFORE refusals and 5 positive controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
 | 10b sustained outcomes | Protocol and activation identity only; 0 AFTER PRs | **Open** (no fabricated cohort) |
 | 10c case study | This document | Draft; independent technical review pending |
 | 10d transfer and close | Section 10, plus anonymized lessons (`CI-GUARD-LESSONS.md`) | Draft; upstream posting held for owner direction |

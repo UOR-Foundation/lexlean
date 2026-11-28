@@ -1,0 +1,1487 @@
+{
+ "schema": "lexlean/closure-603-batch-model/4",
+ "supersedes": "batch_model_v3.py speculation (aggregate-minutes overlap)",
+ "trials_per_cell": 400,
+ "base": {
+  "p_det": 0.12,
+  "rho": 0.0,
+  "p_infra": 0.05,
+  "r_infra": 0.3,
+  "p_conf": 0.0,
+  "p_inval": 0.0,
+  "urgent": 0.0,
+  "post": 0.0,
+  "post_per": "member"
+ },
+ "observed_inputs": {
+  "arrivals": 22,
+  "arrival_minutes": 33998.731,
+  "B_with_preflight": 34218.731,
+  "postmerge_default_minutes": 507.3,
+  "next_two_relationships": 38,
+  "elapsed_span_minutes": {
+   "405": 652.717,
+   "441": 357.667,
+   "503": 213.017,
+   "507": 173.617,
+   "518": 257.3,
+   "519": 722.667,
+   "526": 267.417,
+   "529": 185.933,
+   "535": 271.0,
+   "536": 313.867,
+   "540": 796.267,
+   "543": 185.85,
+   "545": 420.733,
+   "550": 530.283,
+   "553": 307.133,
+   "554": 157.833,
+   "557": 224.7,
+   "560": 119.167,
+   "566": 164.45,
+   "596": 272.8,
+   "602": 85.833,
+   "604": 74.833
+  },
+  "compute_to_span_ratio": {
+   "405": 2.92,
+   "441": 8.07,
+   "503": 6.68,
+   "507": 6.8,
+   "518": 6.17,
+   "519": 2.8,
+   "526": 3.97,
+   "529": 8.12,
+   "535": 6.6,
+   "536": 4.46,
+   "540": 2.2,
+   "543": 5.88,
+   "545": 4.81,
+   "550": 3.66,
+   "553": 6.29,
+   "554": 9.38,
+   "557": 5.68,
+   "560": 9.66,
+   "566": 8.19,
+   "596": 5.24,
+   "602": 12.37,
+   "604": 12.92
+  }
+ },
+ "overlap": {
+  "aggregate_runner_proxy": {
+   "edges": 31,
+   "successors": 17,
+   "successors_with_two_predecessors": 14,
+   "list": [
+    [
+     405,
+     441
+    ],
+    [
+     405,
+     540
+    ],
+    [
+     441,
+     545
+    ],
+    [
+     441,
+     553
+    ],
+    [
+     503,
+     526
+    ],
+    [
+     503,
+     529
+    ],
+    [
+     507,
+     543
+    ],
+    [
+     507,
+     560
+    ],
+    [
+     518,
+     503
+    ],
+    [
+     518,
+     536
+    ],
+    [
+     519,
+     518
+    ],
+    [
+     519,
+     535
+    ],
+    [
+     526,
+     529
+    ],
+    [
+     526,
+     550
+    ],
+    [
+     529,
+     550
+    ],
+    [
+     529,
+     554
+    ],
+    [
+     535,
+     518
+    ],
+    [
+     535,
+     536
+    ],
+    [
+     536,
+     503
+    ],
+    [
+     536,
+     526
+    ],
+    [
+     540,
+     441
+    ],
+    [
+     540,
+     545
+    ],
+    [
+     543,
+     560
+    ],
+    [
+     545,
+     553
+    ],
+    [
+     550,
+     554
+    ],
+    [
+     550,
+     557
+    ],
+    [
+     554,
+     507
+    ],
+    [
+     554,
+     557
+    ],
+    [
+     557,
+     507
+    ],
+    [
+     557,
+     543
+    ],
+    [
+     602,
+     604
+    ]
+   ]
+  },
+  "elapsed_span_proxy": {
+   "edges": 12,
+   "successors": 10,
+   "successors_with_two_predecessors": 2,
+   "list": [
+    [
+     441,
+     545
+    ],
+    [
+     503,
+     526
+    ],
+    [
+     518,
+     536
+    ],
+    [
+     519,
+     518
+    ],
+    [
+     519,
+     535
+    ],
+    [
+     526,
+     529
+    ],
+    [
+     529,
+     550
+    ],
+    [
+     535,
+     518
+    ],
+    [
+     535,
+     536
+    ],
+    [
+     536,
+     503
+    ],
+    [
+     550,
+     554
+    ],
+    [
+     557,
+     507
+    ]
+   ]
+  },
+  "historical_interval": {
+   "edges": 10,
+   "successors": 10,
+   "successors_with_two_predecessors": 0,
+   "list": [
+    [
+     441,
+     545
+    ],
+    [
+     503,
+     526
+    ],
+    [
+     518,
+     536
+    ],
+    [
+     519,
+     518
+    ],
+    [
+     519,
+     535
+    ],
+    [
+     526,
+     529
+    ],
+    [
+     529,
+     550
+    ],
+    [
+     536,
+     503
+    ],
+    [
+     550,
+     554
+    ],
+    [
+     557,
+     507
+    ]
+   ]
+  },
+  "historical_job_pairs": {
+   "edges": 10,
+   "successors": 10,
+   "successors_with_two_predecessors": 0,
+   "list": [
+    [
+     441,
+     545
+    ],
+    [
+     503,
+     526
+    ],
+    [
+     518,
+     536
+    ],
+    [
+     519,
+     518
+    ],
+    [
+     519,
+     535
+    ],
+    [
+     526,
+     529
+    ],
+    [
+     529,
+     550
+    ],
+    [
+     536,
+     503
+    ],
+    [
+     550,
+     554
+    ],
+    [
+     557,
+     507
+    ]
+   ]
+  }
+ },
+ "analytic": {
+  "aggregate_runner_proxy": {
+   "0.12": {
+    "per_edge_pct": 15.154,
+    "coalesced_pct": 14.33
+   },
+   "0.36": {
+    "per_edge_pct": 37.44,
+    "coalesced_pct": 31.328
+   }
+  },
+  "elapsed_span_proxy": {
+   "0.12": {
+    "per_edge_pct": 5.754,
+    "coalesced_pct": 5.642
+   },
+   "0.36": {
+    "per_edge_pct": 14.216,
+    "coalesced_pct": 13.385
+   }
+  },
+  "historical_interval": {
+   "0.12": {
+    "per_edge_pct": 4.819,
+    "coalesced_pct": 4.819
+   },
+   "0.36": {
+    "per_edge_pct": 11.907,
+    "coalesced_pct": 11.907
+   }
+  },
+  "historical_job_pairs": {
+   "0.12": {
+    "per_edge_pct": 4.819,
+    "coalesced_pct": 4.819
+   },
+   "0.36": {
+    "per_edge_pct": 11.907,
+    "coalesced_pct": 11.907
+   }
+  }
+ },
+ "limitations": [
+  "historical overlap is not speculative eligibility, prefix identity or invalidation causality",
+  "no capacity, queue latency, cancellation timing or partial-work cost",
+  "two selected reproduction workflows predate the CI arrival proxy; three selected pairs include a retry",
+  "per_edge and coalesced are separate charging assumptions, not bounds",
+  "zero real composites were evidence-eligible"
+ ],
+ "controls": [
+  {
+   "control": "identical policy is exactly zero",
+   "ok": true,
+   "mismatched_trials": 0,
+   "trials": 200
+  },
+  {
+   "control": "urgent-all batching equals direct",
+   "ok": true,
+   "mismatched_trials": 0,
+   "trials": 200
+  },
+  {
+   "control": "conflict-all batching equals direct",
+   "ok": true,
+   "mismatched_trials": 0,
+   "trials": 200
+  },
+  {
+   "control": "speculative with no failures equals direct",
+   "ok": true,
+   "mismatched_trials": 0,
+   "trials": 200
+  },
+  {
+   "control": "no failures: batching equals composite arithmetic",
+   "ok": true,
+   "mismatched_trials": 0,
+   "trials": 200
+  },
+  {
+   "control": "p_inval = 1: exactly one extra composite gate",
+   "ok": true,
+   "mismatched_trials": 0,
+   "trials": 200
+  },
+  {
+   "control": "one postmerge per composite saves (members - composites) x post",
+   "ok": true,
+   "saved": 3551.1,
+   "expected": 3551.1
+  },
+  {
+   "control": "rho = 1 gives each line one shared outcome",
+   "ok": true,
+   "lines": 2
+  },
+  {
+   "control": "aggregate proxy false positive: 1000 compute-min, 10 elapsed-min, successor at minute 20",
+   "ok": true
+  },
+  {
+   "control": "true overlap is an edge in every elapsed definition",
+   "ok": true
+  },
+  {
+   "control": "touching intervals are not an overlap",
+   "ok": true
+  },
+  {
+   "control": "a zero-duration window overlaps nothing",
+   "ok": true
+  },
+  {
+   "control": "different release lines never form an edge",
+   "ok": true
+  },
+  {
+   "control": "compute cost cannot change elapsed or historical edges",
+   "ok": true
+  },
+  {
+   "control": "two failed predecessors: per_edge charges two successor gates, coalesced one",
+   "ok": true,
+   "per_edge": 200.0,
+   "coalesced": 100.0
+  },
+  {
+   "control": "equivalent timezone offsets give identical edges",
+   "ok": true
+  },
+  {
+   "control": "naive arrival is refused",
+   "ok": true,
+   "refused": "PR 1 arrival: '2026-01-01T00:00:00' has no time zone"
+  },
+  {
+   "control": "duplicate PR is refused",
+   "ok": true,
+   "refused": "duplicate PR id"
+  },
+  {
+   "control": "nonpositive PR is refused",
+   "ok": true,
+   "refused": "PR id 0 is not a positive integer"
+  },
+  {
+   "control": "missing window is refused",
+   "ok": true,
+   "refused": "PR 1: no allocated job interval"
+  },
+  {
+   "control": "negative window is refused",
+   "ok": true,
+   "refused": "job 1 negative interval"
+  },
+  {
+   "control": "v3 speculation equals aggregate_runner_proxy x per_edge",
+   "ok": true
+  },
+  {
+   "control": "historical envelopes and individual job intervals flag the same edges",
+   "ok": true
+  }
+ ],
+ "sweeps": {
+  "p_det": [
+   {
+    "value": 0.0,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": -27.31,
+     "ratio_of_means_pct": -27.32,
+     "p05_pct": -29.14,
+     "p95_pct": -24.86,
+     "win": 1.0,
+     "tie": 0.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": -40.93,
+     "ratio_of_means_pct": -40.94,
+     "p05_pct": -42.59,
+     "p95_pct": -38.5,
+     "win": 1.0,
+     "tie": 0.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 0.0,
+     "ratio_of_means_pct": 0.0,
+     "p05_pct": 0.0,
+     "p95_pct": 0.0,
+     "win": 0.0,
+     "tie": 1.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 0.0,
+     "ratio_of_means_pct": 0.0,
+     "p05_pct": 0.0,
+     "p95_pct": 0.0,
+     "win": 0.0,
+     "tie": 1.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 0.0,
+     "ratio_of_means_pct": 0.0,
+     "p05_pct": 0.0,
+     "p95_pct": 0.0,
+     "win": 0.0,
+     "tie": 1.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 0.0,
+     "ratio_of_means_pct": 0.0,
+     "p05_pct": 0.0,
+     "p95_pct": 0.0,
+     "win": 0.0,
+     "tie": 1.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 0.0,
+     "ratio_of_means_pct": 0.0,
+     "p05_pct": 0.0,
+     "p95_pct": 0.0,
+     "win": 0.0,
+     "tie": 1.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 0.0,
+     "ratio_of_means_pct": 0.0,
+     "p05_pct": 0.0,
+     "p95_pct": 0.0,
+     "win": 0.0,
+     "tie": 1.0,
+     "loss": 0.0,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   },
+   {
+    "value": 0.05,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": -20.79,
+     "ratio_of_means_pct": -20.51,
+     "p05_pct": -28.21,
+     "p95_pct": -6.22,
+     "win": 0.988,
+     "tie": 0.0,
+     "loss": 0.013,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": -30.65,
+     "ratio_of_means_pct": -30.2,
+     "p05_pct": -41.69,
+     "p95_pct": -10.7,
+     "win": 0.988,
+     "tie": 0.0,
+     "loss": 0.013,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 6.46,
+     "ratio_of_means_pct": 6.76,
+     "p05_pct": 0.0,
+     "p95_pct": 21.58,
+     "win": 0.0,
+     "tie": 0.432,
+     "loss": 0.568,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 6.22,
+     "ratio_of_means_pct": 6.51,
+     "p05_pct": 0.0,
+     "p95_pct": 18.96,
+     "win": 0.0,
+     "tie": 0.432,
+     "loss": 0.568,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 2.26,
+     "ratio_of_means_pct": 2.38,
+     "p05_pct": 0.0,
+     "p95_pct": 9.32,
+     "win": 0.0,
+     "tie": 0.635,
+     "loss": 0.365,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 2.24,
+     "ratio_of_means_pct": 2.36,
+     "p05_pct": 0.0,
+     "p95_pct": 9.31,
+     "win": 0.0,
+     "tie": 0.635,
+     "loss": 0.365,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 2.06,
+     "ratio_of_means_pct": 2.17,
+     "p05_pct": 0.0,
+     "p95_pct": 9.07,
+     "win": 0.0,
+     "tie": 0.647,
+     "loss": 0.352,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 2.05,
+     "ratio_of_means_pct": 2.16,
+     "p05_pct": 0.0,
+     "p95_pct": 9.06,
+     "win": 0.0,
+     "tie": 0.647,
+     "loss": 0.352,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   },
+   {
+    "value": 0.12,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": -12.22,
+     "ratio_of_means_pct": -11.75,
+     "p05_pct": -26.74,
+     "p95_pct": 3.08,
+     "win": 0.882,
+     "tie": 0.0,
+     "loss": 0.117,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": -18.06,
+     "ratio_of_means_pct": -17.37,
+     "p05_pct": -40.4,
+     "p95_pct": 3.02,
+     "win": 0.912,
+     "tie": 0.0,
+     "loss": 0.087,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 14.73,
+     "ratio_of_means_pct": 15.29,
+     "p05_pct": 0.0,
+     "p95_pct": 32.26,
+     "win": 0.0,
+     "tie": 0.12,
+     "loss": 0.88,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 14.0,
+     "ratio_of_means_pct": 14.5,
+     "p05_pct": 0.0,
+     "p95_pct": 29.96,
+     "win": 0.0,
+     "tie": 0.12,
+     "loss": 0.88,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 5.48,
+     "ratio_of_means_pct": 5.67,
+     "p05_pct": 0.0,
+     "p95_pct": 14.53,
+     "win": 0.0,
+     "tie": 0.265,
+     "loss": 0.735,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 5.39,
+     "ratio_of_means_pct": 5.58,
+     "p05_pct": 0.0,
+     "p95_pct": 14.56,
+     "win": 0.0,
+     "tie": 0.265,
+     "loss": 0.735,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 4.53,
+     "ratio_of_means_pct": 4.69,
+     "p05_pct": 0.0,
+     "p95_pct": 12.69,
+     "win": 0.0,
+     "tie": 0.312,
+     "loss": 0.688,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 4.57,
+     "ratio_of_means_pct": 4.74,
+     "p05_pct": 0.0,
+     "p95_pct": 12.89,
+     "win": 0.0,
+     "tie": 0.312,
+     "loss": 0.688,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   },
+   {
+    "value": 0.2,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": -5.61,
+     "ratio_of_means_pct": -5.07,
+     "p05_pct": -24.53,
+     "p95_pct": 10.4,
+     "win": 0.682,
+     "tie": 0.0,
+     "loss": 0.318,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": -8.96,
+     "ratio_of_means_pct": -8.23,
+     "p05_pct": -31.75,
+     "p95_pct": 11.84,
+     "win": 0.72,
+     "tie": 0.0,
+     "loss": 0.28,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 21.45,
+     "ratio_of_means_pct": 22.06,
+     "p05_pct": 3.18,
+     "p95_pct": 37.5,
+     "win": 0.0,
+     "tie": 0.035,
+     "loss": 0.965,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 19.61,
+     "ratio_of_means_pct": 20.1,
+     "p05_pct": 3.18,
+     "p95_pct": 33.32,
+     "win": 0.0,
+     "tie": 0.035,
+     "loss": 0.965,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 8.18,
+     "ratio_of_means_pct": 8.42,
+     "p05_pct": 0.0,
+     "p95_pct": 18.25,
+     "win": 0.0,
+     "tie": 0.125,
+     "loss": 0.875,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 7.83,
+     "ratio_of_means_pct": 8.05,
+     "p05_pct": 0.0,
+     "p95_pct": 15.73,
+     "win": 0.0,
+     "tie": 0.125,
+     "loss": 0.875,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 6.8,
+     "ratio_of_means_pct": 6.98,
+     "p05_pct": 0.0,
+     "p95_pct": 14.99,
+     "win": 0.0,
+     "tie": 0.152,
+     "loss": 0.848,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 6.79,
+     "ratio_of_means_pct": 6.98,
+     "p05_pct": 0.0,
+     "p95_pct": 14.99,
+     "win": 0.0,
+     "tie": 0.152,
+     "loss": 0.848,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   },
+   {
+    "value": 0.25,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": -0.78,
+     "ratio_of_means_pct": -0.2,
+     "p05_pct": -17.68,
+     "p95_pct": 14.14,
+     "win": 0.517,
+     "tie": 0.0,
+     "loss": 0.482,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": -1.82,
+     "ratio_of_means_pct": -1.07,
+     "p05_pct": -23.73,
+     "p95_pct": 16.41,
+     "win": 0.53,
+     "tie": 0.0,
+     "loss": 0.47,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 27.76,
+     "ratio_of_means_pct": 28.46,
+     "p05_pct": 9.55,
+     "p95_pct": 46.4,
+     "win": 0.0,
+     "tie": 0.01,
+     "loss": 0.99,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 24.58,
+     "ratio_of_means_pct": 25.1,
+     "p05_pct": 9.47,
+     "p95_pct": 38.18,
+     "win": 0.0,
+     "tie": 0.01,
+     "loss": 0.99,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 10.76,
+     "ratio_of_means_pct": 11.03,
+     "p05_pct": 2.38,
+     "p95_pct": 20.27,
+     "win": 0.0,
+     "tie": 0.05,
+     "loss": 0.95,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 10.33,
+     "ratio_of_means_pct": 10.57,
+     "p05_pct": 2.38,
+     "p95_pct": 18.82,
+     "win": 0.0,
+     "tie": 0.05,
+     "loss": 0.95,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 9.06,
+     "ratio_of_means_pct": 9.28,
+     "p05_pct": 0.0,
+     "p95_pct": 18.07,
+     "win": 0.0,
+     "tie": 0.072,
+     "loss": 0.927,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 9.07,
+     "ratio_of_means_pct": 9.3,
+     "p05_pct": 0.0,
+     "p95_pct": 18.07,
+     "win": 0.0,
+     "tie": 0.072,
+     "loss": 0.927,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   },
+   {
+    "value": 0.3,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": 2.46,
+     "ratio_of_means_pct": 2.98,
+     "p05_pct": -13.96,
+     "p95_pct": 17.81,
+     "win": 0.355,
+     "tie": 0.0,
+     "loss": 0.645,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": 2.2,
+     "ratio_of_means_pct": 2.84,
+     "p05_pct": -18.08,
+     "p95_pct": 20.09,
+     "win": 0.378,
+     "tie": 0.0,
+     "loss": 0.623,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 32.12,
+     "ratio_of_means_pct": 32.74,
+     "p05_pct": 15.82,
+     "p95_pct": 49.42,
+     "win": 0.0,
+     "tie": 0.003,
+     "loss": 0.998,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 28.12,
+     "ratio_of_means_pct": 28.55,
+     "p05_pct": 13.96,
+     "p95_pct": 40.27,
+     "win": 0.0,
+     "tie": 0.003,
+     "loss": 0.998,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 12.13,
+     "ratio_of_means_pct": 12.43,
+     "p05_pct": 2.69,
+     "p95_pct": 21.75,
+     "win": 0.0,
+     "tie": 0.04,
+     "loss": 0.96,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 11.62,
+     "ratio_of_means_pct": 11.87,
+     "p05_pct": 2.69,
+     "p95_pct": 20.37,
+     "win": 0.0,
+     "tie": 0.04,
+     "loss": 0.96,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 10.21,
+     "ratio_of_means_pct": 10.45,
+     "p05_pct": 2.21,
+     "p95_pct": 19.8,
+     "win": 0.0,
+     "tie": 0.05,
+     "loss": 0.95,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 10.2,
+     "ratio_of_means_pct": 10.43,
+     "p05_pct": 2.21,
+     "p95_pct": 19.71,
+     "win": 0.0,
+     "tie": 0.05,
+     "loss": 0.95,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   },
+   {
+    "value": 0.36,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": 4.71,
+     "ratio_of_means_pct": 5.26,
+     "p05_pct": -11.55,
+     "p95_pct": 18.46,
+     "win": 0.295,
+     "tie": 0.0,
+     "loss": 0.705,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": 5.01,
+     "ratio_of_means_pct": 5.69,
+     "p05_pct": -17.2,
+     "p95_pct": 21.17,
+     "win": 0.302,
+     "tie": 0.0,
+     "loss": 0.698,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 36.5,
+     "ratio_of_means_pct": 37.29,
+     "p05_pct": 17.86,
+     "p95_pct": 53.62,
+     "win": 0.0,
+     "tie": 0.003,
+     "loss": 0.998,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 30.48,
+     "ratio_of_means_pct": 31.0,
+     "p05_pct": 16.69,
+     "p95_pct": 42.15,
+     "win": 0.0,
+     "tie": 0.003,
+     "loss": 0.998,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 13.62,
+     "ratio_of_means_pct": 13.94,
+     "p05_pct": 3.44,
+     "p95_pct": 23.57,
+     "win": 0.0,
+     "tie": 0.02,
+     "loss": 0.98,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 12.73,
+     "ratio_of_means_pct": 13.0,
+     "p05_pct": 3.55,
+     "p95_pct": 20.72,
+     "win": 0.0,
+     "tie": 0.02,
+     "loss": 0.98,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 11.13,
+     "ratio_of_means_pct": 11.39,
+     "p05_pct": 3.01,
+     "p95_pct": 20.12,
+     "win": 0.0,
+     "tie": 0.028,
+     "loss": 0.973,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 11.12,
+     "ratio_of_means_pct": 11.38,
+     "p05_pct": 3.01,
+     "p95_pct": 19.55,
+     "win": 0.0,
+     "tie": 0.028,
+     "loss": 0.973,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   }
+  ],
+  "rho": [
+   {
+    "value": 0.0,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": -12.27,
+     "ratio_of_means_pct": -11.85,
+     "p05_pct": -26.26,
+     "p95_pct": 3.53,
+     "win": 0.902,
+     "tie": 0.0,
+     "loss": 0.098,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": -17.7,
+     "ratio_of_means_pct": -17.06,
+     "p05_pct": -38.9,
+     "p95_pct": 2.78,
+     "win": 0.912,
+     "tie": 0.0,
+     "loss": 0.087,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 15.1,
+     "ratio_of_means_pct": 15.62,
+     "p05_pct": 0.0,
+     "p95_pct": 32.48,
+     "win": 0.0,
+     "tie": 0.075,
+     "loss": 0.925,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 14.18,
+     "ratio_of_means_pct": 14.64,
+     "p05_pct": 0.0,
+     "p95_pct": 29.26,
+     "win": 0.0,
+     "tie": 0.075,
+     "loss": 0.925,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 5.95,
+     "ratio_of_means_pct": 6.14,
+     "p05_pct": 0.0,
+     "p95_pct": 14.87,
+     "win": 0.0,
+     "tie": 0.24,
+     "loss": 0.76,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 5.86,
+     "ratio_of_means_pct": 6.05,
+     "p05_pct": 0.0,
+     "p95_pct": 14.46,
+     "win": 0.0,
+     "tie": 0.24,
+     "loss": 0.76,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 5.06,
+     "ratio_of_means_pct": 5.23,
+     "p05_pct": 0.0,
+     "p95_pct": 13.67,
+     "win": 0.0,
+     "tie": 0.258,
+     "loss": 0.743,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 5.07,
+     "ratio_of_means_pct": 5.24,
+     "p05_pct": 0.0,
+     "p95_pct": 13.51,
+     "win": 0.0,
+     "tie": 0.258,
+     "loss": 0.743,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   },
+   {
+    "value": 1.0,
+    "batch(2,6h)": {
+     "mean_of_ratios_pct": -21.48,
+     "ratio_of_means_pct": -18.7,
+     "p05_pct": -29.14,
+     "p95_pct": 11.12,
+     "win": 0.885,
+     "tie": 0.0,
+     "loss": 0.115,
+     "wait_all_mean_min": 185.0,
+     "wait_all_p95_min": 360.0,
+     "wait_batched_mean_min": 185.0,
+     "wait_batched_p95_min": 360.0
+    },
+    "batch(3,12h)": {
+     "mean_of_ratios_pct": -33.38,
+     "ratio_of_means_pct": -29.74,
+     "p05_pct": -42.5,
+     "p95_pct": 9.95,
+     "win": 0.885,
+     "tie": 0.0,
+     "loss": 0.115,
+     "wait_all_mean_min": 453.5,
+     "wait_all_p95_min": 720.0,
+     "wait_batched_mean_min": 453.5,
+     "wait_batched_p95_min": 720.0
+    },
+    "spec[aggregate_runner_proxy,per_edge]": {
+     "mean_of_ratios_pct": 9.45,
+     "ratio_of_means_pct": 13.78,
+     "p05_pct": 0.0,
+     "p95_pct": 57.44,
+     "win": 0.0,
+     "tie": 0.807,
+     "loss": 0.193,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[aggregate_runner_proxy,coalesced]": {
+     "mean_of_ratios_pct": 5.16,
+     "ratio_of_means_pct": 7.51,
+     "p05_pct": 0.0,
+     "p95_pct": 30.78,
+     "win": 0.0,
+     "tie": 0.807,
+     "loss": 0.193,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,per_edge]": {
+     "mean_of_ratios_pct": 3.59,
+     "ratio_of_means_pct": 5.47,
+     "p05_pct": 0.0,
+     "p95_pct": 28.23,
+     "win": 0.0,
+     "tie": 0.807,
+     "loss": 0.193,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[elapsed_span_proxy,coalesced]": {
+     "mean_of_ratios_pct": 2.99,
+     "ratio_of_means_pct": 4.54,
+     "p05_pct": 0.0,
+     "p95_pct": 22.87,
+     "win": 0.0,
+     "tie": 0.807,
+     "loss": 0.193,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,per_edge]": {
+     "mean_of_ratios_pct": 3.01,
+     "ratio_of_means_pct": 4.56,
+     "p05_pct": 0.0,
+     "p95_pct": 23.08,
+     "win": 0.0,
+     "tie": 0.807,
+     "loss": 0.193,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    },
+    "spec[historical_interval,coalesced]": {
+     "mean_of_ratios_pct": 2.99,
+     "ratio_of_means_pct": 4.54,
+     "p05_pct": 0.0,
+     "p95_pct": 22.87,
+     "win": 0.0,
+     "tie": 0.807,
+     "loss": 0.193,
+     "wait_all_mean_min": 0.0,
+     "wait_all_p95_min": 0.0,
+     "wait_batched_mean_min": 0.0,
+     "wait_batched_p95_min": 0.0
+    }
+   }
+  ]
+ }
+}

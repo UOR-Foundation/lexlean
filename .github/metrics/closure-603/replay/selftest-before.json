@@ -116,6 +116,38 @@
    "refused": "carry: job 132408973865 repeats an execution already present in attempt 1"
   },
   {
+   "plant": "carried row with a changed runner (actual carry record)",
+   "refused": "carry: job 132576017459 carries runner 1000133155 as 1000133156"
+  },
+  {
+   "plant": "zero job id",
+   "refused": "jobid: job id 0 is not a positive integer"
+  },
+  {
+   "plant": "negative job id",
+   "refused": "jobid: job id -7 is not a positive integer"
+  },
+  {
+   "plant": "string job id",
+   "refused": "jobid: job id '132408973865' is not a positive integer"
+  },
+  {
+   "plant": "float job id",
+   "refused": "jobid: job id 132408973865.0 is not a positive integer"
+  },
+  {
+   "plant": "boolean job id",
+   "refused": "jobid: job id True is not a positive integer"
+  },
+  {
+   "plant": "unallocated row with an allocated execution's identity",
+   "refused": "allocation: job 132408973865 is allocated with the identity of an unallocated row"
+  },
+  {
+   "plant": "overlapping distinct window on one lane",
+   "refused": "overlap: jobs 132408973865 and 1 overlap on lane 'plan' of run 43582153525"
+  },
+  {
    "plant": "duplicate JSON key",
    "refused": "json: duplicate keys ['id']"
   },
@@ -136,11 +168,32 @@
  "accepted": [
   {
    "control": "rows in reverse order",
-   "totals_unchanged": true
+   "accepted": true,
+   "moved": "no total moved"
+  },
+  {
+   "control": "parallel same-name jobs on distinct explicit lanes",
+   "accepted": true,
+   "moved": {
+    "executions": 1
+   }
+  },
+  {
+   "control": "sequential retry on one lane (touching windows)",
+   "accepted": true,
+   "moved": {
+    "executions": 1
+   }
   },
   {
    "control": "carried row with reordered canonical labels",
-   "totals_unchanged": true
+   "accepted": true,
+   "moved": "no total moved"
+  },
+  {
+   "control": "carried row spelling its instants +00:00 instead of Z (actual carry record)",
+   "accepted": true,
+   "moved": "no total moved"
   }
  ]
 }
