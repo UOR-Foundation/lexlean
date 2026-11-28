@@ -2,43 +2,63 @@
 
 No network. Reads a compact per-job extract (jobs.jsonl), the fetch index that
 recorded how many rows the provider listed for each run, and the frozen run
-inventory, and either prints one validated aggregate or refuses with the
-first boundary it crossed. It never sums a partial input, never prices an
-unknown runner at zero, and never treats a missing run as an empty one.
+inventory. It either prints one validated aggregate or refuses at the first
+boundary it crosses. It never sums a partial input, never prices an unknown
+runner at zero, and never treats a missing run as an empty one.
+
+What this does NOT establish: equality of the index's row counts with the
+extract shows the supplied files are consistent with each other. It does not
+show how or whether each provider page was acquired (raw pages are not
+committed; their digests are in raw-page-sha256.json). Binding (below) fixes
+WHICH bytes are replayed, not their provenance.
 
 Checks (each has a planted negative control in --self-test):
+  json         every input parses with no duplicate object keys
+  mode         the mode and argument count are exactly one of the two usages
+  binding      with --expect, the SHA-256 of each input file equals the one
+               pinned in expected.json's "inputs"
   membership   the extract's runs are exactly the frozen inventory's
   pages        each run's row count equals the provider total in the index,
                and the page count equals ceil(total / per_page)
-  identity     each row's run_id is its run's, and its head_sha the run's head
-  attempt      run_attempt is a positive integer no higher than the run's
-               frozen attempt count
+  identity     each row's head_sha is its run's frozen head
+  attempt      the frozen attempt count is a positive integer (not a bool),
+               and each row's run_attempt is a positive integer no higher
   terminal     every row is completed with a known conclusion
   unique       no job id occurs twice
-  sku          an allocated row's first label has a dated rate
+  runner       runner_id is null or 0 (never allocated) or a positive integer
+               (not a bool, string or negative number)
+  timestamp    every timestamp present is ISO 8601 with an explicit zone
+  sku          an allocated row carries exactly one label with a dated rate
   duration     an allocated row's completed_at is not before its started_at
   unallocated  a row without a runner is skipped or cancelled and is never
-               allocation; a cancelled row's positive interval is queue time,
-               reported apart; negative intervals (a provider inconsistency on
-               rows that never ran) are counted, never used
-  carry        a row identical in (name, labels, runner, start, completion,
-               conclusion) to one in an EARLIER attempt is a carried success
-               and is counted once; an identical row within the same attempt,
-               or a carried non-success, is ambiguous and refused
-  expected     when --expect is given, the totals must equal it exactly
+               allocation. A cancelled row's positive interval is reported
+               as an OBSERVED UNALLOCATED-WAIT PROXY. It is not proven runner
+               queue time: dependencies, approvals and provider timestamps
+               can confound it. Negative intervals (a provider inconsistency
+               on rows that never ran) are counted, never used.
+  carry        one execution is one (name, runner, start, completion) in a
+               run. A later row with that identity is a carried success,
+               counted once, only if: its canonical (sorted) label set equals
+               the origin's; its attempt holds no earlier copy of the
+               execution (every attempt may hold it at most once); and both
+               rows succeeded. Anything else is ambiguous and refused.
+  expected     with --expect, the totals equal expected.json exactly
 
 Rates are the provider's published standard private per-minute rates,
 independently re-verified 2026-11-28 by the #603 review lane at
 https://docs.github.com/en/billing/reference/actions-runner-pricing (this
-session could not reach that host). Costs are policy-derived equivalents
-for a private repository, not invoices; this repository is public and its
-standard runners are free.
+session could not reach that host). Costs are policy-derived equivalents for a
+private repository, not invoices; this repository is public and its standard
+runners are free by policy. Rounded minutes are modeled billable-equivalent
+minutes, not observed billed usage.
 
 Usage:
   python3 -I replay_compact.py replay <jobs.jsonl> <fetch-index.json> <frozen-runs.json> [--expect expected.json]
   python3 -I replay_compact.py --self-test <jobs.jsonl> <fetch-index.json> <frozen-runs.json>
+Exit: 0 accepted, 2 refused.
 """
 import copy
+import hashlib
 import json
 import math
 import sys
@@ -50,6 +70,8 @@ STANDARD = {"ubuntu-24.04": 0.006, "ubuntu-24.04-arm": 0.005, "windows-2022": 0.
 NOMINAL_4CORE = {"ubuntu-24.04": 0.012, "ubuntu-24.04-arm": 0.008, "windows-2022": 0.022,
                  "macos-15": 0.062, "macos-15-intel": 0.062}
 CONCLUSIONS = {"success", "failure", "cancelled", "skipped"}
+USAGE = ("usage: replay_compact.py replay <jobs.jsonl> <fetch-index.json> <frozen-runs.json> [--expect expected.json]\n"
+         "       replay_compact.py --self-test <jobs.jsonl> <fetch-index.json> <frozen-runs.json>")
 
 
 class Refused(Exception):
@@ -61,23 +83,60 @@ def require(condition, boundary, detail):
         raise Refused(f"{boundary}: {detail}")
 
 
-def ts(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+def strict_object(pairs):
+    keys = [k for k, _ in pairs]
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    require(not dupes, "json", f"duplicate keys {dupes}")
+    return dict(pairs)
+
+
+def parse(text, where):
+    try:
+        return json.loads(text, object_pairs_hook=strict_object)
+    except json.JSONDecodeError as error:
+        raise Refused(f"json: {where}: {error}") from None
+
+
+def load_bytes(raw, where, lines=False):
+    text = raw.decode("utf-8")
+    if lines:
+        return [parse(line, f"{where} line {n}") for n, line in enumerate(text.splitlines(), 1) if line.strip()]
+    return parse(text, where)
+
+
+def is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def ts(value, where):
+    require(isinstance(value, str), "timestamp", f"{where}: {value!r} is not a string")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise Refused(f"timestamp: {where}: {value!r} is not ISO 8601") from None
+    require(parsed.tzinfo is not None, "timestamp", f"{where}: {value!r} has no time zone")
+    return parsed.timestamp()
 
 
 def frozen_runs(doc):
     """{run_id: (head_sha, attempts)} from either inventory format."""
     out = {}
-    if "rows" in doc:  # ci-before-pr50-runs.json
-        for row in doc["rows"]:
-            for run in row["runs"]:
-                require(run["id"] not in out, "membership", f"run {run['id']} twice in the inventory")
-                out[run["id"]] = (run["head_sha"], run["run_attempt"])
-    else:  # lifecycle runs.json
-        for run in doc["selected"]:
-            require(run["id"] not in out, "membership", f"run {run['id']} twice in the inventory")
-            out[run["id"]] = (run["head_sha"], run["run_attempt"])
+    runs = [run for row in doc["rows"] for run in row["runs"]] if "rows" in doc else doc["selected"]
+    for run in runs:
+        require(run["id"] not in out, "membership", f"run {run['id']} twice in the inventory")
+        a = run["run_attempt"]
+        require(is_int(a) and a >= 1, "attempt", f"run {run['id']} frozen attempt {a!r}")
+        out[run["id"]] = (run["head_sha"], a)
     return out
+
+
+def sku_of(j):
+    labels = j["labels"]
+    require(isinstance(labels, list) and all(isinstance(x, str) for x in labels), "sku",
+            f"job {j['id']} labels {labels!r}")
+    known = [x for x in labels if x in STANDARD and x in NOMINAL_4CORE]
+    require(len(known) == 1, "sku", f"job {j['id']} runner labels {labels!r} name {len(known)} dated rates")
+    return known[0]
 
 
 def replay(rows, index, frozen):
@@ -98,9 +157,9 @@ def replay(rows, index, frozen):
         by_run.setdefault(j["run_id"], []).append(j)
     totals = {"runs": len(inventory), "enumerated_attempts": 0, "represented_attempts": 0,
               "empty_runs": 0, "empty_attempts": [], "rows": 0, "executions": 0, "carried": 0,
-              "unallocated": 0, "queue_wait_seconds": 0, "unallocated_negative_interval_rows": 0,
-              "unallocated_min_interval_seconds": 0, "seconds": 0, "billed_minutes": 0,
-              "standard_usd": 0.0, "nominal4core_usd": 0.0, "by_sku": {}}
+              "unallocated": 0, "unallocated_cancelled_wait_proxy_seconds": 0,
+              "unallocated_negative_interval_rows": 0, "unallocated_min_interval_seconds": 0,
+              "seconds": 0, "billed_minutes": 0, "standard_usd": 0.0, "nominal4core_usd": 0.0, "by_sku": {}}
     for run_id, (head, attempts) in sorted(inventory.items()):
         e = entries[run_id]
         require(e.get("jobs") == "READ", "pages", f"run {run_id} job pages not read: {e.get('jobs')}")
@@ -110,54 +169,64 @@ def replay(rows, index, frozen):
         per = e.get("per_page") or 50
         require(e["pages"] == max(1, math.ceil(e["total_count"] / per)), "pages",
                 f"run {run_id} recorded {e['pages']} pages for {e['total_count']} rows at {per}")
-        require(isinstance(attempts, int) and attempts >= 1, "attempt", f"run {run_id} frozen attempt {attempts!r}")
         totals["enumerated_attempts"] += attempts
         if not got:
             totals["empty_runs"] += 1
         represented = set()
         executed = {}
+        for j in got:
+            a = j["run_attempt"]
+            require(is_int(a) and 1 <= a <= attempts, "attempt", f"job {j['id']} attempt {a!r} outside 1..{attempts}")
         for j in sorted(got, key=lambda j: (j["run_attempt"], j["id"])):
             a = j["run_attempt"]
-            require(isinstance(a, int) and not isinstance(a, bool) and 1 <= a <= attempts, "attempt",
-                    f"job {j['id']} attempt {a!r} outside 1..{attempts}")
             require(j["head_sha"] == head, "identity", f"job {j['id']} head {j['head_sha']} is not run {run_id}'s {head}")
             require(j["status"] == "completed" and j["conclusion"] in CONCLUSIONS, "terminal",
                     f"job {j['id']} is {j['status']}/{j['conclusion']}")
+            runner = j.get("runner_id")
+            require(runner is None or (is_int(runner) and runner >= 0), "runner",
+                    f"job {j['id']} runner_id {runner!r}")
+            for field in ("started_at", "completed_at"):
+                if j.get(field) is not None:
+                    ts(j[field], f"job {j['id']} {field}")
             represented.add(a)
             totals["rows"] += 1
-            if not j.get("runner_id"):
+            if not runner:
                 require(j["conclusion"] in ("skipped", "cancelled"), "unallocated",
                         f"job {j['id']} has no runner but concluded {j['conclusion']}")
                 totals["unallocated"] += 1
                 # A row without a runner never executed, so its timestamps are
                 # not allocation evidence either way: the provider gives many
-                # such rows a completion before their start (-1 s to -8,423 s
-                # observed). A cancelled row's positive interval is the time it
-                # waited for a runner (queue); a negative one is recorded as a
-                # provider inconsistency, never as negative queue time.
+                # such rows a completion before their start. A cancelled row's
+                # positive interval is a wait proxy (not proven queue time);
+                # a negative one is a provider inconsistency and never used.
                 if j.get("started_at") and j.get("completed_at"):
-                    wait = ts(j["completed_at"]) - ts(j["started_at"])
+                    wait = ts(j["completed_at"], "") - ts(j["started_at"], "")
                     if wait < 0:
                         totals["unallocated_negative_interval_rows"] += 1
                         totals["unallocated_min_interval_seconds"] = min(totals["unallocated_min_interval_seconds"], wait)
                     elif j["conclusion"] == "cancelled":
-                        totals["queue_wait_seconds"] += wait
+                        totals["unallocated_cancelled_wait_proxy_seconds"] += wait
                 continue
-            # The execution identity excludes the outcome: one runner, one job
-            # name and one exact interval are one execution, so a repeat with a
-            # different outcome is ambiguous, not a second execution.
-            key = (j["name"], tuple(j["labels"] or []), j["runner_id"], j["started_at"], j["completed_at"])
+            sku = sku_of(j)
+            # The identity is what executed: one runner, one job name, one
+            # exact interval. Labels and outcome are checked against the
+            # origin rather than keyed on, so an altered label or outcome on a
+            # carried row is refused instead of counted as a second execution.
+            key = (j["name"], runner, j["started_at"], j["completed_at"])
+            labels = tuple(sorted(j["labels"]))
             if key in executed:
-                first_attempt, first_conclusion = executed[key]
-                require(first_attempt < a, "carry", f"job {j['id']} repeats an execution within attempt {a}")
-                require(j["conclusion"] == "success" and first_conclusion == "success", "carry",
-                        f"job {j['id']} carries {first_conclusion} as {j['conclusion']}")
+                origin = executed[key]
+                require(a not in origin["attempts"], "carry",
+                        f"job {j['id']} repeats an execution already present in attempt {a}")
+                require(labels == origin["labels"], "carry",
+                        f"job {j['id']} carries labels {list(labels)} as {list(origin['labels'])}")
+                require(j["conclusion"] == "success" and origin["conclusion"] == "success", "carry",
+                        f"job {j['id']} carries {origin['conclusion']} as {j['conclusion']}")
+                origin["attempts"].add(a)
                 totals["carried"] += 1
                 continue
-            executed[key] = (a, j["conclusion"])
-            sku = (j["labels"] or [None])[0]
-            require(sku in STANDARD and sku in NOMINAL_4CORE, "sku", f"job {j['id']} runner {sku!r} has no dated rate")
-            seconds = ts(j["completed_at"]) - ts(j["started_at"])
+            executed[key] = {"attempts": {a}, "labels": labels, "conclusion": j["conclusion"]}
+            seconds = ts(j["completed_at"], f"job {j['id']}") - ts(j["started_at"], f"job {j['id']}")
             require(seconds >= 0, "duration", f"job {j['id']} duration {seconds}")
             minutes = math.ceil(seconds / 60)
             totals["executions"] += 1
@@ -173,33 +242,57 @@ def replay(rows, index, frozen):
         for a in range(1, attempts + 1):
             if got and a not in represented:
                 totals["empty_attempts"].append({"run": run_id, "attempt": a})
-    require(sum(len(v) for v in by_run.values()) == len(rows), "membership", "rows outside the inventory")
     totals["standard_usd"] = round(totals["standard_usd"], 3)
     totals["nominal4core_usd"] = round(totals["nominal4core_usd"], 3)
     totals["rate_date"] = RATE_DATE
     return totals
 
 
+def digests(raws):
+    return {name: hashlib.sha256(raw).hexdigest() for name, raw in raws.items()}
+
+
+def bind(raws, expected):
+    pinned = expected.get("inputs")
+    require(isinstance(pinned, dict) and set(pinned) == set(raws), "binding",
+            f"expected.json pins {sorted(pinned) if isinstance(pinned, dict) else pinned!r}, not {sorted(raws)}")
+    for name, digest in digests(raws).items():
+        require(pinned[name] == digest, "binding", f"{name} is {digest}, pinned {pinned[name]}")
+
+
 def expect(totals, expected):
     for key, value in expected.items():
+        if key == "inputs":
+            continue
         require(totals.get(key) == value, "expected", f"{key} is {totals.get(key)!r}, expected {value!r}")
 
 
-def self_test(rows, index, frozen):
+def parse_args(argv):
+    """(mode, jobs, index, frozen, expect_path or None), or Refused('mode')."""
+    if len(argv) == 4 and argv[0] in ("--self-test", "replay"):
+        return argv[0], argv[1], argv[2], argv[3], None
+    if len(argv) == 6 and argv[0] == "replay" and argv[4] == "--expect":
+        return argv[0], argv[1], argv[2], argv[3], argv[5]
+    raise Refused(f"mode: {argv!r}\n{USAGE}")
+
+
+def self_test(rows, index, frozen, raws):
     good = replay(rows, index, frozen)
     pick = next(j for j in rows if j.get("runner_id"))
-    multi = next((r for r, (h, a) in frozen_runs(frozen).items() if a > 1), None)
-    carried = None
+    carried, origin = None, None
     seen = {}
     for j in sorted(rows, key=lambda j: (j["run_id"], j["run_attempt"], j["id"])):
         if not j.get("runner_id"):
             continue
-        k = (j["run_id"], j["name"], tuple(j["labels"] or []), j["runner_id"], j["started_at"], j["completed_at"])
+        k = (j["run_id"], j["name"], j["runner_id"], j["started_at"], j["completed_at"])
         if k in seen:
-            carried = j
+            carried, origin = j, seen[k]
             break
         seen[k] = j
     idle = next(j for j in rows if not j.get("runner_id"))
+
+    def entry(i, run):
+        return next(e for e in i if e["run"] == run)
 
     def mutate_row(match, change):
         def apply(r, i, f):
@@ -209,37 +302,77 @@ def self_test(rows, index, frozen):
                     break
         return apply
 
+    def add_copy(match, **fields):
+        def apply(r, i, f):
+            r.append({**copy.deepcopy(match), "id": 1, **fields})
+            e = entry(i, match["run_id"])
+            e["total_count"] += 1
+            e["pages"] = max(1, math.ceil(e["total_count"] / (e.get("per_page") or 50)))
+        return apply
+
+    def frozen_attempt(value):
+        def apply(r, i, f):
+            runs = [run for row in f["rows"] for run in row["runs"]] if "rows" in f else f["selected"]
+            runs[0]["run_attempt"] = value
+        return apply
+
+    def reorder_labels(r, i, f):
+        for j in r:
+            if j["id"] == carried["id"]:
+                j["labels"] = list(reversed(j["labels"])) + ["self-hosted"]
+            if j["id"] == origin["id"]:
+                j["labels"] = ["self-hosted"] + j["labels"]
+
     plants = [
         ("missing run", "membership", lambda r, i, f: i.pop(0)),
         ("extra run", "membership", lambda r, i, f: i.append({**i[0], "run": 1})),
         ("duplicate run in the index", "membership", lambda r, i, f: i.append(copy.deepcopy(i[0]))),
         ("missing row", "pages", lambda r, i, f: r.remove(next(j for j in r if j["id"] == pick["id"]))),
-        ("short page count", "pages", lambda r, i, f: next(e for e in i if e["run"] == pick["run_id"]).update(pages=999)),
-        ("unread run", "pages", lambda r, i, f: next(e for e in i if e["run"] == pick["run_id"]).update(jobs="UNAVAILABLE")),
+        ("short page count", "pages", lambda r, i, f: entry(i, pick["run_id"]).update(pages=999)),
+        ("unread run", "pages", lambda r, i, f: entry(i, pick["run_id"]).update(jobs="UNAVAILABLE")),
         ("duplicate job", "unique", lambda r, i, f: r.append(copy.deepcopy(pick))),
         ("wrong head", "identity", mutate_row(pick, lambda j: j.update(head_sha="0" * 40))),
         ("zero attempt", "attempt", mutate_row(pick, lambda j: j.update(run_attempt=0))),
         ("foreign attempt", "attempt", mutate_row(pick, lambda j: j.update(run_attempt=99))),
         ("boolean attempt", "attempt", mutate_row(pick, lambda j: j.update(run_attempt=True))),
+        ("boolean frozen attempt", "attempt", frozen_attempt(True)),
+        ("negative frozen attempt", "attempt", frozen_attempt(-1)),
         ("nonterminal job", "terminal", mutate_row(pick, lambda j: j.update(status="in_progress"))),
+        ("negative runner id", "runner", mutate_row(pick, lambda j: j.update(runner_id=-5))),
+        ("boolean runner id", "runner", mutate_row(pick, lambda j: j.update(runner_id=True))),
+        ("string runner id", "runner", mutate_row(pick, lambda j: j.update(runner_id="7"))),
+        ("naive timestamp", "timestamp", mutate_row(pick, lambda j: j.update(started_at=j["started_at"].rstrip("Z")))),
+        ("invalid timestamp", "timestamp", mutate_row(pick, lambda j: j.update(completed_at="yesterday"))),
         ("unknown SKU", "sku", mutate_row(pick, lambda j: j.update(labels=["self-hosted-unknown"]))),
+        ("two rated SKUs", "sku", mutate_row(pick, lambda j: j.update(labels=["ubuntu-24.04", "windows-2022"]))),
         ("negative duration", "duration", mutate_row(pick, lambda j: j.update(completed_at="2000-01-01T00:00:00Z"))),
         ("unallocated success", "unallocated", mutate_row(idle, lambda j: j.update(conclusion="success"))),
         ("carried failure", "carry", mutate_row(carried, lambda j: j.update(conclusion="failure"))),
-        ("same-attempt repeat", "carry", lambda r, i, f: (
-            r.append({**copy.deepcopy(pick), "id": 1}),
-            next(e for e in i if e["run"] == pick["run_id"]).update(
-                total_count=next(e for e in i if e["run"] == pick["run_id"])["total_count"] + 1))),
-        ("altered total", "expected", None),
+        ("carried conflicting labels", "carry",
+         mutate_row(carried, lambda j: j.update(labels=["windows-2022" if j["labels"] != ["windows-2022"] else "ubuntu-24.04"]))),
+        ("later-attempt duplicate of a carry", "carry", add_copy(carried)),
+        ("same-attempt repeat", "carry", add_copy(pick)),
+        ("duplicate JSON key", "json", "json"),
+        ("invalid mode", "mode", "mode"),
+        ("altered input bytes", "binding", "binding"),
+        ("altered total", "expected", "expected"),
     ]
-    refused, not_applicable = [], []
+    needs_carry = {"carried failure", "carried conflicting labels", "later-attempt duplicate of a carry"}
+    refused, not_applicable, accepted_controls = [], [], []
     for name, boundary, change in plants:
-        if name == "carried failure" and carried is None:
+        if name in needs_carry and carried is None:
             not_applicable.append({"plant": name, "reason": "no carried execution in this dataset"})
             continue
         r, i, f = copy.deepcopy(rows), copy.deepcopy(index), copy.deepcopy(frozen)
         try:
-            if change is None:
+            if change == "json":
+                parse('{"id": 1, "id": 2}', "planted row")
+            elif change == "mode":
+                parse_args(["--replay", "a", "b", "c"])
+            elif change == "binding":
+                pinned = digests(raws)
+                bind({**raws, "jobs": raws["jobs"] + b"\n"}, {"inputs": pinned})
+            elif change == "expected":
                 expect(replay(r, i, f), {"seconds": good["seconds"] + 1})
             else:
                 change(r, i, f)
@@ -248,25 +381,45 @@ def self_test(rows, index, frozen):
             got = str(error).split(":", 1)[0]
             if got != boundary:
                 raise SystemExit(f"plant {name!r} refused at {got!r}, expected {boundary!r}: {error}")
-            refused.append({"plant": name, "refused": str(error)})
+            refused.append({"plant": name, "refused": str(error).splitlines()[0]})
             continue
         raise SystemExit(f"plant {name!r} was ACCEPTED")
+    # Positive controls: semantics-preserving changes must be accepted and
+    # must not move any total.
+    positives = [("rows in reverse order", lambda r, i, f: r.reverse())]
+    if carried is not None:
+        positives.append(("carried row with reordered canonical labels", reorder_labels))
+    for name, change in positives:
+        r, i, f = copy.deepcopy(rows), copy.deepcopy(index), copy.deepcopy(frozen)
+        change(r, i, f)
+        try:
+            again = replay(r, i, f)
+        except Refused as error:
+            raise SystemExit(f"positive control {name!r} was REFUSED: {error}")
+        moved = sorted(k for k in good if again.get(k) != good[k])
+        if moved:
+            raise SystemExit(f"positive control {name!r} moved {moved}")
+        accepted_controls.append({"control": name, "totals_unchanged": True})
     return {"baseline": {k: good[k] for k in ("runs", "rows", "executions", "seconds", "standard_usd")},
-            "multi_attempt_run_present": multi, "refused": refused, "not_applicable": not_applicable}
+            "refused": refused, "not_applicable": not_applicable, "accepted": accepted_controls}
 
 
 def main():
-    mode, jobs, index, frozen = sys.argv[1:5]
-    rows = [json.loads(line) for line in open(jobs) if line.strip()]
-    idx = json.load(open(index))
-    fro = json.load(open(frozen))
     try:
+        mode, jobs, index, frozen, expect_path = parse_args(sys.argv[1:])
+        raws = {name: open(path, "rb").read() for name, path in (("jobs", jobs), ("index", index), ("frozen", frozen))}
+        rows = load_bytes(raws["jobs"], jobs, lines=True)
+        idx = load_bytes(raws["index"], index)
+        fro = load_bytes(raws["frozen"], frozen)
         if mode == "--self-test":
-            print(json.dumps(self_test(rows, idx, fro), indent=1))
+            print(json.dumps(self_test(rows, idx, fro, raws), indent=1))
             return
         totals = replay(rows, idx, fro)
-        if "--expect" in sys.argv:
-            expect(totals, json.load(open(sys.argv[sys.argv.index("--expect") + 1])))
+        totals["inputs"] = digests(raws)
+        if expect_path:
+            expected = load_bytes(open(expect_path, "rb").read(), expect_path)
+            bind(raws, expected)
+            expect(totals, expected)
         print(json.dumps(totals, indent=1, sort_keys=True))
     except Refused as error:
         print(f"REFUSED {error}", file=sys.stderr)

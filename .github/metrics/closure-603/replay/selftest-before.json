@@ -6,7 +6,6 @@
   "seconds": 5266241.0,
   "standard_usd": 1233.541
  },
- "multi_attempt_run_present": 44347758697,
  "refused": [
   {
    "plant": "missing run",
@@ -53,12 +52,44 @@
    "refused": "attempt: job 132408973865 attempt True outside 1..2"
   },
   {
+   "plant": "boolean frozen attempt",
+   "refused": "attempt: run 45091696180 frozen attempt True"
+  },
+  {
+   "plant": "negative frozen attempt",
+   "refused": "attempt: run 45091696180 frozen attempt -1"
+  },
+  {
    "plant": "nonterminal job",
    "refused": "terminal: job 132408973865 is in_progress/success"
   },
   {
+   "plant": "negative runner id",
+   "refused": "runner: job 132408973865 runner_id -5"
+  },
+  {
+   "plant": "boolean runner id",
+   "refused": "runner: job 132408973865 runner_id True"
+  },
+  {
+   "plant": "string runner id",
+   "refused": "runner: job 132408973865 runner_id '7'"
+  },
+  {
+   "plant": "naive timestamp",
+   "refused": "timestamp: job 132408973865 started_at: '2026-11-14T10:02:59' has no time zone"
+  },
+  {
+   "plant": "invalid timestamp",
+   "refused": "timestamp: job 132408973865 completed_at: 'yesterday' is not ISO 8601"
+  },
+  {
    "plant": "unknown SKU",
-   "refused": "sku: job 132408973865 runner 'self-hosted-unknown' has no dated rate"
+   "refused": "sku: job 132408973865 runner labels ['self-hosted-unknown'] name 0 dated rates"
+  },
+  {
+   "plant": "two rated SKUs",
+   "refused": "sku: job 132408973865 runner labels ['ubuntu-24.04', 'windows-2022'] name 2 dated rates"
   },
   {
    "plant": "negative duration",
@@ -73,13 +104,43 @@
    "refused": "carry: job 132576017459 carries success as failure"
   },
   {
+   "plant": "carried conflicting labels",
+   "refused": "carry: job 132576017459 carries labels ['windows-2022'] as ['ubuntu-24.04']"
+  },
+  {
+   "plant": "later-attempt duplicate of a carry",
+   "refused": "carry: job 132576017459 repeats an execution already present in attempt 2"
+  },
+  {
    "plant": "same-attempt repeat",
-   "refused": "carry: job 132408973865 repeats an execution within attempt 1"
+   "refused": "carry: job 132408973865 repeats an execution already present in attempt 1"
+  },
+  {
+   "plant": "duplicate JSON key",
+   "refused": "json: duplicate keys ['id']"
+  },
+  {
+   "plant": "invalid mode",
+   "refused": "mode: ['--replay', 'a', 'b', 'c']"
+  },
+  {
+   "plant": "altered input bytes",
+   "refused": "binding: jobs is 8a978b8618c0d7ed895a936dcd2ee5f9f73b727f68067bee5a52af12087326e1, pinned 49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"
   },
   {
    "plant": "altered total",
    "refused": "expected: seconds is 5266241.0, expected 5266242.0"
   }
  ],
- "not_applicable": []
+ "not_applicable": [],
+ "accepted": [
+  {
+   "control": "rows in reverse order",
+   "totals_unchanged": true
+  },
+  {
+   "control": "carried row with reordered canonical labels",
+   "totals_unchanged": true
+  }
+ ]
 }

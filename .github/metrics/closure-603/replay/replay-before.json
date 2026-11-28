@@ -37,8 +37,12 @@
  "empty_runs": 11,
  "enumerated_attempts": 135,
  "executions": 3631,
+ "inputs": {
+  "frozen": "10e98355dbc6127e1e032af6ea8aa01be99b8c48cc3670bb229c52747cb7b420",
+  "index": "2ea06f8e846956407161a5d5c7ee236308baa47a8421ccda8bca54984fd49daa",
+  "jobs": "49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"
+ },
  "nominal4core_usd": 1729.342,
- "queue_wait_seconds": 102824.0,
  "rate_date": "2026-11-28",
  "represented_attempts": 123,
  "rows": 4389,
@@ -46,6 +50,7 @@
  "seconds": 5266241.0,
  "standard_usd": 1233.541,
  "unallocated": 342,
+ "unallocated_cancelled_wait_proxy_seconds": 102824.0,
  "unallocated_min_interval_seconds": -8423.0,
  "unallocated_negative_interval_rows": 130
 }

@@ -8,9 +8,9 @@ Every external statement below is tagged with its evidence class.
 
 | Tag | Meaning | Admissible for a claim? |
 | --- | --- | --- |
-| **P** | Primary source, fully retrieved by the independent review lane on 2026-11-28 (#603 comment 7242776678) | Yes, at the level that comment states |
+| **P** | Primary source, fully retrieved by the independent review lane on 2026-11-28 (#603 comments 7242776678 and 7243205567; claim records K-01..K-21 in `dod9/CLAIM-REGISTER.md`) | Yes, at the level that comment states |
 | **D** | Discovery only: a search-engine summary read in this session on 2026-11-28. The primary page was not retrievable here (proxy 403 on external fetch). | **No.** It is a lead to retrieve, not evidence. |
-| **M** | Output of `tools/batch_model_v2.py` | Model output only: conditional, never a measurement |
+| **M** | Output of `tools/batch_model_v3.py` (matched scenarios; v2 superseded) | Model output only: conditional, never a measurement |
 | **O** | Observed in this repository's own runs | Yes, for this repository only |
 
 No external effect percentage is imported anywhere in this file.
@@ -25,66 +25,90 @@ No external effect percentage is imported anywhere in this file.
 | Uber CI cost work (2025) | Speculative scheduling with explicit mitigation of resource waste. (**P**) | Speculative waste (reruns after a failure) | It confirms that speculation has a compute cost that has to be managed, which matches the model's sign for `speculative`. |
 | Shopify test budget (2022) | Risk-budgeted test selection under a time limit. (**P**) | None | **Not permissible** for a complete proof gate. Prioritization (fail fast) may transfer; selection does not. |
 | GitLab pipeline efficiency | Critical path, capacity and failure patterns. (**P**) | Section 5 of the case study (critical path) | Guidance, not a queueing policy. |
-| GitLab merge trains | Each queued merge request runs a merged-results pipeline against the requests ahead of it; redundant pipelines are cancelled; on conflict, a standard pipeline runs instead. (**D**) | `speculative`; `p_conf` | Restart-on-failure semantics were not established from the search summary. |
-| Azure Pipelines `batch: true` | While a run is in progress, later pushes are coalesced into one run covering every change not yet built. (**D**) | Pending-change coalescing: a postmerge batch (`post_per = batch`) | It coalesces *after* merge. A failing coalesced run implicates several changes, with no per-change gate. |
-| Jenkins | `disableConcurrentBuilds(abortPrevious: true)` cancels superseded builds; the `milestone` step aborts an older build that a newer build has already passed. (**D**, mostly community and issue-tracker sources) | Cancellation of superseded work | Cancellation saves compute only when the superseded result is not an obligation. Under exact-tree custody, a superseded qualification is still owed for the tree that lands. |
-| Buildkite | Concurrency groups with `ordered` (oldest first) or `eager` (any eligible job up to the limit) scheduling. (**D**) | Resource-scheduling analogue of this repository's memory semaphore | `eager` must not be used where order is an obligation (release sequences). |
-| CircleCI | Resource classes and auto-cancel of redundant workflows: **no usable result** in this session. | None | Not researched. Recorded as a gap, not as an absence. |
+| GitLab merge trains | Prefix merged-result pipelines may run concurrently. A failure or removal invalidates later prefixes and restarts their pipelines, and a failed train pipeline is not retriable on its obsolete merged result; a job-level retry is different. The parallel limit is configurable (default 20, from 19.0; enforcement GA in 19.3). (**P**, K-16) | `speculative`; `p_inval`; `p_conf` | Model actual prefix identity, partial work before cancellation, re-entry, and the product version. A train is never one combined build. |
+| Azure Pipelines push batching | Waits for the active run to finish, then one run covers every pending push. Not supported for repository-resource triggers. Approvals and deployment stages can block later CI, so the provider advises separate CI and CD pipelines where needed. (**P**, K-17) | Postmerge coalescing (`post_per = batch`), separate from premerge admission | It coalesces *after* merge. It never erases a per-tree release obligation. |
+| Jenkins | Options can queue nonconcurrent builds or abort the previous one. Milestones enforce build-number ordering, so older work cannot overtake newer work; explicit stable ordinals matter when scripts change mid-flight. (**P**, K-18) | Cancellation of superseded work; ordering | A cancellation is not a retained successful receipt. Preserve release authority and verify plugin versions. Under exact-tree custody, a superseded qualification is still owed for the tree that lands. |
+| Buildkite | Concurrency groups are shared across an organization's pipelines. `ordered` respects scheduling time; `eager` admits ready work by priority. A retry keeps its original scheduling time but releases its slot between attempts. Queued jobs keep their old limits, mixed limits can break FIFO and strand jobs, and asynchronous cancellation does not guarantee the latest job runs. (**P**, K-19) | Resource-scheduling analogue of this repository's memory admission | A portable scheduler must model scope, admission version, ownership and fairness. A per-run semaphore is not global capacity. |
+| CircleCI auto-cancel | The default branch, scheduled workflows and reruns are exempt. The provider cautions about the impact on non-default-branch deployments. The stop-new-work switch leaves in-flight workflows untouched. (**P**, K-20) | Cancellation of superseded work | Transfer only where the superseded result is not still owed. |
+| CircleCI test splitting | A static partition uses prior timings; dynamic splitting gives late-arriving nodes differing batch sizes to cut the tail. Paid credits beyond the allowance apply to these features. (**P**, K-21) | Lane splitting (case study section 6), not batching | Measure the split skew, duplicated startup and setup, credits, memory, and the exact obligation join. No vendor optimality or ROI claim transfers. |
 
-## 3. Extended model (class M)
+These are vendor specifications, not independent performance measurements. Deeper empirical comparison and model validation remain open.
+
+## 3. Extended model (class M), v3: matched scenarios
+
+**v2 is superseded.** `tools/batch_model_v2.py` drew independent random histories for direct gating and for each strategy, so its "beats direct" fraction mixed strategy effect with sampling noise. An identical policy would "win" in about 10.6% of one-PR trials at p_det = 0.12 (#642 review 7243202100). Its output `dod8/batch-model-v2.json` is kept as history and is not cited.
 
 **Inputs (class O):**
 - 22 selected arrivals, totalling 33,998.731 gate-plus-reproduction minutes;
 - a postmerge default of 507.3 minutes, the allocated time of the measured postmerge Intel run of the qualified production merge.
 
-**Method:** 400 seeded trials per cell (`seed = 0x603`). Base parameters:
+**Method:** each trial draws **one exogenous scenario**, and every strategy is priced against it:
+- each member's defect (with correlation `rho` as inheritance from the same-line predecessor; the marginal rate stays `p_det`);
+- each named gate's infrastructure draw (a member's own k-th gate has one draw, whether direct gating or a split requalification runs it);
+- conflict and invalidation per composite, and urgency per member.
+
+There are 400 trials per cell, with seeds keyed by cell. Base parameters:
 
 | p_det | rho | p_infra | r_infra | p_conf | p_inval | urgent | post |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0.12 | 0 | 0.05 | 0.3 | 0 | 0 | 0 | 0 |
 
-**Monte Carlo noise:** the base cell occurs in five sweeps with different seeds, and its batch(2,6h) mean ranged from −11.0% to −12.5%. Differences smaller than about **±1 percentage point** are therefore not distinguishable.
+**Exact controls** (200 trials each, all pass; the script exits 1 otherwise):
+- an identical policy is exactly zero in every trial;
+- urgent-all and conflict-all batching cost exactly what direct costs;
+- with no failures and no infrastructure, batching equals the composite arithmetic;
+- `p_inval = 1` adds exactly one composite gate per composite;
+- with no failures, one postmerge per composite saves exactly (members − composites) × post, here 3,551.1 min;
+- `rho = 1` gives each line one shared outcome;
+- speculation with no failures equals direct.
 
-**Columns:** each cell is the mean change in expected runner-minutes against direct gating, then p05 to p95, then the fraction of trials in which the strategy beat direct.
+**Monte Carlo noise:** the base parameters appear in six cells with different seeds, and batch(2,6h)'s mean ranged from −12.2% to −13.4%. Differences under about **±1 point** are not distinguishable.
 
-| Sweep | batch(2,6h) | batch(3,12h) | speculative (window 2) |
+**Columns:** mean of trial ratios / ratio of mean costs, against direct gating; p05 to p95 of the trial ratio; the matched win fraction.
+
+| Sweep | batch(2,6h) | batch(3,12h) | speculative (window 2, overlap only) |
 | --- | --- | --- | --- |
-| p_det = 0 | −27.2% [−29.8, −24.4] 1.00 | −40.9% [−43.0, −38.3] 1.00 | −0.1% [−3.3, +3.5] 0.49 |
-| p_det = 0.12 | −11.6% [−35.4, +16.1] 0.78 | −17.3% [−45.7, +15.3] 0.82 | +17.4% [−10.9, +49.6] 0.18 |
-| p_det = 0.25 | +0.8% [−28.0, +29.0] 0.48 | −0.9% [−32.4, +30.1] 0.55 | +34.6% 0.04 |
-| p_det = 0.36 | +8.6% [−20.0, +37.0] 0.32 | +7.6% [−25.0, +40.8] 0.37 | +45.8% 0.03 |
-| rho = 1.0 (fully correlated) | −17.5% 0.87 | −29.1% 0.93 | +21.5% 0.15 |
-| p_conf = 0.5 | −4.9% 0.65 | −9.3% 0.75 | +16.8% 0.15 |
-| p_inval = 0.5 | +3.9% 0.45 | −1.6% 0.54 | +18.6% 0.18 |
-| urgent = 0.5 | −4.4% 0.67 | −6.3% 0.69 | +17.5% 0.20 |
-| post = 507.3, one per member | −9.4% 0.80 | −13.2% 0.84 | +14.2% 0.18 |
-| post = 507.3, one per batch | −13.9% 0.86 | −20.4% 0.89 | +14.0% 0.17 |
+| p_det = 0 | −27.3 / −27.3% [−29.1, −24.9] 1.00 | −40.9 / −40.9% [−42.6, −38.5] 1.00 | 0.0% (tie in every trial) |
+| p_det = 0.05 | −20.8 / −20.5% [−28.2, −6.2] 0.99 | −30.7 / −30.2% 0.99 | +6.5 / +6.8% (never wins) |
+| p_det = 0.12 | −12.2 / −11.8% [−26.7, +3.1] 0.88 | −18.1 / −17.4% [−40.4, +3.0] 0.91 | +14.7 / +15.3% (never wins) |
+| p_det = 0.20 | −5.6 / −5.1% [−24.5, +10.4] 0.68 | −9.0 / −8.2% 0.72 | +21.5 / +22.1% |
+| p_det = 0.25 | −0.8 / −0.2% [−17.7, +14.1] 0.52 | −1.8 / −1.1% 0.53 | +27.8 / +28.5% |
+| p_det = 0.30 | +2.5 / +3.0% [−14.0, +17.8] 0.36 | +2.2 / +2.8% 0.38 | +32.1 / +32.7% |
+| p_det = 0.36 | +4.7 / +5.3% [−11.6, +18.5] 0.30 | +5.0 / +5.7% 0.30 | +36.5 / +37.3% |
+| rho = 1.0 | −21.5 / −18.7% 0.89 | −33.4 / −29.7% 0.89 | +9.5 / +13.8% |
+| p_conf = 0.5 | −6.6 / −6.3% 0.84 | −9.0 / −8.7% 0.77 | ignored by speculative |
+| p_inval = 0.5 | +2.3 / +2.6% 0.42 | −4.2 / −3.7% 0.60 | ignored by speculative |
+| urgent = 0.5 | −4.1 / −3.9% 0.75 | −6.9 / −6.6% 0.78 | ignored by speculative |
+| post = 507.3, one per member | −9.6 / −9.3% 0.89 | −14.4 / −13.9% 0.92 | +11.2 / +11.5% |
+| post = 507.3, one per composite | −15.1 / −14.8% 0.96 | −21.7 / −21.2% 0.97 | +11.3 / +11.6% |
 
-**Added staging wait** (minutes, mean / p95):
+**Staging wait** (minutes, mean / p95):
 
-| Strategy | Base | urgent = 0.5 |
-| --- | --- | --- |
-| batch(2,6h) | 185.0 / 360.0 | 237.6 / 360.0 |
-| batch(3,12h) | 453.5 / 720.0 | 523.9 / 720.0 |
-| speculative | none | none |
+| Strategy | Base, all members | urgent = 0.5, all members (bypass = 0) | urgent = 0.5, batched members only |
+| --- | --- | --- | --- |
+| batch(2,6h) | 185.0 / 360.0 | 120.2 | 239.4 |
+| batch(3,12h) | 453.5 / 720.0 | 264.4 | 526.6 |
+| speculative | none | none | none |
 
 **What the model shows, conditionally:**
 1. **There is no universal break-even.**
-   - The independent-failure root near 25% (reproduced by the review lane at 0.2475–0.2669) exists only under split-and-requalify, independent failures, no invalidation and no postmerge term.
-   - Correlation moves it in batching's favour; invalidation moves it against.
-   - **Do not adopt it as a policy threshold.**
-2. **The spread is wide even when the mean favours batching.** At p_det = 0.12, batch(2,6h) loses in about 22% of trials, with a p95 of +16%. A repository with a small arrival count should expect individual months to go either way.
-3. **Speculation is a latency tool, not a compute saver.** At p_det = 0 it costs nothing and saves nothing. Every failure adds reruns of the in-flight entries behind it. This agrees in sign with the Uber 2025 source (class P).
+   - Under these matched assumptions, the batch(2,6h) crossover lies between p_det 0.25 and 0.30. The analytic root near 0.25 (0.2475–0.2669, reproduced by the review lane) assumes independent failures, no invalidation and no postmerge term.
+   - Correlation moves the crossover in batching's favour; invalidation and conflicts move it against.
+   - **Do not adopt either as a policy threshold.** Neither is measured, and no attributed member failure probability exists.
+2. **The spread is wide even when the mean favours batching.** At p_det = 0.12, batch(2,6h) loses to direct on the same workload in about 12% of trials (p95 +3.1%). The v2 figure of "22%" overstated the losses through unmatched draws.
+3. **Within this model, speculation never saves compute.** It ties direct exactly when nothing fails, and each defect adds reruns of the overlapping entries behind it. This agrees in sign with the Uber 2025 source (class P). The model has no capacity, conflicts, invalidation, urgency or queue latency for speculation, so **no provider latency or throughput claim follows**.
 4. **Postmerge obligations favour batching only when a composite lands as one push.** That is a property of the repository's release automation, not of the queue.
-5. **Batching's compute saving is bought with staging wait.** A mean of about 3 hours applies to pairs and about 7.5 hours to triples, before any failure.
+5. **Batching's compute saving is bought with staging wait.** It is about 3 hours for pairs and 7.5 hours for triples on average, before any failure.
 
 **Limits of the model:**
-- There is no queueing contention between lanes, and no runner-capacity limit.
-- Infrastructure recovery is costed identically for every strategy, which is a simplification.
-- Failures are drawn per member or per composite, never per job.
-- A fix takes exactly one regate.
-- Arrival times are a proxy (the committed sensitivity's `arrival_proxy`).
-- **No attributed per-member failure probability exists for this repository.** The 12% and 36% values are whole-cohort PR outcome proxies, and every probability above is a swept parameter.
+- no runner contention, capacity limit or wall-clock scheduler;
+- infrastructure recovery reruns a fixed fraction of a gate;
+- one regate fixes a defect;
+- failures are drawn per member, never per job;
+- arrival times are a proxy (the committed sensitivity's `arrival_proxy`);
+- speculation ignores `p_conf`, `p_inval` and `urgent` by construction;
+- **zero real composites were evidence-eligible**, and that stays binding;
+- the 12% and 36% values are whole-cohort PR outcome proxies, and every probability above is a swept parameter.
 
 ## 4. Conditional recommendations
 
@@ -96,9 +120,10 @@ These are conditions for reopening, not a decision. **Direct gating stays the de
 | Batch pairs, split and requalify | Attributed deterministic member failure is measured well below the modeled crossover *for this repository's own resolution policy*; failures are mostly correlated or infrastructure-caused; invalidation during staging is rare; a 3 to 6 hour wait is acceptable to authors; composites land as one push | Under exact-tree custody where a composite's gate is not a complete gate; when urgent work is common; when the failure attribution is a proxy |
 | Batch triples or larger | As for pairs, plus a willingness to accept waits of 7.5 to 12 hours | Low arrival rate (batches flush on age, not size) |
 | Rollup by human risk triage (Rust-style) | Maintainers can identify low-risk changes, and the full gate runs on the merged tree | Proof-bearing changes that move a language identity: those already land one at a time by policy |
-| Speculative queue | Mainline-green latency matters more than compute, and spare capacity exists | Compute is the constraint |
+| Speculative queue or merge train (GitHub, GitLab, Uber style) | Mainline-green latency matters more than compute; spare capacity exists; the provider's prefix invalidation and restart semantics (K-16) are modeled | Compute is the constraint |
 | Coalescing after merge (Azure-style) | Postmerge obligations are idempotent per tree | Each landed tree owes its own postmerge receipt |
-| Cancel superseded runs (Jenkins-style) | The superseded run's result is not an obligation | The qualified-tree receipt is owed: never cancel it |
+| Cancel superseded runs (Jenkins or CircleCI style) | The superseded run's result is not an obligation | The qualified-tree receipt is owed: never cancel it |
+| Ordered resource groups (Buildkite-style) | A shared resource needs FIFO admission across pipelines | Limits change while jobs are queued (K-19) |
 
 ## 5. What the repository must supply to close DOD-8
 
@@ -106,26 +131,22 @@ These are conditions for reopening, not a decision. **Direct gating stays the de
 2. The actual arrival process: timestamps when a PR became eligible, not the proxy.
 3. The postmerge landing model (one push per composite, or one per member).
 4. Author tolerance for staging wait.
-5. Primary retrieval of every class-D source above before any of it is cited as fact.
+5. Deeper empirical comparison: the provider sources above are specifications, not measurements.
 
 ## 6. Reproduce
 
 ```
 cd .github/metrics/closure-603
-python3 -I tools/batch_model_v2.py ../ci-batching-sensitivity-dod8-20261124.json 400 > dod8/batch-model-v2.json   # verified byte-identical on rerun
+python3 -I tools/batch_model_v3.py ../ci-batching-sensitivity-dod8-20261124.json 400 > dod8/batch-model-v3.json   # byte-identical on rerun; exit 1 if a control fails
 ```
 
 | File | SHA-256 |
 | --- | --- |
-| `tools/batch_model_v2.py` | `1cde1616cf65e122d401c416e4656b9148edc9250aa48f97af2307d14174ab91` |
-| `dod8/batch-model-v2.json` | `1c4a223f9a049b1f13dde38099ac8d47085758b0e40d3b441073c8ff99e43d1f` |
+| `tools/batch_model_v3.py` | `c186268dd762ffd0427f6cdca01463894c03635a88c5e8a7e22a198726eb128e` |
+| `dod8/batch-model-v3.json` | `96ea1706fe70e0d54321aa6923abb04627fbee0793344c5b67b1ee588c6b3f35` |
+| `tools/batch_model_v2.py` (superseded) | `1cde1616cf65e122d401c416e4656b9148edc9250aa48f97af2307d14174ab91` |
+| `dod8/batch-model-v2.json` (superseded) | `1c4a223f9a049b1f13dde38099ac8d47085758b0e40d3b441073c8ff99e43d1f` |
 
-## Discovery leads (class D; to be retrieved)
+## Discovery leads from this session (class D; superseded by K-16..K-21)
 
-- https://learn.microsoft.com/en-us/azure/devops/pipelines/yaml-schema/trigger
-- https://plugins.jenkins.io/pipeline-milestone-step
-- https://docs.cloudbees.com/d/kb-360034881371
-- https://buildkite.com/docs/pipelines/controlling-concurrency
-- https://buildkite.com/changelog/134-eager-concurrency
-- https://docs.gitlab.com/ci/pipelines/merge_trains/
-- https://docs.gitlab.com/ci/pipelines/merged_results_pipelines/
+This session's search summaries for Azure, Jenkins, Buildkite and GitLab merge trains were discovery only; the review lane's primary retrievals above replace them. CircleCI returned no usable result here.

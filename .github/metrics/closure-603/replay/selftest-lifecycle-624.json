@@ -6,7 +6,6 @@
   "seconds": 346041.0,
   "standard_usd": 101.713
  },
- "multi_attempt_run_present": null,
  "refused": [
   {
    "plant": "missing run",
@@ -53,12 +52,44 @@
    "refused": "attempt: job 138999162243 attempt True outside 1..1"
   },
   {
+   "plant": "boolean frozen attempt",
+   "refused": "attempt: run 46124408805 frozen attempt True"
+  },
+  {
+   "plant": "negative frozen attempt",
+   "refused": "attempt: run 46124408805 frozen attempt -1"
+  },
+  {
    "plant": "nonterminal job",
    "refused": "terminal: job 138999162243 is in_progress/success"
   },
   {
+   "plant": "negative runner id",
+   "refused": "runner: job 138999162243 runner_id -5"
+  },
+  {
+   "plant": "boolean runner id",
+   "refused": "runner: job 138999162243 runner_id True"
+  },
+  {
+   "plant": "string runner id",
+   "refused": "runner: job 138999162243 runner_id '7'"
+  },
+  {
+   "plant": "naive timestamp",
+   "refused": "timestamp: job 138999162243 started_at: '2026-11-25T05:23:39' has no time zone"
+  },
+  {
+   "plant": "invalid timestamp",
+   "refused": "timestamp: job 138999162243 completed_at: 'yesterday' is not ISO 8601"
+  },
+  {
    "plant": "unknown SKU",
-   "refused": "sku: job 138999162243 runner 'self-hosted-unknown' has no dated rate"
+   "refused": "sku: job 138999162243 runner labels ['self-hosted-unknown'] name 0 dated rates"
+  },
+  {
+   "plant": "two rated SKUs",
+   "refused": "sku: job 138999162243 runner labels ['ubuntu-24.04', 'windows-2022'] name 2 dated rates"
   },
   {
    "plant": "negative duration",
@@ -70,7 +101,19 @@
   },
   {
    "plant": "same-attempt repeat",
-   "refused": "carry: job 138999162243 repeats an execution within attempt 1"
+   "refused": "carry: job 138999162243 repeats an execution already present in attempt 1"
+  },
+  {
+   "plant": "duplicate JSON key",
+   "refused": "json: duplicate keys ['id']"
+  },
+  {
+   "plant": "invalid mode",
+   "refused": "mode: ['--replay', 'a', 'b', 'c']"
+  },
+  {
+   "plant": "altered input bytes",
+   "refused": "binding: jobs is 9c0e8143fe4cd27cf8f153b8446f9fc01a0e166fa65eba07978c432d57a96025, pinned 22140861661d0a7b9eaa049c2e2d048e440d1affc1a7ed01e00a5be191537ece"
   },
   {
    "plant": "altered total",
@@ -81,6 +124,20 @@
   {
    "plant": "carried failure",
    "reason": "no carried execution in this dataset"
+  },
+  {
+   "plant": "carried conflicting labels",
+   "reason": "no carried execution in this dataset"
+  },
+  {
+   "plant": "later-attempt duplicate of a carry",
+   "reason": "no carried execution in this dataset"
+  }
+ ],
+ "accepted": [
+  {
+   "control": "rows in reverse order",
+   "totals_unchanged": true
   }
  ]
 }

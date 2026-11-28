@@ -97,15 +97,26 @@ All nine scenarios are in `dod8/`.
 
 - **Finding:** within this model, the sign of batching's compute effect depends on how a failed composite is resolved. The two cohort proxies fall on either side of the model's ≈0.25 requalification break-even. This is a conditional model result, **not a universal admission rule**. The model is also favourable to batching: it charges no time for isolation, review or the second staging round.
 - **This corrects the previous summary.** Its "~6.3% worse" was the stress case in which every composite needs a second gate. It was not an observed loss.
-- **Extended model** (`tools/batch_model_v2.py`, `dod8/batch-model-v2.json`): a seeded Monte Carlo over the same 22 arrivals, 400 trials per cell. Every probability is a swept parameter; the postmerge default is the measured postmerge Intel run (507.3 min). It adds correlated failures, infrastructure interruptions with partial reruns, dependency conflicts, invalidation during staging, merge-queue-style speculation, urgent bypass and postmerge obligations per landing push. Results, relative to direct:
-  - **Member failure rate** (others at defaults): batch(2,6h) moves from −27.2% at 0, to −11.6% at 0.12, to +0.8% at 0.25, to +8.6% at 0.36.
-  - **Spread:** even at 0.12, batching is worse than direct in 22% of trials (p05/p95 −35.4% / +16.1%). Over 22 arrivals the outcome is not robust.
-  - **Correlation** among member failures *helps* batching (−17.5% at full correlation), because one shared failure means one split instead of several.
-  - **Invalidation during staging** at 0.5 turns batch(2,6h) to +3.9%. Dependency conflicts erode the saving.
-  - **Urgent bypass** at 50% halves it.
-  - **Landing a composite as one push** adds about 4–7 points of postmerge saving.
-  - **Merge-queue-style speculation**, with no batching and a window of 2, never saves compute: −0.1% at 0 failures and worse as failures rise. Its value is ordering and latency, not compute.
-  - **Staging wait:** batch(2,6h) mean 185 min (p95 360); batch(3,12h) mean 453.5 min (p95 720).
+- **Extended model, v3** (`tools/batch_model_v3.py`, `dod8/batch-model-v3.json`): a bounded cost sensitivity, not a provider simulation.
+  - It runs 400 matched trials per cell over the same 22 arrivals. Each trial draws one exogenous scenario (member defects, infrastructure, conflict, invalidation, urgency), and every strategy is priced against that same scenario.
+  - Every probability is a swept parameter. The postmerge default is the measured postmerge Intel run (507.3 min).
+  - **v2 is superseded:** its independent draws for direct and treatment made "wins" partly sampling noise (#642 review 7243202100).
+  - v3 carries eight exact controls, and the script fails if any of them is violated:
+    - an identical policy is exactly zero;
+    - urgent-all and conflict-all batching equal direct exactly;
+    - the no-failure and invalidation arithmetic are exact;
+    - postmerge coalescing is exact;
+    - full correlation shares one outcome per line;
+    - speculation with no failures equals direct.
+- **Results relative to direct** (mean of trial ratios; matched win fraction):
+  - **Member failure rate** (others at base): batch(2,6h) moves from −27.3% at 0, to −12.2% at 0.12 (wins 88%; p05/p95 −26.7% / +3.1%), to −0.8% at 0.25 (52%), to +2.5% at 0.30, to +4.7% at 0.36 (30%). Its modeled crossover lies between 0.25 and 0.30 under these assumptions, and is not a measured threshold.
+  - **Correlation** among member failures *helps* batching (−21.5% at full correlation).
+  - **Invalidation during staging** at 0.5 turns batch(2,6h) to +2.3%. Conflicts at 0.5 cut the saving to −6.6%.
+  - **Urgent bypass** at 50% cuts it to −4.1%.
+  - **Landing a composite as one push** adds about 5.5 points (−15.1% against −9.6%).
+  - **Speculation** (window 2, actual arrival overlap only) costs exactly what direct costs when nothing fails, and only adds reruns otherwise (+14.7% at 0.12). In this model it is a latency tool, not a compute saver; it does not model capacity, conflicts, invalidation or urgency.
+  - **Staging wait over all members:** batch(2,6h) 185 min (p95 360); batch(3,12h) 453.5 min (p95 720). With urgent bypass at 50%, all-member and batched-only waits are 120 and 239 min for batch(2,6h).
+  - **Noise:** the same base parameters under different seeds vary by about ±1 point.
 
 **8b: govern and falsify.**
 - A merge group, or any composite, is a new tree, so exact-tree custody requires a new full gate per composite, at about 126,877 runner-s and 2.9 h wall. That is the binding custody fact.
@@ -256,25 +267,43 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
 
 **Fail-closed offline replay of the compact extracts** (`tools/replay_compact.py`; no network; Python stdlib):
 - **Checks:**
+  - strict JSON (duplicate keys refused) and an exact command-line mode;
+  - with `--expect`, the SHA-256 of each input file must equal the digest pinned in `expected.json`;
   - exact frozen run membership, and page and job counts against the fetch index;
-  - run and head identity, and positive attempts within the frozen attempt count;
-  - terminal status, unique job IDs, a known runner SKU at the dated rate, and nonnegative allocated duration;
+  - head identity, and positive integer attempts (frozen and per row) within the frozen count;
+  - terminal status, unique job IDs, a valid runner ID, and zoned timestamps;
+  - exactly one rated SKU label, and nonnegative allocated duration;
   - never-allocated jobs only skipped or cancelled;
-  - carried successes deduplicated only across distinct attempts, with an exact identity of name, labels, runner and interval;
-  - optional pinned expected totals.
+  - carried successes counted once.
+- **Carry rule:** one execution is one name, runner and exact interval within a run. A later copy is valid only if:
+  - it comes from an attempt that does not already hold that execution;
+  - its sorted label set equals the origin's;
+  - both rows succeeded.
+- **Pinned totals:** checked when `--expect` is given.
+- **What this does not establish:** consistency between the index and the extract does not show how each provider page was acquired. Binding fixes which bytes are replayed, not where they came from.
 - **Never-allocated rows:**
   - their timestamps are reported, not trusted: 130 BEFORE rows and 168 lifecycle rows have a completion *before* their start, down to −8,423 s;
-  - only a cancelled row's positive interval counts as queue wait (102,824 s in BEFORE);
+  - a cancelled row's positive interval is reported as an **observed unallocated-wait proxy** (102,824 s in BEFORE). It is not proven runner queue time, because dependencies, approvals and provider timestamps can confound it;
   - an allocated row's negative duration is refused.
-- **Results:** both datasets replay to the totals in section 1 and section 3, and both pass `--expect` against `before/expected.json` and `lifecycle-624/expected.json`.
-- **Self-test:** 18 planted defects, each refused **at its intended boundary**:
+- **Results:** both datasets replay to the totals in section 1 and section 3, and both pass `--expect` with input binding against `before/expected.json` and `lifecycle-624/expected.json`.
+- **Self-test:** 31 planted defects, each refused **at its intended boundary**:
   - missing, extra and duplicate run;
   - missing row, wrong page count and an unread run;
-  - duplicate job, wrong head, zero, foreign or boolean attempt, and a nonterminal job;
-  - unknown SKU, negative duration, unallocated success, carried failure and a same-attempt repeat;
-  - an altered total.
-  The lifecycle dataset has no carried execution, so its carried-failure plant is reported as not applicable.
-- **A defect the self-test found and that was fixed:** the first version keyed carries on the outcome too, so a carried row whose outcome was changed was counted as a second execution instead of being refused.
+  - duplicate job and wrong head;
+  - zero, foreign and boolean attempt, and boolean and negative *frozen* attempt;
+  - a nonterminal job;
+  - negative, boolean and string runner ID;
+  - naive and invalid timestamp;
+  - unknown and doubly rated SKU, and negative duration;
+  - unallocated success;
+  - carried failure, carried conflicting labels, a later-attempt duplicate of a carry, and a same-attempt repeat;
+  - duplicate JSON key and invalid mode;
+  - altered input bytes and an altered total.
+
+  Two positive controls must leave every total unchanged: rows in reverse order, and a carried row with reordered labels. The lifecycle dataset has no carried execution, so its three carry plants are reported as not applicable (28 of 31 refused).
+- **Defects the controls found, both fixed:**
+  - The first version keyed carries on the outcome, so a carried row with a changed outcome counted as a second execution.
+  - The second version tracked only the origin attempt. The review lane's counterexample was a distinct-ID copy of BEFORE job 132576017459 (run 43582153525, attempt 2). That version **accepted** it, counting 417 carries; the current version refuses it at `carry`.
 - **`tools/analyze_before.py` is superseded:** it skips unknown SKUs and sums incomplete runs. It is kept only because it produced `before/ledger.json`.
 - **Baselines:** the original frozen baseline (blob `eac10747`, 88,298.354 min) and the corrected derived one (87,770.683 min) are both recorded in `before/baselines.json`.
 
@@ -356,7 +385,7 @@ The two warning rows restore the owner-approved #637 CI-04 thresholds. The earli
 | 8c pilot/measure | #607/#609 receipts re-verified; full #624 lifecycle | Met (observational, no counterfactual) |
 | 8d decide/deliver | **Open** by owner direction; direct default retained; #631 adopted; #628 deferred | Open: comparative research continues (`dod8/`) |
 | 9a–9d | Section 5 | **Open.** 9a–9d each partially met; the admissible claim register is still to be built |
-| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed `replay_compact.py` with 18/18 controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
+| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed, input-bound `replay_compact.py` with 31/31 BEFORE refusals and 2 positive controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
 | 10b sustained outcomes | Protocol and activation identity only; 0 AFTER PRs | **Open** (no fabricated cohort) |
 | 10c case study | This document | Draft; independent technical review pending |
 | 10d transfer and close | Section 10, plus anonymized lessons (`CI-GUARD-LESSONS.md`) | Draft; upstream posting held for owner direction |

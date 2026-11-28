@@ -10,5 +10,10 @@
  "seconds": 346041.0,
  "billed_minutes": 5885,
  "standard_usd": 101.713,
- "nominal4core_usd": 134.326
+ "nominal4core_usd": 134.326,
+ "inputs": {
+  "frozen": "5d4fdc058f9766c7b5a8322d8ebc9d8c30b20f8f32f4b0414d7fab6b0a3c3c11",
+  "index": "48fe3706e221330ea569dabc5474043aa378379d18661fea8927085b6ef9e6b2",
+  "jobs": "22140861661d0a7b9eaa049c2e2d048e440d1affc1a7ed01e00a5be191537ece"
+ }
 }

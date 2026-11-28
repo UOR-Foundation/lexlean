@@ -4,11 +4,11 @@ These are repository-agnostic. They are derived from `CI-GUARD-LESSONS.md`. They
 
 - Each requirement is testable offline from supplied evidence.
 - Each scenario is a Given/When/Then statement, and comes with a positive control (it must be accepted) and a negative control (a planted defect it must refuse).
-- `tools/replay_compact.py --self-test` is a reference implementation of FR-1 to FR-4 (18 plants, each refused at its own boundary).
+- `tools/replay_compact.py --self-test` is a reference implementation of FR-1 to FR-4 and FR-16. It has 31 plants, each refused at its own boundary, and 2 positive controls that must leave every total unchanged.
 
 ## Evidence replay
 
-**FR-1 Exact membership.** Replay refuses unless the runs present are exactly the frozen run set, with every page read and every page's job count matching its index.
+**FR-1 Exact membership.** Replay refuses unless the runs present are exactly the frozen run set, with every page read and every page's job count matching its index. This shows the supplied files are consistent with each other. It does not show how each provider page was acquired; FR-16 fixes which bytes are replayed, not their provenance.
 - *Accept:* every frozen run and page is present.
 - *Refuse:* a missing run, an extra run, a duplicated run, a missing row, an altered page count, or a run never read.
 
@@ -24,14 +24,21 @@ Unknown evidence is never counted as zero.
 
 **FR-3 Allocation.** A job is allocated only when it has a runner.
 - A never-allocated job must be skipped or cancelled; a never-allocated success is refused.
-- A cancelled job's positive interval is reported as queue wait.
+- A cancelled job's positive interval is reported as an observed unallocated-wait proxy, not as proven runner queue time (dependencies, approvals and provider timestamps can confound it).
 - A never-allocated job's negative interval is counted as a provider inconsistency and never used as a duration.
 
-**FR-4 Carried executions.** Rows with the same execution identity (name, labels, runner, start, completion) count once.
-- The later row must come from a strictly later attempt, and both rows must be successes.
-- *Refuse:* a carried row whose outcome differs, or a repeat within the same attempt.
+**FR-4 Carried executions.** Rows with the same execution identity (name, runner, start, completion, within one run) count once.
+- Each attempt may hold a given execution at most once, so the set of attempts holding it is tracked, not only the first.
+- A carried copy's canonical (sorted) label set must equal the origin's.
+- Both rows must be successes.
+- *Refuse:*
+  - a carried row whose outcome or labels differ;
+  - a second copy in any attempt that already holds the execution, including a later attempt.
+- *Accept:* reordered labels and reordered rows, with no total moved.
 
 **FR-5 Attempt reporting.** Report three counts separately: enumerated attempts, attempts represented by at least one job row, and runs with no job rows. Never infer one from another.
+
+**FR-16 Input integrity.** Inputs are parsed strictly: duplicate JSON keys, a malformed mode, a boolean or negative attempt or runner ID, and timestamps without a zone are all refused. A fixed-evidence replay binds the SHA-256 of every input file to the pinned expected totals.
 
 **FR-6 Baselines.** A corrected figure is published *beside* the frozen figure it corrects, never in place of it. Each correction states its delta and its cause.
 
@@ -49,10 +56,11 @@ Unknown evidence is never counted as zero.
 
 ## Batching decisions
 
-**FR-10 Conditional result.** A batching assessment reports, for each strategy:
+**FR-10 Conditional result.** A batching assessment prices every strategy against the same exogenous scenario in each trial (common random inputs). It reports, for each strategy:
 - the change in expected compute against direct gating, with its spread;
-- the fraction of trials in which the strategy wins;
-- the staging wait (mean and tail);
+- the matched fraction of trials in which the strategy wins, ties and loses;
+- both the mean of trial ratios and the ratio of mean costs;
+- the staging wait (mean and tail), over all members and over batched members only;
 - the parameters it assumed.
 
 It never emits a single universal threshold.
@@ -83,7 +91,7 @@ Recommend reopening the lane's design on a correctness, timeout or OOM failure, 
 | --- | --- | --- | --- |
 | AS-1 | A frozen set of N runs and their compact job extract | the extract omits one run | replay fails at `membership` and prints no totals |
 | AS-2 | The same extract | one row's attempt is `true` | replay fails at `attempt` |
-| AS-3 | A cancelled job with no runner and a positive interval | replay runs | its interval is in queue wait, not allocation |
+| AS-3 | A cancelled job with no runner and a positive interval | replay runs | its interval is in the unallocated-wait proxy, not allocation |
 | AS-4 | A never-allocated job with a negative interval | replay runs | it is counted as an inconsistency, and allocation is unchanged |
 | AS-5 | A success carried from attempt 1 to attempt 2 | replay runs | it counts once |
 | AS-6 | The carried row's outcome is changed to failure | replay runs | replay fails at `carry` |
@@ -93,3 +101,6 @@ Recommend reopening the lane's design on a correctness, timeout or OOM failure, 
 | AS-10 | A lane at 85% of its timeout, against an 80% policy | the health check runs | a warning is emitted with "profile the dominant case" |
 | AS-11 | Two lanes swap one test each, so the aggregate count is unchanged | the inventory join runs | the join fails |
 | AS-12 | A per-case interval from completion times | the report renders | it is labelled inferred |
+| AS-13 | A carried success already present in attempt 2, plus a distinct-ID copy in attempt 2 | replay runs | replay fails at `carry` |
+| AS-14 | The same policy priced as both baseline and treatment over a matched scenario | the batching assessment runs | the change is exactly zero in every trial |
+| AS-15 | An input file one byte different from the pinned digest | replay runs with `--expect` | replay fails at `binding` |

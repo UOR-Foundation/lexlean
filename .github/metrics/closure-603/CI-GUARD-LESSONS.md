@@ -14,7 +14,8 @@ The executable form of these lessons is `CI-GUARD-REQUIREMENTS.md`.
 2. **Deduplicate re-runs by execution identity, not job ID or outcome.**
    - *Evidence: measured, one consumer; the defect was found by a planted control.*
    - A re-run lists rows for the jobs it carried over from an earlier attempt.
-   - Key each row on what executed: name, runner labels, runner, start and completion. Leave the outcome out, because an outcome changed on a carried row must be *refused*, not counted as a second execution.
+   - Key each row on what executed: name, runner, start and completion. Check the outcome and the sorted label set against the origin instead of keying on them, because an altered outcome or label on a carried row must be *refused*, not counted as a second execution.
+   - Track every attempt that holds an execution, not only the first. Otherwise a second copy inside a later attempt passes as another carry.
    - A carried row is valid only from an earlier attempt, and only when both rows are successes.
    - *Applies to:* any re-run or carry-forward model.
 
@@ -27,7 +28,8 @@ The executable form of these lessons is `CI-GUARD-REQUIREMENTS.md`.
      - how much urgent work bypasses the queue;
      - whether postmerge obligations run once per composite or once per member.
    - A whole-cohort PR failure rate is a *proxy*, not the attributed per-member failure probability the model needs.
-   - Speculative queues improve latency; they do not save compute, and any failure adds reruns.
+   - In the model, a speculative queue costs exactly what direct gating costs when nothing fails, and each failure adds reruns of the overlapping entries behind it. It is a latency tool there, not a compute saver; the model has no capacity or provider queue behaviour.
+   - Compare strategies over **matched** scenarios (the same member outcomes and incidents for every strategy). Independent random histories make a strategy appear to "win" by sampling noise: an identical policy then wins against itself in a material fraction of trials.
    - Measure attributed failure causes (deterministic, infrastructure, conflict) before adopting batching. Do not import another team's break-even rate or savings percentage.
 
 4. **A composite is a new tree.**
