@@ -1,15 +1,30 @@
 # closure-603: DOD-8/9/10 closure evidence (advisory)
 
-Evidence package for #603's DOD-8, DOD-9 and DOD-10. It is advisory only: no workflow authority, no production change, no hosted run.
+Evidence package for #603's DOD-8, DOD-9 and DOD-10. It is advisory only: no workflow authority, no production change, no hosted run. DOD-8, DOD-9 and DOD-10 stay open.
 
 | Path | Contents |
 | --- | --- |
 | `CASE-STUDY.md` | The case study and the criterion-by-criterion closure table |
 | `CI-GUARD-LESSONS.md` | Anonymized transferable lessons (draft, not posted) |
-| `before/` | 128-run BEFORE reconstruction: fetch index, per-run ledger, compact per-job extract (4,389 rows) |
-| `lifecycle-624/` | #624 full hosted lifecycle: 41 runs, ledger, compact per-job extract (556 rows) |
-| `dod8/` | Batching replay at f = 0, 0.12, 0.36, and break-even failure rates |
-| `dod9/` | External evidence challenge and its source register (see its scope disclosure) |
-| `replay/` | Outputs of the six committed replay scripts run standalone |
-| `tools/` | `fetch_before.py`, `analyze_before.py`, `batch_replay.py` |
+| `CI-GUARD-REQUIREMENTS.md` | Repository-agnostic functional requirements and acceptance scenarios (draft, not posted) |
+| `before/` | 128-run BEFORE reconstruction: fetch index, per-run ledger, compact per-job extract (4,389 rows), pinned `expected.json`, and `baselines.json` (frozen beside corrected) |
+| `lifecycle-624/` | #624 full hosted lifecycle: 41 runs, ledger, fetch index, compact per-job extract (556 rows), pinned `expected.json` |
+| `dod8/` | Batching replay (f = 0, 0.12, 0.36, break-even), the extended model output `batch-model-v2.json`, and `RESEARCH.md` |
+| `dod9/` | External evidence challenge, its source register with admissibility, and `CLAIM-REGISTER.md` |
+| `replay/` | Outputs of the six committed replay scripts run standalone, plus the fail-closed replay and self-test outputs |
+| `tools/` | `fetch_before.py`, `analyze_before.py` (superseded), `batch_replay.py`, `batch_model_v2.py`, `replay_compact.py` |
 | `raw-page-sha256.json` | SHA-256 of every raw provider page read (305), which are not committed |
+
+## Fail-closed replay (offline, Python stdlib)
+
+Run from `.github/metrics/closure-603`:
+
+```
+python3 -I tools/replay_compact.py replay before/jobs.jsonl before/fetch-index.json ../ci-before-pr50-runs.json --expect before/expected.json
+python3 -I tools/replay_compact.py --self-test before/jobs.jsonl before/fetch-index.json ../ci-before-pr50-runs.json
+python3 -I tools/replay_compact.py replay lifecycle-624/jobs.jsonl lifecycle-624/fetch-index.json lifecycle-624/runs.json --expect lifecycle-624/expected.json
+python3 -I tools/replay_compact.py --self-test lifecycle-624/jobs.jsonl lifecycle-624/fetch-index.json lifecycle-624/runs.json
+python3 -I tools/batch_model_v2.py ../ci-batching-sensitivity-dod8-20261124.json 400
+```
+
+Every command exits 0, and each output matches the committed file in `replay/` or `dod8/`.

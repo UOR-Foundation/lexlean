@@ -1,52 +1,85 @@
 # Transferable CI lessons (anonymized draft for CI Guard; not posted)
 
-This draft has no repository, run, PR or person identifiers. It is held for owner direction before any upstream posting (DOD-10d). Each lesson states the evidence it rests on and where it stops applying.
+This draft is held for owner direction before any upstream posting (DOD-10d). It carries no repository, run, PR or person identifiers, and no distinctive measured numbers: a figure specific to one consumer would identify that consumer and would not transfer anyway. Each lesson states the kind of evidence behind it and where it stops applying.
+
+The executable form of these lessons is `CI-GUARD-REQUIREMENTS.md`.
 
 1. **Allocation is not the interval a job existed.**
-   - A job cancelled while waiting for a runner has a start→cancel interval but no runner.
-   - Count allocation only for jobs that were assigned a runner, and report the waiting interval as queue time.
-   - In one case this was 0.6% of a cohort's runner time, with one job contributing about 5 hours.
-   - *Applies to:* any provider that reports job timestamps for unassigned jobs.
+   - *Evidence: measured, one consumer.*
+   - A job cancelled while it waited for a runner has a start-to-cancel interval but no runner.
+   - Count allocation only for jobs that were assigned a runner, and report a cancelled job's positive waiting interval as queue time.
+   - Never-allocated rows can also report a completion *before* their start. Count those as a provider inconsistency; never use them as a duration.
+   - *Applies to:* any provider that reports timestamps for unassigned jobs.
 
-2. **Deduplicate re-runs by execution identity, not job ID.**
-   - A re-run lists rows for the jobs it carried over from the previous attempt.
-   - Key each row on (name, start, completion, runner, outcome), so a carried success counts once, in the attempt that executed it.
+2. **Deduplicate re-runs by execution identity, not job ID or outcome.**
+   - *Evidence: measured, one consumer; the defect was found by a planted control.*
+   - A re-run lists rows for the jobs it carried over from an earlier attempt.
+   - Key each row on what executed: name, runner labels, runner, start and completion. Leave the outcome out, because an outcome changed on a carried row must be *refused*, not counted as a second execution.
+   - A carried row is valid only from an earlier attempt, and only when both rows are successes.
    - *Applies to:* any re-run or carry-forward model.
 
-3. **Batching's compute sign depends on how a failed batch is resolved.**
-   - If a failure costs one extra run, batching saves compute across a wide range of failure rates.
-   - If every member must be requalified separately, break-even sat near a 25% per-member failure rate. That is inside the range the measured history spanned (12–36%).
-   - Before adopting a merge queue or batching, measure the failure rate *and its attribution* (deterministic versus infrastructure). Do not import another team's savings percentage.
-   - *Does not apply* where per-change gates are cheap or failures are rare and attributable.
+3. **Batching's compute sign is conditional; there is no portable threshold.**
+   - *Evidence: modeled, conditioned on one consumer's arrivals.*
+   - The result depends on:
+     - how a failed composite is resolved (one rerun, or requalifying each member);
+     - whether failures are independent or correlated;
+     - how often composites are invalidated or conflict while staged;
+     - how much urgent work bypasses the queue;
+     - whether postmerge obligations run once per composite or once per member.
+   - A whole-cohort PR failure rate is a *proxy*, not the attributed per-member failure probability the model needs.
+   - Speculative queues improve latency; they do not save compute, and any failure adds reruns.
+   - Measure attributed failure causes (deterministic, infrastructure, conflict) before adopting batching. Do not import another team's break-even rate or savings percentage.
 
 4. **A composite is a new tree.**
+   - *Evidence: a custody rule, plus a model.*
    - Under exact-tree custody, every batch or merge group needs its own complete gate.
-   - Any saving must survive that cost, plus the staging wait. A median of about 2.7 h and a p95 of 6 h were modeled for pairs.
+   - A saving must survive that cost and the staging wait. Report the wait distribution (mean and tail) beside any compute result.
 
-5. **Find the longest indivisible unit before buying capacity.**
-   - In one gate, three serialized test cases were 92% of the slowest native lane, and one case was 43% of its timeout.
-   - More lanes, cores or a different test runner cannot shorten that path; profiling the case can.
-   - *Applies* wherever a shared resource lock (such as memory) serializes the heaviest tests.
+5. **Profile the longest serialized unit before buying capacity.**
+   - *Evidence: measured lane timings; the per-case intervals were inferred from completion times, not timed directly.*
+   - When a shared resource lock (memory, a global mutex) serializes the heaviest tests, those tests form the critical path.
+   - More lanes do not shorten a path the lock serializes. More cores or a different test runner can shorten work *nested inside* a case (for example, its own compiler subprocesses) only if that work is parallel and is not pinned to a fixed job count.
+   - Measure that before deciding.
+   - A test-runner change that isolates each test in its own process also changes shared-fixture and memory behaviour; it must be evaluated, not assumed.
 
 6. **Split a native host into lanes with an exact-inventory join.**
-   - Replacing a timed-out single job with five lanes worked because the join requires:
+   - *Evidence: measured, with planted defects.*
+   - The join requires:
      - one receipt per lane at an exact artifact path;
      - positive attempts;
      - each lane executing exactly its assigned tests;
-     - the union equal to the host's whole listing.
-   - An aggregate-count check alone accepted swapped tests between lanes and zero attempts.
+     - the union equal to the host's whole listing, including doctests.
+   - An aggregate-count check alone accepted tests swapped between lanes, and zero attempts.
 
-7. **Price per SKU with per-job rounding, and keep four models apart.**
-   - The four models are public actual, private standard, capacity-comparable larger runner, and self-hosted.
-   - In one cohort, macOS was 13.5% of runner time and 60% of the private-equivalent cost.
-   - Equal-duration sensitivities are not performance forecasts. Public and private standard runners differ in cores and memory.
+7. **Price per SKU with per-job rounding, and keep the models and their words apart.**
+   - *Evidence: provider policy, retrieved and dated.*
+   - Rounded per-job minutes are *modeled billable-equivalent* minutes, not observed billed usage. A dollar figure from published rates is a *policy-derived compute equivalent*, not an invoice.
+   - Keep four models apart:
+     - public standard (free by policy, which is not an invoice);
+     - private standard;
+     - a *nominal* larger-runner mapping (not proven hardware parity);
+     - self-hosted (provider platform charge per current policy, plus infrastructure TCO, which must be measured).
+   - A low-volume, high-rate SKU can dominate cost while being a small share of time.
+   - Equal-duration sensitivities are not performance forecasts. Date every rate, and say when it is applied to runs from another date.
 
 8. **Treat skipped, held, approval-required and budget-exhausted states as not success.**
-   - Stop at the first red job.
+   - *Evidence: lifecycle observation.*
+   - In repair and dispatch, stop at the first red job and make no unauthorized retries. This controls the operator's next action; it is not a global cancel of collect-all matrices designed to report every failure.
    - Verify the merged tree equals the qualified tree.
    - Check that postmerge automation (tagging, forwarding) behaves as expected rather than assuming it.
+
+9. **Set warnings below hard limits, and reopen on evidence.**
+   - *Evidence: owner policy.*
+   - Warn before a lane reaches its timeout and before memory headroom or swap reaches a level that risks an OOM kill.
+   - Reopen on a correctness, timeout or OOM failure, or when two comparable runs cross a warning. A single near-miss is a signal to profile, not to raise the bound.
+
+**Negative and inconclusive findings (kept on purpose).**
+- No natural post-change cohort existed when this was written, so no sustained saving is claimed.
+- No billing evidence was accessible.
+- The batching recommendation stays *direct gating by default*. That is a conditional model result, not an acceptance of "no adoption" for every repository.
+- One test runner was examined, not disproven.
 
 **Counterexamples / where not to apply.**
 - Teams whose acceptance gate permits risk-budgeted test selection can trade coverage for latency; a complete proof gate cannot.
 - Teams with cheap, fast gates gain little from any of this.
-- Self-hosting moves isolation and custody obligations onto the operator. Its platform charge and infrastructure cost must be measured, not assumed.
+- Self-hosting moves isolation and custody obligations onto the operator.

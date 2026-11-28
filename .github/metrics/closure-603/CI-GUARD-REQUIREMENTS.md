@@ -1,0 +1,95 @@
+# CI Guard functional requirements and acceptance scenarios (draft; not posted)
+
+These are repository-agnostic. They are derived from `CI-GUARD-LESSONS.md`. They carry no consumer identifiers, and every numeric example is illustrative only.
+
+- Each requirement is testable offline from supplied evidence.
+- Each scenario is a Given/When/Then statement, and comes with a positive control (it must be accepted) and a negative control (a planted defect it must refuse).
+- `tools/replay_compact.py --self-test` is a reference implementation of FR-1 to FR-4 (18 plants, each refused at its own boundary).
+
+## Evidence replay
+
+**FR-1 Exact membership.** Replay refuses unless the runs present are exactly the frozen run set, with every page read and every page's job count matching its index.
+- *Accept:* every frozen run and page is present.
+- *Refuse:* a missing run, an extra run, a duplicated run, a missing row, an altered page count, or a run never read.
+
+**FR-2 Row validity.** Replay refuses:
+- a nonterminal job;
+- a duplicate job ID;
+- a foreign source identity (run or head);
+- an attempt that is zero, negative, boolean, or greater than the run's attempt count;
+- an allocated job with a negative duration;
+- a runner SKU without a dated rate.
+
+Unknown evidence is never counted as zero.
+
+**FR-3 Allocation.** A job is allocated only when it has a runner.
+- A never-allocated job must be skipped or cancelled; a never-allocated success is refused.
+- A cancelled job's positive interval is reported as queue wait.
+- A never-allocated job's negative interval is counted as a provider inconsistency and never used as a duration.
+
+**FR-4 Carried executions.** Rows with the same execution identity (name, labels, runner, start, completion) count once.
+- The later row must come from a strictly later attempt, and both rows must be successes.
+- *Refuse:* a carried row whose outcome differs, or a repeat within the same attempt.
+
+**FR-5 Attempt reporting.** Report three counts separately: enumerated attempts, attempts represented by at least one job row, and runs with no job rows. Never infer one from another.
+
+**FR-6 Baselines.** A corrected figure is published *beside* the frozen figure it corrects, never in place of it. Each correction states its delta and its cause.
+
+## Cost models
+
+**FR-7 Terminology.** Output labels distinguish:
+- allocated time;
+- modeled billable-equivalent minutes (per-job rounding);
+- policy-derived compute equivalents;
+- observed billed usage, which is reported only from billing evidence, otherwise as "unavailable".
+
+**FR-8 Dated rates.** Every rate carries its source and retrieval date. When it is applied to runs from another period, the report states that assumption.
+
+**FR-9 Self-hosted.** The self-hosted model reports the provider platform charge per current policy separately from infrastructure TCO. If TCO is not supplied, it is "unknown", never zero.
+
+## Batching decisions
+
+**FR-10 Conditional result.** A batching assessment reports, for each strategy:
+- the change in expected compute against direct gating, with its spread;
+- the fraction of trials in which the strategy wins;
+- the staging wait (mean and tail);
+- the parameters it assumed.
+
+It never emits a single universal threshold.
+
+**FR-11 Attributed inputs.** If per-member failure probabilities are cohort proxies rather than attributed causes, the assessment says so and does not recommend adoption on that basis alone.
+
+**FR-12 Composite custody.** Under exact-tree custody, every composite is charged a complete gate, and a failed composite is charged its resolution policy.
+
+## Lane health
+
+**FR-13 Warnings.** Warn when:
+- a lane's duration reaches the configured fraction of its timeout (the consumer's own policy; one consumer sets 80%);
+- minimum available memory falls to the configured floor;
+- peak swap reaches the configured ceiling.
+
+Recommend reopening the lane's design on a correctness, timeout or OOM failure, or on two comparable runs crossing a warning.
+
+**FR-14 Inventory join.** A split host is accepted only when:
+- each lane's receipt is present at its exact path;
+- each lane executed exactly its assigned tests;
+- the union equals the host listing, doctests included.
+
+**FR-15 Measured versus inferred.** A timing derived from completion intervals or serialization is labelled *inferred*, and is never presented as a direct per-case measurement.
+
+## Acceptance scenarios
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| AS-1 | A frozen set of N runs and their compact job extract | the extract omits one run | replay fails at `membership` and prints no totals |
+| AS-2 | The same extract | one row's attempt is `true` | replay fails at `attempt` |
+| AS-3 | A cancelled job with no runner and a positive interval | replay runs | its interval is in queue wait, not allocation |
+| AS-4 | A never-allocated job with a negative interval | replay runs | it is counted as an inconsistency, and allocation is unchanged |
+| AS-5 | A success carried from attempt 1 to attempt 2 | replay runs | it counts once |
+| AS-6 | The carried row's outcome is changed to failure | replay runs | replay fails at `carry` |
+| AS-7 | A row whose SKU has no dated rate | replay runs | replay fails at `sku`, and the cost is not computed with that SKU as zero |
+| AS-8 | No TCO is supplied | the self-hosted model runs | TCO is reported as unknown |
+| AS-9 | The failure probabilities are cohort proxies | the batching assessment runs | the output carries the proxy caveat and a conditional recommendation |
+| AS-10 | A lane at 85% of its timeout, against an 80% policy | the health check runs | a warning is emitted with "profile the dominant case" |
+| AS-11 | Two lanes swap one test each, so the aggregate count is unchanged | the inventory join runs | the join fails |
+| AS-12 | A per-case interval from completion times | the report renders | it is labelled inferred |

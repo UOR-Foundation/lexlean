@@ -1,0 +1,46 @@
+{
+ "billed_minutes": 5885,
+ "by_sku": {
+  "macos-15": {
+   "billed_minutes": 623,
+   "executions": 10,
+   "seconds": 37072.0
+  },
+  "macos-15-intel": {
+   "billed_minutes": 505,
+   "executions": 5,
+   "seconds": 30098.0
+  },
+  "ubuntu-24.04": {
+   "billed_minutes": 3297,
+   "executions": 198,
+   "seconds": 191750.0
+  },
+  "ubuntu-24.04-arm": {
+   "billed_minutes": 521,
+   "executions": 6,
+   "seconds": 31063.0
+  },
+  "windows-2022": {
+   "billed_minutes": 939,
+   "executions": 10,
+   "seconds": 56058.0
+  }
+ },
+ "carried": 0,
+ "empty_attempts": [],
+ "empty_runs": 4,
+ "enumerated_attempts": 41,
+ "executions": 229,
+ "nominal4core_usd": 134.326,
+ "queue_wait_seconds": 0,
+ "rate_date": "2026-11-28",
+ "represented_attempts": 37,
+ "rows": 556,
+ "runs": 41,
+ "seconds": 346041.0,
+ "standard_usd": 101.713,
+ "unallocated": 327,
+ "unallocated_min_interval_seconds": -11.0,
+ "unallocated_negative_interval_rows": 168
+}

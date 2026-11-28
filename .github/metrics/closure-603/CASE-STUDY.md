@@ -14,11 +14,12 @@ LexLean's acceptance gate is a mandatory, complete proof gate. It runs Lean-veri
 
 | Quantity | Value |
 | --- | ---: |
-| Runs / attempts read | 128 / 134 (6 runs with two attempts; 0 unavailable) |
+| Runs (frozen inventory) | 128; job pages read for all 128 (0 unavailable). Run metadata answered 404 for 52 runs, which is distinct from job pages being unavailable. |
+| Attempts | 135 enumerated in the frozen inventory (7 runs with `run_attempt = 2`); 123 run/attempt pairs have job rows; 11 runs have zero rows; 1 nonempty run has an empty attempt (run 43806860849, PR #553, attempt 1: its explicit attempt-1 job listing is `total_count 0`). Rows come from `jobs?filter=all` (every attempt in one listing), not from separately authenticated per-attempt pages. |
 | Job rows (all attempts) | 4,389 |
 | Distinct executions after deduplicating carried rows by execution identity | 3,631 (416 carried rows, 342 never-allocated rows) |
 | Allocated runner time | **87,770.683 min** (5,266,241 s) |
-| Billed minutes (per-job ceiling) | 89,561 (rounding +1,790.3, +2.0%) |
+| Modeled billable-equivalent minutes (per-job ceiling; not observed billed usage) | 89,561 (rounding +1,790.3, +2.0%) |
 | Per PR, runner-minutes: median / p90 / p95 / max | 1,776.35 / 2,615.01 / 3,040.98 / 4,816.22 |
 | Standard-private equivalent (per-job rounded, per SKU) | **$1,233.541** (per PR median $26.38, p90 $40.38, p95 $45.55) |
 | Final-head gates green on the first attempt | 32 / 50; 6 needed a retry; 14 ended not-success |
@@ -83,7 +84,7 @@ Of that time, 326,041 s ended in success, 14,415 s was cancelled (the Linux ARM 
 **8a: classify and simulate.**
 - The committed 22-arrival sensitivity was replayed independently from its own rows (`tools/batch_replay.py`). All nine scenarios reproduce exactly in gate invocations and modeled minutes.
 - That reproduction exposed two definitional facts. Preflight is charged to every batch, singletons included. The committed median wait is the *lower* median; interpolated, size-2/6 h is 170.27 min, not 161.85.
-- The failure model was then replaced with **measured** member rates from the BEFORE cohort: 12% retry-only (6/50) and 36% not green at the first attempt (18/50).
+- The failure parameter was then set to two **whole-cohort PR outcome proxies** from the BEFORE cohort: 12% (6/50 final-head gates retried) and 36% (18/50 not green at the first attempt). They are not attributed failure probabilities of eligible batch members; nobody has measured those. The model `q = 1 − (1 − f)^k` also assumes members fail independently, with no correlated infrastructure or identity-change failure. So the table is a sensitivity, not a measured break-even.
 
 | Scenario | No failures | f = 0.12, one extra gate | f = 0.36, one extra gate | f = 0.36, requalify each member | Break-even f (requalify) | Staging wait median / p95 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -94,12 +95,21 @@ Of that time, 326,041 s ended in success, 14,415 s was cancelled (the Linux ARM 
 
 All nine scenarios are in `dod8/`.
 
-- **Finding:** the sign of batching's compute effect depends on how a failed composite is resolved, and the measured member failure rate sits on both sides of the ≈0.25 break-even. The compute model is also favourable to batching: it charges no time for isolation, review or the second staging round.
-- **This corrects the previous summary.** Its "~6.3% worse" was the stress case in which every composite needs a second gate. It was not a measured loss.
+- **Finding:** within this model, the sign of batching's compute effect depends on how a failed composite is resolved. The two cohort proxies fall on either side of the model's ≈0.25 requalification break-even. This is a conditional model result, **not a universal admission rule**. The model is also favourable to batching: it charges no time for isolation, review or the second staging round.
+- **This corrects the previous summary.** Its "~6.3% worse" was the stress case in which every composite needs a second gate. It was not an observed loss.
+- **Extended model** (`tools/batch_model_v2.py`, `dod8/batch-model-v2.json`): a seeded Monte Carlo over the same 22 arrivals, 400 trials per cell. Every probability is a swept parameter; the postmerge default is the measured postmerge Intel run (507.3 min). It adds correlated failures, infrastructure interruptions with partial reruns, dependency conflicts, invalidation during staging, merge-queue-style speculation, urgent bypass and postmerge obligations per landing push. Results, relative to direct:
+  - **Member failure rate** (others at defaults): batch(2,6h) moves from −27.2% at 0, to −11.6% at 0.12, to +0.8% at 0.25, to +8.6% at 0.36.
+  - **Spread:** even at 0.12, batching is worse than direct in 22% of trials (p05/p95 −35.4% / +16.1%). Over 22 arrivals the outcome is not robust.
+  - **Correlation** among member failures *helps* batching (−17.5% at full correlation), because one shared failure means one split instead of several.
+  - **Invalidation during staging** at 0.5 turns batch(2,6h) to +3.9%. Dependency conflicts erode the saving.
+  - **Urgent bypass** at 50% halves it.
+  - **Landing a composite as one push** adds about 4–7 points of postmerge saving.
+  - **Merge-queue-style speculation**, with no batching and a window of 2, never saves compute: −0.1% at 0 failures and worse as failures rise. Its value is ordering and latency, not compute.
+  - **Staging wait:** batch(2,6h) mean 185 min (p95 360); batch(3,12h) mean 453.5 min (p95 720).
 
 **8b: govern and falsify.**
 - A merge group, or any composite, is a new tree, so exact-tree custody requires a new full gate per composite, at about 126,877 runner-s and 2.9 h wall. That is the binding custody fact.
-- The admission review approved **0 of 22** candidate pairs, because the required eligibility evidence was absent.
+- Of **22 selected PRs**, the admission review approved **zero hypothetical multi-member batches in any of the nine scenarios**, because the required eligibility evidence was absent. These are 22 PRs, not 22 pairs.
 - The receipt validator adopted through #624 refuses, on real and planted receipts:
   - missing, duplicated and foreign receipts, and foreign artifact directories;
   - failed lanes, a test swapped between lanes, and zero attempts.
@@ -112,25 +122,36 @@ All nine scenarios are in `dod8/`.
   - Each discovery cost a full or partial cycle.
   - This is observational evidence, not a counterfactual.
 
-**8d: decision (recommended for owner acceptance).** **ACCEPTED_NO_ADOPTION** of mandatory batching and automatic merge queues:
-- Keep the direct full-gate default and the urgent direct lane.
-- Allow at most an explicitly authorized, immediately available, compatible two-member composite, with no required wait.
+**8d: status. DOD-8 stays open** for the owner-directed deeper comparison (#603 7242850441). This is not a final no-adoption acceptance.
+- **Operationally, unchanged:** the direct full-gate default and the urgent direct lane stay in force while research continues.
+- Any composite remains an explicitly authorized, immediately available, compatible two-member exception, with no required wait.
 - #631: **adopted through #624** (byte-identical `host_lanes.py`, 26/26 tests present, qualified by real native joins) and closed as superseded.
 - #628: **DEFERRED**, not rejected. Its acceptance requires a natural attempt-2 sample, and the final gate produced none (91/91 green at attempt 1). No failure is to be manufactured.
 
-**Residual triggers:**
+**What a repository must supply before batching could be evaluated for adoption** (conditional, not a threshold):
+- an **attributed** per-member failure record, separating deterministic defects, infrastructure interruptions and correlated base or identity breakage;
+- a staging invalidation rate;
+- a dependency-conflict rate between compatible candidates;
+- a measured Ready backlog, i.e. queue age;
+- whether a composite lands as one push.
 
-| Item | Reopen when |
-| --- | --- |
-| Batching | A sustained, attributed member failure rate below 0.20, with deterministic and infrastructure failures separated; plus a measured Ready backlog in which queue age exceeds one gate's wall time (about 2.9 h) on at least 3 occasions in a month. |
-| #628 | An ordinary Intel lane failure on a release line. |
+The model above then says which side of the conditional break-even the repository is on. No universal failure-rate rule is proposed.
+
+**#628:** revisit on an ordinary Intel lane failure on a release line.
 
 ## 5. DOD-9: external evidence challenge
 
 **Deliverables:** `dod9/dod9-external-challenge.md` and `dod9/dod9-sources.json`.
 - 52 source records, with 21 logged queries and 15 exclusions.
-- Each record carries its evidence class, dates, applicability, quality and limitations.
-- 23 records carry a scope disclosure, explained in that file.
+- **Admissibility, by owner decision (#603 7242850441):**
+
+| Admissibility | Records | Meaning |
+| --- | ---: | --- |
+| `EXCLUDED_SCOPE` | 23 | Acquired through a scope workaround. Incident metadata is kept; the content is not admissible. |
+| `DISCOVERY_ONLY` | 27 | Search summaries, which cannot support a claim. |
+| `EXCLUDED_UNAVAILABLE` | 2 | Not retrieved. |
+
+- **No record in this register is, by itself, admissible evidence.** External claims below rest on the review lane's independent, authorized retrievals of 2026-11-28 (#603 7242776678), cited as that lane's findings. Claim-level replacement records remain to be written.
 
 **The ten groups:**
 
@@ -141,25 +162,29 @@ All nine scenarios are in `dod8/`.
 | CONTRADICTED HYPOTHESIS | imported nextest and thread speedups for the measured bottleneck |
 | UNRESOLVED | #628 |
 
-**New measured finding (verified twice, independently).** The Intel `lower` lane, job 140920397691 at 12,216 s and 85% of its 240-minute bound, is serialized by one process-wide memory mutex. Three cases are 92.4% of the lane:
+**New measured finding (verified twice, independently).** The Intel `lower` lane, job 140920397691 at 12,216 s and 85% of its 240-minute bound, is serialized by one process-wide memory mutex (`HEAVY`, `bootstrap.rs` blob `eac5c718`).
 
-| Case | Time | Share of lane |
-| --- | ---: | ---: |
-| BS-36 | 6,144.3 s | 50.6% |
-| BS-07 | 3,437.6 s | 28.3% |
-| BS-39 | 1,640.3 s | 13.5% |
+| Case | Intel `lower` (inferred serialized completion interval) | Share of 12,139.33 s harness | Hosted Linux x64 normative, own BDD row (harness-reported, measured) |
+| --- | ---: | ---: | ---: |
+| BS-36 | 6,144.3 s | 50.6% | 2,990.87 s |
+| BS-07 | 3,437.6 s | 28.3% | 1,529.80 s |
+| BS-39 | 1,640.3 s | 13.5% | 1,021.97 s |
 
-A partition cannot be shorter than its longest case, so more lanes, cores or a different test runner cannot shorten this path. This is the **only material remaining opportunity**: local profiling of BS-36, then BS-07 and BS-39, on tree `95f216a2`.
-- It must keep the inventory and outputs byte-identical, refuse planted defects, and not grow RSS (the Linux ARM `moves` lane already swaps 3 GiB).
-- It would be qualified only by an ordinary Ready gate.
-- It needs no hosted experiment to start.
+- **Measurement types differ.** The Intel figures are intervals between successive completion lines of serialized cases. They approximate each case's wall time; they are not direct CPU, lock-held or start-time measurements. The Linux figures are `finished in` times of single-case harness runs.
+- The Intel host is platform-bound: it skips the evaluator, seeded runs and planted defects that the Linux normative host also runs. It still takes about twice as long. So the shared work (lowering, the rustc differential, the export check) is where the time goes.
+- **What this does and does not show.** A partition cannot be shorter than its longest case. But the case's *internal* work is not yet profiled, and it may itself parallelize: its rustc differential builds a workspace with a hard-coded `--jobs 2`. Nor is it shown that a different runner or more cores cannot change its runtime.
+- The remaining opportunity is **local profiling of BS-36, then BS-07 and BS-39**, on tree `95f216a2` (section 5a). Any change must:
+  - keep the inventory and outputs byte-identical;
+  - refuse the planted defects;
+  - not grow RSS (the Linux ARM `moves` lane already swaps 3 GiB);
+  - be qualified only by an ordinary Ready gate.
 
 **9a–9d:**
 
 | Criterion | Status | Gap |
 | --- | --- | --- |
 | 9a | Partially met | The historic Nov 25/26 query and exclusion logs are incomplete; papers were read as summaries |
-| 9b | Met for the ten groups | Self-hosted runners not assessed separately; Lean versus Rust time not separated |
+| 9b | Partially met | Not met automatically by covering ten groups. Needs claim-level replacement records from admissible retrievals, stronger independent and negative empirical sources, a self-hosted assessment and separation of Lean versus Rust time |
 | 9c | Partially met | No controlled cross-stack experiment; the final configuration's percentiles rest on one run |
 | 9d | Partially met | Needs owner disposition of the bounded no-adoption decision and of the profiling opportunity |
 
@@ -174,11 +199,19 @@ The rate snapshot is the one recorded in the tranche receipts and in #603 724211
 | Windows | $0.010/min | $0.022/min |
 | macOS | $0.062/min | $0.062/min |
 
-`docs.github.com` is not reachable from this session, so the rates were **not re-retrieved here**. Applying the Nov 28 snapshot to Nov 14–23 runs assumes no price change in between; that assumption is not verified.
+**Provenance:**
+- `docs.github.com` is not reachable from this session.
+- The review lane independently re-verified these rates and the per-job ceiling on 2026-11-28 at https://docs.github.com/en/billing/reference/actions-runner-pricing and https://docs.github.com/en/billing/concepts/product-billing/github-actions (#603 7242776678).
+- Applying the Nov 28 rates to Nov 14–23 runs assumes no price change in between; that is not verified.
+
+**Terminology:**
+- Dollar figures are **policy-derived standard private compute equivalents**, computed from **modeled billable-equivalent minutes** (per-job ceiling). They are not observed billed usage and not an invoice.
+- The 4-core column is a **nominal** 4-core rate model, not proven hardware or capacity parity.
+- Storage and included allowance are distinct and are excluded.
 
 **BEFORE (128 runs), by OS:**
 
-| OS (label) | Executions | Allocated min (share) | Billed min | Standard private (share) | Nominal 4-core |
+| OS (label) | Executions | Allocated min (share) | Modeled billable-equivalent min | Standard private eq. (share) | Nominal 4-core eq. |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Linux x64 (`ubuntu-24.04`) | 3,065 | 64,274.9 (73.23%) | 65,781 | $394.686 (32.00%) | $789.372 |
 | Windows (`windows-2022`) | 253 | 7,182.7 (8.18%) | 7,305 | $73.050 (5.92%) | $160.710 |
@@ -188,11 +221,12 @@ The rate snapshot is the one recorded in the tranche receipts and in #603 724211
 | **Total** | **3,631** | **87,770.7** | **89,561** | **$1,233.541** | **$1,729.342** |
 
 **The four models:**
-- **Public (actual):** $0 for standard runners. No invoice, credit, storage or allowance evidence is accessible; that is recorded as unavailable.
-- **Standard private:** $1,233.541. This replaces the historical pooled unrounded proxy of $1,249.193, which stays in the ledger as history.
-- **Comparable-capacity larger runner:** $1,729.342 (+40.2%).
-  - Public standard runners have 4 cores and 16 GiB; private standard runners have 2 cores and 8 GiB. The 4-core rate is the *capacity-comparable* model.
-  - It assumes the same durations, which is a sensitivity, not a forecast.
+- **Public (policy):** standard hosted compute is free for public repositories by policy. That is not an invoice: no invoice, credit, storage or allowance evidence is accessible, and that is recorded as unavailable. Larger runners are chargeable even on public repositories.
+- **Standard private equivalent:** $1,233.541. This replaces the historical pooled unrounded proxy of $1,249.193, which stays in the ledger as history.
+- **Nominal 4-core equivalent:** $1,729.342 (+40.2%).
+  - Public standard runners have 4 cores and 16 GiB; private standard runners have 2 cores and 8 GiB.
+  - The 4-core rate is a *nominal* capacity mapping, not proven hardware parity.
+  - It assumes the same durations: a sensitivity, not a forecast.
   - Break-even speedups for equal job cost are 2× on Linux x64, 1.6× on ARM and 2.2× on Windows.
 - **Self-hosted:** the fleet would have to serve, by OS:
   - 64,275 Linux x64 minutes;
@@ -200,7 +234,10 @@ The rate snapshot is the one recorded in the tranche receipts and in #603 724211
   - 7,183 Windows minutes;
   - 11,861 macOS minutes, which requires Apple hardware.
 
-  Cost = Σ minutes(OS) × (provider platform charge + infrastructure cost per minute(OS)). Neither term was retrieved or measured here, so **no self-hosted dollar figure is claimed**. Self-hosting also moves custody and isolation obligations onto the operator.
+  **GitHub platform compute for self-hosted runners is currently free by policy.** The review lane independently verified this on 2026-11-28 at the two provider pages above (#603 7242776678). So cost = Σ minutes(OS) × infrastructure cost per minute(OS), plus the fixed costs.
+  - **Total cost of ownership is unknown and not measured:** hardware or cloud capacity, Apple hardware for macOS, operators, security and isolation, storage and network.
+  - **No self-hosted dollar figure is claimed.**
+  - Self-hosting also moves custody and isolation obligations onto the operator.
 
 **Concentration:** macOS is 13.5% of runner time but **60.3%** of the standard-private cost. Native macOS coverage is mandatory (SPEC §8.3), so this informs a private adopter's budgeting, not a reason to drop obligations.
 
@@ -214,8 +251,32 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
 | `replay-final-recovery-cost` | exit 0 | 8 refused |
 | `replay-portable-cost` | exit 0 | 8 refused |
 | `replay-retry-lineage` | exit 0 | 8 refused |
-| `replay-frozen-receipts` | exit 0 | **none implemented** (a gap, recorded) |
+| `replay-frozen-receipts` | exit 0 | **none implemented.** Disposition: the script is committed on #606, which this lane does not modify. For the BEFORE inputs it is superseded by `tools/replay_compact.py` (below). |
 | `replay-624-ready` | `--self-test` exit 0; real early check 46046642636 **accepted**; real failed Ready 46053363443 **held** (`terminal success`) | 17 normalized + 7 raw refused |
+
+**Fail-closed offline replay of the compact extracts** (`tools/replay_compact.py`; no network; Python stdlib):
+- **Checks:**
+  - exact frozen run membership, and page and job counts against the fetch index;
+  - run and head identity, and positive attempts within the frozen attempt count;
+  - terminal status, unique job IDs, a known runner SKU at the dated rate, and nonnegative allocated duration;
+  - never-allocated jobs only skipped or cancelled;
+  - carried successes deduplicated only across distinct attempts, with an exact identity of name, labels, runner and interval;
+  - optional pinned expected totals.
+- **Never-allocated rows:**
+  - their timestamps are reported, not trusted: 130 BEFORE rows and 168 lifecycle rows have a completion *before* their start, down to −8,423 s;
+  - only a cancelled row's positive interval counts as queue wait (102,824 s in BEFORE);
+  - an allocated row's negative duration is refused.
+- **Results:** both datasets replay to the totals in section 1 and section 3, and both pass `--expect` against `before/expected.json` and `lifecycle-624/expected.json`.
+- **Self-test:** 18 planted defects, each refused **at its intended boundary**:
+  - missing, extra and duplicate run;
+  - missing row, wrong page count and an unread run;
+  - duplicate job, wrong head, zero, foreign or boolean attempt, and a nonterminal job;
+  - unknown SKU, negative duration, unallocated success, carried failure and a same-attempt repeat;
+  - an altered total.
+  The lifecycle dataset has no carried execution, so its carried-failure plant is reported as not applicable.
+- **A defect the self-test found and that was fixed:** the first version keyed carries on the outcome too, so a carried row whose outcome was changed was counted as a second execution instead of being refused.
+- **`tools/analyze_before.py` is superseded:** it skips unknown SKUs and sums incomplete runs. It is kept only because it produced `before/ledger.json`.
+- **Baselines:** the original frozen baseline (blob `eac10747`, 88,298.354 min) and the corrected derived one (87,770.683 min) are both recorded in `before/baselines.json`.
 
 **Limit:** `replay-624-ready` pins head `eeeb37bf`, so it cannot check the final head. The final Ready inventory was checked instead by an exact name-and-conclusion diff against the derived expected inventory (94 = 91 + 3, no duplicates) and by the independent roster in 7242149867.
 
@@ -261,23 +322,24 @@ Raw provider pages are not committed (305 files); their SHA-256 digests are in `
 4. **Before admitting batching, measure the failure rate and how failures are attributed.** The answer flips around break-even (≈0.25 here).
 5. **Find the longest indivisible unit** (here, one serialized test case). No partitioning, larger runner or test runner beats it.
 6. **Price per SKU with per-job rounding,** and keep public-actual, private-standard, capacity-comparable and self-hosted models apart. OS skew such as macOS dominates private cost.
-7. **Treat every skipped, held or approval-required state as not success,** and stop at the first red job with no automatic retries.
+7. **Treat every skipped, held or approval-required state as not success.** In repair and dispatch, stop at the first red job and make no unauthorized retries. This is a control on what the operator does next, not a global cancel of collect-all matrices that are designed to report every failure.
 
 ## 11. Regression monitoring and maintenance playbook
 
 | Signal | Threshold | Action |
 | --- | --- | --- |
-| Any native lane | Above 90% of `timeout-minutes` (Intel `lower` is at 85%) | Profile its dominant case before raising the bound; a lane split is the fallback |
-| Lane `min available memory` | Below 1 GiB, or swap above 3 GiB (Linux ARM `moves` is at 1.01 / 3.00) | Investigate RSS growth before adding cases |
+| Any native lane | **Warning at ≥ 80% of `timeout-minutes`** (owner-approved, #637 CI-04). Intel `lower` is at 85%, so this warning **is active**. | Profile the dominant case (section 5a). Reopen on a correctness, timeout or OOM failure, or on two comparable runs crossing a warning. |
+| Lane memory | **Warning at ≤ 1 GiB minimum available, or ≥ 3 GiB peak swap** (owner-approved, #637 CI-04). Linux ARM `moves` is at 1.01 GiB / 3.00 GiB, so the **swap warning is met**. | Same reopen rule; investigate RSS growth before adding cases. |
 | Ready gate allocation | Above the comparable cohort's p90 for 3 consecutive ordinary PRs | Investigate against the same cohort; never weaken the gate |
 | Missing, duplicate or foreign obligation | Any | HOLD immediately |
 | Identity-moving regeneration | Any | Rewrite Atlas records (CI-07f) and check the BLAKE3 link (#637) |
 
-Ownership and thresholds are pending owner acceptance (#637).
+The two warning rows restore the owner-approved #637 CI-04 thresholds. The earlier draft's ">90%", "<1 GiB" and ">3 GiB" weakened binding policy and are withdrawn. The other rows are proposals pending owner acceptance.
 
 ## 12. Remaining uncertainties and triggers
 
-- **No natural AFTER cohort and no billing evidence.** The prices are snapshots that were not re-retrieved here.
+- **No natural AFTER cohort and no billing evidence.** The rates are a dated policy snapshot that the review lane re-verified on 2026-11-28. Whether they applied unchanged to the November 14–23 runs is not verified.
+- **Self-hosted TCO** is unknown.
 - **Windows per-case timing** is unavailable, because its log timestamps are buffered.
 - **macOS memory** was not sampled.
 - **#628** has no natural sample.
@@ -289,12 +351,12 @@ Ownership and thresholds are pending owner acceptance (#637).
 
 | Criterion | Evidence here | Status (recommendation; owner decides) |
 | --- | --- | --- |
-| 8a classify/simulate | Exact replay of 9 scenarios, measured failure rates, break-even | Met |
-| 8b govern/falsify | Exact-tree custody fact; 0/22 eligible; receipt validator refusals | Met |
+| 8a classify/simulate | Exact replay of 9 scenarios; cohort-proxy sensitivities; extended Monte Carlo with correlated, infrastructure, conflict, invalidation, speculation, urgency and postmerge mechanisms | Substantially met. Attributed member failure data does not exist. |
+| 8b govern/falsify | Exact-tree custody fact; 22 selected PRs, 0 approved multi-member batches; receipt validator refusals | Met |
 | 8c pilot/measure | #607/#609 receipts re-verified; full #624 lifecycle | Met (observational, no counterfactual) |
-| 8d decide/deliver | ACCEPTED_NO_ADOPTION with triggers; #631 adopted; #628 deferred | Ready for owner acceptance |
-| 9a–9d | Section 5 | 9b met; 9a, 9c, 9d partially met: owner disposition needed |
-| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 scripts | Met, with one gap: `replay-frozen-receipts` has no controls |
+| 8d decide/deliver | **Open** by owner direction; direct default retained; #631 adopted; #628 deferred | Open: comparative research continues (`dod8/`) |
+| 9a–9d | Section 5 | **Open.** 9a–9d each partially met; the admissible claim register is still to be built |
+| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed `replay_compact.py` with 18/18 controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
 | 10b sustained outcomes | Protocol and activation identity only; 0 AFTER PRs | **Open** (no fabricated cohort) |
 | 10c case study | This document | Draft; independent technical review pending |
 | 10d transfer and close | Section 10, plus anonymized lessons (`CI-GUARD-LESSONS.md`) | Draft; upstream posting held for owner direction |

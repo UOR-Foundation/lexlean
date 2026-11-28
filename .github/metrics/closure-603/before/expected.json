@@ -1,0 +1,14 @@
+{
+ "runs": 128,
+ "enumerated_attempts": 135,
+ "represented_attempts": 123,
+ "empty_runs": 11,
+ "rows": 4389,
+ "executions": 3631,
+ "carried": 416,
+ "unallocated": 342,
+ "seconds": 5266241.0,
+ "billed_minutes": 89561,
+ "standard_usd": 1233.541,
+ "nominal4core_usd": 1729.342
+}

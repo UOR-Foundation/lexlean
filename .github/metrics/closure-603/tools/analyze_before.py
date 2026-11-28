@@ -1,4 +1,10 @@
-"""DOD-10 Workstream C: price the 128 frozen BEFORE runs from their raw job pages.
+"""SUPERSEDED by replay_compact.py (#642 review 7242767187): kept only because
+it produced the committed before/ledger.json. It is NOT fail-closed: it skips
+unknown SKUs in pricing, includes incomplete runs in aggregates, does not check
+head, attempt bounds, terminal status or negative durations, and its carry key
+includes the outcome. Do not use its output as evidence; use replay_compact.py.
+
+DOD-10 Workstream C: price the 128 frozen BEFORE runs from their raw job pages.
 
 Formulas (the committed replays' own, replay-portable-cost-20261128.mjs):
   allocated job   = a job row with a runner (runner_id not null/0)

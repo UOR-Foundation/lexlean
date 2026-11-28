@@ -1,0 +1,86 @@
+{
+ "baseline": {
+  "runs": 41,
+  "rows": 556,
+  "executions": 229,
+  "seconds": 346041.0,
+  "standard_usd": 101.713
+ },
+ "multi_attempt_run_present": null,
+ "refused": [
+  {
+   "plant": "missing run",
+   "refused": "membership: index runs differ from the inventory: missing [46124408805], extra []"
+  },
+  {
+   "plant": "extra run",
+   "refused": "membership: index runs differ from the inventory: missing [], extra [1]"
+  },
+  {
+   "plant": "duplicate run in the index",
+   "refused": "membership: run 46124408805 twice in the index"
+  },
+  {
+   "plant": "missing row",
+   "refused": "pages: run 45553257924 has 6 rows, the provider listed 7"
+  },
+  {
+   "plant": "short page count",
+   "refused": "pages: run 45553257924 recorded 999 pages for 7 rows at 50"
+  },
+  {
+   "plant": "unread run",
+   "refused": "pages: run 45553257924 job pages not read: UNAVAILABLE"
+  },
+  {
+   "plant": "duplicate job",
+   "refused": "unique: job 138999162243 twice"
+  },
+  {
+   "plant": "wrong head",
+   "refused": "identity: job 138999162243 head 0000000000000000000000000000000000000000 is not run 45553257924's 9fe702f8c213bada7debe636947c0b8646cd7525"
+  },
+  {
+   "plant": "zero attempt",
+   "refused": "attempt: job 138999162243 attempt 0 outside 1..1"
+  },
+  {
+   "plant": "foreign attempt",
+   "refused": "attempt: job 138999162243 attempt 99 outside 1..1"
+  },
+  {
+   "plant": "boolean attempt",
+   "refused": "attempt: job 138999162243 attempt True outside 1..1"
+  },
+  {
+   "plant": "nonterminal job",
+   "refused": "terminal: job 138999162243 is in_progress/success"
+  },
+  {
+   "plant": "unknown SKU",
+   "refused": "sku: job 138999162243 runner 'self-hosted-unknown' has no dated rate"
+  },
+  {
+   "plant": "negative duration",
+   "refused": "duration: job 138999162243 duration -848899419.0"
+  },
+  {
+   "plant": "unallocated success",
+   "refused": "unallocated: job 138842424118 has no runner but concluded success"
+  },
+  {
+   "plant": "same-attempt repeat",
+   "refused": "carry: job 138999162243 repeats an execution within attempt 1"
+  },
+  {
+   "plant": "altered total",
+   "refused": "expected: seconds is 346041.0, expected 346042.0"
+  }
+ ],
+ "not_applicable": [
+  {
+   "plant": "carried failure",
+   "reason": "no carried execution in this dataset"
+  }
+ ]
+}

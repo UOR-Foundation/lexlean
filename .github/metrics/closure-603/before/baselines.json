@@ -1,0 +1,36 @@
+{
+ "schema": "lexlean/closure-603-baselines/1",
+ "original_frozen": {
+  "file": ".github/metrics/ci-before-pr50-job-costs-corrected.json",
+  "blob": "eac107477745061bc74cb307746dc18b6548f3a7",
+  "runner_minutes": 88298.354,
+  "status": "IMMUTABLE ORIGINAL; preserved unchanged"
+ },
+ "corrected_derived": {
+  "source": "before/jobs.jsonl via tools/replay_compact.py",
+  "runner_minutes": 87770.683,
+  "seconds": 5266241.0,
+  "billed_equivalent_minutes": 89561,
+  "standard_private_equivalent_usd": 1233.541,
+  "nominal_4core_equivalent_usd": 1729.342,
+  "difference_minutes": -527.671,
+  "difference_cause": "four runs counted the start-to-cancel interval of jobs cancelled before any runner was assigned (31,660 s across runs 43592465105, 44269465823, 43624887562, 44269462096); under the allocation rule runner==null those intervals are queue time"
+ },
+ "attempt_semantics": {
+  "frozen_runs": 128,
+  "frozen_enumerated_attempts": 135,
+  "run_attempt_pairs_with_rows": 123,
+  "runs_with_zero_rows": 11,
+  "empty_attempts_of_nonempty_runs": [
+   {
+    "attempt": 1,
+    "run": 43806860849
+   }
+  ],
+  "note": "job rows come from jobs?filter=all (all attempts in one listing), not from individually authenticated per-attempt pages; run-metadata 404 (52 runs) is distinct from job pages unavailable (0 runs)"
+ },
+ "pricing": {
+  "rate_date": "2026-11-28",
+  "terminology": "policy-derived standard private compute equivalent and nominal 4-core equivalent from per-job-rounded modeled billable minutes; not observed billed usage or an invoice; this public repository pays $0 for standard runners"
+ }
+}

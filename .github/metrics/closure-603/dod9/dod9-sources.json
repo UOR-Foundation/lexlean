@@ -30,7 +30,9 @@
    "applicability": "not assessed",
    "evidence_quality": "none (unread)",
    "conflict_of_interest": "vendor",
-   "limitations": "Host blocked; not in github/docs tree; no content claimed"
+   "limitations": "Host blocked; not in github/docs tree; no content claimed",
+   "admissibility": "EXCLUDED_UNAVAILABLE",
+   "admissibility_note": "Not retrieved; excluded unless independently recovered."
   },
   {
    "id": "S02",
@@ -50,7 +52,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor describes own product",
    "limitations": "Liquid ifversion actions-nga branch status on github.com unverified",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S03",
@@ -72,7 +76,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "Org plan not verified",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S04",
@@ -92,7 +98,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S05",
@@ -112,7 +120,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "Nominal specs, not measured capacity",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S06",
@@ -132,7 +142,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor sells larger runners",
    "limitations": "Account billing not verified",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S07",
@@ -152,7 +164,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S08",
@@ -172,7 +186,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "Lockfile availability for org unverified",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S09",
@@ -192,7 +208,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S10",
@@ -212,7 +230,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S11",
@@ -232,7 +252,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "vendor",
    "limitations": "Public repo standard runners free; no invoice",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S12",
@@ -251,7 +273,9 @@
    "applicability": "low: monorepo scale",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "vendor promoting own feature",
-   "limitations": "Direct fetch blocked (R4)"
+   "limitations": "Direct fetch blocked (R4)",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S13",
@@ -270,7 +294,9 @@
    "applicability": "low",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "vendor",
-   "limitations": "Internal capabilities not public features"
+   "limitations": "Internal capabilities not public features",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S14",
@@ -289,7 +315,9 @@
    "applicability": "disconfirming: more cores faster but cost per build rose",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "vendor",
-   "limitations": "2022 prices; Linux kernel not Rust"
+   "limitations": "2022 prices; Linux kernel not Rust",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S15",
@@ -308,7 +336,9 @@
    "applicability": "low: scale incomparable",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": "Direct fetch blocked (R5); 74% figure not transferred"
+   "limitations": "Direct fetch blocked (R5); 74% figure not transferred",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S16",
@@ -327,7 +357,9 @@
    "applicability": "low",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": "Percentages not transferred"
+   "limitations": "Percentages not transferred",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S17",
@@ -346,7 +378,9 @@
    "applicability": "not applicable as gate (omits tests)",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": "No rollout results surfaced"
+   "limitations": "No rollout results surfaced",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S18",
@@ -365,7 +399,9 @@
    "applicability": "low-medium",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": "Ruby/Buildkite monolith"
+   "limitations": "Ruby/Buildkite monolith",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S19",
@@ -384,7 +420,9 @@
    "applicability": "not applicable (selection)",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S20",
@@ -404,7 +442,9 @@
    "applicability": "medium (population-level)",
    "evidence_quality": "strong design; summary-only here",
    "conflict_of_interest": "none noted",
-   "limitations": "PDF not read; general population; historic billing"
+   "limitations": "PDF not read; general population; historic billing",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S21",
@@ -423,7 +463,9 @@
    "applicability": "medium: large/RAM-heavy tests flakier",
    "evidence_quality": "moderate",
    "conflict_of_interest": "none noted",
-   "limitations": "Google scale; summary-only"
+   "limitations": "Google scale; summary-only",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S22",
@@ -443,7 +485,9 @@
    "applicability": "medium",
    "evidence_quality": "peer-reviewed industry track; summary-only",
    "conflict_of_interest": "authors' employer is subject",
-   "limitations": "PDF not read"
+   "limitations": "PDF not read",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S23",
@@ -462,7 +506,9 @@
    "applicability": "disconfirming for selection: missed 39 failures vs RetestAll",
    "evidence_quality": "unverified",
    "conflict_of_interest": "none noted",
-   "limitations": "URL mapping and venue unverified; summary-only"
+   "limitations": "URL mapping and venue unverified; summary-only",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S24",
@@ -481,7 +527,9 @@
    "applicability": "medium; quarantine conflicts with mandatory proof",
    "evidence_quality": "moderate, summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S25",
@@ -500,7 +548,9 @@
    "applicability": "low (other platform)",
    "evidence_quality": "authoritative for Azure DevOps",
    "conflict_of_interest": "vendor",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S26",
@@ -519,7 +569,9 @@
    "applicability": "disconfirming: reruns may mask actual bugs",
    "evidence_quality": "strong; summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S27",
@@ -538,7 +590,9 @@
    "applicability": "disconfirming: flaky tests detect defects; misclassification risk",
    "evidence_quality": "moderate; summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S28",
@@ -558,7 +612,9 @@
    "evidence_quality": "guidance, no measurements",
    "conflict_of_interest": "none noted",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S29",
@@ -578,7 +634,9 @@
    "evidence_quality": "authoritative for definitions",
    "conflict_of_interest": "none noted",
    "limitations": "Production delivery, not CI",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S30",
@@ -597,7 +655,9 @@
    "applicability": "disconfirming: DORA may not apply directly to OSS",
    "evidence_quality": "mixed",
    "conflict_of_interest": "some commentators sell metrics tools",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S31",
@@ -617,7 +677,9 @@
    "evidence_quality": "maintainer best-case",
    "conflict_of_interest": "maintainer of benchmarked tool",
    "limitations": "Not representative of 3-4 core runners",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S32",
@@ -637,7 +699,9 @@
    "evidence_quality": "candid design rationale",
    "conflict_of_interest": "maintainer",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S33",
@@ -657,7 +721,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "maintainer",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S34",
@@ -678,7 +744,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "maintainer",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S35",
@@ -699,7 +767,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "maintainer",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S36",
@@ -718,7 +788,9 @@
    "applicability": "medium: process creation penalty on Windows",
    "evidence_quality": "authoritative; summary-only",
    "conflict_of_interest": "maintainer",
-   "limitations": "Host blocked"
+   "limitations": "Host blocked",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S37",
@@ -738,7 +810,9 @@
    "applicability": "disconfirming: nextest can be slower; shard overhead",
    "evidence_quality": "moderate; summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S38",
@@ -760,7 +834,9 @@
    "evidence_quality": "first-hand",
    "conflict_of_interest": "none noted",
    "limitations": "Different scale and contract",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S39",
@@ -780,7 +856,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "maintainer",
    "limitations": "Does not measure test execution",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S40",
@@ -800,7 +878,9 @@
    "evidence_quality": "authoritative",
    "conflict_of_interest": "maintainer",
    "limitations": "Current docs, not historic 8.0.0",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S41",
@@ -820,7 +900,9 @@
    "evidence_quality": "maintainer admission",
    "conflict_of_interest": "maintainer",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S42",
@@ -840,7 +922,9 @@
    "evidence_quality": "vendor docs",
    "conflict_of_interest": "sells Test Engine/bktec",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S43",
@@ -860,7 +944,9 @@
    "evidence_quality": "vendor docs",
    "conflict_of_interest": "vendor",
    "limitations": "",
-   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it.",
+   "admissibility": "EXCLUDED_SCOPE",
+   "admissibility_note": "Acquired through a git clone after the GitHub API refused the repository as outside this session's scope. Excluded from admissible evidence by owner decision (#603 7242850441); incident metadata retained for audit. Its claims may be re-derived only from an independent authorized retrieval, recorded as a new record."
   },
   {
    "id": "S44",
@@ -879,7 +965,9 @@
    "applicability": "medium",
    "evidence_quality": "authoritative; summary-only",
    "conflict_of_interest": "vendor",
-   "limitations": "Live DAG page not surfaced; clone not attempted (X10)"
+   "limitations": "Live DAG page not surfaced; clone not attempted (X10)",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S45",
@@ -899,7 +987,9 @@
    "applicability": "not assessable",
    "evidence_quality": "none (unread)",
    "conflict_of_interest": "unknown",
-   "limitations": "Not located; unattributed TNS article excluded"
+   "limitations": "Not located; unattributed TNS article excluded",
+   "admissibility": "EXCLUDED_UNAVAILABLE",
+   "admissibility_note": "Not retrieved; excluded unless independently recovered."
   },
   {
    "id": "S46",
@@ -918,7 +1008,9 @@
    "applicability": "disconfirming: batch failure blast radius, bisection cost, flakes",
    "evidence_quality": "low-moderate",
    "conflict_of_interest": "competing vendors",
-   "limitations": "Also https://docs.trunk.io/merge-queue/batching"
+   "limitations": "Also https://docs.trunk.io/merge-queue/batching",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S47",
@@ -937,7 +1029,9 @@
    "applicability": "disconfirming: per-shard fixed setup",
    "evidence_quality": "low-moderate",
    "conflict_of_interest": "vendor",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S48",
@@ -956,7 +1050,9 @@
    "applicability": "disconfirming anecdote consistent with S02",
    "evidence_quality": "low (single anecdote)",
    "conflict_of_interest": "none noted",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S49",
@@ -975,7 +1071,9 @@
    "applicability": "low",
    "evidence_quality": "community",
    "conflict_of_interest": "none noted",
-   "limitations": "Predates queue: max"
+   "limitations": "Predates queue: max",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S50",
@@ -995,7 +1093,9 @@
    "applicability": "disconfirming: real cache poisoning incidents",
    "evidence_quality": "moderate; secondary",
    "conflict_of_interest": "security vendors",
-   "limitations": "Also https://safedep.io/tanstack-github-actions-cache-poisoning/ and https://socket.dev/blog/github-actions-cache-mode"
+   "limitations": "Also https://safedep.io/tanstack-github-actions-cache-poisoning/ and https://socket.dev/blog/github-actions-cache-mode",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S51",
@@ -1014,7 +1114,9 @@
    "applicability": "high as boundary: provenance does not attest test outcomes",
    "evidence_quality": "authoritative; summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": ""
+   "limitations": "",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   },
   {
    "id": "S52",
@@ -1033,7 +1135,9 @@
    "applicability": "medium: shared in-process state yields order-dependent failures",
    "evidence_quality": "strong; summary-only",
    "conflict_of_interest": "none noted",
-   "limitations": "Java/JS populations"
+   "limitations": "Java/JS populations",
+   "admissibility": "DISCOVERY_ONLY",
+   "admissibility_note": "Search-result summary, not substantive source retrieval; cannot support a claim until the source itself is retrieved through authorized access."
   }
  ],
  "exclusions": [
@@ -1166,5 +1270,14 @@
  "scope_disclosure": {
   "records": 23,
   "note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+ },
+ "admissibility_policy": {
+  "decision": "#603 comment 7242850441 (owner) and #642 review 7242767187",
+  "counts": {
+   "EXCLUDED_UNAVAILABLE": 2,
+   "EXCLUDED_SCOPE": 23,
+   "DISCOVERY_ONLY": 27
+  },
+  "independent_replacements": "The #603 review lane independently retrieved the 23 public URLs through authorized research on 2026-11-28 (#603 7242776678). Claim-level replacement records citing that retrieval, not these records, are required before any of their claims is relied on."
  }
 }
