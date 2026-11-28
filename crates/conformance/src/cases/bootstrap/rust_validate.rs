@@ -2803,9 +2803,7 @@ pub(super) fn rustc_differential(
     // bound; the row keeps the largest need of the corpora. The bounds are
     // taken after every outcome is compared, so a package without a recorded
     // bound never hides a disagreement.
-    for (package, path) in &bounds {
-        crate::stack_bounds::observe(&crate::stack_bounds::subject("bootstrap", package), path);
-    }
+    crate::stack_bounds::observe_all("bootstrap", &bounds);
     total
 }
 

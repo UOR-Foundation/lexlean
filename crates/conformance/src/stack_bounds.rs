@@ -357,10 +357,168 @@ pub fn observe(subject: &str, binary: &Path) {
     let measured = bisect(binary);
     let debug = {
         let mut observed = OBSERVED.lock().expect("the observed needs");
-        let largest = observed.entry(subject.to_owned()).or_insert(0);
-        *largest = (*largest).max(measured);
-        *largest
+        retain_largest(&mut observed, subject, measured)
     };
     eprintln!("{subject}: debug {measured} bytes (recorded {debug})");
     record_row(subject, debug);
+}
+
+/// Record `measured` for `subject` and return the largest need seen for it,
+/// so a later, smaller measurement never lowers a recorded bound.
+fn retain_largest(observed: &mut BTreeMap<String, usize>, subject: &str, measured: usize) -> usize {
+    let largest = observed.entry(subject.to_owned()).or_insert(0);
+    *largest = (*largest).max(measured);
+    *largest
+}
+
+/// Take every harness a case built for `corpus`, in the order built.
+///
+/// When measuring, every binary is bisected, so the row keeps the largest
+/// need over all of them ([`observe`]). Otherwise the check reads only the
+/// committed record and the committed provenance, neither of which a harness
+/// changes, so it gives the same answer for every binary of one subject; it
+/// is made once per distinct subject, at that subject's first binary, which
+/// fails the case exactly where the per-binary check first would.
+pub fn observe_all(corpus: &str, built: &[(String, std::path::PathBuf)]) {
+    observe_each(corpus, built, measuring().is_some(), observe);
+}
+
+fn observe_each(
+    corpus: &str,
+    built: &[(String, std::path::PathBuf)],
+    measuring: bool,
+    mut each: impl FnMut(&str, &Path),
+) {
+    let mut checked = std::collections::BTreeSet::new();
+    for (package, binary) in built {
+        let subject = subject(corpus, package);
+        if measuring || checked.insert(subject.clone()) {
+            each(&subject, binary);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn built(names: &[(&str, &str)]) -> Vec<(String, std::path::PathBuf)> {
+        names
+            .iter()
+            .map(|(package, binary)| ((*package).to_owned(), std::path::PathBuf::from(binary)))
+            .collect()
+    }
+
+    fn calls(
+        corpus: &str,
+        list: &[(String, std::path::PathBuf)],
+        measuring: bool,
+    ) -> Vec<(String, String)> {
+        let mut seen = Vec::new();
+        observe_each(corpus, list, measuring, |subject, binary| {
+            seen.push((subject.to_owned(), binary.display().to_string()));
+        });
+        seen
+    }
+
+    #[test]
+    fn ordinary_mode_checks_each_subject_once_at_its_first_binary() {
+        let list = built(&[
+            ("boot_print_at_std", "a0"),
+            ("boot_print_at_std", "a1"),
+            ("boot_print_semantic_module_std", "b0"),
+            ("boot_print_at_std", "a2"),
+            ("boot_print_semantic_module_std", "b1"),
+        ]);
+        assert_eq!(
+            calls("bootstrap", &list, false),
+            vec![
+                ("bootstrap/print_at".to_owned(), "a0".to_owned()),
+                (
+                    "bootstrap/print_semantic_module".to_owned(),
+                    "b0".to_owned()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn measuring_mode_bisects_every_binary_in_order() {
+        let list = built(&[
+            ("boot_print_at_std", "a0"),
+            ("boot_print_at_std", "a1"),
+            ("boot_print_at_std", "a2"),
+        ]);
+        let seen = calls("bootstrap", &list, true);
+        assert_eq!(seen.len(), 3);
+        assert_eq!(
+            seen.iter().map(|(_, b)| b.as_str()).collect::<Vec<_>>(),
+            ["a0", "a1", "a2"]
+        );
+    }
+
+    #[test]
+    fn an_empty_corpus_checks_nothing() {
+        assert!(calls("bootstrap", &[], false).is_empty());
+        assert!(calls("bootstrap", &[], true).is_empty());
+    }
+
+    #[test]
+    fn a_failing_check_still_fails_at_the_first_binary_of_its_subject() {
+        let list = built(&[("boot_unknown_std", "x0"), ("boot_unknown_std", "x1")]);
+        let mut reached = Vec::new();
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            observe_each("bootstrap", &list, false, |subject, binary| {
+                reached.push(binary.display().to_string());
+                panic!("{subject} is no package of the committed exports");
+            });
+        }));
+        assert!(failed.is_err());
+        assert_eq!(reached, ["x0"]);
+    }
+
+    #[test]
+    fn an_unknown_subject_is_refused_by_the_real_check() {
+        let failed =
+            std::panic::catch_unwind(|| observe("bootstrap/no_such_package", Path::new("unused")));
+        assert!(failed.is_err());
+    }
+
+    #[test]
+    fn a_missing_row_is_refused() {
+        let record = Record {
+            spec: SPEC.to_owned(),
+            headroom: HEADROOM as u64,
+            granule: GRANULE as u64,
+            scaling: BTreeMap::new(),
+            rows: BTreeMap::new(),
+        };
+        let error = required(&record, "bootstrap/print_at").unwrap_err();
+        assert!(error.contains("has no stack bound"), "{error}");
+    }
+
+    #[test]
+    fn a_malformed_record_does_not_parse() {
+        assert!(serde_json::from_slice::<Record>(b"{\"spec\": 1}").is_err());
+        assert!(serde_json::from_slice::<Record>(b"not json").is_err());
+    }
+
+    #[test]
+    fn the_committed_record_holds_both_bs36_subjects() {
+        let record = load();
+        for subject in ["bootstrap/print_at", "bootstrap/print_semantic_module"] {
+            if recursive_packages().contains(subject) {
+                assert!(required(&record, subject).is_ok(), "{subject}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_largest_measurement_is_retained() {
+        let mut observed = BTreeMap::new();
+        assert_eq!(retain_largest(&mut observed, "s", 5), 5);
+        assert_eq!(retain_largest(&mut observed, "s", 3), 5);
+        assert_eq!(retain_largest(&mut observed, "s", 9), 9);
+        assert_eq!(retain_largest(&mut observed, "t", 1), 1);
+    }
 }
