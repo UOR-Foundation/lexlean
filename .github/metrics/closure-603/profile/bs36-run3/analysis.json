@@ -1,0 +1,304 @@
+{
+ "summary": {
+  "case": "conformance_bs_36",
+  "exit": -9,
+  "stopped_by_signal": null,
+  "wall": 5543.545,
+  "started_unix": 1795894076.855,
+  "peak_tree_rss": 14153351168,
+  "peak_tmp_bytes": 50739564544,
+  "min_mem_avail_kib": 1344032,
+  "max_swap_used_kib": 0,
+  "min_disk_free_bytes": 8271523840,
+  "samples": 10870
+ },
+ "cores": 4,
+ "markers": [
+  {
+   "t": 76.8,
+   "text": "BS-36: printAt: the evaluator agrees on 977 runs (76.820939835s)"
+  },
+  {
+   "t": 82.5,
+   "text": "BS-36: printSemanticModule: the evaluator agrees on 205 runs (82.445102161s)"
+  },
+  {
+   "t": 92.4,
+   "text": "BS-36: plant detected: a keyword may name a variable: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7"
+  },
+  {
+   "t": 101.1,
+   "text": "BS-36: plant detected: a leading zero is canonical: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{\""
+  },
+  {
+   "t": 109.9,
+   "text": "BS-36: plant detected: minus zero is canonical: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{\"cons"
+  },
+  {
+   "t": 119.0,
+   "text": "BS-36: plant detected: capitals are hexadecimal: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{\"con"
+  },
+  {
+   "t": 127.0,
+   "text": "BS-36: plant detected: odd hexadecimal is canonical: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{"
+  },
+  {
+   "t": 136.5,
+   "text": "BS-36: plant detected: the integer spelling of int8: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{"
+  },
+  {
+   "t": 145.7,
+   "text": "BS-36: plant detected: an implication of left and right: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4"
+  },
+  {
+   "t": 153.8,
+   "text": "BS-36: plant detected: the operator of a conjunction of propositions: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{"
+  },
+  {
+   "t": 163.0,
+   "text": "BS-36: plant detected: an extra member keeps the readable form: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"ki"
+  },
+  {
+   "t": 174.4,
+   "text": "BS-36: plant detected: empty type arguments are readable: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #"
+  },
+  {
+   "t": 184.9,
+   "text": "BS-36: plant detected: a call may name a keyword: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{\"co"
+  },
+  {
+   "t": 195.6,
+   "text": "BS-36: plant detected: the captures are always written: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{"
+  },
+  {
+   "t": 206.0,
+   "text": "BS-36: plant detected: a lambda parameter needs no name: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4"
+  },
+  {
+   "t": 216.4,
+   "text": "BS-36: plant detected: a let binder may have a member more: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\","
+  },
+  {
+   "t": 226.8,
+   "text": "BS-36: plant detected: the module of a member is dropped: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #"
+  },
+  {
+   "t": 236.9,
+   "text": "BS-36: plant detected: a local member spelled like a type is readable: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4"
+  },
+  {
+   "t": 247.8,
+   "text": "BS-36: plant detected: a qualified member spelled like a type is generic: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\","
+  },
+  {
+   "t": 258.3,
+   "text": "BS-36: plant detected: Map is no applied type: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{\"const"
+  },
+  {
+   "t": 269.2,
+   "text": "BS-36: plant detected: the product is spelled with a comma: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\","
+  },
+  {
+   "t": 280.1,
+   "text": "BS-36: plant detected: the parameter types of a function are comma separated: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properti"
+  },
+  {
+   "t": 290.8,
+   "text": "BS-36: plant detected: a match is not grouped: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{\"const"
+  },
+  {
+   "t": 300.3,
+   "text": "BS-36: plant detected: a match branch is not indented: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#"
+  },
+  {
+   "t": 311.4,
+   "text": "BS-36: plant detected: a record field is written with a colon: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kin"
+  },
+  {
+   "t": 321.2,
+   "text": "BS-36: plant detected: the checks are written without with: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\","
+  },
+  {
+   "t": 330.6,
+   "text": "BS-36: plant detected: a declaration's members are at no position: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{"
+  },
+  {
+   "t": 340.0,
+   "text": "BS-36: plant detected: the proof position is any: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7{\"co"
+  },
+  {
+   "t": 350.0,
+   "text": "BS-36: plant detected: modules are not separated by an empty line: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{"
+  },
+  {
+   "t": 360.1,
+   "text": "BS-36: plant detected: the spec need not be a string: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{#7"
+  },
+  {
+   "t": 370.3,
+   "text": "BS-36: plant detected: a module may have a member more: run 0 on #4{#7{\"$defs\", #4{#7{\"artifactSchema\", #4{#7{\"oneOf\", #3{#6{#4{#7{\"additionalProperties\", #0{false}, #7{\"properties\", #4{#7{\"kind\", #4{"
+  },
+  {
+   "t": 4784.3,
+   "text": "BS-36: oracle: rustc built the packages and 3659 harness binaries (4410.743812994s)"
+  },
+  {
+   "t": 4877.1,
+   "text": "BS-36: oracle: 3659 rustc runs agree with the oracle (4503.571195487s)"
+  },
+  {
+   "t": 4910.6,
+   "text": "BS-36: 3659 rustc runs agree (4910.585032794s)"
+  }
+ ],
+ "process_kinds": {
+  "conformance-298": {
+   "processes": 1,
+   "first": 0.0,
+   "last": 5543.0,
+   "window_s": 5543.0,
+   "cpu_s": 1211.7,
+   "peak_rss_mib": 13497.7,
+   "observed_life_s": 5543.0
+  },
+  "cargo": {
+   "processes": 1,
+   "first": 539.9,
+   "last": 4783.9,
+   "window_s": 4244.1,
+   "cpu_s": 23.6,
+   "peak_rss_mib": 184.8,
+   "observed_life_s": 4244.1
+  },
+  "rustc:boot_print_semantic_module_std": {
+   "processes": 1,
+   "first": 546.1,
+   "last": 547.1,
+   "window_s": 1.0,
+   "cpu_s": 1.0,
+   "peak_rss_mib": 177.2,
+   "observed_life_s": 1.0
+  },
+  "rustc:boot_print_at_std": {
+   "processes": 1,
+   "first": 546.1,
+   "last": 547.1,
+   "window_s": 1.0,
+   "cpu_s": 1.0,
+   "peak_rss_mib": 169.2,
+   "observed_life_s": 1.0
+  },
+  "rustc:harness": {
+   "processes": 3659,
+   "first": 547.6,
+   "last": 4782.9,
+   "window_s": 4235.4,
+   "cpu_s": 7383.3,
+   "peak_rss_mib": 685.7,
+   "observed_life_s": 6568.2
+  },
+  "cc": {
+   "processes": 330,
+   "first": 563.4,
+   "last": 4782.4,
+   "window_s": 4219.1,
+   "cpu_s": 0.0,
+   "peak_rss_mib": 2.5,
+   "observed_life_s": 0.0
+  },
+  "collect2": {
+   "processes": 266,
+   "first": 563.4,
+   "last": 4782.4,
+   "window_s": 4219.1,
+   "cpu_s": 0.0,
+   "peak_rss_mib": 1.9,
+   "observed_life_s": 0.0
+  },
+  "rust-lld": {
+   "processes": 252,
+   "first": 563.4,
+   "last": 4782.4,
+   "window_s": 4219.1,
+   "cpu_s": 3.4,
+   "peak_rss_mib": 61.6,
+   "observed_life_s": 0.0
+  },
+  "harness-exec": {
+   "processes": 169,
+   "first": 4784.4,
+   "last": 4877.0,
+   "window_s": 92.5,
+   "cpu_s": 0.8,
+   "peak_rss_mib": 7.3,
+   "observed_life_s": 0.5
+  },
+  "lean": {
+   "processes": 83,
+   "first": 5293.7,
+   "last": 5523.9,
+   "window_s": 230.2,
+   "cpu_s": 115.1,
+   "peak_rss_mib": 1171.9,
+   "observed_life_s": 106.8
+  },
+  "lake": {
+   "processes": 143,
+   "first": 5302.3,
+   "last": 5523.9,
+   "window_s": 221.6,
+   "cpu_s": 5.9,
+   "peak_rss_mib": 95.8,
+   "observed_life_s": 149.0
+  },
+  "leanchecker": {
+   "processes": 56,
+   "first": 5400.0,
+   "last": 5467.5,
+   "window_s": 67.5,
+   "cpu_s": 36.7,
+   "peak_rss_mib": 1566.3,
+   "observed_life_s": 37.7
+  }
+ },
+ "build": {
+  "first_rustc": 546.1,
+  "last_rustc": 4782.9,
+  "wall_s": 4236.9,
+  "child_cpu_s": 7388.7,
+  "mean_busy_cores": 1.74,
+  "utilization_of_host": 0.436,
+  "rustc_concurrency_hist": {
+   "2": 8242,
+   "1": 41
+  },
+  "harness_crates": 3659,
+  "harness_rustc_observed_s": {
+   "p50": 1.5090000000000146,
+   "p90": 2.2029999999999745,
+   "max": 6.1860000000000355
+  }
+ },
+ "harness_exec": {
+  "binaries_observed": 169,
+  "first": 4784.4,
+  "last": 4877.0,
+  "wall_s": 92.5,
+  "cpu_s": 0.8,
+  "max_concurrency": 1
+ },
+ "test_process": {
+  "cpu_s": 1211.7,
+  "peak_rss_mib": 13497.7
+ },
+ "disk": {
+  "start_free_gib": 32.06,
+  "min_free_gib": 7.7,
+  "peak_tmp_gib": 47.25
+ },
+ "memory": {
+  "min_avail_gib": 1.28,
+  "max_swap_gib": 0.0,
+  "peak_tree_rss_gib": 13.18
+ }
+}

@@ -53,7 +53,7 @@ def grouped_source(pkg, sources):
     for n, src in enumerate(sources):
         out += [f"mod c{n} {{", "    #[allow(unused_imports)]", "    use core::cmp::Ordering;", f"    use {pkg}::*;",
                 chunk_body(src, pkg), "    pub fn entry() {", "        harness_runs();", "    }", "}", ""]
-    arms = "\n".join(f"        {n} => c{n}::entry," for n in range(len(sources)))
+    arms = "\n".join(f"        Some({n}) => c{n}::entry," for n in range(len(sources)))
     out.append(f"""fn main() {{
     let chunk: Option<usize> = std::env::args().nth(1).and_then(|a| a.parse().ok());
     let entry: fn() = match chunk {{
@@ -168,6 +168,16 @@ def main():
             outputs[chunk] = {"exit": ran.returncode, "stdout_sha256": hashlib.sha256(ran.stdout).hexdigest()}
         res["exec_wall_s"] = round(time.monotonic() - t1, 2)
         res["exec_nonzero"] = sum(1 for o in outputs.values() if o["exit"] != 0)
+        if group > 1:
+            # Negative controls: a grouped binary must refuse a missing or
+            # out-of-range selector (exit 2) rather than run some chunk.
+            bad = 0
+            for name in sorted({argv[0] for _, argv in runs}):
+                path = str(work / "target" / "debug" / name)
+                for args in ([], ["999999"], ["x"]):
+                    ran = subprocess.run([path] + args, capture_output=True)
+                    bad += ran.returncode != 2 or ran.stdout != b""
+            res["selector_refusal_failures"] = bad
         (out / f"outputs-{variant.replace(':', '')}-r{rep}.json").write_text(json.dumps(outputs, indent=0, sort_keys=True))
     shutil.rmtree(work / "target", ignore_errors=True)
     print(json.dumps(res))

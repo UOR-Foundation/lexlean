@@ -260,6 +260,32 @@ The model above then says which side of the conditional break-even the repositor
 | production export validation | not reached in run 2 | see run 3 |
 | **total** | **5,052.8 s** | |
 
+**Repetition (run 3, same binary and environment):**
+
+| Phase | Run 2 | Run 3 |
+| --- | ---: | ---: |
+| corpus construction | 55.2 s | 62.0 s (overlapped by this lane's 40 s model run; logged in `profile/overlaps.txt`) |
+| check, lower, evaluate | 17.9 s | 20.4 s |
+| 29 planted defects | ≈210 s | ≈278 s |
+| rendering and writes | ≈146 s | ≈166 s |
+| **cargo build** | **4,362 s** | **4,244 s (−2.7%)** |
+| harness rustc CPU | 7,590 s | 7,383 s |
+| mean busy cores | 1.75 | 1.74 |
+| harness rustc p50 / p90 | 1.68 / 2.51 s | 1.51 / 2.20 s |
+| peak harness rustc RSS | 682 MiB | 686 MiB |
+| execution and comparison | 207.5 s | 92.5 s |
+| stack observation | ≈21 s | ≈16 s |
+| workspace deletion | ≈17 s | ≈16 s |
+
+- The build share and its concurrency cap reproduce within 3%.
+- Execution varied by 2.2× between runs. It is under 5% of the case either way and is not a lever.
+
+**Production export: not the hosted workload locally.** In CI the bootstrap project is exported **once** by a separate job (`cargo xtask export-bootstrap`, SPEC §9.4) and handed to the BS-36 leg through `LEXLEAN_BOOTSTRAP_EXPORT` (`production_export::exported` → `export_custody::take`). The leg only takes and validates it: hosted, the time between the workspace deletion (07:03–07:04) and the pass (07:04:41) was under about 90 s, with "used" memory around 2.6 GB.
+- Without the variable, run 3's case ran the **whole Lean export inside the test process**: 143 `lake`, 83 `lean` and 56 `leanchecker` processes over ≈630 s. The test process grew from 6.4 GB to 13.9 GB of anonymous memory.
+- The **container's memory cgroup then OOM-killed it** (kernel log: `constraint=CONSTRAINT_MEMCG`, `anon-rss:13895644kB`).
+- That is a **local-environment divergence, not a BS-36 regression and not a hosted risk observed**. Hosted, the export runs in its own job, so the leg never holds both workloads.
+- **Run 3's export portion is excluded.** A faithful export-validation measurement needs the bundle produced first by `cargo xtask export-bootstrap` and passed through `LEXLEAN_BOOTSTRAP_EXPORT`, exactly as the leg receives it.
+
 **Build anatomy (run 2):**
 - **rustc:** 3,659 harness rustc processes plus the 2 package crates.
   - Harness rustc CPU totals 7,590 s, against a build wall of 4,352 s.
@@ -283,6 +309,65 @@ The model above then says which side of the conditional break-even the repositor
 - **Rust-specific:** harness compilation (rustc), linking and debug information.
 - **Harness-specific:** one binary per run, serial execution, the per-binary stack check and the job cap.
 - **Provider:** core count, memory and disk.
+
+## 5b. BS-36 optimization candidates (Workstream B, isolated; nothing proposed for production)
+
+**Method:**
+- Every candidate is measured against a matched baseline on a **byte-exact hardlinked snapshot** of the workspace that `rustc_differential` generated in run 2 (git-independent; `Cargo.toml` sha256 `b8c98b3b…`, `Cargo.lock` `b98b3891…`).
+- **Subset:** a fixed 208 chunks (`print_at` 0–159, `print_semantic_module` 0–47).
+- **Environment:** the case's own (`RUST_MIN_STACK` 64 MiB, `RUSTFLAGS` removed, `CARGO_INCREMENTAL=0`, `--offline --workspace --jobs 2`).
+- **Runs:** each from a fresh target directory, 3 repetitions, variants interleaved within each repetition so that host drift is paired out.
+- **Checks:** every chunk's stdout and exit status is compared, by SHA-256, with the same chunk under that repetition's base.
+- **Tools:** `profile/tools/exp_group.py` and `exp_stack.py`; results in `profile/experiments/`.
+
+| Variant | Build wall (r1 / r2 / r3) | Paired change vs base | Build CPU change | Peak rustc RSS | Target disk | Output equivalence |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| base (one binary per chunk; today) | 242.6 / 244.1 / 272.4 s | — | — | 620 MiB | 2.63 GB | — |
+| **B2** `debug = "none"` | 235.5 / 245.5 / 262.9 s | −2.9 / +0.6 / −3.5% (**mean −1.9%**) | −2.9 / +0.4 / −3.8% | 600 MiB | **0.92 GB (−65%)** | 208/208 identical ×3 |
+| **B3** 4 chunks per binary | 237.1 / 276.2 / 294.6 s | −2.3 / +13.1 / +8.1% (mean +6.3%) | −2.2 / +12.6 / +8.0% | 934 MiB | 1.03 GB | 208/208 identical ×3 |
+| **B3** 16 per binary | 224.2 / 262.7 / 270.4 s | −7.6 / +7.6 / −0.7% (mean −0.2%) | −8.0 / +6.8 / −1.1% | 1,703 MiB | 0.63 GB | 208/208 identical ×3 |
+| **B3** 64 per binary | 240.8 / 259.8 / 250.0 s | −0.8 / +6.4 / −8.2% (mean −0.9%) | −5.9 / +1.3 / −8.6% | **3,569 MiB** | 0.53 GB | 208/208 identical ×3 |
+
+Swap was 0 in every run. Minimum available memory was 13.6 GiB for base and 8.2 GiB at 64 chunks per binary.
+
+**B3, bounded multi-chunk binaries:**
+- **Construction:** each original chunk stays verbatim as its own module. An explicit `argv` selector runs exactly one chunk, in a fresh process, on the same 64 MiB thread and with the same `work` line. A missing, out-of-range or malformed selector exits 2 with no output: **0 failures across all grouped binaries**.
+- **Result: rejected on measurement.** No grouping size gave a consistent wall-time or CPU gain; the paired spread (−8% to +13%) exceeds any mean effect. Peak rustc memory, meanwhile, grew **1.5×, 2.7× and 5.8×**.
+- **Why:** the build is dominated by compiling each chunk's literal-heavy code, not by per-binary fixed costs such as linking or crate metadata. The theoretical saving from fewer link steps does not appear.
+- The existing one-binary-per-chunk design is kept. It is also the one with the lowest memory per compiler process, which is the safeguard `3bee0bbe` introduced it for.
+
+**B2, `debug = "none"` instead of `"line-tables-only"`:**
+- **Time:** about 2% (paired mean), within run-to-run noise in one of three repetitions.
+- **Disk:** −65% per harness target. Scaled to the full case, roughly 26 GB → about 9 GB on the hosted runner; this is an estimate, not measured on the full case.
+- **Stack:** the least finishing stack is identical across base, `debug:none` and 4-per-binary for all 8 sampled chunks: 448 KiB each, in 64 KiB granules, always with the base output (`profile/experiments/stack.json`). This is sample evidence, not a proof for every chunk.
+- **Diagnostic cost:** harness panic backtraces lose file and line. The repository's own `Cargo.toml` keeps line tables precisely because "backtraces keep their file and line, which is all a failing gate needs."
+- **Recommendation: not adopted.** The time gain is negligible and costs failure diagnostics. Keep it as a documented option if runner disk becomes the binding constraint, which it is not today (the hosted case peaks at 64% of the disk).
+
+**B1, ordinary-mode stack-bound check once per distinct subject.** Implemented on the isolated local branch `perf/603-bs36-candidates`: commit `693756145afba8580e418e49164a3f84939716cd`, tree `68b2f75a`, parent `c9e05139`.
+- **Files:** `stack_bounds.rs` blob `fb94fc7d`, `rust_validate.rs` blob `82b2db48`. Review copy: `profile/candidates/b1-stack-bound-once-per-subject.patch`, sha256 `1bab88db…`.
+- **Branch:** not pushed. No pull request is opened, because a pull request would dispatch hosted `reproducibility.yml`.
+- **Change:**
+  - `stack_bounds::observe_all(corpus, built)` replaces the per-binary loop in the shared `rustc_differential`.
+  - In ordinary mode it checks each distinct subject once, at its first binary, and fails exactly where the per-binary check first would.
+  - In measurement mode (`LEXLEAN_MEASURE_STACK`) every binary is still bisected, and `retain_largest` keeps the maximum.
+  - The other `observe` call sites (`bootstrap.rs`, `stdlib_json_read.rs`) are unchanged.
+- **Local qualification:**
+  - 9 new unit tests pass:
+    - first-occurrence order;
+    - per-binary bisection in measurement mode;
+    - an empty corpus;
+    - failure at a subject's first binary;
+    - an unknown subject refused by the real check;
+    - a missing row;
+    - a malformed record;
+    - both BS-36 subjects present in the committed record;
+    - maximum-bound retention.
+  - `cargo clippy -p repo-conformance --all-targets -- -D warnings` is clean, and `cargo fmt --check` is clean.
+  - **Two planted defects are each caught by exactly the intended test:** ignoring measurement mode fails the measurement test; never deduplicating fails the ordinary-mode test.
+- **Measured ceiling:** about 16–21 s per BS-36 run (0.3–0.4%), which is below whole-case run-to-run noise (about ±120 s in the build). It is therefore to be measured on its own separable phase, not claimed as a case-level speed-up.
+- **Not yet:** the full gate (`just vv`), a hosted Ready gate, or owner approval.
+
+**What would actually move BS-36.** The measured lever is the build's concurrency: two of four cores sat idle for about 72 minutes. The cap exists as a memory safeguard, so changing it is an owner decision that needs per-host memory evidence. It is **not** among the candidates evaluated here.
 
 ## 6. DOD-10: economics
 
@@ -608,5 +693,8 @@ The stages:
 | 10b sustained outcomes | protocol yes; cohort **no** (0/50) | scope tool yes (12/12) | scope finding reproduced both ways | no | no |
 | 10c case study | draft | n/a | partial | n/a | no |
 | 10d transfer | drafts (lessons, requirements) | n/a | partial | n/a | no (posting held) |
-| BS-36 profiling (A) | run 2 measured to the export (section 5a); run 3 in progress | yes, one valid repetition | not yet | n/a | no |
-| Optimization candidates B1–B3 | not started | — | — | **not proposed for production until locally qualified and owner-authorized** | no |
+| BS-36 profiling (A) | yes: runs 2 and 3 to the export; export validation bounded from the hosted log (≤ about 90 s) | yes, 2 valid repetitions | not yet | n/a | no |
+| BS-07, BS-39 profiling (A) | in progress | — | — | n/a | no |
+| B1 stack-bound check per subject | yes (local branch `69375614`) | yes (9 tests, 2 plants, clippy, fmt) | not yet | no (needs `just vv` and an owner-authorized Ready gate) | no |
+| B2 `debug = "none"` | experiment only | measured: about −2% time, −65% disk, stack need unchanged on 8 chunks; costs backtrace file:line | not yet | **not proposed** | no |
+| B3 multi-chunk binaries | experiment only | measured: no consistent gain at 4/16/64; memory 1.5–5.8× | not yet | **rejected** | no |

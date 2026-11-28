@@ -102,7 +102,7 @@ def main():
     interval = float(sys.argv[4]) if len(sys.argv) > 4 else 0.5
     out.mkdir(parents=True, exist_ok=True)
     (out / "env.json").write_text(json.dumps({k: v for k, v in os.environ.items()
-                                              if k.startswith(("CARGO", "RUST", "LEXLEAN"))}, indent=1))
+                                              if k.startswith(("CARGO", "RUST", "LEXLEAN")) or k == "HOME"}, indent=1))
     t0 = time.monotonic()
     wall0 = time.time()
     proc = subprocess.Popen([binary, "--exact", case, "--nocapture", "--test-threads=1"],
