@@ -1715,6 +1715,18 @@ class Translator:
             except Unsupported: return '?'
         build(trial)
         return build(one)
+    def as_fields(self, fts, vs, env, ctx, k, i=0):
+        """the values of a constructor's or a struct's fields, where a list of pairs is given for a field that is a
+        map (`Self { index: pairs.collect() }`, `Self::Obj(pairs.collect())`): that field is the map of its entries,
+        as a `let` with the map's type written makes it (pairs_as_map). k(the values, env)."""
+        if i == len(vs) or i == len(fts): return k(vs, env)
+        ft = fts[i]; v, vt = vs[i]
+        if self.T.res(ft)[0] == 'Map' and self.T.res(vt)[0] in ('List', 'Iter'):
+            made = self.pairs_as_map(v, vt, ft, env, ctx, lambda v2, env2: self.as_fields(fts, vs[:i] + [(v2, ft)] + vs[i + 1:], env2, ctx, k, i + 1))
+            if made is not None: return made
+        return self.as_fields(fts, vs, env, ctx, k, i + 1)
+    def variant_fields(self, t, variant):
+        return next(([ft for _, ft in fields] for _, rust, fields in self.ctors_of(t) if rust == variant), [])
     def ctor_term(self, t, variant, vals):
         for lexc, rust, fields in self.ctors_of(t):
             if rust == variant:
@@ -1881,7 +1893,7 @@ class Translator:
                 if keys is None: raise Unsupported(f'constructor {segs[1]}')
                 raw = dict(e[2])                              # a variant's fields are positional: no renaming
                 if any(f not in raw for f in keys): raise Unsupported('variant literal with missing fields')
-                return self.exprs([raw[f] for f in keys], env, ctx, lambda vs, env: k(self.ctor_term(t, segs[1], vs), t, env))
+                return self.exprs([raw[f] for f in keys], env, ctx, lambda vs, env: self.as_fields(self.variant_fields(t, segs[1]), vs, env, ctx, lambda vs, env: k(self.ctor_term(t, segs[1], vs), t, env)))
             name = segs[0]
             if name not in self.structs:                      # a variant named without its enum (`use Enum::*`)
                 owners = [en for en, it in self.enums.items() if any(v == name for v, _ in it['variants'])]
@@ -1895,7 +1907,7 @@ class Translator:
                 body = ', '.join(f'{f} := {v}' for (f, _), (v, _) in zip(fts, vs))
                 return k(f'(record {name} {{{body}}})', ('Named', name), env)
             if fts == [('unit', UNIT)] and 'unit' not in given: given['unit'] = ('tuple', [])
-            return self.exprs([given[f] for f, _ in fts], env, ctx, made)
+            return self.exprs([given[f] for f, _ in fts], env, ctx, lambda vs, env: self.as_fields([ft for _, ft in fts], vs, env, ctx, made))
         if h == 'macro':
             if e[1] == 'code': return k(text(e[2][0][1]), BYTES, env)
             if e[1] != 'format': raise Unsupported(f'macro {e[1]}!')
@@ -2677,6 +2689,7 @@ class Translator:
                         o = T.var(); T.unify(vs[0][1], ('List', o), 'zip'); return done(f'(RustStd::zip [{show(el)}, {show(o)}] {r} {a[0]})', ('List', ('Prod', el, o)))
                     if m == 'push': T.unify(el, vs[0][1], 'push'); return rebind(f'(RustStd::push [{show(el)}] {r} {a[0]})', '()', UNIT)
                     if m == 'extend': T.unify(('List', el), vs[0][1], 'extend'); return rebind(f'(RustStd::appendList [{show(el)}] {r} {a[0]})', '()', UNIT)
+                    if m == 'reverse' and not vs: return rebind(f'(AxiomOutput::reversed [{show(el)}] {r})', '()', UNIT)
                     if m == 'truncate': T.unify(vs[0][1], NAT, 'truncate'); return rebind(f'(RustStd::takeN [{show(el)}] {r} {a[0]})', '()', UNIT)
                     if m == 'pop': return rebind(f'(RustStd::dropLast [{show(el)}] {r})', f'(RustStd::lastOf [{show(el)}] {r})', ('Option', el))
                     if m == 'sort': T.unify(el, BYTES, 'sort (bytes only in the shim)'); return rebind(f'(RustStd::sortBytes {r})', '()', UNIT)

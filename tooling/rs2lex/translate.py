@@ -185,4 +185,15 @@ def main(argv):
 
 
 if __name__ == '__main__':
-    main(sys.argv)
+    # the translation recurses as deep as the crate's largest function nests, far past a main thread's stack where
+    # that is small (1 MiB on Windows, where the interpreter then dies without a message): run it on a thread with room
+    import threading
+    for shift in (29, 28, 27, 26):                         # the most the platform gives: Windows refuses 256 MiB and above
+        try: threading.stack_size(1 << shift); break
+        except ValueError: pass
+    failed = []
+    def guarded():
+        try: main(sys.argv)
+        except BaseException as x: failed.append(x)
+    worker = threading.Thread(target=guarded); worker.start(); worker.join()
+    if failed: raise failed[0]

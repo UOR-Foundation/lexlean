@@ -452,7 +452,7 @@ class Translator(Core):
         if len(segs) == 2:
             owner, f = segs
             if owner in self.enums and any(v == f for v, _ in self.enums[owner]['variants']):
-                t = ('Named', owner); return k(self.ctor_term(t, f, vs), t, env)
+                t = ('Named', owner); return self.as_fields(self.variant_fields(t, f), vs, env, ctx, lambda vs, env: k(self.ctor_term(t, f, vs), t, env))
             if (owner, f) in self.fns:
                 fn = self.fns[(owner, f)]
                 if fn['params'] and fn['params'][0][0] == 'self': return None
@@ -719,7 +719,7 @@ class Translator(Core):
             ft = {'parse_i64': 'Int64', 'parse_i32': 'Int32', 'parse_isize': 'Int64'}[m]
             return done(f'(RustStd::parse{ft} {r})', ('Result', ('Fixed', ft), UNIT))
         if head in ('Nat', 'Var') and m in ('saturating_add', 'saturating_sub', 'checked_add', 'checked_sub', 'checked_mul', 'saturating_mul',
-                                           'wrapping_add', 'max', 'min', 'abs_diff', 'to_string', 'pow', 'is_power_of_two'):
+                                           'wrapping_add', 'max', 'min', 'abs_diff', 'to_string', 'pow', 'is_power_of_two', 'div_ceil'):
             T.unify(rt, NAT, m)
             def num(vs, env2):
                 a = [v for v, _ in vs]
@@ -733,6 +733,9 @@ class Translator(Core):
                 if m == 'max': return k(f'(if ({r} <=? {a[0]}) then {a[0]} else {r})', NAT, env2)
                 if m == 'min': return k(f'(if ({r} <=? {a[0]}) then {r} else {a[0]})', NAT, env2)
                 if m == 'abs_diff': return k(f'(if ({r} <=? {a[0]}) then (prim subtract {a[0]} {r} : Nat) else (prim subtract {r} {a[0]} : Nat))', NAT, env2)
+                # the quotient rounded up: on a number of no width `r + d - 1` cannot overflow, so this is Rust's result for
+                # every divisor above zero. Rust panics on zero, which the translation does not preserve (it gives 0)
+                if m == 'div_ceil': return k(f'(prim quotient ({r} + (prim subtract {a[0]} 1 : Nat)) {a[0]} 0 : Nat)', NAT, env2)
                 if m == 'to_string': return k(f'(AxiomOutput::decimal {r})', BYTES, env2)
                 raise Unsupported(f'integer method {m}')
             return arg_vals(num)
@@ -828,6 +831,16 @@ class Translator(Core):
                 # the slices of exactly n items, in order; the remainder short of n is not one
                 return self.expr(args[0], env, ctx, lambda nv, nt, env2: (T.unify(nt, NAT, 'chunk size'),
                     done(f'(RustStd::chunksExact [{show(el)}] {r} {nv})', ('List', ('List', el))))[1])
+            if m == 'chunks' and len(args) == 1:
+                # the slices of n items, in order, and then what is left short of n, if anything is
+                def chunks(nv, nt, env2):
+                    T.unify(nt, NAT, 'chunk size')
+                    xs, n, full, rest = self.fresh('items'), self.fresh('size'), self.fresh('full'), self.fresh('rest')
+                    lt, llt = show(('List', el)), show(('List', ('List', el)))
+                    return k(f'(let {xs} : {lt} := {r}; (let {n} : Nat := {nv}; (let {full} : {llt} := (RustStd::chunksExact [{show(el)}] {xs} {n}); '
+                             f'(let {rest} : {lt} := (RustStd::dropN [{show(el)}] {xs} (prim multiply {n} (AxiomOutput::listLength [{lt}] {full}) : Nat)); '
+                             f'(if ((AxiomOutput::listLength [{show(el)}] {rest}) =? 0) then {full} else (RustStd::push [{lt}] {full} {rest}))))))', ('List', ('List', el)), env2)
+                return self.expr(args[0], env, ctx, chunks)
             if m in ('position', 'filter', 'filter_map', 'flat_map', 'retain', 'any', 'all'):
                 if m == 'position':
                     acc_t = ('Prod', NAT, ('Option', NAT))

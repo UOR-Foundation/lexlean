@@ -308,7 +308,10 @@ for xs in free_cases:
 chunk_cases = [(rng.choice(['', 'a', 'abc', 'banana', 'xaéay', 'aaa']), [rng.randrange(0, 9) for _ in range(rng.randrange(0, 7))], [rng.choice(['', 'b', 'n', 'bn', 'x', 'y']) for _ in range(rng.randrange(0, 4))]) for _ in range(100)]
 for t, xs, keep in chunk_cases:
     pairs = [xs[i] * 10 + xs[i + 1] for i in range(0, len(xs) - 1, 2)]
+    pairs += [len(c) * 100 + -(-(c[0] + 7) // len(c)) for c in (xs[i:i + 3] for i in range(0, len(xs), 3))] + xs[::-1]
     kept = sorted({w for w in t.split('a') if w in keep}, key=lambda w: w.encode())
+    shelf = sorted(set(keep), key=lambda w: w.encode())
+    kept += [f'{w}{len(w.encode())}' for w in shelf] + [f'{w}{len(w.encode()) + 1}' for w in shelf]
     out.append('chunk ' + hx('_y' + t[2:]) + ';' + ','.join(map(str, pairs)) + ';' + ','.join(hx(w) for w in kept))
 for n in convert_cases: out.append('into ' + (f'{n};0;' if 0 < n <= 3 else '0;7;' + hx('zero' if n == 0 else f'big {n}')))
 # writeback_probe: writes through a `&mut` to an element, on every way out of the body

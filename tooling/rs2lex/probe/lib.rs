@@ -830,15 +830,51 @@ pub fn closure_mut_probe(xs: Vec<usize>) -> Vec<usize> {
 }
 
 /// characters collected into a String, slices of exactly two (the remainder dropped), and a set kept by a test.
+struct Shelf {
+    by_name: BTreeMap<String, usize>,
+}
+
+enum Held {
+    Map(BTreeMap<String, usize>),
+}
+
+/// pairs collected into a map that is a struct's field, and into one that is a variant's: each read back in the
+/// map's own order, a repeated key held once.
+fn shelf_keys(ws: &[String]) -> Vec<String> {
+    let shelf = Shelf { by_name: ws.iter().map(|w| (w.clone(), w.len())).collect() };
+    let held = Held::Map(ws.iter().map(|w| (w.clone(), w.len() + 1)).collect());
+    let mut out: Vec<String> = Vec::new();
+    for (k, v) in shelf.by_name.iter() {
+        out.push(format!("{}{}", k, v));
+    }
+    match held {
+        Held::Map(m) => {
+            for (k, v) in m.iter() {
+                out.push(format!("{}{}", k, v));
+            }
+        }
+    }
+    out
+}
+
 pub fn chunk_probe(name: String, xs: Vec<usize>, keep: Vec<String>) -> (String, Vec<usize>, Vec<String>) {
     let tail = format!("_y{}", name.chars().skip(2).collect::<String>());
-    let pairs: Vec<usize> = xs.chunks_exact(2).map(|c| c[0] * 10 + c[1]).collect();
+    let mut pairs: Vec<usize> = xs.chunks_exact(2).map(|c| c[0] * 10 + c[1]).collect();
+    // chunks keeps the short last slice; div_ceil rounds a quotient up; reverse turns a vector in place
+    for c in xs.chunks(3) {
+        pairs.push(c.len() * 100 + (c[0] + 7).div_ceil(c.len()));
+    }
+    let mut back = xs.clone();
+    back.reverse();
+    pairs.extend(back);
     let mut set: BTreeSet<String> = BTreeSet::new();
     for w in name.split('a') {
         set.insert(w.to_string());
     }
     set.retain(|w| keep.contains(w));
-    (tail, pairs, set.into_iter().collect())
+    let mut words: Vec<String> = set.into_iter().collect();
+    words.extend(shelf_keys(&keep));
+    (tail, pairs, words)
 }
 
 fn checked(n: usize) -> Result<usize, Failure> {
