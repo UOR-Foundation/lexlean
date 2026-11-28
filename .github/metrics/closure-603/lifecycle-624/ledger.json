@@ -1,0 +1,612 @@
+{
+ "runs": [
+  {
+   "id": 46124408805,
+   "name": "ci",
+   "conclusion": "success",
+   "phase": "5 postmerge",
+   "executions": 8,
+   "carried": 0,
+   "seconds": 30437.0,
+   "billed_minutes": 511,
+   "standard_usd": 31.346,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 30437.0
+   }
+  },
+  {
+   "id": 46124408747,
+   "name": "tag",
+   "conclusion": "success",
+   "phase": "5 postmerge",
+   "executions": 1,
+   "carried": 0,
+   "seconds": 56.0,
+   "billed_minutes": 1,
+   "standard_usd": 0.006,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 56.0
+   }
+  },
+  {
+   "id": 46124408814,
+   "name": "forward",
+   "conclusion": "success",
+   "phase": "5 postmerge",
+   "executions": 1,
+   "carried": 0,
+   "seconds": 84.0,
+   "billed_minutes": 2,
+   "standard_usd": 0.012,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 84.0
+   }
+  },
+  {
+   "id": 46124408833,
+   "name": "reproducibility",
+   "conclusion": "success",
+   "phase": "5 postmerge",
+   "executions": 1,
+   "carried": 0,
+   "seconds": 297.0,
+   "billed_minutes": 5,
+   "standard_usd": 0.03,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 297.0
+   }
+  },
+  {
+   "id": 46111078866,
+   "name": "ci",
+   "conclusion": "success",
+   "phase": "4 final qualification (6fd9eb2e)",
+   "executions": 91,
+   "carried": 0,
+   "seconds": 126877.0,
+   "billed_minutes": 2162,
+   "standard_usd": 30.664,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 126877.0
+   }
+  },
+  {
+   "id": 46111078808,
+   "name": "reproducibility",
+   "conclusion": "success",
+   "phase": "4 final qualification (6fd9eb2e)",
+   "executions": 1,
+   "carried": 0,
+   "seconds": 420.0,
+   "billed_minutes": 7,
+   "standard_usd": 0.042,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 420.0
+   }
+  },
+  {
+   "id": 46106729096,
+   "name": "ci",
+   "conclusion": "success",
+   "phase": "4 final qualification (6fd9eb2e)",
+   "executions": 3,
+   "carried": 0,
+   "seconds": 3340.0,
+   "billed_minutes": 57,
+   "standard_usd": 0.342,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 3340.0
+   }
+  },
+  {
+   "id": 46106673824,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 46106673983,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 46053363443,
+   "name": "ci",
+   "conclusion": "failure",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 86,
+   "carried": 0,
+   "seconds": 131192.0,
+   "billed_minutes": 2231,
+   "standard_usd": 33.817,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 116657.0,
+    "cancelled": 14415.0,
+    "failure": 120.0
+   }
+  },
+  {
+   "id": 46053363015,
+   "name": "reproducibility",
+   "conclusion": "success",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 1,
+   "carried": 0,
+   "seconds": 336.0,
+   "billed_minutes": 6,
+   "standard_usd": 0.036,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 336.0
+   }
+  },
+  {
+   "id": 46046665008,
+   "name": "ci",
+   "conclusion": "failure",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 46046665012,
+   "name": "reproducibility",
+   "conclusion": "failure",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 46046642636,
+   "name": "ci",
+   "conclusion": "success",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 3,
+   "carried": 0,
+   "seconds": 3185.0,
+   "billed_minutes": 54,
+   "standard_usd": 0.324,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 3185.0
+   }
+  },
+  {
+   "id": 46045602866,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 46045602860,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 46030223567,
+   "name": "regenerate",
+   "conclusion": "success",
+   "phase": "1 regeneration",
+   "executions": 7,
+   "carried": 0,
+   "seconds": 12969.0,
+   "billed_minutes": 219,
+   "standard_usd": 1.314,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 12969.0
+   }
+  },
+  {
+   "id": 45900859536,
+   "name": "ci",
+   "conclusion": "failure",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 3,
+   "carried": 0,
+   "seconds": 3457.0,
+   "billed_minutes": 60,
+   "standard_usd": 0.36,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 332.0,
+    "failure": 3125.0
+   }
+  },
+  {
+   "id": 45900818601,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45900818597,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45897417381,
+   "name": "reproducibility",
+   "conclusion": "failure",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45897417397,
+   "name": "ci",
+   "conclusion": "failure",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45897391561,
+   "name": "ci",
+   "conclusion": "failure",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 3,
+   "carried": 0,
+   "seconds": 745.0,
+   "billed_minutes": 15,
+   "standard_usd": 0.09,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 374.0,
+    "failure": 371.0
+   }
+  },
+  {
+   "id": 45879123996,
+   "name": "regenerate",
+   "conclusion": "success",
+   "phase": "1 regeneration",
+   "executions": 7,
+   "carried": 0,
+   "seconds": 14616.0,
+   "billed_minutes": 248,
+   "standard_usd": 1.488,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 14616.0
+   }
+  },
+  {
+   "id": 45864233535,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45864233517,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45849997358,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45849997531,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45739373875,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45739373801,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45666573528,
+   "name": "regenerate",
+   "conclusion": "failure",
+   "phase": "1 regeneration",
+   "executions": 5,
+   "carried": 0,
+   "seconds": 14492.0,
+   "billed_minutes": 244,
+   "standard_usd": 1.464,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 14377.0,
+    "failure": 115.0
+   }
+  },
+  {
+   "id": 45665375802,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45665375750,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45581689393,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45581689164,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45581677739,
+   "name": "regenerate",
+   "conclusion": "failure",
+   "phase": "1 regeneration",
+   "executions": 4,
+   "carried": 0,
+   "seconds": 1792.0,
+   "billed_minutes": 32,
+   "standard_usd": 0.192,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 850.0,
+    "failure": 942.0
+   }
+  },
+  {
+   "id": 45553265142,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45553265076,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45553257924,
+   "name": "regenerate",
+   "conclusion": "failure",
+   "phase": "1 regeneration",
+   "executions": 4,
+   "carried": 0,
+   "seconds": 1746.0,
+   "billed_minutes": 31,
+   "standard_usd": 0.186,
+   "unknown_sku": [],
+   "by_conclusion": {
+    "success": 834.0,
+    "failure": 912.0
+   }
+  },
+  {
+   "id": 45506343648,
+   "name": "ci",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  },
+  {
+   "id": 45506343620,
+   "name": "reproducibility",
+   "conclusion": "skipped",
+   "phase": "2-3 earlier checks/gates and recoveries",
+   "executions": 0,
+   "carried": 0,
+   "seconds": 0,
+   "billed_minutes": 0,
+   "standard_usd": 0,
+   "unknown_sku": [],
+   "by_conclusion": {}
+  }
+ ],
+ "phase": {
+  "5 postmerge": {
+   "runs": 4,
+   "executions": 11,
+   "seconds": 30874.0,
+   "standard_usd": 31.394000000000002
+  },
+  "4 final qualification (6fd9eb2e)": {
+   "runs": 3,
+   "executions": 95,
+   "seconds": 130637.0,
+   "standard_usd": 31.048000000000002
+  },
+  "2-3 earlier checks/gates and recoveries": {
+   "runs": 29,
+   "executions": 96,
+   "seconds": 138915.0,
+   "standard_usd": 34.627
+  },
+  "1 regeneration": {
+   "runs": 5,
+   "executions": 27,
+   "seconds": 45615.0,
+   "standard_usd": 4.644
+  }
+ },
+ "totals": {
+  "sec_success": 326041.0,
+  "seconds": 346041.0,
+  "usd": 101.71300000000002,
+  "executions": 229,
+  "sec_cancelled": 14415.0,
+  "sec_failure": 5585.0
+ }
+}

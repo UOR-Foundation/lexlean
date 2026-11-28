@@ -1,0 +1,58 @@
+{
+  "result": {
+    "scopes": [
+      {
+        "seconds": 166500,
+        "allocated": 110,
+        "standard": 37.429,
+        "shape": 54.472
+      },
+      {
+        "seconds": 161511,
+        "allocated": 106,
+        "standard": 62.442,
+        "shape": 76.17
+      }
+    ],
+    "total": {
+      "seconds": 328011,
+      "allocated": 216,
+      "standard": 99.871,
+      "shape": 130.642
+    }
+  },
+  "negativeControls": [
+    {
+      "name": "duplicate run",
+      "refusal": "invalid run inventory"
+    },
+    {
+      "name": "missing job",
+      "refusal": "invalid run inventory"
+    },
+    {
+      "name": "wrong head",
+      "refusal": "invalid job custody"
+    },
+    {
+      "name": "wrong attempt",
+      "refusal": "invalid job custody"
+    },
+    {
+      "name": "unknown rate",
+      "refusal": "invalid allocation or unknown SKU"
+    },
+    {
+      "name": "negative duration",
+      "refusal": "invalid allocation or unknown SKU"
+    },
+    {
+      "name": "wrong lane name",
+      "refusal": "Ready roster mismatch"
+    },
+    {
+      "name": "wrong summary",
+      "refusal": "stored summary mismatch"
+    }
+  ]
+}

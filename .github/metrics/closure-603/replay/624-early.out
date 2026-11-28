@@ -1,0 +1,9 @@
+{
+  "mode": "early",
+  "head": "eeeb37bf072c88e124c7ac9b5cd4ce10fa286b1e",
+  "run": 46046642636,
+  "attempt": 1,
+  "success": 3,
+  "skipped": 18,
+  "scope": "structural receipt match only; provider authenticity and authorization external"
+}

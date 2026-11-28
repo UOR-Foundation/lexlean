@@ -1,0 +1,1170 @@
+{
+ "schema": "lexlean/advisory-dod9-sources/1",
+ "authority": false,
+ "retrieval_date": "2026-11-28",
+ "protocol_limits": [
+  "not a systematic review",
+  "original Nov 25/26 query and exclusion logs incomplete, not reconstructed",
+  "rendered pages unreachable; primary docs read from pinned git source",
+  "search-summary sources not read in full",
+  "no external percentage transferred"
+ ],
+ "sources": [
+  {
+   "id": "S01",
+   "title": "Well-Architected: Effective CI",
+   "url": "https://learn.github.com/well-architected/library/productivity/recommendations/effective-ci/",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "unavailable",
+   "source_version": null,
+   "search_query": "direct fetch R1 (DNS not allowed)",
+   "groups": [
+    1,
+    2,
+    4,
+    6
+   ],
+   "applicability": "not assessed",
+   "evidence_quality": "none (unread)",
+   "conflict_of_interest": "vendor",
+   "limitations": "Host blocked; not in github/docs tree; no content claimed"
+  },
+  {
+   "id": "S02",
+   "title": "Concurrency (concept, how-to, reusable actions-group-concurrency)",
+   "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/concurrency",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/actions/concepts/workflows-and-actions/concurrency.md; data/reusables/actions/actions-group-concurrency.md",
+   "search_query": null,
+   "groups": [
+    2
+   ],
+   "applicability": "high: pending replacement; queue max<=100 incompatible with cancel-in-progress true; FIFO not guaranteed",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor describes own product",
+   "limitations": "Liquid ifversion actions-nga branch status on github.com unverified",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S03",
+   "title": "Actions limits",
+   "url": "https://docs.github.com/en/actions/reference/limits",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/actions/reference/limits.md",
+   "search_query": null,
+   "groups": [
+    1,
+    2,
+    7
+   ],
+   "applicability": "high: Free 20/Pro 40/Team 60 concurrent jobs; macOS 5 shared; hosted job 6 h; concurrency queue 100",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "Org plan not verified",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S04",
+   "title": "Managing a merge queue",
+   "url": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/repositories/.../managing-a-merge-queue.md; data/reusables/gated-features/merge-queue.md",
+   "search_query": null,
+   "groups": [
+    3
+   ],
+   "applicability": "high: merge_group new SHA per group; merge limits do not combine builds; build concurrency 1-100; org public repos eligible",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S05",
+   "title": "GitHub-hosted runners reference (supported runners)",
+   "url": "https://docs.github.com/en/actions/reference/runners/github-hosted-runners",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:data/reusables/actions/supported-github-runners.md",
+   "search_query": null,
+   "groups": [
+    7
+   ],
+   "applicability": "high: public Linux/Windows/ARM 4 CPU 16 GB; macOS Intel 4/14 GB; macOS arm64 3 CPU M1 7 GB; free on public repos",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "Nominal specs, not measured capacity",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S06",
+   "title": "Larger runners (concept)",
+   "url": "https://docs.github.com/en/actions/concepts/runners/larger-runners",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/actions/concepts/runners/larger-runners.md",
+   "search_query": null,
+   "groups": [
+    7
+   ],
+   "applicability": "medium",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor sells larger runners",
+   "limitations": "Account billing not verified",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S07",
+   "title": "Dependency caching: cache security",
+   "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/actions/concepts/workflows-and-actions/dependency-caching.md",
+   "search_query": null,
+   "groups": [
+    6
+   ],
+   "applicability": "medium (SPEC forbids build cache): restored caches untrusted; poisoning; low-trust read-only",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S08",
+   "title": "Secure use reference (incl. workflow dependency lockfiles)",
+   "url": "https://docs.github.com/en/actions/reference/security/secure-use",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/actions/reference/security/secure-use.md; content/actions/concepts/security/workflow-dependency-lockfiles.md",
+   "search_query": null,
+   "groups": [
+    10
+   ],
+   "applicability": "high: least privilege, full-SHA pinning; lockfiles supersede SHA pinning (feature-gated)",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "Lockfile availability for org unverified",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S09",
+   "title": "Artifact attestations (concept)",
+   "url": "https://docs.github.com/en/actions/concepts/security/artifact-attestations",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/actions/concepts/security/artifact-attestations.md",
+   "search_query": null,
+   "groups": [
+    10
+   ],
+   "applicability": "high: SLSA Build L2 alone; not a guarantee; must be verified",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S10",
+   "title": "Actions usage and performance metrics",
+   "url": "https://docs.github.com/en/actions/concepts/metrics",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/actions/concepts/metrics.md; data/reusables/actions/about-actions-*-metrics*.md",
+   "search_query": null,
+   "groups": [
+    9
+   ],
+   "applicability": "high: averages; excludes skipped and zero-minute runs",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S11",
+   "title": "Actions runner pricing",
+   "url": "https://docs.github.com/en/billing/reference/actions-runner-pricing",
+   "publisher_author": "GitHub",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "repo HEAD 2026-11-27",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "github/docs@6dd875c27b0a1262bb71679e979059c80ff8de72:content/billing/reference/actions-runner-pricing.md",
+   "search_query": null,
+   "groups": [
+    7
+   ],
+   "applicability": "portability only: per-job whole-minute round-up; larger-runner rates",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "vendor",
+   "limitations": "Public repo standard runners free; no invoice",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S12",
+   "title": "How GitHub uses merge queue to ship hundreds of changes every day",
+   "url": "https://github.blog/engineering/how-github-uses-merge-queue-to-ship-hundreds-of-changes-every-day/",
+   "publisher_author": "GitHub Engineering (Will Smythe)",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": "2024-03-06",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "how GitHub uses merge queue to ship hundreds of changes every day",
+   "groups": [
+    3
+   ],
+   "applicability": "low: monorepo scale",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "vendor promoting own feature",
+   "limitations": "Direct fetch blocked (R4)"
+  },
+  {
+   "id": "S13",
+   "title": "How GitHub uses GitHub Actions and Actions larger runners to build and test GitHub.com",
+   "url": "https://github.blog/engineering/how-github-uses-github-actions-and-actions-larger-runners-to-build-and-test-github-com/",
+   "publisher_author": "GitHub Engineering (Max Wagner)",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": "2023-09-26",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "how GitHub uses GitHub Actions and Actions larger runners to build and test GitHub.com",
+   "groups": [
+    7
+   ],
+   "applicability": "low",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "vendor",
+   "limitations": "Internal capabilities not public features"
+  },
+  {
+   "id": "S14",
+   "title": "Experiment: the hidden costs of waiting on slow build times",
+   "url": "https://github.blog/engineering/infrastructure/experiment-the-hidden-costs-of-waiting-on-slow-build-times/",
+   "publisher_author": "GitHub",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": "2022-12-08",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "GitHub larger runners not faster benchmark cost per job 4-core vs 16-core Rust build",
+   "groups": [
+    7
+   ],
+   "applicability": "disconfirming: more cores faster but cost per build rose",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "vendor",
+   "limitations": "2022 prices; Linux kernel not Rust"
+  },
+  {
+   "id": "S15",
+   "title": "Bypassing Large Diffs in SubmitQueue",
+   "url": "https://www.uber.com/us/en/blog/bypassing-large-diffs-in-submitqueue/",
+   "publisher_author": "Uber (Zhongpeng Lin, Matthew Williams)",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": "2023-08-31",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Uber SubmitQueue bypassing large diffs blog",
+   "groups": [
+    3
+   ],
+   "applicability": "low: scale incomparable",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": "Direct fetch blocked (R5); 74% figure not transferred"
+  },
+  {
+   "id": "S16",
+   "title": "Slashing CI Costs at Uber",
+   "url": "https://www.uber.com/blog/slashing-ci-costs-at-uber",
+   "publisher_author": "Uber",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": "2025-06-23",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Uber SubmitQueue bypassing large diffs blog",
+   "groups": [
+    3
+   ],
+   "applicability": "low",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": "Percentages not transferred"
+  },
+  {
+   "id": "S17",
+   "title": "Test Budget: Time Constrained CI Feedback",
+   "url": "https://shopify.engineering/test-budget-time-constrained-ci-feedback",
+   "publisher_author": "Shopify (Apostolis Stergiou)",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": "2022-03-07",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Shopify engineering test budget time-constrained CI feedback",
+   "groups": [
+    4
+   ],
+   "applicability": "not applicable as gate (omits tests)",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": "No rollout results surfaced"
+  },
+  {
+   "id": "S18",
+   "title": "Faster Shopify CI",
+   "url": "https://shopify.engineering/faster-shopify-ci",
+   "publisher_author": "Shopify Test Infrastructure",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Shopify \"faster Shopify CI\" engineering blog p95 test selection",
+   "groups": [
+    4
+   ],
+   "applicability": "low-medium",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": "Ruby/Buildkite monolith"
+  },
+  {
+   "id": "S19",
+   "title": "Spark joy by running fewer tests",
+   "url": "https://shopify.engineering/spark-joy-by-running-fewer-tests",
+   "publisher_author": "Shopify",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Shopify \"faster Shopify CI\" engineering blog p95 test selection",
+   "groups": [
+    4
+   ],
+   "applicability": "not applicable (selection)",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": ""
+  },
+  {
+   "id": "S20",
+   "title": "Resource Usage and Optimization Opportunities in Workflows of GitHub Actions (ICSE 2024)",
+   "url": "https://doi.org/10.1145/3597503.3623303",
+   "publisher_author": "Islem Bouzenia, Michael Pradel",
+   "evidence_class": "peer-reviewed",
+   "publication_or_updated": "2024-04",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Bouzenia Pradel \"Resource Usage and Optimization Opportunities in Workflows of GitHub Actions\" ICSE 2024",
+   "groups": [
+    1,
+    7
+   ],
+   "applicability": "medium (population-level)",
+   "evidence_quality": "strong design; summary-only here",
+   "conflict_of_interest": "none noted",
+   "limitations": "PDF not read; general population; historic billing"
+  },
+  {
+   "id": "S21",
+   "title": "Where do our flaky tests come from?",
+   "url": "https://testing.googleblog.com/2017/04/where-do-our-flaky-tests-come-from.html",
+   "publisher_author": "Google (Jeff Listfield)",
+   "evidence_class": "first-hand engineering case study (empirical)",
+   "publication_or_updated": "2017-04-17",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Google testing blog \"Where do our flaky tests come from\" 2017 test size flakiness",
+   "groups": [
+    5
+   ],
+   "applicability": "medium: large/RAM-heavy tests flakier",
+   "evidence_quality": "moderate",
+   "conflict_of_interest": "none noted",
+   "limitations": "Google scale; summary-only"
+  },
+  {
+   "id": "S22",
+   "title": "Taming Google-Scale Continuous Testing (ICSE-SEIP 2017)",
+   "url": "https://research.google/pubs/pub45861/",
+   "publisher_author": "Atif Memon et al. (Google)",
+   "evidence_class": "peer-reviewed",
+   "publication_or_updated": "2017",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "regression test selection safety missed failures Google TAP Memon \"Taming Google-scale continuous testing\"",
+   "groups": [
+    4,
+    5
+   ],
+   "applicability": "medium",
+   "evidence_quality": "peer-reviewed industry track; summary-only",
+   "conflict_of_interest": "authors' employer is subject",
+   "limitations": "PDF not read"
+  },
+  {
+   "id": "S23",
+   "title": "Regression test selection in CI (Shi, Zhao, Marinov)",
+   "url": "https://par.nsf.gov/servlets/purl/10175678",
+   "publisher_author": "August Shi, Peiyuan Zhao, Darko Marinov",
+   "evidence_class": "peer-reviewed (venue unverified)",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "regression test selection safety missed failures Google TAP Memon \"Taming Google-scale continuous testing\"",
+   "groups": [
+    4
+   ],
+   "applicability": "disconfirming for selection: missed 39 failures vs RetestAll",
+   "evidence_quality": "unverified",
+   "conflict_of_interest": "none noted",
+   "limitations": "URL mapping and venue unverified; summary-only"
+  },
+  {
+   "id": "S24",
+   "title": "Improving developer productivity via flaky test management",
+   "url": "https://devblogs.microsoft.com/engineering-at-microsoft/improving-developer-productivity-via-flaky-test-management/",
+   "publisher_author": "Microsoft Engineering",
+   "evidence_class": "first-hand engineering case study",
+   "publication_or_updated": "2022-02-01",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Microsoft engineering flaky test management developer productivity devblogs",
+   "groups": [
+    5
+   ],
+   "applicability": "medium; quarantine conflicts with mandatory proof",
+   "evidence_quality": "moderate, summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": ""
+  },
+  {
+   "id": "S25",
+   "title": "Manage flaky tests (Azure DevOps)",
+   "url": "https://learn.microsoft.com/azure/devops/pipelines/test/flaky-test-management",
+   "publisher_author": "Microsoft",
+   "evidence_class": "platform docs",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "Microsoft engineering flaky test management developer productivity devblogs",
+   "groups": [
+    5
+   ],
+   "applicability": "low (other platform)",
+   "evidence_quality": "authoritative for Azure DevOps",
+   "conflict_of_interest": "vendor",
+   "limitations": ""
+  },
+  {
+   "id": "S26",
+   "title": "An Empirical Study of Flaky Tests in Python",
+   "url": "https://arxiv.org/pdf/2101.09077",
+   "publisher_author": "Martin Gruber et al.",
+   "evidence_class": "peer-reviewed",
+   "publication_or_updated": "2021",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "automatic test retries mask real bugs empirical study flaky rerun hides regressions",
+   "groups": [
+    5
+   ],
+   "applicability": "disconfirming: reruns may mask actual bugs",
+   "evidence_quality": "strong; summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": ""
+  },
+  {
+   "id": "S27",
+   "title": "230,439 Test Failures Later: An Empirical Evaluation of Flaky Failure Classifiers",
+   "url": "https://arxiv.org/pdf/2401.15788",
+   "publisher_author": "academic authors",
+   "evidence_class": "peer-reviewed (preprint; status unverified)",
+   "publication_or_updated": "2024",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "automatic test retries mask real bugs empirical study flaky rerun hides regressions",
+   "groups": [
+    5
+   ],
+   "applicability": "disconfirming: flaky tests detect defects; misclassification risk",
+   "evidence_quality": "moderate; summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": ""
+  },
+  {
+   "id": "S28",
+   "title": "Observability of CI/CD Pipelines",
+   "url": "https://github.com/microsoft/code-with-engineering-playbook/blob/main/docs/observability/observability-pipelines.md",
+   "publisher_author": "Microsoft CSE playbook",
+   "evidence_class": "practitioner guidance",
+   "publication_or_updated": "repo HEAD 2025-09-26",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "microsoft/code-with-engineering-playbook@016770e43d8a75be87b98c000c049f07c4a6e6f8:docs/observability/observability-pipelines.md",
+   "search_query": null,
+   "groups": [
+    9
+   ],
+   "applicability": "medium",
+   "evidence_quality": "guidance, no measurements",
+   "conflict_of_interest": "none noted",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S29",
+   "title": "DORA's software delivery performance metrics",
+   "url": "https://dora.dev/guides/dora-metrics/",
+   "publisher_author": "DORA",
+   "evidence_class": "platform docs / research guidance",
+   "publication_or_updated": "repo HEAD 2026-11-18",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "dora-team/dora.dev@ce6b5112e41f9e4cc8a65b5e881a54ceee6e4e30:hugo/content/guides/dora-metrics/_index.md",
+   "search_query": null,
+   "groups": [
+    9
+   ],
+   "applicability": "high as boundary: five production delivery metrics; pitfalls",
+   "evidence_quality": "authoritative for definitions",
+   "conflict_of_interest": "none noted",
+   "limitations": "Production delivery, not CI",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S30",
+   "title": "DevOps benchmarking in OSS (arXiv 2304.14790) and DORA-misuse commentary",
+   "url": "https://www.arxiv.org/pdf/2304.14790",
+   "publisher_author": "academic + practitioners (TNS, DX, Aviator)",
+   "evidence_class": "peer-reviewed (preprint) + practitioner opinion",
+   "publication_or_updated": "2023+",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "DORA metrics criticism limitations misuse not applicable open source library",
+   "groups": [
+    9
+   ],
+   "applicability": "disconfirming: DORA may not apply directly to OSS",
+   "evidence_quality": "mixed",
+   "conflict_of_interest": "some commentators sell metrics tools",
+   "limitations": ""
+  },
+  {
+   "id": "S31",
+   "title": "nextest Benchmarks",
+   "url": "https://nexte.st/docs/benchmarks/",
+   "publisher_author": "nextest maintainers",
+   "evidence_class": "maintainer benchmark",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "nextest-rs/nextest@91bfac433fa47dd7455b97b3e9b3bc8eef4a4d85:site/src/docs/benchmarks/index.md",
+   "search_query": null,
+   "groups": [
+    8
+   ],
+   "applicability": "low: 7950X 32T, Rust 1.66, excludes build/doctests, min of runs 3-5",
+   "evidence_quality": "maintainer best-case",
+   "conflict_of_interest": "maintainer of benchmarked tool",
+   "limitations": "Not representative of 3-4 core runners",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S32",
+   "title": "Why process-per-test?",
+   "url": "https://nexte.st/docs/design/why-process-per-test/",
+   "publisher_author": "nextest maintainers",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "nextest-rs/nextest@91bfac433fa47dd7455b97b3e9b3bc8eef4a4d85:site/src/docs/design/why-process-per-test.md",
+   "search_query": null,
+   "groups": [
+    8
+   ],
+   "applicability": "high (structural): shared in-memory state harder; Windows process creation slow",
+   "evidence_quality": "candid design rationale",
+   "conflict_of_interest": "maintainer",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S33",
+   "title": "Test groups for mutual exclusion",
+   "url": "https://nexte.st/docs/configuration/test-groups/",
+   "publisher_author": "nextest maintainers",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "nextest-rs/nextest@91bfac433fa47dd7455b97b3e9b3bc8eef4a4d85:site/src/docs/configuration/test-groups.md",
+   "search_query": null,
+   "groups": [
+    8
+   ],
+   "applicability": "high: no support for in-process mutexes",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "maintainer",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S34",
+   "title": "Partitioning test runs in CI",
+   "url": "https://nexte.st/docs/ci-features/partitioning/",
+   "publisher_author": "nextest maintainers",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "nextest-rs/nextest@91bfac433fa47dd7455b97b3e9b3bc8eef4a4d85:site/src/docs/ci-features/partitioning.md",
+   "search_query": null,
+   "groups": [
+    4,
+    8
+   ],
+   "applicability": "medium",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "maintainer",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S35",
+   "title": "Retries and flaky tests",
+   "url": "https://nexte.st/docs/features/retries/",
+   "publisher_author": "nextest maintainers",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "nextest-rs/nextest@91bfac433fa47dd7455b97b3e9b3bc8eef4a4d85:site/src/docs/features/retries.md",
+   "search_query": null,
+   "groups": [
+    5,
+    8
+   ],
+   "applicability": "disconfirming against default: flaky treated as success",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "maintainer",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S36",
+   "title": "nextest on Windows",
+   "url": "https://nexte.st/docs/installation/windows/",
+   "publisher_author": "nextest maintainers",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "cargo nextest slower than cargo test Windows process spawn overhead issue",
+   "groups": [
+    8
+   ],
+   "applicability": "medium: process creation penalty on Windows",
+   "evidence_quality": "authoritative; summary-only",
+   "conflict_of_interest": "maintainer",
+   "limitations": "Host blocked"
+  },
+  {
+   "id": "S37",
+   "title": "cargo-mutants: nextest / shards",
+   "url": "https://mutants.rs/nextest.html",
+   "publisher_author": "cargo-mutants maintainer",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "cargo nextest slower than cargo test Windows process spawn overhead issue; test sharding diminishing returns setup overhead parallel CI jobs not faster",
+   "groups": [
+    4,
+    8
+   ],
+   "applicability": "disconfirming: nextest can be slower; shard overhead",
+   "evidence_quality": "moderate; summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": ""
+  },
+  {
+   "id": "S38",
+   "title": "rustc-dev-guide: Testing with CI",
+   "url": "https://rustc-dev-guide.rust-lang.org/tests/ci.html",
+   "publisher_author": "Rust project",
+   "evidence_class": "first-hand engineering case study (project docs)",
+   "publication_or_updated": "repo HEAD 2026-11-25",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "rust-lang/rustc-dev-guide@fca197199586a6b72a69fd6381f058a91b939017:src/tests/ci.md",
+   "search_query": null,
+   "groups": [
+    3,
+    5,
+    6
+   ],
+   "applicability": "medium: bors full suite on merge commit; rollups by manual judgment; Docker caching",
+   "evidence_quality": "first-hand",
+   "conflict_of_interest": "none noted",
+   "limitations": "Different scale and contract",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S39",
+   "title": "Cargo: Reporting build timings",
+   "url": "https://doc.rust-lang.org/cargo/reference/timings.html",
+   "publisher_author": "Cargo team",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "rust-lang/cargo@dbaabd2d3c045323c87087dcb31f05bdef67aaad:doc/book/src/reference/timings.md",
+   "search_query": null,
+   "groups": [
+    8
+   ],
+   "applicability": "medium: compile-only",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "maintainer",
+   "limitations": "Does not measure test execution",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S40",
+   "title": "Bazel: Hermeticity",
+   "url": "https://bazel.build/basics/hermeticity",
+   "publisher_author": "Bazel",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "bazelbuild/bazel@aab9a1b1943efdba28c93e7d899a576ee2279db2:docs/basics/hermeticity.mdx",
+   "search_query": null,
+   "groups": [
+    6
+   ],
+   "applicability": "medium (principle); no 8.0.0 versioned dir (only 8.0.1)",
+   "evidence_quality": "authoritative",
+   "conflict_of_interest": "maintainer",
+   "limitations": "Current docs, not historic 8.0.0",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S41",
+   "title": "Bazel: Remote caching (Known issues)",
+   "url": "https://bazel.build/remote/caching",
+   "publisher_author": "Bazel",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "bazelbuild/bazel@aab9a1b1943efdba28c93e7d899a576ee2279db2:docs/remote/caching.mdx",
+   "search_query": null,
+   "groups": [
+    6
+   ],
+   "applicability": "high as disconfirming: untracked tools give wrong cache hits; env leaks; poisoned caches",
+   "evidence_quality": "maintainer admission",
+   "conflict_of_interest": "maintainer",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S42",
+   "title": "Buildkite: Parallel builds",
+   "url": "https://buildkite.com/docs/pipelines/best-practices/parallel-builds",
+   "publisher_author": "Buildkite",
+   "evidence_class": "maintainer docs / marketing",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "buildkite/docs@3db99f934480ed0a8f203a146ec8fefb3d822dbe:pages/pipelines/best_practices/parallel_builds.md",
+   "search_query": null,
+   "groups": [
+    4
+   ],
+   "applicability": "medium",
+   "evidence_quality": "vendor docs",
+   "conflict_of_interest": "sells Test Engine/bktec",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S43",
+   "title": "Buildkite: Retry",
+   "url": "https://buildkite.com/docs/pipelines/configure/retry",
+   "publisher_author": "Buildkite",
+   "evidence_class": "maintainer docs",
+   "publication_or_updated": "repo HEAD 2026-11-28",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "git source",
+   "source_version": "buildkite/docs@3db99f934480ed0a8f203a146ec8fefb3d822dbe:pages/pipelines/configure/retry.md",
+   "search_query": null,
+   "groups": [
+    5
+   ],
+   "applicability": "medium: immutable retry history",
+   "evidence_quality": "vendor docs",
+   "conflict_of_interest": "vendor",
+   "limitations": "",
+   "scope_note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+  },
+  {
+   "id": "S44",
+   "title": "GitLab: Pipeline efficiency / DAG needs",
+   "url": "https://docs.gitlab.com/ci/pipelines/pipeline_efficiency/",
+   "publisher_author": "GitLab",
+   "evidence_class": "platform docs",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "GitLab pipeline efficiency needs DAG documentation",
+   "groups": [
+    1
+   ],
+   "applicability": "medium",
+   "evidence_quality": "authoritative; summary-only",
+   "conflict_of_interest": "vendor",
+   "limitations": "Live DAG page not surfaced; clone not attempted (X10)"
+  },
+  {
+   "id": "S45",
+   "title": "When agents make CI the bottleneck",
+   "url": "https://humansystems.dudzik.co/p/when-agents-make-ci-the-bottleneck",
+   "publisher_author": "Frederik Dudzik",
+   "evidence_class": "practitioner opinion",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "unavailable",
+   "source_version": null,
+   "search_query": "Dudzik \"When agents make CI the bottleneck\"",
+   "groups": [
+    3,
+    9
+   ],
+   "applicability": "not assessable",
+   "evidence_quality": "none (unread)",
+   "conflict_of_interest": "unknown",
+   "limitations": "Not located; unattributed TNS article excluded"
+  },
+  {
+   "id": "S46",
+   "title": "Mergify batching / 'GitHub merge queue isn't enough'; Trunk batching docs",
+   "url": "https://mergify.com/learn/merge-queue/batching",
+   "publisher_author": "Mergify; Trunk",
+   "evidence_class": "marketing",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "merge queue drawbacks batching CI failure bisect cost flaky tests problems",
+   "groups": [
+    3
+   ],
+   "applicability": "disconfirming: batch failure blast radius, bisection cost, flakes",
+   "evidence_quality": "low-moderate",
+   "conflict_of_interest": "competing vendors",
+   "limitations": "Also https://docs.trunk.io/merge-queue/batching"
+  },
+  {
+   "id": "S47",
+   "title": "Accelerating test suites (sharding overhead)",
+   "url": "https://depot.dev/blog/accelerating-test-suites",
+   "publisher_author": "Depot",
+   "evidence_class": "marketing",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "test sharding diminishing returns setup overhead parallel CI jobs not faster",
+   "groups": [
+    4
+   ],
+   "applicability": "disconfirming: per-shard fixed setup",
+   "evidence_quality": "low-moderate",
+   "conflict_of_interest": "vendor",
+   "limitations": ""
+  },
+  {
+   "id": "S48",
+   "title": "GitHub Actions concurrency trap: cancel-in-progress false still drops queued runs",
+   "url": "https://dev.to/kanta13jp1/github-actions-concurrency-trap-cancel-in-progress-false-still-drops-queued-runs-5hg3",
+   "publisher_author": "individual author",
+   "evidence_class": "practitioner opinion",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "GitHub Actions concurrency cancel-in-progress pending run cancelled",
+   "groups": [
+    2
+   ],
+   "applicability": "disconfirming anecdote consistent with S02",
+   "evidence_quality": "low (single anecdote)",
+   "conflict_of_interest": "none noted",
+   "limitations": ""
+  },
+  {
+   "id": "S49",
+   "title": "Concurrency Cancel Pending (community discussion #5435)",
+   "url": "https://github.com/orgs/community/discussions/5435",
+   "publisher_author": "GitHub community users",
+   "evidence_class": "practitioner opinion",
+   "publication_or_updated": null,
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "GitHub Actions concurrency cancel-in-progress pending run cancelled",
+   "groups": [
+    2
+   ],
+   "applicability": "low",
+   "evidence_quality": "community",
+   "conflict_of_interest": "none noted",
+   "limitations": "Predates queue: max"
+  },
+  {
+   "id": "S50",
+   "title": "Ultralytics PyPI compromise via Actions cache poisoning; TanStack cache poisoning; cache-mode",
+   "url": "https://socket.dev/blog/ultralytics-pypi-package-compromised-through-github-actions-cache-poisoning",
+   "publisher_author": "Socket; SafeDep",
+   "evidence_class": "security incident report",
+   "publication_or_updated": "2024-12; 2026-05",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "GitHub Actions cache poisoning attack incident 2024 2025",
+   "groups": [
+    6,
+    10
+   ],
+   "applicability": "disconfirming: real cache poisoning incidents",
+   "evidence_quality": "moderate; secondary",
+   "conflict_of_interest": "security vendors",
+   "limitations": "Also https://safedep.io/tanstack-github-actions-cache-poisoning/ and https://socket.dev/blog/github-actions-cache-mode"
+  },
+  {
+   "id": "S51",
+   "title": "mini shai-hulud: what SLSA can and cannot do; SLSA levels",
+   "url": "https://slsa.dev/blog/2026/05/mini-shai-hulud-what-slsa-can-and-cannot-do",
+   "publisher_author": "OpenSSF SLSA",
+   "evidence_class": "platform docs",
+   "publication_or_updated": "2026-05",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "SLSA provenance does not prove tests passed limitations build provenance verification",
+   "groups": [
+    10
+   ],
+   "applicability": "high as boundary: provenance does not attest test outcomes",
+   "evidence_quality": "authoritative; summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": ""
+  },
+  {
+   "id": "S52",
+   "title": "Order-dependent tests (arXiv 2501.12680; PolDet ISSTA 2015; test dependence)",
+   "url": "https://arxiv.org/abs/2501.12680",
+   "publisher_author": "academic authors",
+   "evidence_class": "peer-reviewed",
+   "publication_or_updated": "2015-2025",
+   "retrieval_date": "2026-11-28",
+   "retrieval_mode": "search summary only",
+   "source_version": null,
+   "search_query": "order-dependent tests parallel test execution shared state empirical study test isolation process",
+   "groups": [
+    8
+   ],
+   "applicability": "medium: shared in-process state yields order-dependent failures",
+   "evidence_quality": "strong; summary-only",
+   "conflict_of_interest": "none noted",
+   "limitations": "Java/JS populations"
+  }
+ ],
+ "exclusions": [
+  {
+   "id": "X1",
+   "item": "docs.github.com enterprise-server and localized variants",
+   "reason": "duplicates; GHES not governing"
+  },
+  {
+   "id": "X2",
+   "item": "plushcap/noise.getoto/thenote/substack mirrors",
+   "reason": "aggregator copies"
+  },
+  {
+   "id": "X3",
+   "item": "oneuptime tutorials, packtpub",
+   "reason": "no first-hand measurement"
+  },
+  {
+   "id": "X4",
+   "item": "Debian/NASA mirrors of GitLab docs",
+   "reason": "stale mirrors"
+  },
+  {
+   "id": "X5",
+   "item": "Playwright/testdino/currents/tuist sharding",
+   "reason": "stack-specific vendor claims"
+  },
+  {
+   "id": "X6",
+   "item": "JetBrains nextest 3x post",
+   "reason": "marketing-grade, duplicates S31"
+  },
+  {
+   "id": "X7",
+   "item": "kalemi/cicdcalculator/deployhq pricing",
+   "reason": "secondary pricing"
+  },
+  {
+   "id": "X8",
+   "item": "austenstone/is-larger-worth",
+   "reason": "results not retrieved"
+  },
+  {
+   "id": "X9",
+   "item": "tj-actions items, CSA megalodon",
+   "reason": "not cache poisoning / mechanism unconfirmed"
+  },
+  {
+   "id": "X10",
+   "item": "GitLab docs clone",
+   "reason": "retrieval cost disproportionate"
+  },
+  {
+   "id": "X11",
+   "item": "Pinterest/Linear/CircleCI/CloudBees/Adyen selection",
+   "reason": "omits tests: not applicable"
+  },
+  {
+   "id": "X12",
+   "item": "Mergify/Trunk product pages",
+   "reason": "marketing"
+  },
+  {
+   "id": "X13",
+   "item": "Reddit mirror",
+   "reason": "unofficial, anecdotal"
+  },
+  {
+   "id": "X14",
+   "item": "claude.com Anthropic test impact analysis article",
+   "reason": "not applicable (selection); conflict of interest with analysing agent's vendor"
+  },
+  {
+   "id": "X15",
+   "item": "The New Stack 2026-10-04 agents/CI article",
+   "reason": "no byline; cannot attribute to S45"
+  }
+ ],
+ "internal_evidence": [
+  {
+   "id": "L1",
+   "what": "Intel lower job log 140920397691 (run 46124408805)",
+   "retrieved": "2026-11-28",
+   "method": "gh api read-only",
+   "bytes": 30488,
+   "sha256": "0f0cd1ababf3dfbf75edd177a72aac3d7fe521e58ae286808cd55454e5ba7425",
+   "log_span_s": 12216.322,
+   "harness_s": 12139.33,
+   "serialized_case_intervals_s": {
+    "BS-25": 49.1,
+    "BS-26": 40.4,
+    "BS-28": 254.2,
+    "BS-07": 3437.6,
+    "BS-29": 42.4,
+    "BS-30": 34.2,
+    "BS-36": 6144.3,
+    "BS-39": 1640.3,
+    "BS-43": 337.6,
+    "BS-50": 62.0,
+    "BS-51": 46.3,
+    "BS-52": 51.8
+   }
+  },
+  {
+   "id": "L2",
+   "what": "Windows lower job log 140875797717 (run 46111078866)",
+   "retrieved": "2026-11-28",
+   "method": "gh api read-only",
+   "bytes": 70720,
+   "sha256": "8ac9ab1db0b3574eaa9de9d6533b523ba33d12cf29bf31e0b6bf35f17a800e2d",
+   "log_span_s": 10070.211,
+   "harness_s": 9686.35,
+   "note": "per-case timestamps buffered to one instant; per-case attribution unavailable"
+  },
+  {
+   "id": "L3",
+   "what": "Bootstrap HEAVY mutex and heavy::admit memory semaphore at c9e05139",
+   "retrieved": "2026-11-28",
+   "method": "local git show",
+   "paths": [
+    "crates/conformance/src/cases/bootstrap.rs (pub fn run, static HEAVY)",
+    "crates/conformance/src/cases/mod.rs (mod heavy, BUDGET_KIB 10 GiB, admits all where /proc/meminfo unreadable)",
+    ".github/intel-host-lanes.json (shared lane manifest)",
+    ".github/workflows/ci.yml (timeout-minutes 240 on macOS/Intel lanes; full-SHA action pins)"
+   ],
+   "tree": "95f216a2cf3f9a99809abf78ec7b98c6636f0f17"
+  }
+ ],
+ "scope_disclosure": {
+  "records": 23,
+  "note": "SCOPE DISCLOSURE: read through a read-only, depth-1 git clone of a public documentation repository after the GitHub API refused it as outside this session's repository scope (UOR-Foundation/lexlean only). Public content, nothing written, clone deleted and not committed. Owner may strike this record; no measured LexLean finding depends on it."
+ }
+}

@@ -1,0 +1,106 @@
+{
+  "b2Pre": {
+    "total": 111972,
+    "allocated": 87,
+    "unallocated": 47,
+    "byRunner": {
+      "ubuntu-24.04": {
+        "jobs": 76,
+        "seconds": 58920,
+        "roundedMinutes": 1020
+      },
+      "ubuntu-24.04-arm": {
+        "jobs": 1,
+        "seconds": 11748,
+        "roundedMinutes": 196
+      },
+      "windows-2022": {
+        "jobs": 5,
+        "seconds": 22136,
+        "roundedMinutes": 371
+      },
+      "macos-15": {
+        "jobs": 5,
+        "seconds": 19168,
+        "roundedMinutes": 323
+      }
+    },
+    "byConclusion": {
+      "success": 111972
+    },
+    "standardCost": 30.836,
+    "shapeCost": 41.996
+  },
+  "b2Post": {
+    "total": 22342,
+    "allocated": 11,
+    "unallocated": 18,
+    "byRunner": {
+      "ubuntu-24.04": {
+        "jobs": 6,
+        "seconds": 852,
+        "roundedMinutes": 17
+      },
+      "macos-15-intel": {
+        "jobs": 5,
+        "seconds": 21490,
+        "roundedMinutes": 361
+      }
+    },
+    "byConclusion": {
+      "success": 15275,
+      "cancelled": 6827,
+      "failure": 240
+    },
+    "standardCost": 22.484,
+    "shapeCost": 22.586
+  },
+  "controls": [
+    {
+      "name": "duplicate run",
+      "refusal": "duplicate run"
+    },
+    {
+      "name": "duplicate job",
+      "refusal": "duplicate job"
+    },
+    {
+      "name": "negative duration",
+      "refusal": "invalid duration"
+    },
+    {
+      "name": "missing allocated",
+      "refusal": "incomplete job roster"
+    },
+    {
+      "name": "missing skipped",
+      "refusal": "incomplete job roster"
+    },
+    {
+      "name": "nonterminal",
+      "refusal": "nonterminal run"
+    },
+    {
+      "name": "changed allocation",
+      "refusal": "allocation discrepancy 45490646681"
+    },
+    {
+      "name": "unknown runner",
+      "refusal": "unknown runner SKU"
+    }
+  ],
+  "cReady": {
+    "standard": {
+      "unrounded": 30.212033333333334,
+      "strictRoundedUpper": 31.053033333333335
+    },
+    "nominal4Core": {
+      "unrounded": 43.196533333333335,
+      "strictRoundedUpper": 44.568533333333335
+    }
+  },
+  "cIntelFiveMacOnly": {
+    "seconds": 30098,
+    "roundedPrivateEquivalent": 31.309999999999995
+  }
+}

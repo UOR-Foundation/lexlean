@@ -1,0 +1,81 @@
+{
+  "scope": "Historical retry replay only. Legacy receipt lacks runner IDs and assumes complete non-skipped terminal rows allocated. Non-retry push and repro pages are outside calculation. No billing, authenticity, acceptance or additive cohort claim.",
+  "runs": [
+    {
+      "id": 45170496660,
+      "displayRows": 156,
+      "distinctExecutions": 79,
+      "retained": 77,
+      "retainedSeconds": 67797,
+      "lostSeconds": 2763,
+      "repeatedSeconds": 3435,
+      "actualSeconds": 73995,
+      "phantomSeconds": 67797,
+      "changed": [
+        "build and non-Lean tests (aarch64-unknown-linux-gnu)"
+      ]
+    },
+    {
+      "id": 45316289312,
+      "displayRows": 140,
+      "distinctExecutions": 71,
+      "retained": 69,
+      "retainedSeconds": 144203,
+      "lostSeconds": 870,
+      "repeatedSeconds": 11861,
+      "actualSeconds": 156934,
+      "phantomSeconds": 144203,
+      "changed": [
+        "build and non-Lean tests (aarch64-unknown-linux-gnu)"
+      ]
+    },
+    {
+      "id": 45437716141,
+      "displayRows": 140,
+      "distinctExecutions": 71,
+      "retained": 69,
+      "retainedSeconds": 153554,
+      "lostSeconds": 3122,
+      "repeatedSeconds": 1924,
+      "actualSeconds": 158600,
+      "phantomSeconds": 153554,
+      "changed": [
+        "just vv (bdd-verification)"
+      ]
+    }
+  ],
+  "negativeControls": [
+    {
+      "name": "missing page",
+      "refused": "missing/duplicate page"
+    },
+    {
+      "name": "short page",
+      "refused": "short/wrong page"
+    },
+    {
+      "name": "duplicate job",
+      "refused": "duplicate/invalid identity"
+    },
+    {
+      "name": "foreign head",
+      "refused": "foreign attempt or missing runner"
+    },
+    {
+      "name": "latest failure",
+      "refused": "latest not green"
+    },
+    {
+      "name": "negative interval",
+      "refused": "negative interval"
+    },
+    {
+      "name": "changed roster",
+      "refused": "changed roster"
+    },
+    {
+      "name": "false total",
+      "refused": "production summary"
+    }
+  ]
+}

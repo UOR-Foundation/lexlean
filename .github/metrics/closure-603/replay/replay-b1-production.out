@@ -1,0 +1,93 @@
+{
+  "scope": "Pinned sanitized receipt replay only; PR job rows omit individual head, provider authenticity and actual merge ancestry verified separately. Not a billing or causal outcome claim.",
+  "pr": {
+    "allocated_seconds": 112375,
+    "bootstrap_seconds": 22358,
+    "pre_export_job_seconds": 0,
+    "post_export_max_start_delay_seconds": 587,
+    "gate_elapsed_seconds": 11526,
+    "repro_seconds": 393,
+    "bootstrap_queue_seconds": 11341,
+    "whole_run_queue_seconds": 11943
+  },
+  "push": [
+    {
+      "id": 45780833433,
+      "allocated": 1,
+      "seconds": 66,
+      "queue": 2,
+      "skips": 18
+    },
+    {
+      "id": 45780833444,
+      "allocated": 1,
+      "seconds": 395,
+      "queue": 2,
+      "skips": 0
+    },
+    {
+      "id": 45780833387,
+      "allocated": 1,
+      "seconds": 59,
+      "queue": 2,
+      "skips": 0
+    }
+  ],
+  "totalPushSeconds": 520,
+  "combinedSeconds": 113288,
+  "distinctRows": 92,
+  "negativeControls": [
+    {
+      "name": "missing PR row",
+      "refused": "full roster"
+    },
+    {
+      "name": "foreign PR identity",
+      "refused": "PR identity"
+    },
+    {
+      "name": "foreign push tree",
+      "refused": "postmerge binding"
+    },
+    {
+      "name": "duplicate ID",
+      "refused": "job identity"
+    },
+    {
+      "name": "wrong attempt",
+      "refused": "job identity"
+    },
+    {
+      "name": "early bootstrap",
+      "refused": "bootstrap ordering"
+    },
+    {
+      "name": "missing native obligation",
+      "refused": "full roster"
+    },
+    {
+      "name": "allocated skip",
+      "refused": "allocated or unexpected skip"
+    },
+    {
+      "name": "foreign push job",
+      "refused": "job head"
+    },
+    {
+      "name": "failed repro",
+      "refused": "invalid allocated execution"
+    },
+    {
+      "name": "false total",
+      "refused": "push total"
+    },
+    {
+      "name": "incorrect reuse proof",
+      "refused": "log receipt"
+    },
+    {
+      "name": "missing workflow",
+      "refused": "push workflow roster"
+    }
+  ]
+}

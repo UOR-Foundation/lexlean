@@ -1,0 +1,144 @@
+{
+  "normalized": {
+    "good": [
+      {
+        "mode": "early",
+        "head": "eeeb37bf072c88e124c7ac9b5cd4ce10fa286b1e",
+        "run": 1,
+        "attempt": 1,
+        "success": 3,
+        "skipped": 18,
+        "scope": "structural receipt match only; provider authenticity and authorization external"
+      },
+      {
+        "mode": "ready",
+        "head": "eeeb37bf072c88e124c7ac9b5cd4ce10fa286b1e",
+        "run": 1,
+        "attempt": 1,
+        "success": 86,
+        "skipped": 3,
+        "scope": "structural receipt match only; provider authenticity and authorization external"
+      },
+      {
+        "mode": "repro",
+        "head": "eeeb37bf072c88e124c7ac9b5cd4ce10fa286b1e",
+        "run": 1,
+        "attempt": 1,
+        "success": 1,
+        "skipped": 0,
+        "scope": "structural receipt match only; provider authenticity and authorization external"
+      }
+    ],
+    "rejected": [
+      {
+        "name": "wrong head",
+        "refused": "head/repository"
+      },
+      {
+        "name": "foreign repository",
+        "refused": "head/repository"
+      },
+      {
+        "name": "wrong attempt",
+        "refused": "run identity/attempt"
+      },
+      {
+        "name": "foreign job",
+        "refused": "job run/attempt"
+      },
+      {
+        "name": "wrong job attempt",
+        "refused": "job run/attempt"
+      },
+      {
+        "name": "duplicate job ID",
+        "refused": "duplicate/invalid job ID"
+      },
+      {
+        "name": "same-count name substitution",
+        "refused": "exact success roster"
+      },
+      {
+        "name": "missing successful row",
+        "refused": "exact success roster"
+      },
+      {
+        "name": "unexpected skip",
+        "refused": "exact success roster"
+      },
+      {
+        "name": "unplanned Intel success",
+        "refused": "exact success roster"
+      },
+      {
+        "name": "bad placeholder",
+        "refused": "exact skipped roster"
+      },
+      {
+        "name": "incomplete page",
+        "refused": "complete paginated receipt"
+      },
+      {
+        "name": "bad total",
+        "refused": "complete paginated receipt"
+      },
+      {
+        "name": "nonterminal",
+        "refused": "job terminal verdict"
+      },
+      {
+        "name": "red run",
+        "refused": "terminal success"
+      },
+      {
+        "name": "wrong workflow",
+        "refused": "workflow/event"
+      },
+      {
+        "name": "wrong event",
+        "refused": "workflow/event"
+      }
+    ]
+  },
+  "raw": {
+    "good": {
+      "mode": "ready",
+      "head": "eeeb37bf072c88e124c7ac9b5cd4ce10fa286b1e",
+      "run": 1,
+      "attempt": 1,
+      "success": 86,
+      "skipped": 3,
+      "scope": "structural receipt match only; provider authenticity and authorization external"
+    },
+    "rejected": [
+      {
+        "name": "missing page",
+        "refused": "raw page count"
+      },
+      {
+        "name": "duplicate page",
+        "refused": "raw page length/total"
+      },
+      {
+        "name": "short first page",
+        "refused": "raw page length/total"
+      },
+      {
+        "name": "changed total",
+        "refused": "raw page length/total"
+      },
+      {
+        "name": "foreign job head",
+        "refused": "raw job head/run/attempt"
+      },
+      {
+        "name": "foreign head repository",
+        "refused": "raw repository/head repository"
+      },
+      {
+        "name": "duplicate job across pages",
+        "refused": "raw duplicate job"
+      }
+    ]
+  }
+}

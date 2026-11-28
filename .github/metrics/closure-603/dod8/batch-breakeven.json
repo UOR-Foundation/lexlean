@@ -1,0 +1,63 @@
+{
+ "independent_minutes": 33998.731,
+ "measured": {
+  "retry_rate": 0.12,
+  "not_first_attempt_green_rate": 0.36
+ },
+ "scenarios": [
+  {
+   "size": 2,
+   "age_hours": 6,
+   "breakeven_f_one_extra_gate": 0.5634,
+   "breakeven_f_split": 0.2534
+  },
+  {
+   "size": 2,
+   "age_hours": 12,
+   "breakeven_f_one_extra_gate": 0.5538,
+   "breakeven_f_split": 0.2522
+  },
+  {
+   "size": 2,
+   "age_hours": 24,
+   "breakeven_f_one_extra_gate": 0.5703,
+   "breakeven_f_split": 0.2554
+  },
+  {
+   "size": 3,
+   "age_hours": 6,
+   "breakeven_f_one_extra_gate": null,
+   "breakeven_f_split": 0.2591
+  },
+  {
+   "size": 3,
+   "age_hours": 12,
+   "breakeven_f_one_extra_gate": null,
+   "breakeven_f_split": 0.2639
+  },
+  {
+   "size": 3,
+   "age_hours": 24,
+   "breakeven_f_one_extra_gate": null,
+   "breakeven_f_split": 0.2669
+  },
+  {
+   "size": 4,
+   "age_hours": 6,
+   "breakeven_f_one_extra_gate": null,
+   "breakeven_f_split": 0.2591
+  },
+  {
+   "size": 4,
+   "age_hours": 12,
+   "breakeven_f_one_extra_gate": null,
+   "breakeven_f_split": 0.2475
+  },
+  {
+   "size": 4,
+   "age_hours": 24,
+   "breakeven_f_one_extra_gate": null,
+   "breakeven_f_split": 0.2535
+  }
+ ]
+}
