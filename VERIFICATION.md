@@ -249,8 +249,37 @@ digits, bare or labelled `blake3:`, and nothing else. The script now stops:
 
 Locally, the helper reads every ID of the 347 locks tracked at #624's head
 2266efb8: 342 labelled `blake3:` and 5 bare (the old-schema negative fixtures).
-The relocker itself was not run here: it builds the compiler twice and relocks
-the tree, and a regeneration is its qualification.
+The relocker's behaviour is tested by `test_relock_behavior.py`. It runs the
+real `relock-identity.sh` in a disposable repository, where stand-ins replace
+only the two things it builds: `cargo` and the compiler's `production targets`
+and `lock`. Each lock's relock is scripted beside it.
+
+The tests cover:
+- a lock whose one change is its ID, bare or `blake3:`, moves;
+- the language's ID is its locks' most common one, so a minority or
+  deliberately stale fixture is put back;
+- a lock with more changes, or with two ID records, is put back;
+- a lock that does not resolve is left as it was;
+- a moved ID it cannot read stops the run (truncated, upper-case label,
+  another label, empty);
+- a language whose locks carry no readable ID stops it;
+- a tracked file a step touched is restored, and the build roots it created
+  are removed;
+- a tree with tracked changes is refused before anything is written;
+- a failed build-root lock stops the run, and its partial write leaves a tree
+  the next run refuses;
+- a `lib.rs` that names no language-1.2 ID stops it.
+
+| Plant | Refused by |
+| --- | --- |
+| The helper reverted to a bare-hex pattern | `test_relock_behavior.py` (7 failures, among them every malformed-ID case) |
+| A lock that moves more than its ID no longer put back | `test_only_a_lock_whose_one_change_is_its_id_moves` and 2 others |
+| The unread-ID stop removed | `test_a_moved_id_it_cannot_read_stops_the_run` (4 subtests) |
+| The put-back of other touched tracked files removed | `test_only_a_lock_whose_one_change_is_its_id_moves` |
+
+These tests do not build the compiler, so they say nothing of the IDs a real
+build computes. The first regeneration that moves the identity qualifies
+that.
 
 ### BS-15 render corpus materialization
 

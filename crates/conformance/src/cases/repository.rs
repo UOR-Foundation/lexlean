@@ -3049,6 +3049,7 @@ pub(crate) fn run(id: &str) {
                 "test_ci_provider_read.py",
                 "test_ci_plan_provider_retry.py",
                 "test_relock_identity.py",
+                "test_relock_behavior.py",
                 "test_ci_read_trace.py",
             ] {
                 let command =
@@ -5413,6 +5414,7 @@ fn regression_honesty(ci: &str) -> Result<(), String> {
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_provider_read.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_plan_provider_retry.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_relock_identity.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_relock_behavior.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_summarize_host_samples.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_read_trace.py'",
     );
