@@ -510,24 +510,72 @@ repro_verified() {
   done
 }
 
-# The first of the four first-parent commits below HEAD that QUALIFIED (a
-# function name) accepts, printed; nothing when none does. The candidate is
-# compared with that commit's tree, so every commit between them is part of
-# the difference: evidence for an older tree never stands for a newer one.
+# The first commit below HEAD, along first parents, that QUALIFIED (a
+# function name) accepts, printed; nothing when none does. A commit LINEAGE
+# accepts (its own push run passed the documentation route, or reused one) is
+# walked through without counting: a line that lands documentation after
+# documentation keeps its qualified baseline in reach. Any other commit
+# counts, at most four of them, and at most 32 commits are walked whatever
+# they are. The walk only proposes the baseline: the candidate is compared
+# with that commit's whole tree by the baseline's own code (`admit-as`), so
+# every commit between them is part of the difference, and evidence for an
+# older tree never stands for a newer one.
 first_qualified_ancestor() {
-  local qualified=$1 commit steps=0
+  local qualified=$1 lineage=${2:-} commit steps=0 walked=0
   commit=$(git rev-parse --verify --quiet 'HEAD^1') \
     || { git fetch --quiet --depth=6 origin "$(git rev-parse HEAD)" 2>/dev/null \
       && commit=$(git rev-parse --verify --quiet 'HEAD^1'); } || return 1
-  while [ "$steps" -lt 4 ]; do
+  while [ "$steps" -lt 4 ] && [ "$walked" -lt 32 ]; do
     if "$qualified" "$commit" >/dev/null; then
       printf '%s\n' "$commit"
       return 0
     fi
+    if [ -z "$lineage" ] || ! "$lineage" "$commit" >/dev/null; then
+      steps=$((steps + 1))
+    fi
+    walked=$((walked + 1))
     git rev-parse --verify --quiet "$commit^1" >/dev/null \
       || git fetch --quiet --depth=6 origin "$commit" 2>/dev/null || return 1
     commit=$(git rev-parse --verify --quiet "$commit^1") || return 1
-    steps=$((steps + 1))
+  done
+  return 1
+}
+
+# Whether a push run of `ci.yml` of this repository on COMMIT passed the
+# documentation route (`docs_passed`) or reused one: the plan and the
+# qualification passed and every other job was skipped.
+docs_lineage() {
+  local commit=$1 runs id names
+  runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"push\") | .id") || return 1
+  for id in $runs; do
+    names=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" --paginate \
+      --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || continue
+    if docs_passed "$names" || printf '%s\n' "$names" | awk -F'\t' '
+      $1 == "plan" || $1 == "qualification" { if ($2 != "success") bad = 1; seen[$1]++; next }
+      $2 != "skipped" { bad = 1 }
+      END { exit bad || seen["plan"] != 1 || seen["qualification"] != 1 }'; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Whether a push run of `reproducibility.yml` on COMMIT passed the
+# documentation route: its step `Package the crate twice (documentation
+# route)` passed.
+repro_lineage() {
+  local commit=$1 runs id steps
+  runs=$(gh api "repos/$repo/actions/workflows/reproducibility.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"push\") | .id") || return 1
+  for id in $runs; do
+    steps=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
+      --jq '.jobs[] | select(.name == "repro" and .conclusion == "success") | .steps[] | "\(.name)\t\(.conclusion)"') || continue
+    if printf '%s\n' "$steps" | grep -xF $'Package the crate twice (documentation route)\tsuccess' >/dev/null; then
+      printf '%s\n' "$id"
+      return 0
+    fi
   done
   return 1
 }
@@ -554,7 +602,7 @@ repro_route() {
   local baseline verdict
   out=${GITHUB_OUTPUT:-/dev/stdout}
   summary=${GITHUB_STEP_SUMMARY:-/dev/null}
-  if routable_event && baseline=$(first_qualified_ancestor repro_verified); then
+  if routable_event && baseline=$(first_qualified_ancestor repro_verified repro_lineage); then
     verdict=$(admit_as repro "$baseline" HEAD)
     if [ "$verdict" = docs ]; then
       printf 'route=docs\nbaseline=%s\n' "$baseline" >> "$out"

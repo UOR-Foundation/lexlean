@@ -152,8 +152,8 @@ impact_baseline=''
 impact_reason=''
 documentation_baseline() {
   local baseline verdict
-  baseline=$(first_qualified_ancestor qualified_tree) || {
-    impact_reason='no commit of the four below this one has a tree the whole gate qualified'
+  baseline=$(first_qualified_ancestor qualified_tree docs_lineage) || {
+    impact_reason='no commit within reach below this one (four that are not documentation landings, 32 in all) has a tree the whole gate qualified'
     return 1
   }
   verdict=$(admit_as ci "$baseline" HEAD)

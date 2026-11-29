@@ -697,6 +697,34 @@ pub(crate) fn impact_decisions() {
         partial_verdict.starts_with("full\t") && partial_verdict.contains("could not be listed"),
         "§9.4: a partial Git listing is not evidence: {partial_verdict}"
     );
+    // A listing that exits 0 but ends inside a record (README's complete
+    // record, then a record cut before its path) is incomplete, not the
+    // README's change alone.
+    let truncating_git = s.stub.join("truncating-git");
+    std::fs::create_dir(&truncating_git).expect("truncating git directory");
+    let git = truncating_git.join("git");
+    std::fs::write(
+        &git,
+        "#!/usr/bin/env bash\nif [ \"$1\" = diff-tree ]; then\n  command -p git \"$@\" -- README.md\n  printf ':100644 100644 0000000000000000000000000000000000000000 1111111111111111111111111111111111111111 M'\n  exit 0\nfi\ncommand -p git \"$@\"\n",
+    )
+    .expect("truncating git");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    let truncated = Command::new("bash")
+        .current_dir(&s.dir)
+        .arg(classifier.as_std_path())
+        .args(["classify", &base, &partial])
+        .env("PATH", format!("{}:{}", truncating_git.display(), s.path))
+        .output()
+        .expect("classifier runs");
+    let truncated_verdict = String::from_utf8(truncated.stdout).expect("utf8");
+    assert!(
+        truncated_verdict.starts_with("full\t") && truncated_verdict.contains("incomplete"),
+        "§9.4: a listing cut inside a record is not evidence: {truncated_verdict}"
+    );
     // A change to the classifier never decides its own route: the candidate's
     // copy, widened to its own path, would say `docs`; the baseline's says
     // `full`, and every caller asks the baseline's (`classify-as`).
@@ -820,12 +848,14 @@ pub(crate) fn impact_decisions() {
     assert_eq!(got, linux, "§9.4: evidence for an older tree: {summary}");
     // The qualified commit more than four first-parent commits below.
     let mut deep = line.clone();
+    let mut landings = Vec::new();
     for step in 0..4 {
         // Documentation only: a wider walk would reach the qualified commit
         // and route the pull request.
         deep = s.commit_on(&deep, |s| {
             s.write("README.md", &format!("# Sample\n\nStep {step}.\n"));
         });
+        landings.push(deep.clone());
     }
     let deep_head = s.commit_on(&deep, |s| s.write("README.md", "# Sample\n\nDeep.\n"));
     let deep_merge = s.merge(&deep, &deep_head);
@@ -834,7 +864,56 @@ pub(crate) fn impact_decisions() {
         got, linux,
         "§9.4: no qualified tree within four commits: {summary}"
     );
-    assert!(summary.contains("no commit of the four below"));
+    assert!(summary.contains("no commit within reach below"));
+    // The same landings, each with its own push run that passed the route:
+    // a line that lands documentation after documentation keeps its
+    // qualified baseline in reach (the lineage), and the difference is still
+    // taken from that baseline's whole tree.
+    for (index, landing) in landings.iter().enumerate() {
+        let id = 600 + index as u64;
+        s.runs("ci.yml", landing, &[(id, "push", "owner/repo")]);
+        s.jobs(id, &gate_jobs("docs", &legs), &[]);
+    }
+    let (values, _, summary) = decide(&deep_merge, &pr_into_line);
+    assert_eq!(
+        (route(&values), values["baseline"].as_str()),
+        ("docs".to_owned(), line.as_str()),
+        "§9.4: consecutive documentation landings keep the baseline in reach: {summary}"
+    );
+    // A run that passed the route on a commit that changed code launders
+    // nothing: the walk passes it, and the difference from the baseline holds
+    // the code.
+    let laundered = s.commit_on(&line, |s| s.write("src/lib.rs", "pub fn laundered() {}\n"));
+    s.runs("ci.yml", &laundered, &[(650, "push", "owner/repo")]);
+    s.jobs(650, &gate_jobs("docs", &legs), &[]);
+    let on_laundered = s.commit_on(&laundered, |s| {
+        s.write("README.md", "# Sample\n\nOn top.\n")
+    });
+    let on_laundered_merge = s.merge(&laundered, &on_laundered);
+    let (got, summary) = decided(&on_laundered_merge, &pr_into_line);
+    assert_eq!(
+        got, linux,
+        "§9.4: a route run on a code commit is no baseline: {summary}"
+    );
+    assert!(summary.contains("src/lib.rs"));
+    // The lineage is bounded: 32 commits are walked at most, whatever they
+    // are.
+    let mut long = line.clone();
+    for step in 0..32 {
+        long = s.commit_on(&long, |s| {
+            s.write("README.md", &format!("# Sample\n\nLong {step}.\n"));
+        });
+        let id = 700 + step as u64;
+        s.runs("ci.yml", &long, &[(id, "push", "owner/repo")]);
+        s.jobs(id, &gate_jobs("docs", &legs), &[]);
+    }
+    let long_head = s.commit_on(&long, |s| s.write("README.md", "# Sample\n\nLongest.\n"));
+    let long_merge = s.merge(&long, &long_head);
+    let (got, summary) = decided(&long_merge, &pr_into_line);
+    assert_eq!(
+        got, linux,
+        "§9.4: the lineage walks 32 commits at most: {summary}"
+    );
     // A release cut and a pull request into `main` run the whole gate.
     let (got, _) = decided(
         &pr_merge,
@@ -1040,6 +1119,51 @@ pub(crate) fn impact_decisions() {
         repro(&mixed, &pr_into_line),
         "full",
         "§9.4: code rebuilds every example"
+    );
+    // The four documentation landings above `line`, without their own
+    // reproducibility runs, put `line` out of reach; with a passed route run
+    // each (the lineage), it is in reach again.
+    assert_eq!(
+        repro(&deep_merge, &pr_into_line),
+        "full",
+        "§9.4: four landings, no lineage"
+    );
+    // Runs that did not pass the route's step are no lineage.
+    for (index, landing) in landings.iter().enumerate() {
+        let id = 850 + index as u64;
+        s.runs(
+            "reproducibility.yml",
+            landing,
+            &[(id, "push", "owner/repo")],
+        );
+        s.jobs(
+            id,
+            &named(&[("repro", "success")]),
+            &repro_steps("skipped", "skipped"),
+        );
+    }
+    assert_eq!(
+        repro(&deep_merge, &pr_into_line),
+        "full",
+        "§9.4: a skipped route step is no lineage"
+    );
+    for (index, landing) in landings.iter().enumerate() {
+        let id = 800 + index as u64;
+        s.runs(
+            "reproducibility.yml",
+            landing,
+            &[(id, "push", "owner/repo")],
+        );
+        s.jobs(
+            id,
+            &named(&[("repro", "success")]),
+            &repro_steps("skipped", "success"),
+        );
+    }
+    assert_eq!(
+        repro(&deep_merge, &pr_into_line),
+        "docs",
+        "§9.4: the reproducibility lineage keeps the baseline in reach"
     );
     assert_eq!(
         repro(&pr_merge, &plan_env("pull_request", "main", "docs/x", "")),

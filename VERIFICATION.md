@@ -148,6 +148,12 @@ conformance -- --exact conformance_rp_14`, the scripts read at run time, restore
 | a new source names a documentation path | every reader of a documentation path is on the route |
 | a logo is dropped from the list | the PNG logo, in place, is documentation |
 | `AGENTS.md` is admitted | AGENTS.md, which carries pinned authority |
+| a partial Git listing that fails after README's record (the owner's plant) | a partial Git listing is not evidence |
+| a listing that exits 0 but ends inside a record | a listing cut inside a record is not evidence |
+| the walk counts documentation landings | consecutive documentation landings keep the baseline in reach |
+| the walk has no cap | the lineage walks 32 commits at most |
+| any push run is lineage | no qualified tree within four commits |
+| a skipped reproducibility route step is lineage | a skipped route step is no lineage |
 
 A further plant, removing the qualification's separate check that the plan passed, was not
 refused: every route lists the plan among the jobs it expects, so the per-job loop refuses a
@@ -158,6 +164,14 @@ unknown anchor, a missing `src`, a missing reference definition and a malformed 
 line, and in a Git checkout an ignored directory, an ignored file and an untracked file, and a
 document with no link; on #646's README it resolves every link, and a typo planted in one of
 #646's new links is refused by line.
+
+*The baseline in reach.* A line that lands documentation after documentation would leave its
+last fully qualified commit more than four first-parent commits below, and every later run would
+be the full gate. A commit whose own push run passed the route (or reused one) is now walked
+through without counting, at most 32 commits are walked, and every other commit counts toward the
+four. The walk only proposes the baseline; the difference is taken from that baseline's whole
+tree by its own code, so a route run recorded on a commit that changed code launders nothing
+(RP-14 plants one): its code is in the difference.
 
 *#646 replayed.* Its tree differs from its base `8d43b174` only by an in-place edit of
 `README.md` (`classify` says `docs`). The route needs that base to be qualified in full, and at

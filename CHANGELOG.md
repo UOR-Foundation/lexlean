@@ -20,8 +20,10 @@ workspace carried at those versions without a tag.
 - The gate has a documentation route (SPEC.md §9.4, `RP-14`, #598). A README-only pull
   request ran the whole gate, about ninety jobs on four operating systems, for a file no proof,
   example or host test reads: #595 and #646 each started it. `.github/ci-impact.sh` now
-  compares the exact tree of a run with the tree of its qualified baseline, the first of the
-  four first-parent commits below whose tree the whole gate passed, and when the two differ
+  compares the exact tree of a run with the tree of its qualified baseline, the first commit
+  below whose tree the whole gate passed, within reach (four first-parent commits that did not
+  land through the route, 32 in all, so documentation landing after documentation keeps it in
+  reach), and when the two differ
   only by in-place edits of the audited documentation paths (`README.md`, Markdown Git tracks
   under `docs/`, and the two logos) a ready pull request into a release line, a dispatch planned
   as one, and a push to a release line run honesty and, beside it, the job `documentation`
