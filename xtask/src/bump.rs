@@ -562,10 +562,20 @@ mod tests {
     #[test]
     fn fenced_heading_is_not_a_release_boundary() {
         let before = "# Changelog\n\n## Unreleased\n\n~~~\n## Unreleased\n## example\n~~~\n\n- Existing.\n\n## 0.4.0\n\n- Old.\n";
-        let after = fold(before, "0.4.2", &[("changes/new.md".into(), "- New.\n".into())]).unwrap();
+        let after = fold(
+            before,
+            "0.4.2",
+            &[("changes/new.md".into(), "- New.\n".into())],
+        )
+        .unwrap();
         assert!(after.contains("## 0.4.2\n\n~~~\n## Unreleased\n## example\n~~~\n\n- Existing.\n\n- New.\n\n## 0.4.0"), "{after}");
         assert!(after.ends_with("- Old.\n"));
-        assert!(fold("# Changelog\n\n## Unreleased\n\n## Unreleased\n", "0.4.2", &[]).is_err());
+        assert!(fold(
+            "# Changelog\n\n## Unreleased\n\n## Unreleased\n",
+            "0.4.2",
+            &[]
+        )
+        .is_err());
     }
 
     #[cfg(unix)]
@@ -583,7 +593,10 @@ mod tests {
         let link = changes.join("linked.md");
         std::os::unix::fs::symlink(&target, &link).unwrap();
         assert!(fragments(dir.path()).is_err());
-        assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert_eq!(std::fs::read_to_string(target).unwrap(), "- External.\n");
     }
 
@@ -610,7 +623,11 @@ mod tests {
         }
         let result = commit(
             dir.path(),
-            &[("first".into(), "after".into()), ("second".into(), "after".into()), ("third".into(), "after".into())],
+            &[
+                ("first".into(), "after".into()),
+                ("second".into(), "after".into()),
+                ("third".into(), "after".into()),
+            ],
             &[],
             &[],
             || {
@@ -621,8 +638,13 @@ mod tests {
                 Err("injected late failure".into())
             },
         );
-        let error = result.expect_err("rollback must report failures").to_string();
-        assert!(error.contains("restoring first") && error.contains("restoring second"), "{error}");
+        let error = result
+            .expect_err("rollback must report failures")
+            .to_string();
+        assert!(
+            error.contains("restoring first") && error.contains("restoring second"),
+            "{error}"
+        );
         assert_eq!(std::fs::read_to_string(third).unwrap(), "before");
     }
 
