@@ -1019,7 +1019,9 @@ fn plan_decisions() {
         );
     }
     // A run of another repository's pull request is not one of this one's.
-    let script_text = root_file(".github/ci-plan.sh");
+    // The plan reads the runs through the functions of `.github/ci-impact.sh`,
+    // which it sources.
+    let script_text = root_file(".github/ci-plan.sh") + &root_file(".github/ci-impact.sh");
     assert!(
         script_text.contains(".head_repository.full_name == \\\"$repo\\\"")
             && script_text.contains("runs?head_sha=$commit&per_page=30")
@@ -1039,8 +1041,14 @@ fn plan_decisions() {
         root_file(".github/scripts/ci-provider-read.sh").contains("for attempt in 1 2 3; do"),
         "§9.4: a failed evidence read is tried three times"
     );
+    // The plan's reads are the functions of `.github/ci-impact.sh`, which it
+    // sources and which defines the same helper for the copy a baseline
+    // commits (#598).
     for path in [".github/ci-plan.sh", ".github/release-gate.sh"] {
-        let text = root_file(path);
+        let mut text = root_file(path);
+        if path == ".github/ci-plan.sh" {
+            text += &root_file(".github/ci-impact.sh");
+        }
         assert!(
             text.contains("source \"$(dirname \"${BASH_SOURCE[0]}\")/scripts/ci-provider-read.sh\"")
                 && text.contains("ci_provider_read \"repos/$repo/actions/runs/$")
@@ -2133,9 +2141,13 @@ pub(crate) fn run(id: &str) {
                 );
                 if let Some(condition) = body.lines().find_map(|line| line.strip_prefix("    if: "))
                 {
+                    // The final qualification runs always, so a missing,
+                    // failed or cancelled job fails it, and it names the
+                    // draft it skips itself (§9.4, #598).
                     assert!(
                         !condition.contains("always()")
-                            || condition.contains("needs.plan.outputs.full == 'true'"),
+                            || condition.contains("needs.plan.outputs.full == 'true'")
+                            || condition == "${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}",
                         "§9.4: CI job {key} can bypass Draft with always()"
                     );
                 }
@@ -2175,9 +2187,13 @@ pub(crate) fn run(id: &str) {
                     );
                     continue;
                 }
+                // The documentation route's job runs two cases and the final
+                // qualification reads results: neither has a proof job's six
+                // hours.
                 let limit = match key.as_str() {
-                    "plan" => 10,
+                    "plan" | "qualification" => 10,
                     "honesty" => 30,
+                    "docs" => 60,
                     _ => 360,
                 };
                 assert!(
@@ -2696,10 +2712,48 @@ pub(crate) fn run(id: &str) {
                 // The delete of a superseded branch is leased to the head
                 // inspected, and its pull request closes only after it.
                 "--force-with-lease=\"refs/heads/$ref:$sha\" origin \":refs/heads/$ref\"",
+                // Every directory `calculus-write` owns whole takes the next
+                // line's side, for regenerate's `oracles` writer (#600).
+                "compiler/rust/*",
+                // The conflicts are listed whole, by plumbing that never
+                // takes `index.lock`, before the index is written (#600).
+                "git diff-files -z --name-only --diff-filter=U >\"$listing\"",
             ] {
                 assert!(
                     merge.contains(needed),
                     "§9.4: forward-merge.sh has `{needed}`"
+                );
+            }
+            // A porcelain listing read through a pipe while the index is
+            // written is the race of #600.
+            assert!(
+                !merge.contains("< <(git diff "),
+                "§9.4: forward-merge.sh writes the index only after its listing"
+            );
+            for directory in crate::calculus::GENERATED_DIRECTORIES {
+                assert!(
+                    merge.contains(&format!("{directory}/*")),
+                    "§9.4: forward-merge.sh takes the next line's side of `{directory}`, which calculus-write owns"
+                );
+            }
+            // The script's behavioral tests (clean, generated-only and
+            // authored conflicts, index-lock contention) run in honesty.
+            assert!(
+                ci.contains("        run: bash .github/scripts/test-forward-merge.sh\n"),
+                "§9.4: the honesty job runs the forward merge's behavioral tests"
+            );
+            let tests = root_file(".github/scripts/test-forward-merge.sh");
+            for case in [
+                "case_clean\n",
+                "case_generated\n",
+                "case_source\n",
+                "case_lock\n",
+                "case_docs\n",
+            ] {
+                assert!(
+                    tests.contains(case),
+                    "§9.4: test-forward-merge.sh runs `{}`",
+                    case.trim()
                 );
             }
             for forbidden in [
@@ -2722,6 +2776,7 @@ pub(crate) fn run(id: &str) {
             let mut bootstrap_conditions = 0;
             let mut honesty_conditions = 0;
             let mut draft_conditions = 0;
+            let mut route_conditions = 0;
             for (index, line) in jobs
                 .iter()
                 .filter(|(key, _)| {
@@ -2747,6 +2802,13 @@ pub(crate) fn run(id: &str) {
                         "    if: ${{ needs.plan.result == 'success' && needs.plan.outputs.honesty != '[]' }}" => {
                             honesty_conditions += 1
                         }
+                        // The documentation route's job and the final
+                        // qualification (§9.4, #598), each read whole by
+                        // `ci_impact::impact_workflows`.
+                        "    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}"
+                        | "    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}" => {
+                            route_conditions += 1
+                        }
                         other => panic!(
                             "ci.yml:{}: a condition other than a step's `!cancelled()` or a job's condition on the plan: {other}",
                             index + 1
@@ -2768,7 +2830,7 @@ pub(crate) fn run(id: &str) {
             );
             assert_eq!(
                 step_conditions,
-                8 + 2 * atlas_jobs.len() + trace_stops,
+                10 + 2 * atlas_jobs.len() + trace_stops,
                 "the summary step and the evidence upload of every gate job carry it"
             );
             read_trace_workflow(&ci).expect("#603: the advisory read recorder");
@@ -2784,6 +2846,10 @@ pub(crate) fn run(id: &str) {
             );
             assert_eq!(honesty_conditions, 1, "honesty follows a successful plan");
             assert_eq!(draft_conditions, 1, "drafts skip all runner-backed CI");
+            assert_eq!(
+                route_conditions, 2,
+                "the documentation route and the qualification, once each"
+            );
             intel_host_workflow(&ci).expect("§8.3: the host inventory and Intel custody graph");
             for host in &LANE_HOSTS {
                 lane_host_workflow(&ci, host).unwrap_or_else(|error| {
@@ -3049,6 +3115,7 @@ pub(crate) fn run(id: &str) {
                 "test_ci_provider_read.py",
                 "test_ci_plan_provider_retry.py",
                 "test_ci_read_trace.py",
+                "test_release_gate_partial_read.py",
             ] {
                 let command =
                     format!("python3 -m unittest discover -s .github/scripts -p '{script}'");
@@ -3165,6 +3232,11 @@ pub(crate) fn run(id: &str) {
                 assert!(mode & 0o111 != 0, "§9.4: .github/ci-plan.sh is executable");
             }
             plan_decisions();
+            // The documentation route (§9.4, #598): its classifier, routes,
+            // final qualification and reproducibility route against plants,
+            // and what the workflows say about it.
+            super::ci_impact::impact_decisions();
+            super::ci_impact::impact_workflows(&ci, &jobs);
             let gate_step = &ci[ci
                 .find("      - name: Run the normative acceptance gate")
                 .expect("the gate step")..];
@@ -3217,7 +3289,8 @@ pub(crate) fn run(id: &str) {
                     && !honesty.contains("elan"),
                 "the initial part needs no Lean"
             );
-            assert!(root_file(".github/workflows/reproducibility.yml").contains("run: just repro"));
+            assert!(root_file(".github/workflows/reproducibility.yml")
+                .contains("        run: just repro\n"));
         }
         // R8: a `match` that names several variants of a closed enum names
         // them all, in every consumer of the IR, the calculus, and its Rust AST.
@@ -5412,7 +5485,8 @@ fn regression_honesty(ci: &str) -> Result<(), String> {
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_provider_read.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_plan_provider_retry.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_summarize_host_samples.py'\n",
-        "          python3 -m unittest discover -s .github/scripts -p 'test_ci_read_trace.py'",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_ci_read_trace.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'",
     );
     // Pin this small shell program, not mere command presence: earlier exits,
     // masked failures, shell overrides and omitted tests must all be refused.

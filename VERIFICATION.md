@@ -41,6 +41,157 @@ Outside `vv`:
 
 ## Falsifiability records
 
+### The documentation route can be wrong (RP-14, #598)
+
+A README-only pull request ran the whole gate: #646 (`README.md` +33/-1) allocated 90 job
+records in run 46230247642 (42 passed, 45 cancelled, 3 skipped; 1,843.7 job-minutes of wall
+time before its cancellation, 1,152.0 of them on `ubuntu-24.04`), and its reproducibility run
+46230247592 took 7.1 minutes, 6.5 of them `just repro`; #595 did the same on 2026-11-21. The
+route (SPEC.md §9.4) replaces that with honesty, `documentation` and `qualification` for a
+change whose tree differs from a fully qualified tree only by an in-place edit of `README.md`.
+
+*The readers of each documentation path* (an inventory of every path-naming reader and every
+repository-wide walker: what it reads, under which extension filter, and in which part):
+
+| Path | Readers | Where they run |
+| --- | --- | --- |
+| `README.md` | `audit-deferral`, the R2 vocabulary (`crates/conformance/src/meta.rs`), `audit-documentation`; RP-11 (capability claims); RP-12 (the crate package ships it as `readme`) | honesty; `documentation` |
+| `docs/**/*.md`, a file Git already tracks, edited in place | `audit-documentation`; RP-03 (the names Git tracks) | honesty; `documentation` |
+| `assets/lexlean-logo.png`, `.svg` | `audit-documentation` (README.md's image names the PNG; each logo keeps its type: the PNG signature, an SVG of UTF-8 text with an `<svg>` element and no script); RP-03 (the §7 tree names the SVG; the names Git tracks) | honesty; `documentation` |
+
+No writer, example, golden file, oracle, export package or Lean module reads any of them, and
+every other repository-wide walker (the bootstrap, authoring, runtime, verification and
+lexicon cases, and the remaining audits) filters to `.rs`, `.toml`, `.json`, `.lex.tex`, `.lean`
+or `.tex`, or starts below the root. `SPEC.md`, `AGENTS.md` (pinned authority; RP-02 reads its
+template commit), `CHANGELOG.md` (the release and the version bump read it), `VERIFICATION.md`
+(a dozen conformance cases in the bootstrap and other parts read it), the generated
+`CONFORMANCE.md` and `ERRORS.md`, and the Markdown of `bootstrap/` (BS-01 reads its README),
+`examples/`, `tests/` and `model/` (cases, fixtures and `audit-errors` read them) are not
+documentation paths, and nor is any other Markdown file or asset. RP-14 records every workspace source, workflow and script that
+names a documentation path (`README.md`, `docs/`, `lexlean-logo`) and fails on a new one. A reader that selects files by extension rather than by name is not found by it; each
+is in honesty or reaches the next full gate of the line, and every release cut runs the whole
+gate. Results that depend on the time rather than the tree (the advisories `deny` reads, a
+toolchain fetched at run time) are not read again on the route; the next full gate of the line
+reads them.
+
+*Independent review.* A separate review of the first candidate, given the code and the
+requirements and not these conclusions, found that only the inner classification ran from the
+baseline: the reading of the evidence, the walk and the test of the verdict ran from the
+candidate, so a plan changed in one character (`= docs` to `!= full`) routed itself, and the
+final qualification accepted it. The evidence functions now live in `.github/ci-impact.sh`,
+`admit-as` runs the baseline's copy of both the evidence and the classification, the plan
+requires it, and the final qualification requires it again (and `reused-as` for a reused run),
+so the plan only proposes a baseline. The review also found that a README test ran outside the
+route, that no plant edited in place a path merely named like `README.md`, that links resolved
+against the file system (so an ignored `target/` passed), and that the route is sound only while
+`qualification` is a required check; each is answered below or in SPEC.md §9.4. It found the
+classifier's tree diff, the shallow-checkout walk, the refusal of stale and in-progress
+evidence, and every consumer of whole-gate evidence sound. Its second pass confirmed those
+fixes (the one-character plan is refused) and found that the qualification still trusted the
+plan's route: a plan that took a release line for a stacked base (`release/*` misspelt) earned
+`DEVELOPMENT_SIGNAL` for a code change, and a `reuse` naming any run earned
+`VERIFIED_TREE_REUSE`. The qualification now binds the receipt to the event GitHub names and
+reads the run a reuse or an Intel completion rests on itself; the reproducibility route is
+admitted again before it packages, and the link audit refuses a Git checkout whose index it
+cannot list rather than reading the disk. A deliberate rewrite of the code that consumes the
+verdict (its plant changed three functions of the classifier together) still routes; review of
+`.github/` governs that, as SPEC.md §9.4 says, and the receipt names the classifier blob that
+admitted the run so a review can check it. A third pass, on the widening to `docs/` and the
+logos, tried classifier bypasses (case, suffix, sibling trees, CRLF blobs, names Git cannot hold)
+and readers outside the inventory (scripts, workflows, the Justfile, the Dockerfile, release
+paths, every walker without an extension filter) and found none; it noted that the reuse check
+reads job names with the baseline's code, so a later rename of the `documentation` job makes a
+reuse across it fail closed (the route is run again by the next push) rather than pass.
+
+*Additional diff-custody control.* A process substitution can hide `git diff-tree`'s exit
+status after a partial listing. A disposable Git repository with both README and Rust source
+changes reproduced the old false `docs` verdict when a wrapper emitted only the README
+record and exited 1. The corrected classifier captures the NUL-delimited listing in a temporary
+file, checks Git's success before reading it, and refuses incomplete records. Six focused
+shell assertions passed, including the old false admission, corrected refusal, positive README,
+mixed change, identical tree and truncated record. The extracted corrected function matches
+Git blob `055c3cfc0ec346e7601f59e4c5721e14b691ec49`. The new RP-14 regression is authored;
+its complete native execution remains pending. No broader path admission is claimed.
+
+*Plants, each refused by RP-14* (`cargo test -p repo-conformance --all-features --test
+conformance -- --exact conformance_rp_14`, the scripts read at run time, restored after each):
+
+| Plant | Refused by |
+| --- | --- |
+| the classifier ignores modes | a README made executable |
+| the classifier reads only the new mode | a README whose mode was 100755 |
+| the classifier accepts any status | a deleted README |
+| the classifier matches a path by its end | an in-place edit of `bootstrap/README.md` |
+| a release cut may take the route | a release cut is never routed |
+| `main` may take the route | a pull request into main is never routed |
+| the classifier runs the candidate's copy | the widened classifier is refused |
+| the admission runs the candidate's copy | a change to the classifier is the gate |
+| the plan takes any verdict but `full` (the review's plant) | documentation and code together |
+| the qualification does not admit the run again | a plan that routed a change of itself |
+| the admission reads no evidence | a route against a baseline no run qualified |
+| a reuse rests on any run of the head | a reuse of a run that is not the head's route |
+| the qualification ignores an unexpected job | an unexpected job that ran |
+| a route run with an unexpected passed job is reused | no reuse |
+| the walk reaches eight commits, not four | no qualified tree within four commits |
+| the reproducibility baseline needs no full step | a documentation-route run is no baseline |
+| identical trees are not refused | an identical tree |
+| a run of a fork is evidence | a run of a fork qualifies no baseline |
+| a failed Intel lane completes the line | Intel not completed on the line |
+| the qualification's docs route claims the whole gate | a docs route that claims the whole gate |
+| the qualification ignores the event (the second review's plant) | a release-line pull request planned as stacked |
+| the qualification does not read the run a reuse rests on | a reuse of a run that does not exist |
+| the read-back accepts a run of any tree | a reuse of a run of another tree |
+| the read-back accepts a run of any repository | a reuse of a run of a fork |
+| the reproducibility route is not admitted again | its workflow is read whole |
+| the tree rule admits any file under `docs/` | a file under docs that is not Markdown |
+| the tree is named without its slash | a Markdown file named like the tree |
+| a new source names a documentation path | every reader of a documentation path is on the route |
+| a logo is dropped from the list | the PNG logo, in place, is documentation |
+| `AGENTS.md` is admitted | AGENTS.md, which carries pinned authority |
+| a partial Git listing that fails after README's record (the owner's plant) | a partial Git listing is not evidence |
+| a listing that exits 0 but ends inside a record | a listing cut inside a record is not evidence |
+| the walk counts documentation landings | consecutive documentation landings keep the baseline in reach |
+| the walk has no cap | the lineage walks 32 commits at most |
+| any push run is lineage | no qualified tree within four commits |
+| a skipped reproducibility route step is lineage | a skipped route step is no lineage |
+
+A further plant, removing the qualification's separate check that the plan passed, was not
+refused: every route lists the plan among the jobs it expects, so the per-job loop refuses a
+failed plan by itself, and the separate check was removed rather than kept as a line that
+cannot fail. `audit-documentation` refuses, in `xtask/src/audit/tests.rs`, a missing file, a
+file named as a directory, a missing image, a link out of the repository, an absolute link, an
+unknown anchor, a missing `src`, a missing reference definition and a malformed escape, each by
+line, and in a Git checkout an ignored directory, an ignored file and an untracked file, and a
+document with no link; on #646's README it resolves every link, and a typo planted in one of
+#646's new links is refused by line.
+
+*The baseline in reach.* A line that lands documentation after documentation would leave its
+last fully qualified commit more than four first-parent commits below, and every later run would
+be the full gate. A commit whose own push run passed the route (or reused one) is now walked
+through without counting, at most 32 commits are walked, and every other commit counts toward the
+four. The walk only proposes the baseline; the difference is taken from that baseline's whole
+tree by its own code, so a route run recorded on a commit that changed code launders nothing
+(RP-14 plants one): its code is in the difference.
+
+*#646 replayed.* Its tree differs from its base `8d43b174` only by an in-place edit of
+`README.md` (`classify` says `docs`). The route needs that base to be qualified in full, and at
+05:41Z, when #646 was opened, the push run of `8d43b174` (46229633206) had passed honesty and
+the Intel construction and was still running its Intel lanes; the route would then have refused
+and run the gate, as it must. Once a base is qualified and carries the classifier, the same
+change runs four jobs of `ci.yml` (plan, honesty, `documentation`, qualification; the others are
+skipped and take no runner) and one of `reproducibility.yml`. Projected from the measured jobs:
+plan 0.4 and honesty 3.9 minutes (run 46230247642), `documentation` 4.6 minutes (278 s from a
+clean target directory on four local cores; not a hosted measurement) and the qualification
+under a minute, about 10 job-minutes on `ubuntu-24.04` against the 1,843.7 the cancelled run
+had used, and a reproducibility job of under a minute (checkout and toolchain 0.5 minutes
+measured, two packages 4 s locally) against 7.1. The push that lands it reuses the route
+(plan and qualification), where today it runs honesty and the Intel lanes, and its forward
+merge is not regenerated. These are projections; no hosted run of the route has happened.
+
+*What this is not.* These are local runs on Linux with a stand-in for `gh` that serves fixtures
+and applies the real `--jq` filters; the route starts only once a qualified commit of a line
+carries the classifier, and is sound only on a line whose rules require `qualification`.
+
 ### Regression shell execution is not command presence (RP-14, #609/#607)
 
 Independent offline review of the combined tree `96f35dce` found a
@@ -18374,6 +18525,41 @@ The root's signature identity follows #581: the oracle computes
 `LexLeanStd.Sha256::sha256Hex`, and the case encodes the oracle's identity by
 `label()`.
 
+### the axiom policy of a declaration is source (BS-74)
+
+`BS-74` holds the four production roots of `LexLeanBoot.AxiomPolicy`
+(`bootstrap/src/AxiomPolicy.lex.tex`) to `verify::policy`: `policyKind` to `Policy::kind`,
+`policyAxioms` to `Policy::axioms`, `policyPermits` to `Policy::permits`, and `ruleToken` to
+`Rule::token`. None of the roots admits `recursion`.
+
+The module was not written by hand. It is the output of a Rust-to-LexLean translator run over
+the whole of `crates/lexlean/src`, cut to these four roots and the ten declarations they reach,
+with only the roots renamed; the other names (`Policy`, `RuleVerifyPolicy`,
+`memListOfBytesEnd`, `eqListOfBytesEnd`, `insertsortedListOfBytesEnd`, `dedupListOfBytesEnd`)
+are the translator's own. Two steps of the cut are recorded here because they are not in the
+translation itself: each definition states the union of the axioms its callees state, which
+puts `propext` on `insertsortedListOfBytesEnd` and `policyPermits` through
+`AxiomOutput::lessBytes`; and the list helpers over a non-recursive element type are folds, not
+structural recursion, so no root realizes `recursion`. The translator is not part of this
+repository; where it lives is an open decision of the maintainer (#92).
+
+The case holds the roots to the oracle on hand-built vectors that reach every kind and every
+rule, an empty, unsorted, repeated, and byte-ordered axiom set, and both outcomes of each kind of
+policy, including an `exact` policy written out of order or with a repeat, which the oracle
+permits nothing under; on every distinct axiom list the committed `.lex.tex` sources declare, each
+held as an `allow` and an `exact` policy against each of them; and on seeded policies and
+observed sets. Each of the 6 planted defects names the one vector that catches it, and the case
+asserts that the site of each plant occurs once. The row's statement carries no counts.
+
+The case was first compiled and run on the normative host over `release/v0.4` at `fa2280e226`
+(`cargo test -p repo-conformance --test conformance -- conformance_bs_74`). Its corpus is 28
+named vectors and 5 committed axiom lists (70 committed runs), and 300 and 2,000 seeded runs.
+The evaluator agrees with the oracle on 398 runs across the four roots, the rendered packages
+under the pinned rustc on 2,098 runs, and each of the 6 planted defects is detected by its own
+vector. The case then stops at the stack-bound step, `bootstrap/policy_kind is no package of the
+committed exports`, as each bootstrap member does before its regeneration, which produces the
+packages.
+
 ### the lexer of the authoring notation is source (BS-22)
 
 `BS-22` holds the two production roots of `LexLeanBoot.SurfaceLex`
@@ -22672,6 +22858,44 @@ the crates and vectors those evaluators are given is unchanged, as are the
 verify records move the mutant draws of `BS-12` (-4), `BS-13` (+2) and
 `BS-14` (+5).
 
+## A balanced ordered map is source (`SL-15`)
+
+`SL-15` holds the two production roots of `LexLeanStd.OrdMap`
+(`stdlib/src/OrdMap.lex.tex`), an AVL tree keyed by `Bytes`, to the
+`BTreeMap<Vec<u8>, Vec<u8>>` the compiler keeps its tables in. `Map` (`SL-14`)
+keeps a map as an ascending list, so each operation walks it; the compiler's
+own tables, the hash-consed kernel terms of a certificate among them, hold
+entries by the hundred thousand, and translated onto `Map` they would cost a
+quadratic walk. `OrdMap` is the structure they need once they are source: a
+lookup, an insertion, or a removal descends one path and rebalances it.
+
+`ordMapRun` applies a sequence of insertions, removals, and lookups and
+returns what the map holds at each operation's key before it acts and the
+entries left at the end; its oracle is the same sequence on a `BTreeMap`.
+`ordMapBalanced` applies the sequence and checks the tree it leaves (each
+stored height right, the sides of every node within one in height, the keys
+strictly ascending); its oracle is `true`, so a defect that keeps every answer
+right but lets the tree degrade is caught. Three of the six plants are of that
+kind: a left-heavy node never rotated, a left-right zigzag rotated once rather
+than twice, and a stored height one too many.
+
+The case was first compiled and run on the normative host (WSL Ubuntu, Rust
+1.97.1) over `release/v0.4` at `9ed24d4e3a`
+(`cargo test -p repo-conformance --test conformance -- conformance_sl_15`).
+Its corpus is 16 named sequences, among them forty ascending and forty
+descending insertions, forty insertions then forty removals, and both
+zigzags, and seeded sequences of up to 32 operations over keys that repeat and
+are prefixes of one another. The evaluator agrees with the oracle on 300 runs
+of each root, the rendered packages under the pinned rustc on 600 runs of
+each, and each of the 6 planted defects is detected by its own sequence. The
+rustc corpus is smaller than a `Map` member's 2,000 runs because each run is a
+literal of the harness rustc compiles: at 2,000 sequences of up to 48
+operations, rustc ran out of the 13 GiB host's memory. The case then stops at
+the stack-bound step, `stdlib/ord_map_balanced is no package of the committed
+exports`, as each new member does before its regeneration, which produces the
+two packages, measures their stack bounds, and moves the package counts of the
+bootstrap cases.
+
 ## PR394 after actual393 landing: observed producer results (2026-11-05)
 
 The integration retains contributor d80997cf050ac70319a9517fff6a93f98e227712 (including d34/1170/0a36 history) and actual accepted393 landing55be5514cf4fe377c186059260d7666c7c9c2304, whose tested/reviewed/landed tree is3065516167862533e0594427c28be8fe74406aae. Only the exact admitted TokenAudit/PERFORMANCE source was adopted; source-compatible original frozen CLI/xtask and archived selected905 inputs/errors were reused. Physical review393 remained detached atc613 with its original raw index/logical0328 tree. No new identity, model, blanket-lock, fixture or calculus wave was run.
@@ -23222,6 +23446,73 @@ design property, not a measured one.
 | start with no `sudo` or no writable temp; stop with failing `sudo`, `timeout` or Python | `test_ci_read_trace.py` (`Scripts`): status 0 in every case |
 | a test inheriting the job's own `LEXLEAN_READ_TRACE_*` (found by #621's first hosted gate, run 45487283362: the scripts test stopped the honesty job's live recorder and failed) | `Scripts.test_the_job_s_own_recording_is_never_reached` |
 | a directory known by `FAN_ONDIR` in the event mask (found by #621's second hosted gate, run 45520831037: the hosted kernel sent no such flag, so all 45 traces recorded no directory, and the advisory kernel test failed with `'sub' not found in []`) | `Record.test_a_directory_is_known_by_its_descriptor_not_the_event_mask`; on a host, `KernelRecording` |
+## The forward merge listed its conflicts while it resolved them (#600, 2026-11-24)
+
+Every `forward.yml` run on `release/v0.4` since run 45087014994 failed
+before it committed or opened a pull request; run 45461480494 (v0.4
+`d553cbf4` into v0.5 `471237b3`, 4,136 conflicted paths) ended 71 s after
+the merge with `fatal: Unable to create '.git/index.lock': File exists`
+(exit 128). The conflict loop read porcelain `git diff --name-only
+--diff-filter=U` through a process substitution and wrote the index once per
+path while that `git diff` was still running. Porcelain `git diff` refreshes
+the index when it finds stat-dirty entries whose content is unchanged, which
+the entries a merge smudges as racily clean are, and takes `index.lock` to do
+it after its last output: once the loop had read all but the last pipe buffer
+of names, the refresh held the lock and the loop's next `git checkout` was
+refused. The lock is the listing's own and is gone when it exits, which is
+why a replay found none. `GIT_OPTIONAL_LOCKS=0` does not suppress the
+refresh (observed with Git 2.55); plumbing `git diff-files` never writes the
+index. Reproduced on this host with 3,000 conflicted paths and 300 stat-dirty
+2 MB files: the original loop failed at path 2,038 with the same message
+and left no lock.
+
+The script now lists the conflicts with `git diff-files -z` into a file,
+read whole before the index is written (a failed listing stops the run
+instead of reading as no conflicts), and restores each side with one
+`git checkout --pathspec-from-file` and one `git rm --pathspec-from-file`.
+The directories `calculus::GENERATED_DIRECTORIES` names
+(`compiler/{certificates,fixtures,gnaf,rust}`, `language/lcnf-1.2/tooling`)
+take the next line's side: `calculus-write`, which regenerate's `oracles`
+writer runs with the pinned Lean, writes every file in them and deletes any
+other. In that run 351 conflicts were under `compiler/rust/`.
+
+`.github/scripts/test-forward-merge.sh` runs the script against a scratch
+origin with `gh` and `cargo` recorded, in the honesty job, and `RP-14`
+requires that step, the plumbing listing, no porcelain listing read through
+a pipe, and a pattern for every generated directory. Its four cases, with
+the defect each was seen to catch (`FORWARD_MERGE=<plant>`):
+
+| Case | Plant | Observed |
+| --- | --- | --- |
+| `clean` | `git checkout HEAD -- .` before `git add --all` (the line's side dropped) | `v0.4's change is not carried` |
+| `generated` | the `compiler/...` pattern removed | `generated-only conflicts are not clean`, opened as a draft; `RP-14`: `forward-merge.sh has compiler/rust/*` |
+| `source` | `draft=()` for an unclean merge | `an authored conflict was not opened as a draft` |
+| `source` | every path generated (`*) return 0`) | reported clean, not a draft, `src/main.rs` and `src/dropped.rs` not named |
+| `lock` | the listing read by `while read … < <(git diff -z …)` while writing | exit 128, `Unable to create '…/index.lock': File exists`; `RP-14`: `forward-merge.sh has git diff-files …` |
+| all | the script as it was at `d553cbf4` | `generated` and `lock` fail as above, the latter with the message of run 45461480494 |
+| (RP-14) | the honesty step removed from `ci.yml` | `the honesty job runs the forward merge's behavioral tests` |
+
+The `lock` case's `git` holds `index.lock` for two seconds after a listing
+(`diff`, `diff-files`) prints, as the refresh does, and fails closed if that
+never happened (`the listing never held index.lock: the case tested
+nothing`).
+## The release gate reads provider evidence whole or not at all (§30.3, #603; backport of #620)
+
+`release-gate.sh` read a run's jobs as `gh api …/jobs?per_page=100 --paginate … || true`.
+A request that printed a success-shaped partial listing and then failed was
+taken as the run's whole roster, so it could authorize a tag; reproduced on
+synthetic provider output (advisory #606 @ `a752992f`, which runs once its two
+function definitions gain `()`). It now reads through `ci-provider-read.sh` as
+release/v0.5 does: each read is retried whole up to three times (30 s each) and
+its output is used only from a read that succeeded; jobs are read in pages of
+50; and a rows file naming no leg is refused. The planner's two legs loops
+treat an empty or failed legs read as no verified run (the whole gate).
+
+| Planted defect | Refused by |
+| --- | --- |
+| release/v0.4's original `release-gate.sh` (partial output accepted) | `test_release_gate_partial_read.py`: partial, transient, no-leg and source cases fail |
+| release/v0.4's original `ci-plan.sh` (`for part in $(jq …)`) | `test_release_gate_partial_read.py` (`Source`) |
+| either test removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |
 
 ## Regenerated changes pass between jobs as bounded patch sets (#624, 2026-11-25)
 
@@ -23344,3 +23635,62 @@ the rest of the workspace listing.
 | a zero attempt, in a receipt or the join's own | `test_host_lanes.py` `LinuxArm`: `ran in another attempt`, `invalid join attempt` |
 | the lane step's `exit "$status"` replaced by `exit 0` | `conformance_rp_14`: `the Linux AArch64 lane step propagates the lane's status and nothing else` |
 | the join's per-lane inventory check removed | `conformance_rp_13`: `a lane host's producer lists the whole workspace and its join requires all of it` |
+### BS-15's run total as a checked count (#412, #423, #424, #425)
+
+BS-15's register row, scenario and §31 row stated that the rendered packages
+agree with the oracle under the pinned rustc "on all 3,190 runs". That total
+was prose. Nothing checked it, so it went stale while every count it is
+made of was kept current by `cargo xtask counts`. On this line the case gives
+rustc 385 + 186 + 2,000 = 2,571 header runs and 366 + 137 + 366 = 869 render
+runs, 3,440 in all. #412's final-head review recorded an earlier version of
+the same gap: 3,238 actual against 3,190 described.
+
+The total is now the case's constant `RUSTC_RUNS`, checked with the other
+counts before any run, as `header.len() + compiled.len()`. The writer moved it
+and its three statements:
+
+| counts | before | after |
+| --- | --- | --- |
+| `BS-15` RUSTC_RUNS | 3,190 | 3,440 |
+
+| Plant | Refused by |
+| --- | --- |
+| `RUSTC_RUNS` set to 3,439 | `conformance_bs_15`: "BS-15: the runs the rustc differential is given … observed: [3440]", before any run |
+
+BS-07's stated counts (446 vectors, 315 within the evaluator's bound, 22 rule
+programs) equal what the case observes under `LEXLEAN_COUNTS=fast`, and no
+other BS-07 total is stated in prose.
+
+## The documentation route on release/v0.5: the forward merge of #647 (2026-11-29)
+
+`forward.yml` run 46307682421 merged release/v0.4 at `9373fce2` (#647) into
+release/v0.5 at `2603b6c9` but could not push it: the workflow token may not
+update `.github/workflows/reproducibility.yml`. The merge was made again, by
+`forward-merge.sh` itself up to its push, and its 21 authored conflicts and
+the hunks of SPEC.md and the register both lines changed were finished by
+hand. Every generated projection, lock and oracle takes release/v0.5's side,
+as the script takes them, for `regenerate.yml` to write from the merged tree.
+
+What release/v0.5 changes in the code #647 moved into `.github/ci-impact.sh`
+is kept there: every run and job read is bounded and retried (#620), by a
+copy of the helper the file defines itself, since the classifier runs as the
+copy a baseline commits from a temporary path; runs are filtered to the
+completed and successful ones on the exact commit; jobs are read in pages
+of 50; one read per run decides `linux` or `whole` (#633); and each refusal
+is named. The qualification needs release/v0.5's 23 jobs, and a stacked
+run's leg is `vv`. release/v0.5 adds two readers of `README.md`, both covered
+on the route: `audit-source-authority` in `validate-model` (honesty), and
+NS-06, which plants into a scratch copy to see that audit refuse.
+
+| Planted defect | Caught by |
+| --- | --- |
+| a run list read with `gh api` rather than the bounded helper | `conformance_rp_14` (the plan's read checks) |
+| a run on another commit accepted (no `head_sha` filter) | `conformance_rp_14` |
+| jobs read in pages of 100 | `conformance_rp_14` |
+| the reuse refusals collapsed into one note | `test_ci_plan_provider_retry.py` |
+| `qualify-run.sh` without `linux-arm-join` | `conformance_rp_14` |
+| the qualification's `needs` without `vv-bootstrap` | `conformance_rp_14` |
+| a stacked run expecting `vv-fast` | `conformance_rp_14` |
+| the push reuse reading the provider a second time | `test_ci_plan_provider_retry.py` (7 failures) |
+| the qualification running on drafts (`always()` alone) | `conformance_rp_14` (the draft check) |
+| README.md's bootstrap range stopping at `BS-55` | `conformance_rp_11` |

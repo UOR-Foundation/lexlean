@@ -3047,10 +3047,10 @@ const RULES_EACH: usize = 3;
 // The counts the specification states, over the committed tree: SPEC.md
 // §17.23, the register statement of BS-05, its scenario, and VERIFICATION.md
 // restate them, and the case fails when the tree no longer gives them.
-const COMMITTED_MANIFESTS: usize = 360;
+const COMMITTED_MANIFESTS: usize = 366;
 const COMMITTED_FIXTURES: usize = 122;
-const COMMITTED_PROGRAMS: usize = 277;
-const COMMITTED_CRATES: usize = 336;
+const COMMITTED_PROGRAMS: usize = 283;
+const COMMITTED_CRATES: usize = 342;
 const RULE_VALIDATE_RUNS: usize = 129;
 const RULE_CORRESPOND_RUNS: usize = 12;
 const BRANCH_CRATES: usize = 17;
