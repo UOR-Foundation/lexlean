@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="340" viewBox="0 0 760 340" role="img" aria-label="DOD-8 model: compute change of batching vs direct gating (matched trials)"><style>text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:12px}
+.bg{fill:#ffffff}
+.t{fill:#191919}
+.m{fill:#666666}
+.g{stroke:#e5e5e5}
+.axis{stroke:#666666}
+.ring{stroke:#ffffff}
+.s0{fill:#257de0}
+.l0{stroke:#257de0}
+.s1{fill:#f47230}
+.l1{stroke:#f47230}
+.s2{fill:#00b894}
+.l2{stroke:#00b894}
+.s3{fill:#f2a600}
+.l3{stroke:#f2a600}
+@media (prefers-color-scheme: dark){
+.bg{fill:#191919}
+.t{fill:#efefef}
+.m{fill:#9c9c9c}
+.g{stroke:#333333}
+.axis{stroke:#9c9c9c}
+.ring{stroke:#191919}
+.s0{fill:#338ced}
+.l0{stroke:#338ced}
+.s1{fill:#e76624}
+.l1{stroke:#e76624}
+.s2{fill:#00a888}
+.l2{stroke:#00a888}
+.s3{fill:#d28e05}
+.l3{stroke:#d28e05}
+}</style><title>DOD-8 model: compute change of batching vs direct gating (matched trials)</title><rect class="bg" width="760" height="340"/><text class="t" x="16.0" y="24.0" text-anchor="start" font-size="15" font-weight="600">DOD-8 model: compute change of batching vs direct gating (matched trials)</text><text class="m" x="16.0" y="42.0" text-anchor="start">model output, not measurement; p_det is a swept parameter, not an attributed failure rate</text><rect class="s0" x="70" y="55" width="10" height="10" rx="2"/><text class="t" x="84.0" y="64.0" text-anchor="start">pairs, 6 h</text><rect class="s1" x="162" y="55" width="10" height="10" rx="2"/><text class="t" x="176.0" y="64.0" text-anchor="start">triples, 12 h</text><line class="g" x1="70" y1="274.1" x2="720" y2="274.1" stroke-width="1"/><text class="m" x="64.0" y="278.1" text-anchor="end">-40%</text><line class="g" x1="70" y1="233.7" x2="720" y2="233.7" stroke-width="1"/><text class="m" x="64.0" y="237.7" text-anchor="end">-30%</text><line class="g" x1="70" y1="193.2" x2="720" y2="193.2" stroke-width="1"/><text class="m" x="64.0" y="197.2" text-anchor="end">-20%</text><line class="g" x1="70" y1="152.8" x2="720" y2="152.8" stroke-width="1"/><text class="m" x="64.0" y="156.8" text-anchor="end">-10%</text><line class="g" x1="70" y1="112.4" x2="720" y2="112.4" stroke-width="1"/><text class="m" x="64.0" y="116.4" text-anchor="end">0</text><line class="axis" x1="70" y1="112.4" x2="720" y2="112.4" stroke-width="1.5"/><text class="m" x="70.0" y="308.0" text-anchor="middle">0</text><text class="m" x="160.3" y="308.0" text-anchor="middle">0.05</text><text class="m" x="286.7" y="308.0" text-anchor="middle">0.12</text><text class="m" x="431.1" y="308.0" text-anchor="middle">0.2</text><text class="m" x="521.4" y="308.0" text-anchor="middle">0.25</text><text class="m" x="611.7" y="308.0" text-anchor="middle">0.3</text><text class="m" x="720.0" y="308.0" text-anchor="middle">0.36</text><polyline class="l0" fill="none" stroke-width="2" points="70.0,222.8 160.3,196.4 286.7,161.8 431.1,135.1 521.4,115.5 611.7,102.4 720.0,93.3"/><circle class="s0 ring" cx="70.0" cy="222.8" r="4" stroke-width="2"/><circle class="s0 ring" cx="160.3" cy="196.4" r="4" stroke-width="2"/><circle class="s0 ring" cx="286.7" cy="161.8" r="4" stroke-width="2"/><circle class="s0 ring" cx="431.1" cy="135.1" r="4" stroke-width="2"/><circle class="s0 ring" cx="521.4" cy="115.5" r="4" stroke-width="2"/><circle class="s0 ring" cx="611.7" cy="102.4" r="4" stroke-width="2"/><circle class="s0 ring" cx="720.0" cy="93.3" r="4" stroke-width="2"/><text class="t" x="166.3" y="186.4" text-anchor="start">pairs, 6 h</text><polyline class="l1" fill="none" stroke-width="2" points="70.0,277.9 160.3,236.3 286.7,185.4 431.1,148.6 521.4,119.7 611.7,103.5 720.0,92.1"/><circle class="s1 ring" cx="70.0" cy="277.9" r="4" stroke-width="2"/><circle class="s1 ring" cx="160.3" cy="236.3" r="4" stroke-width="2"/><circle class="s1 ring" cx="286.7" cy="185.4" r="4" stroke-width="2"/><circle class="s1 ring" cx="431.1" cy="148.6" r="4" stroke-width="2"/><circle class="s1 ring" cx="521.4" cy="119.7" r="4" stroke-width="2"/><circle class="s1 ring" cx="611.7" cy="103.5" r="4" stroke-width="2"/><circle class="s1 ring" cx="720.0" cy="92.1" r="4" stroke-width="2"/><text class="t" x="166.3" y="254.3" text-anchor="start">triples, 12 h</text><text class="m" x="70.0" y="330.0" text-anchor="start">per-member defect probability (swept); y: change in expected compute</text></svg>

@@ -1,8 +1,65 @@
 # CI optimization case study: LexLean #603 (DOD-8, DOD-9, DOD-10 closure evidence)
 
-Draft for independent technical and owner review (DOD-10c). Prepared 2026-11-28 on the isolated branch `research/603-dod8-10-closure`, stacked on advisory #606 (`c477ee1c`). This draft changes no production workflow and starts no hosted run. It moves no budget and records no merge.
+**Status (2026-11-29):** the final case study (DOD-10c), submitted for independent technical review and owner acceptance; publication is held. It sits on the isolated evidence branch `research/603-dod8-10-closure` (#642, an advisory draft). It changes no production workflow, starts no hosted run, moves no budget and records no merge. Canonical progress lives in the #603 issue body; this document is its evidence.
 
-All numbers below come from files in this directory or from the pinned receipts it cites. "Allocated" means runner time the provider assigned to a job: `completed_at − started_at` for a job with a runner. "Billed minutes" means that duration rounded up to a whole minute per job. Dollar figures are **hypothetical private-repository equivalents**. LexLean is public, and its standard runners cost it nothing.
+**Four cost terms that are never interchanged:**
+
+| Term | Meaning | Source |
+| --- | --- | --- |
+| **Allocated compute** | Runner time the provider assigned: `completed_at − started_at` for a job with a runner | measured, from provider job records |
+| **Modeled billable-equivalent minutes** | Each execution's allocated time rounded up to a whole minute (the provider's per-job rule) | computed; **not observed billed usage** |
+| **Modeled private-repository cost** | Modeled billable-equivalent minutes × the dated standard (or nominal 4-core) private rate per runner SKU | computed; a **policy-derived equivalent**, not an invoice |
+| **Actual billed usage** | What the provider actually charged | **$0 for standard hosted runners on this public repository, by policy**; no invoice, credit or allowance evidence is accessible, so anything beyond the policy is **unknown** |
+
+All numbers come from files in this directory or from the pinned receipts it cites. The figures are rendered from those receipts by `tools/make_charts.py`; every plotted value is in `charts/data.json`.
+
+## Executive summary
+
+**Problem.** LexLean's gate is a complete, mandatory proof gate: Lean-verified conformance, native-host tests on five platforms, independent reproducibility and release custody, with no test selection. In November 2026 a PR's final-head gate cost a median of **1,776 runner-minutes**, and a single native lane was within 15% of its 240-minute timeout.
+
+**What shipped (DOD-1..7, owner-accepted):**
+- zero-runner draft checks;
+- independent work before the shared bootstrap export;
+- targeted same-head recovery;
+- qualified native lane partitions.
+
+Direct exact-tree qualification stayed the operational default. DOD-6 closed as **no measured win** on joint compute and latency: elapsed time −39.5%, compute +0.53%, confounded.
+
+**What this closure work established (DOD-8, DOD-9, DOD-10):**
+1. **Batching and merge queues: no adoption** (DOD-8). There were zero admissible composites among 22 selected PRs and no attributable member failure probability; matched models show no robust advantage (Figure 6). Direct qualification is retained, with reopen triggers.
+2. **Where the time actually goes** (Figure 3).
+   - The three dominant bootstrap cases spend **86–87% of their Rust time compiling thousands of generated harness crates**, at two compilations at a time.
+   - That cap is a real memory safeguard, since one harness compilation reached 4.5 GiB, so it is kept.
+   - One case (BS-39) spends **32%** of its time running small harness binaries one after another.
+3. **One large, behavior-preserving improvement found: B4,** bounded parallel execution of harness binaries.
+   - BS-39's 322 binaries ran in 512 → **123 s**, with identical outputs (Figure 4), and the whole BS-39 case's execution phase went from 499 → **141 s**.
+   - It is on draft PR #644, locally qualified and source-reviewed, awaiting native qualification.
+   - A small companion (B1) removes 3,657 redundant stack-bound checks per BS-36 run.
+4. **Two candidates rejected on measurement** (Figure 5): fewer, larger harness binaries (no consistent gain, compiler memory up to 5.8×), and dropping debug line tables (about −2% time at the cost of failure diagnostics).
+5. **Cost scope matters as much as cost** (Figures 1 and 2). macOS is under 14% of allocated time but 60% of the modeled private-repository cost. And **22.16% of the frozen BEFORE exact-final-head allocation ran after merge**, so comparing a premerge AFTER with an exact-head BEFORE would manufacture a saving from the scope alone.
+6. **Evidence is reproducible.** Fail-closed offline replay of both frozen datasets (42 planted defects refused, 5 positive controls), with input digests verified independently, and byte-identical reruns of every model and receipt.
+
+**What remains (none of it blocks development):**
+- **DOD-10b**, the natural cohort of the first 50 ordinary merges after activation (passive; 0/50 at last check);
+- independent review and acceptance of this document;
+- the anonymized upstream transfer (DOD-10d);
+- qualification of #644.
+
+**Negative and inconclusive findings are kept on purpose:**
+- no measured joint win in DOD-6;
+- no batching adoption;
+- B2 not adopted and B3 rejected;
+- no sustained AFTER saving claimed;
+- no billing evidence beyond policy;
+- the export phase not measured locally.
+
+**Figures:**
+1. Figure 1: allocation versus modeled private cost by SKU (section 6).
+2. Figure 2: BEFORE allocation split at merge (section 8a).
+3. Figure 3: local phase profiles (section 5a).
+4. Figure 4: B4 execution by concurrency (section 5b).
+5. Figure 5: B2/B3 paired changes (section 5b).
+6. Figure 6: DOD-8 batching model (section 4).
 
 ---
 
@@ -153,7 +210,7 @@ All nine scenarios are in `dod8/`.
 - The receipt validator adopted through #624 refuses, on real and planted receipts:
   - missing, duplicated and foreign receipts, and foreign artifact directories;
   - failed lanes, a test swapped between lanes, and zero attempts.
-- Failed members, selective recovery, requalification and rollback stay governed by the existing manual rules (`dod8/closure-decision.md` §3). No unauthorized fast path exists.
+- Failed members, selective recovery, requalification and rollback stay governed by the existing manual rules (SPEC §9.4 release-line rules and the #603 DOD-5 admission record). No unauthorized fast path exists.
 
 **8c: pilot and measure.**
 - **#607/#609 composite:** 1,866.2 premerge plus 372.367 immediate-postmerge allocated minutes, including a cancelled CI and a failed forward. The figures were re-verified by `replay-frozen-receipts` against blobs `b5bf3aa3` and `a0058c1f`. There is no causal saving.
@@ -162,8 +219,8 @@ All nine scenarios are in `dod8/`.
   - Each discovery cost a full or partial cycle.
   - This is observational evidence, not a counterfactual.
 
-**8d: status. DOD-8 stays open** for the owner-directed deeper comparison (#603 7242850441). This is not a final no-adoption acceptance.
-- **Operationally, unchanged:** the direct full-gate default and the urgent direct lane stay in force while research continues.
+**8d: disposition: NO_ADOPTION** (tracker reconciliation of 2026-11-29). The deeper comparison the owner asked for (#603 7242850441) is complete: provider semantics K-16..K-21, the v3/v4 models and the retry-attribution audit (#603 7246779960). It found no attributable member failure probability and no robust modeled advantage, so staging, rollups and merge queues are not adopted.
+- **Operationally, unchanged:** the direct full-gate default and the urgent direct lane stay in force. The reopen triggers are in #637 CI-06 and `CLOSURE-PACKETS.md`.
 - Any composite remains an explicitly authorized, immediately available, compatible two-member exception, with no required wait.
 - #631: **adopted through #624** (byte-identical `host_lanes.py`, 26/26 tests present, qualified by real native joins) and closed as superseded.
 - #628: **DEFERRED**, not rejected. Its acceptance requires a natural attempt-2 sample, and the final gate produced none (91/91 green at attempt 1). No failure is to be manufactured.
@@ -178,6 +235,20 @@ All nine scenarios are in `dod8/`.
 The model above then says which side of the conditional break-even the repository is on. No universal failure-rate rule is proposed.
 
 **#628:** revisit on an ordinary Intel lane failure on a release line.
+
+![Figure 6: DOD-8 model, compute change of batching vs direct gating](charts/fig6-batching.svg)
+
+*Figure 6.* This is model output, not measurement: p_det is swept, not attributed. Data:
+
+| p_det | pairs, 6 h | triples, 12 h |
+| ---: | ---: | ---: |
+| 0.0 | -27.31% | -40.93% |
+| 0.05 | -20.79% | -30.65% |
+| 0.12 | -12.22% | -18.06% |
+| 0.2 | -5.61% | -8.96% |
+| 0.25 | -0.78% | -1.82% |
+| 0.3 | +2.46% | +2.20% |
+| 0.36 | +4.71% | +5.01% |
 
 ## 5. DOD-9: external evidence challenge
 
@@ -223,12 +294,32 @@ The model above then says which side of the conditional break-even the repositor
 
 | Criterion | Status | Gap |
 | --- | --- | --- |
-| 9a | Partially met | The historic Nov 25/26 query and exclusion logs are incomplete; papers were read as summaries |
-| 9b | Partially met | Not met automatically by covering ten groups. Needs claim-level replacement records from admissible retrievals, stronger independent and negative empirical sources, a self-hosted assessment and separation of Lean versus Rust time |
-| 9c | Partially met | No controlled cross-stack experiment; the final configuration's percentiles rest on one run |
-| 9d | Partially met | Needs owner disposition of the bounded no-adoption decision and of the profiling opportunity |
+| 9a | Met with limit | The historic Nov 25/26 query and exclusion logs are incomplete (recorded, not reconstructed); claims rest only on admissible retrievals |
+| 9b | Met | Claim-level register K-01..K-24, including an independent peer-reviewed study (K-22), the self-hosted security guidance (K-23) and historical concurrency (K-24) |
+| 9c | Met | Measured bottleneck ranking (sections 5a–5a-iii) and matched controls and treatments with independent comparator acceptance (5b). No controlled cross-stack experiment was run, by design: nextest's preconditions are recorded (`dod9/CLAIM-REGISTER.md` section 3). |
+| 9d | Dispositioned | B4/B1 to ordinary qualification (#644); B2 not adopted; B3 rejected; `--jobs 2` retained; residuals in #637 |
 
 ## 5a. BS-36 local phase profile (Workstream A)
+
+![Figure 3: local phase profiles of BS-36, BS-07 and BS-39](charts/fig3-phases.svg)
+
+*Figure 3.* Phase seconds computed from each run's receipts (`profile/*/analysis.json` and `processes.jsonl.gz`):
+- compilation is `cargo` lifetime;
+- execution runs from each build marker to its oracle-agreement marker;
+- planted defects are the first-to-last plant span plus one mean gap;
+- "everything else" is the rest up to the last Rust marker.
+
+The export is excluded everywhere: BS-36 run 2 lacked Lean, run 3's in-process export was killed by this container's memory limit, and BS-07 and BS-39 were gated by design.
+
+| Run | Compilation | Execution | Planted defects | Everything else | Rust phases total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BS-36 run 2 | 4,362 s | 208 s | 210 s | 262 s | 5,042 s |
+| BS-36 run 3 | 4,244 s | 93 s | 288 s | 286 s | 4,911 s |
+| BS-07 | 1,992 s | 35 s | 135 s | 120 s | 2,282 s |
+| BS-39 run 1 | 710 s | 499 s | 203 s | 129 s | 1,540 s |
+| BS-39 run 2 | 732 s | 489 s | 204 s | 125 s | 1,549 s |
+| BS-39 B1+B4 | 843 s | 141 s | 210 s | 138 s | 1,332 s |
+
 
 **Identity:**
 - source `c9e05139`, tree `95f216a2`, `semantic_print.rs` blob `f7905cef`, `rust_validate.rs` `9e6adf5c`, `stack_bounds.rs` `be32d197`;
@@ -375,6 +466,10 @@ The model above then says which side of the conditional break-even the repositor
 | **B3** 16 per binary | 224.2 / 262.7 / 270.4 s | −7.6 / +7.6 / −0.7% (mean −0.2%) | −8.0 / +6.8 / −1.1% | 1,703 MiB | 0.63 GB | 208/208 identical ×3 |
 | **B3** 64 per binary | 240.8 / 259.8 / 250.0 s | −0.8 / +6.4 / −8.2% (mean −0.9%) | −5.9 / +1.3 / −8.6% | **3,569 MiB** | 0.53 GB | 208/208 identical ×3 |
 
+![Figure 5: B2 and B3 paired change in build plus execute time](charts/fig5-b2-b3.svg)
+
+*Figure 5.* Dots are the three paired repetitions and the tick is the median, computed by PR #643's independent comparator (`profile/experiments/matrix-acceptance-643.json`). No variant was faster in all three pairs. Build plus execute is used here, while the table above shows build alone.
+
 Swap was 0 in every run. Minimum available memory was 13.6 GiB for base and 8.2 GiB at 64 chunks per binary.
 
 **Evidence custody** (`profile/experiments/`):
@@ -403,7 +498,7 @@ Swap was 0 in every run. Minimum available memory was 13.6 GiB for base and 8.2 
 - **Recommendation: not adopted.** The time gain is negligible and costs failure diagnostics. Keep it as a documented option if runner disk becomes the binding constraint, which it is not today (the hosted case peaks at 64% of the disk).
 
 **B1, ordinary-mode stack-bound check once per distinct subject.** Implemented on the isolated local branch `perf/603-bs36-candidates`: commit `693756145afba8580e418e49164a3f84939716cd`, tree `68b2f75a`, parent `c9e05139`.
-- **Files:** `stack_bounds.rs` blob `fb94fc7d`, `rust_validate.rs` blob `82b2db48`. Review copy: `profile/candidates/b1-stack-bound-once-per-subject.patch`, sha256 `1bab88db…`.
+- **Files:** `stack_bounds.rs` blob `fb94fc7d`, `rust_validate.rs` blob `82b2db48`. Review copy: `profile/candidates/perf-603-bs36-candidates.patch` (the B1 and B4 series as of `9c88d872`, sha256 `eb7c0948…`). The current head is on draft PR #644 (`7d07186a`, which adds the spawn-ordering repair).
 - **Branch:** not pushed. No pull request is opened, because a pull request would dispatch hosted `reproducibility.yml`.
 - **Change:**
   - `stack_bounds::observe_all(corpus, built)` replaces the per-binary loop in the shared `rustc_differential`.
@@ -445,6 +540,10 @@ Swap was 0 in every run. Minimum available memory was 13.6 GiB for base and 8.2 
 | 1 (today) | 500.0 / 513.1 / 523.4 s | — | serial stable across repetitions | 14.92 GiB |
 | 2 | 261.9 / 257.6 / 251.7 s | −47.6 / −49.8 / −51.9% | 322/322 identical ×3 | 14.91 GiB |
 | **4** | **122.3 / 123.5 / 123.1 s** | **−75.5 / −75.9 / −76.5%** | 322/322 identical ×3 | 14.86 GiB |
+
+![Figure 4: B4, executing BS-39's 322 harness binaries by concurrency](charts/fig4-b4-execution.svg)
+
+*Figure 4.* Mean of three shuffled repetitions (`profile/experiments/b4-exec.json`). Every binary's stdout and exit status were identical to serial in every repetition.
 
 - **Result: faster in every pair, with identical outputs and negligible memory.** The whole harness-output volume is 77.8 MiB for BS-39 (max 0.6 MiB per binary).
 - **Implementation:** on the isolated branch, commit `9c88d8726f5110081cf5bbadb4e189ad89f37cdb` (tree `635c0f2c`; `rust_validate.rs` blob `ecfff9d6`).
@@ -499,6 +598,10 @@ The rate snapshot is the one recorded in the tranche receipts and in #603 724211
 | macOS ARM (`macos-15`) | 115 | 5,890.8 (6.71%) | 5,951 | $368.962 (29.91%) | $368.962 |
 | Linux arm64 (`ubuntu-24.04-arm`) | 56 | 4,452.0 (5.07%) | 4,485 | $22.425 (1.82%) | $35.880 |
 | **Total** | **3,631** | **87,770.7** | **89,561** | **$1,233.541** | **$1,729.342** |
+
+![Figure 1: BEFORE share of allocated time vs share of modeled private-repository cost](charts/fig1-sku-share.svg)
+
+*Figure 1.* Shares of the 3,631 BEFORE executions (`charts/data.json` → `fig1_sku_share`). Cost here is the **modeled private-repository cost** (modeled billable-equivalent minutes × dated standard private rate), not billed usage. Actual billed usage for this public repository's standard runners is $0 by policy.
 
 **The four models:**
 - **Public (policy):** standard hosted compute is free for public repositories by policy. That is not an invoice: no invoice, credit, storage or allowance evidence is accessible, and that is recorded as unavailable. Larger runners are chargeable even on public repositories.
@@ -631,6 +734,7 @@ All six committed replay scripts were run standalone from `/tmp` with Node 22.23
     - spelling its instants `+00:00`.
 
     The current version **refuses** the first at `carry` and **preserves** the second as one carried execution: 3,631 executions, 416 carries, totals unchanged.
+- **Terminology correction (2026-11-29):** the replay receipts' key `billed_minutes` was renamed `modeled_billable_minutes`, in `replay_compact.py`, both `expected.json` files and the receipts. Every value is unchanged (BEFORE 89,561; lifecycle 5,885). These are modeled per-job-ceiling minutes, never observed billed usage. The historical `before/ledger.json` and `lifecycle-624/ledger.json`, written by the superseded analyzer, keep their original key as history.
 - **`tools/analyze_before.py` is superseded:** it skips unknown SKUs and sums incomplete runs. It is kept only because it produced `before/ledger.json`.
 - **Baselines:** the original frozen baseline (blob `eac10747`, 88,298.354 min) and the corrected derived one (87,770.683 min) are both recorded in `before/baselines.json`.
 
@@ -650,7 +754,7 @@ Raw provider pages are not committed (305 files); their SHA-256 digests are in `
 ## 8. Prospective AFTER measurement (DOD-10b)
 
 - **Activation identity:** `c9e05139`, release/v0.5, merged 2026-11-28T08:07:48Z, with the configuration blobs in section 2. Other bases record their own actual configurations.
-- **Live check (2026-11-28T16:46Z):** `release/v0.5` is unchanged since activation, and the search `repo:UOR-Foundation/lexlean is:pr is:merged merged:>2026-11-28T08:07:48Z` returns `total_count 0` (`incomplete_results false`). **No AFTER cohort exists.** None is fabricated, and DOD-10b stays open.
+- **Live check (2026-11-28T16:46Z):** `release/v0.5` is unchanged since activation, and the search `repo:UOR-Foundation/lexlean is:pr is:merged merged:>2026-11-28T08:07:48Z` returned `total_count 0` (`incomplete_results false`), and later review-lane checks also returned zero (search-index limits apply). **No AFTER cohort existed at writing.** None is fabricated. DOD-10b is passive observation under the collection procedure in `dod10/AFTER-COLLECTION.md`.
 - **Protocol:**
   - The cohort is the first 50 ordinary merged PRs after activation, with BEFORE's inclusion rule: exact-final-head runs, all attempts, and postmerge recorded separately.
   - **Four non-interchangeable scopes** are recorded separately (section 8a):
@@ -683,6 +787,10 @@ Raw provider pages are not committed (305 files); their SHA-256 digests are in `
 | **exact-final-head total (frozen)** | **3,631** | **5,266,241** |
 | strictly premerge portion | — | 4,099,181 |
 | post-merge portion | — | **1,167,060 (22.16%)** |
+
+![Figure 2: BEFORE exact-final-head allocation split at each PR's merge](charts/fig2-temporal-scope.svg)
+
+*Figure 2.* Hours by base branch (`charts/data.json` → `fig2_temporal_scope`): release/v0.4 10.86% after merge (5 of 25 PRs), main 37.42% (9 of 16), release/v0.5 17.03% (1 of 7). The scopes are never compared across.
 
 - **Spread:** 15 of the 50 PRs have post-merge allocation within this scope.
 - **Per-PR median:** exact-final-head 1,776.35 min; strictly premerge 1,441.642 min, which is 18.84% lower **purely from the scope**.
@@ -752,49 +860,42 @@ The two warning rows restore the owner-approved #637 CI-04 thresholds. The earli
 - **macOS memory** was not sampled.
 - **#628** has no natural sample.
 - **Batching's sign** depends on unattributed failure causes.
-- **BS-36 profiling** is the one open opportunity.
+- **Optimization:** B4 and B1 await native qualification (#644). Further optional work is in #637 (CI-11..CI-16).
 - **The historic DOD-9 search logs** are incomplete.
 
-## 13. Criterion-by-criterion closure evidence
+## 13. Criterion-by-criterion closure status
 
-| Criterion | Evidence here | Status (recommendation; owner decides) |
+This section mirrors the canonical #603 tracker as reconciled on 2026-11-29: **9/10 primary milestones reconciled**.
+- DOD-1..7 were owner-accepted.
+- DOD-8 and DOD-9 are dispositioned through a delegated tracker reconciliation based on the closure packet, the final recommendation (#603 7248603579) and its independent review (7248632029). This is not a claim of separately recorded explicit owner approval of each recommendation.
+- DOD-10 is open.
+
+| Criterion | Evidence | Status |
 | --- | --- | --- |
-| 8a classify/simulate | Exact replay of 9 scenarios; cohort-proxy sensitivities; matched Monte Carlo (v3) with correlated, infrastructure, conflict, invalidation, urgency and postmerge mechanisms; v4 speculation with separate elapsed and compute inputs (31 / 12 / 10 edges; per-edge and coalesced charging; analytic and Monte Carlo agree) | Substantially met. Attributed member failure data and real speculative eligibility do not exist. |
-| 8b govern/falsify | Exact-tree custody fact; 22 selected PRs, 0 approved multi-member batches; receipt validator refusals | Met |
-| 8c pilot/measure | #607/#609 receipts re-verified; full #624 lifecycle | Met (observational, no counterfactual) |
-| 8d decide/deliver | **Open** by owner direction; direct default retained; #631 adopted; #628 deferred | Open: comparative research continues (`dod8/`) |
-| 9a–9d | Section 5; `dod9/CLAIM-REGISTER.md` K-01..K-24 (including the peer-reviewed K-22, the self-hosted security K-23 and the historical concurrency K-24) | **Open.** 9a–9d each partially met; the admissible claim register is partially built |
-| 10a evidence freeze/replay | 128/128 runs, 17/17 tranche, 14/14 slice, 13/13 pins, 6/6 committed scripts; fail-closed, input-bound `replay_compact.py` with 42/42 BEFORE refusals and 5 positive controls | Met. The `replay-frozen-receipts` controls gap is superseded for BEFORE by `replay_compact.py`. |
-| 10b sustained outcomes | Protocol and activation identity; four measurement scopes and BEFORE's 22.16% post-merge share (section 8a); 0 AFTER PRs | **Open** (no fabricated cohort) |
-| 10c case study | This document | Draft; independent technical review pending |
-| 10d transfer and close | Section 10, plus anonymized lessons (`CI-GUARD-LESSONS.md`) | Draft; upstream posting held for owner direction |
+| 8a classify/simulate | Nine-scenario exact replay; matched v3 Monte Carlo (8 controls); v4 elapsed-time speculation (31 / 12 / 10 edges, 25 controls; analytic and Monte Carlo agree) | **met** (no attributed member failure probability exists; none fabricated) |
+| 8b govern/falsify | Exact-tree custody; 22 selected PRs, 0 evidence-approved composites; receipt-validator refusals | **met** |
+| 8c pilot/measure | #607/#609 receipts; full #624 41-run lifecycle; four measurement scopes | **met (observational;** no counterfactual hosted pilot) |
+| 8d decide/deliver | **NO_ADOPTION** of staging, rollups and merge queues; direct exact-tree qualification retained; reopen triggers in #637 CI-06 | **dispositioned** |
+| 9a protocol | Frozen evidence; admissibility-classified register (23 records out of scope, 27 discovery-only, 2 unavailable); historic query logs incomplete (recorded) | **met with limit** |
+| 9b claim matrix | `dod9/CLAIM-REGISTER.md` K-01..K-24, including the peer-reviewed K-22 | **met** |
+| 9c adversarial comparison | Measured bottleneck ranking (sections 5a–5a-iii); matched controls and treatments; independent comparator acceptance | **met** |
+| 9d deliver/reconcile | B1 and B4 to ordinary qualification (#644; **not production-qualified**); B2 not adopted; B3 rejected; `--jobs 2` retained; nextest, larger and persistent self-hosted runners not adopted for this bottleneck; residuals #637 CI-11..CI-16 | **dispositioned** |
+| 10a evidence freeze/replay | 128 BEFORE and 41 lifecycle runs replayed fail-closed (42 refusals, 5 positives); input digests verified independently 6/6; original ledger kept beside its correction | **met** |
+| 10b sustained outcomes | Protocol, activation identity `c9e05139`, four scopes, collection procedure (`dod10/AFTER-COLLECTION.md`) | **open: 0/50** natural PRs (#637 CI-08); passive observation |
+| 10c case study | This document, with executive summary, figures and reconciled status | **open: submitted** for independent review and owner acceptance; publication held |
+| 10d transfer and close | `CI-GUARD-LESSONS.md` and `CI-GUARD-REQUIREMENTS.md`; upstream delivery receipt in #603 | **open** until the transfer receipt is recorded and accepted |
 
-### 13a. Status by stage
+### 13a. Status by stage (2026-11-29)
 
-The stages:
-- **Impl** — implementation complete;
-- **Local** — locally qualified (executed here, with positive and negative controls);
-- **Review** — independently reviewed by the review lane;
-- **Prod** — production qualified (a hosted Ready gate on a production head);
-- **Accepted** — formally accepted by the owner.
-
-"n/a" means the stage does not apply, because nothing is proposed for production.
-
-| Criterion | Impl | Local | Review | Prod | Accepted |
+| Item | Committed | Tested locally | Independently reviewed | Production qualified | Merged / accepted |
 | --- | --- | --- | --- | --- | --- |
-| DOD-1..7 | yes | yes | yes | yes | **yes** (owner; formal 7/10) |
-| 8a classify/simulate | yes (v3 batch, v4 speculation) | yes (v4: 25/25 controls; pinned inputs) | yes (arithmetic PASS, 7244090966) | n/a | no |
-| 8b govern/falsify | yes | yes | yes | n/a | no |
-| 8c pilot/measure | yes (observational) | yes | yes | yes (the #624 lifecycle ran in production) | no |
-| 8d decide/deliver | partial (conditional recommendations; direct default) | n/a | partial | n/a | no (open by owner direction) |
-| 9a–9d | partial (K-01..K-24) | n/a | partial | n/a | no |
-| 10a replay | yes | yes (42/42 + 5 positives; lane binding to an inventory added at this head) | yes for the fixed corpus (7244090966); the lane-binding follow-up awaits re-review | n/a | no |
-| 10b sustained outcomes | protocol yes; cohort **no** (0/50) | scope tool yes (12/12) | scope finding reproduced both ways | no | no |
-| 10c case study | draft | n/a | partial | n/a | no |
-| 10d transfer | drafts (lessons, requirements) | n/a | partial | n/a | no (posting held) |
-| BS-36 profiling (A) | yes: runs 2 and 3 to the export; export validation bounded from the hosted log (≤ about 90 s) | yes, 2 valid repetitions | not yet | n/a | no |
-| BS-07, BS-39 profiling (A) | yes (BS-07 1 run; BS-39 2 runs; export gated by design) | yes | not yet | n/a | no |
-| B1 stack-bound check per subject | yes (local branch; `69375614` + `1bf020b5`) | yes (9 tests, 2 plants, clippy, fmt; micro-measured 17.13 → 0.011 s) | source PASS (7246747320) | no (needs `just vv` and an owner-authorized Ready gate) | no |
-| B4 bounded parallel harness execution | yes (local branch `9c88d872`) | yes (4 tests, order plant caught; −76% execution on BS-39's 322 binaries, outputs identical) | not yet | no (needs `just vv` and an owner-authorized Ready gate on every native host) | no |
-| B2 `debug = "none"` | experiment only | measured: about −2% time, −65% disk, stack need unchanged on 8 chunks; costs backtrace file:line | not yet | **not proposed** | no |
-| B3 multi-chunk binaries | experiment only | measured: no consistent gain at 4/16/64; memory 1.5–5.8× | not yet | **rejected** | no |
+| DOD-1..7 | yes | yes | yes | yes | owner-accepted |
+| DOD-8 (8a–8d) | yes | yes | yes | n/a (no adoption) | dispositioned in tracker reconciliation |
+| DOD-9 (9a–9d) | yes | yes | yes | candidates: #644 pending | dispositioned in tracker reconciliation |
+| 10a replay | yes | yes | yes | n/a | checked in tracker |
+| 10b cohort | protocol yes | scope tools yes | yes | — | open (0/50) |
+| 10c case study | yes (this commit) | figures regenerate byte-identically from receipts | pending | n/a | open |
+| 10d transfer | drafts yes | n/a | partial | n/a | open |
+| B4 + B1 (#644) | yes (`7d07186a`) | yes (15 tests, planted defects caught, clippy and fmt clean) | source PASS (#644 7248705262) | **no:** native `just vv` and a hosted Ready gate pending | no (draft) |
+| B2 `debug = "none"` | experiment | measured | yes (7246747320) | not proposed | no adoption |
+| B3 multi-chunk binaries | experiment | measured | yes (7246747320) | rejected | rejected |

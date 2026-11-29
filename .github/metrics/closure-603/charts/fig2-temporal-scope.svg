@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img" aria-label="BEFORE exact-final-head allocation split at each PR's merge"><style>text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:12px}
+.bg{fill:#ffffff}
+.t{fill:#191919}
+.m{fill:#666666}
+.g{stroke:#e5e5e5}
+.axis{stroke:#666666}
+.ring{stroke:#ffffff}
+.s0{fill:#257de0}
+.l0{stroke:#257de0}
+.s1{fill:#f47230}
+.l1{stroke:#f47230}
+.s2{fill:#00b894}
+.l2{stroke:#00b894}
+.s3{fill:#f2a600}
+.l3{stroke:#f2a600}
+@media (prefers-color-scheme: dark){
+.bg{fill:#191919}
+.t{fill:#efefef}
+.m{fill:#9c9c9c}
+.g{stroke:#333333}
+.axis{stroke:#9c9c9c}
+.ring{stroke:#191919}
+.s0{fill:#338ced}
+.l0{stroke:#338ced}
+.s1{fill:#e76624}
+.l1{stroke:#e76624}
+.s2{fill:#00a888}
+.l2{stroke:#00a888}
+.s3{fill:#d28e05}
+.l3{stroke:#d28e05}
+}</style><title>BEFORE exact-final-head allocation split at each PR's merge</title><rect class="bg" width="760" height="260"/><text class="t" x="16.0" y="24.0" text-anchor="start" font-size="15" font-weight="600">BEFORE exact-final-head allocation split at each PR's merge</text><text class="m" x="16.0" y="42.0" text-anchor="start">22.16% ran after merge; scopes are never compared across</text><rect class="s0" x="170" y="51" width="10" height="10" rx="2"/><text class="t" x="184.0" y="60.0" text-anchor="start">strictly premerge</text><rect class="s1" x="311" y="51" width="10" height="10" rx="2"/><text class="t" x="325.0" y="60.0" text-anchor="start">after merge</text><text class="t" x="162.0" y="84.0" text-anchor="end">release/v0.4</text><rect class="s0" x="170.0" y="70" width="443.7" height="18"/><path class="s1" d="M615.7,70.0 h50.3 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-50.3 z"/><text class="t" x="676.0" y="84.0" text-anchor="start">643 h</text><text class="t" x="162.0" y="114.0" text-anchor="end">main</text><rect class="s0" x="170.0" y="100" width="272.1" height="18"/><path class="s1" d="M444.1,100.0 h159.9 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-159.9 z"/><text class="t" x="614.0" y="114.0" text-anchor="start">564 h</text><text class="t" x="162.0" y="144.0" text-anchor="end">release/v0.5</text><rect class="s0" x="170.0" y="130" width="162.5" height="18"/><path class="s1" d="M334.5,130.0 h29.8 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-29.8 z"/><text class="t" x="374.2" y="144.0" text-anchor="start">255 h</text><text class="t" x="162.0" y="174.0" text-anchor="end">claude/render-lean</text><path class="s0" d="M170.0,160.0 h0.3 a0.2869121431408784,0.2869121431408784 0 0 1 0.2869121431408784,0.2869121431408784 v17.4 a0.2869121431408784,0.2869121431408784 0 0 1 -0.2869121431408784,0.2869121431408784 h-0.3 z"/><text class="t" x="176.6" y="174.0" text-anchor="start">1 h</text><text class="t" x="162.0" y="204.0" text-anchor="end">claude/term-emitter-…</text><path class="s0" d="M170.0,190.0 h0.0 a0.04792663339147856,0.04792663339147856 0 0 1 0.04792663339147856,0.04792663339147856 v17.9 a0.04792663339147856,0.04792663339147856 0 0 1 -0.04792663339147856,0.04792663339147856 h-0.0 z"/><text class="t" x="176.1" y="204.0" text-anchor="start">0 h</text><text class="m" x="170.0" y="246.0" text-anchor="start">allocated hours</text></svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="242" viewBox="0 0 760 242" role="img" aria-label="B2 / B3: paired change in build + execute time vs base (208 chunks)"><style>text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:12px}
+.bg{fill:#ffffff}
+.t{fill:#191919}
+.m{fill:#666666}
+.g{stroke:#e5e5e5}
+.axis{stroke:#666666}
+.ring{stroke:#ffffff}
+.s0{fill:#257de0}
+.l0{stroke:#257de0}
+.s1{fill:#f47230}
+.l1{stroke:#f47230}
+.s2{fill:#00b894}
+.l2{stroke:#00b894}
+.s3{fill:#f2a600}
+.l3{stroke:#f2a600}
+@media (prefers-color-scheme: dark){
+.bg{fill:#191919}
+.t{fill:#efefef}
+.m{fill:#9c9c9c}
+.g{stroke:#333333}
+.axis{stroke:#9c9c9c}
+.ring{stroke:#191919}
+.s0{fill:#338ced}
+.l0{stroke:#338ced}
+.s1{fill:#e76624}
+.l1{stroke:#e76624}
+.s2{fill:#00a888}
+.l2{stroke:#00a888}
+.s3{fill:#d28e05}
+.l3{stroke:#d28e05}
+}</style><title>B2 / B3: paired change in build + execute time vs base (208 chunks)</title><rect class="bg" width="760" height="242"/><text class="t" x="16.0" y="24.0" text-anchor="start" font-size="15" font-weight="600">B2 / B3: paired change in build + execute time vs base (208 chunks)</text><text class="m" x="16.0" y="42.0" text-anchor="start">dots: 3 repetitions; tick: median (PR #643 comparator); negative is faster; no variant faster in every pair</text><line class="g" x1="170.0" y1="54" x2="170.0" y2="202" stroke-width="1"/><text class="m" x="170.0" y="216.0" text-anchor="middle">-15%</text><line class="g" x1="261.7" y1="54" x2="261.7" y2="202" stroke-width="1"/><text class="m" x="261.7" y="216.0" text-anchor="middle">-10%</text><line class="g" x1="353.3" y1="54" x2="353.3" y2="202" stroke-width="1"/><text class="m" x="353.3" y="216.0" text-anchor="middle">-5%</text><line class="g" x1="445.0" y1="54" x2="445.0" y2="202" stroke-width="1"/><text class="m" x="445.0" y="216.0" text-anchor="middle">0</text><line class="g" x1="536.7" y1="54" x2="536.7" y2="202" stroke-width="1"/><text class="m" x="536.7" y="216.0" text-anchor="middle">+5%</text><line class="g" x1="628.3" y1="54" x2="628.3" y2="202" stroke-width="1"/><text class="m" x="628.3" y="216.0" text-anchor="middle">+10%</text><line class="g" x1="720.0" y1="54" x2="720.0" y2="202" stroke-width="1"/><text class="m" x="720.0" y="216.0" text-anchor="middle">+15%</text><line class="axis" x1="445.0" y1="54" x2="445.0" y2="202" stroke-width="1.5"/><text class="t" x="162.0" y="74.0" text-anchor="end">debug = none (B2)</text><circle class="s0 ring" cx="392.8" cy="70" r="5" stroke-width="2"/><circle class="s0 ring" cx="460.1" cy="70" r="5" stroke-width="2"/><circle class="s0 ring" cx="384.7" cy="70" r="5" stroke-width="2"/><line class="l1" x1="392.8" y1="61" x2="392.8" y2="79" stroke-width="2.5"/><text class="t" x="724.0" y="74.0" text-anchor="start">-2.8%</text><text class="t" x="162.0" y="108.0" text-anchor="end">4 chunks / binary</text><circle class="s0 ring" cx="402.6" cy="104" r="5" stroke-width="2"/><circle class="s0 ring" cx="686.6" cy="104" r="5" stroke-width="2"/><circle class="s0 ring" cx="594.5" cy="104" r="5" stroke-width="2"/><line class="l1" x1="594.5" y1="95" x2="594.5" y2="113" stroke-width="2.5"/><text class="t" x="724.0" y="108.0" text-anchor="start">+8.2%</text><text class="t" x="162.0" y="142.0" text-anchor="end">16 chunks / binary</text><circle class="s0 ring" cx="306.5" cy="138" r="5" stroke-width="2"/><circle class="s0 ring" cx="584.7" cy="138" r="5" stroke-width="2"/><circle class="s0 ring" cx="433.6" cy="138" r="5" stroke-width="2"/><line class="l1" x1="433.6" y1="129" x2="433.6" y2="147" stroke-width="2.5"/><text class="t" x="724.0" y="142.0" text-anchor="start">-0.6%</text><text class="t" x="162.0" y="176.0" text-anchor="end">64 chunks / binary</text><circle class="s0 ring" cx="430.2" cy="172" r="5" stroke-width="2"/><circle class="s0 ring" cx="563.5" cy="172" r="5" stroke-width="2"/><circle class="s0 ring" cx="298.7" cy="172" r="5" stroke-width="2"/><line class="l1" x1="430.2" y1="163" x2="430.2" y2="181" stroke-width="2.5"/><text class="t" x="724.0" y="176.0" text-anchor="start">-0.8%</text><text class="m" x="170.0" y="234.0" text-anchor="start">percent change vs that repetition's base</text></svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="191" viewBox="0 0 760 191" role="img" aria-label="B4: executing BS-39's 322 harness binaries, by concurrency"><style>text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:12px}
+.bg{fill:#ffffff}
+.t{fill:#191919}
+.m{fill:#666666}
+.g{stroke:#e5e5e5}
+.axis{stroke:#666666}
+.ring{stroke:#ffffff}
+.s0{fill:#257de0}
+.l0{stroke:#257de0}
+.s1{fill:#f47230}
+.l1{stroke:#f47230}
+.s2{fill:#00b894}
+.l2{stroke:#00b894}
+.s3{fill:#f2a600}
+.l3{stroke:#f2a600}
+@media (prefers-color-scheme: dark){
+.bg{fill:#191919}
+.t{fill:#efefef}
+.m{fill:#9c9c9c}
+.g{stroke:#333333}
+.axis{stroke:#9c9c9c}
+.ring{stroke:#191919}
+.s0{fill:#338ced}
+.l0{stroke:#338ced}
+.s1{fill:#e76624}
+.l1{stroke:#e76624}
+.s2{fill:#00a888}
+.l2{stroke:#00a888}
+.s3{fill:#d28e05}
+.l3{stroke:#d28e05}
+}</style><title>B4: executing BS-39's 322 harness binaries, by concurrency</title><rect class="bg" width="760" height="191"/><text class="t" x="16.0" y="24.0" text-anchor="start" font-size="15" font-weight="600">B4: executing BS-39's 322 harness binaries, by concurrency</text><text class="m" x="16.0" y="42.0" text-anchor="start">byte-exact snapshot; 3 shuffled repetitions; every binary's output identical to serial</text><rect class="s0" x="150" y="51" width="10" height="10" rx="2"/><text class="t" x="164.0" y="60.0" text-anchor="start">mean wall time</text><text class="t" x="142.0" y="81.5" text-anchor="end">serial (today)</text><path class="s0" d="M150.0,70.0 h536.0 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-536.0 z"/><text class="t" x="694.0" y="81.0" text-anchor="start">512 s</text><text class="t" x="142.0" y="108.5" text-anchor="end">2 at once</text><path class="s0" d="M150.0,97.0 h267.1 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-267.1 z"/><text class="t" x="425.1" y="108.0" text-anchor="start">257 s</text><text class="t" x="142.0" y="135.5" text-anchor="end">4 at once</text><path class="s0" d="M150.0,124.0 h125.6 a4,4 0 0 1 4,4 v5.0 a4,4 0 0 1 -4,4 h-125.6 z"/><text class="t" x="283.6" y="135.0" text-anchor="start">123 s</text><line class="axis" x1="150" y1="66" x2="150" y2="157" stroke-width="1"/><text class="m" x="150.0" y="177.0" text-anchor="start">seconds</text></svg>

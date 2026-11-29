@@ -217,7 +217,7 @@ def replay(rows, index, frozen, lanes=None):
               "empty_runs": 0, "empty_attempts": [], "rows": 0, "executions": 0, "carried": 0,
               "unallocated": 0, "unallocated_cancelled_wait_proxy_seconds": 0,
               "unallocated_negative_interval_rows": 0, "unallocated_min_interval_seconds": 0,
-              "seconds": 0, "billed_minutes": 0, "standard_usd": 0.0, "nominal4core_usd": 0.0, "by_sku": {}}
+              "seconds": 0, "modeled_billable_minutes": 0, "standard_usd": 0.0, "nominal4core_usd": 0.0, "by_sku": {}}
     for run_id, (head, attempts) in sorted(inventory.items()):
         e = entries[run_id]
         require(e.get("jobs") == "READ", "pages", f"run {run_id} job pages not read: {e.get('jobs')}")
@@ -301,13 +301,13 @@ def replay(rows, index, frozen, lanes=None):
             minutes = math.ceil(seconds / 60)
             totals["executions"] += 1
             totals["seconds"] += seconds
-            totals["billed_minutes"] += minutes
+            totals["modeled_billable_minutes"] += minutes
             totals["standard_usd"] += minutes * STANDARD[sku]
             totals["nominal4core_usd"] += minutes * NOMINAL_4CORE[sku]
-            g = totals["by_sku"].setdefault(sku, {"executions": 0, "seconds": 0, "billed_minutes": 0})
+            g = totals["by_sku"].setdefault(sku, {"executions": 0, "seconds": 0, "modeled_billable_minutes": 0})
             g["executions"] += 1
             g["seconds"] += seconds
-            g["billed_minutes"] += minutes
+            g["modeled_billable_minutes"] += minutes
         for lane, spans in windows.items():
             spans.sort()
             for (a0, a1, aid), (b0, b1, bid) in zip(spans, spans[1:]):
@@ -541,7 +541,7 @@ def self_test(rows, index, frozen, raws):
         for key, delta in allowed.items():
             if again[key] != good[key] + delta:
                 raise SystemExit(f"positive control {name!r}: {key} {again[key]}, expected {good[key] + delta}")
-        volatile = {"executions", "rows", "seconds", "billed_minutes", "standard_usd", "nominal4core_usd", "by_sku"} if allowed else set()
+        volatile = {"executions", "rows", "seconds", "modeled_billable_minutes", "standard_usd", "nominal4core_usd", "by_sku"} if allowed else set()
         moved = sorted(k for k in good if k not in volatile and again.get(k) != good[k])
         if moved:
             raise SystemExit(f"positive control {name!r} moved {moved}")

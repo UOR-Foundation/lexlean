@@ -8,7 +8,7 @@
  "carried": 0,
  "unallocated": 327,
  "seconds": 346041.0,
- "billed_minutes": 5885,
+ "modeled_billable_minutes": 5885,
  "standard_usd": 101.713,
  "nominal4core_usd": 134.326,
  "inputs": {

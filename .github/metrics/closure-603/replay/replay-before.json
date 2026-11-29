@@ -1,29 +1,28 @@
 {
- "billed_minutes": 89561,
  "by_sku": {
   "macos-15": {
-   "billed_minutes": 5951,
    "executions": 115,
+   "modeled_billable_minutes": 5951,
    "seconds": 353447.0
   },
   "macos-15-intel": {
-   "billed_minutes": 6039,
    "executions": 142,
+   "modeled_billable_minutes": 6039,
    "seconds": 358217.0
   },
   "ubuntu-24.04": {
-   "billed_minutes": 65781,
    "executions": 3065,
+   "modeled_billable_minutes": 65781,
    "seconds": 3856495.0
   },
   "ubuntu-24.04-arm": {
-   "billed_minutes": 4485,
    "executions": 56,
+   "modeled_billable_minutes": 4485,
    "seconds": 267119.0
   },
   "windows-2022": {
-   "billed_minutes": 7305,
    "executions": 253,
+   "modeled_billable_minutes": 7305,
    "seconds": 430963.0
   }
  },
@@ -42,6 +41,7 @@
   "index": "2ea06f8e846956407161a5d5c7ee236308baa47a8421ccda8bca54984fd49daa",
   "jobs": "49cc7d6810a99f318fa0593300413e84932838a7e5b8764ac2dba6129ef20cca"
  },
+ "modeled_billable_minutes": 89561,
  "nominal4core_usd": 1729.342,
  "rate_date": "2026-11-28",
  "represented_attempts": 123,

@@ -1,0 +1,27 @@
+{
+ "checked_at": "2026-11-29T01:30:31Z",
+ "limits": [
+  "search-index enumeration, not a cursor-linked pulls listing; a later full enumeration must confirm",
+  "classification rule for 'ordinary' still needs owner approval (#643)"
+ ],
+ "query": "repo:UOR-Foundation/lexlean is:pr is:merged merged:>2026-11-28T08:07:48Z",
+ "result": {
+  "enumerated": 0,
+  "excluded": [],
+  "membership_status": "PROVISIONAL",
+  "ordinary": 0,
+  "qualification_status": "NOT_ASSESSED",
+  "receipt_provenance": "CALLER_SUPPLIED_NOT_AUTHENTICATED",
+  "remaining": 50,
+  "selected": []
+ },
+ "schema": "lexlean/closure-603-after-preflight/1",
+ "search_result": {
+  "incomplete_results": false,
+  "total_count": 0
+ },
+ "tool": {
+  "sha256": "dc56ec39e042c37cb0eacacad7bfc76f0a208d3d91b9fc18d484d29c2a3eff03",
+  "source": "PR #643 after_cohort.py at 94d45329"
+ }
+}

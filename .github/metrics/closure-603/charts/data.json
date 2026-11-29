@@ -1,0 +1,241 @@
+{
+ "fig1_sku_share": [
+  {
+   "allocated_s": 3856495.0,
+   "allocated_share_pct": 73.23,
+   "modeled_billable_min": 65781,
+   "modeled_private_cost_share_pct": 32.0,
+   "sku": "ubuntu-24.04",
+   "standard_private_equivalent_usd": 394.686
+  },
+  {
+   "allocated_s": 267119.0,
+   "allocated_share_pct": 5.07,
+   "modeled_billable_min": 4485,
+   "modeled_private_cost_share_pct": 1.82,
+   "sku": "ubuntu-24.04-arm",
+   "standard_private_equivalent_usd": 22.425
+  },
+  {
+   "allocated_s": 430963.0,
+   "allocated_share_pct": 8.18,
+   "modeled_billable_min": 7305,
+   "modeled_private_cost_share_pct": 5.92,
+   "sku": "windows-2022",
+   "standard_private_equivalent_usd": 73.05
+  },
+  {
+   "allocated_s": 353447.0,
+   "allocated_share_pct": 6.71,
+   "modeled_billable_min": 5951,
+   "modeled_private_cost_share_pct": 29.91,
+   "sku": "macos-15",
+   "standard_private_equivalent_usd": 368.962
+  },
+  {
+   "allocated_s": 358217.0,
+   "allocated_share_pct": 6.8,
+   "modeled_billable_min": 6039,
+   "modeled_private_cost_share_pct": 30.35,
+   "sku": "macos-15-intel",
+   "standard_private_equivalent_usd": 374.418
+  }
+ ],
+ "fig2_temporal_scope": [
+  {
+   "base": "release/v0.4",
+   "post_merge_h": 69.87,
+   "post_share_pct": 10.86,
+   "premerge_h": 573.47,
+   "prs": 25
+  },
+  {
+   "base": "main",
+   "post_merge_h": 210.88,
+   "post_share_pct": 37.42,
+   "premerge_h": 352.7,
+   "prs": 16
+  },
+  {
+   "base": "release/v0.5",
+   "post_merge_h": 43.43,
+   "post_share_pct": 17.03,
+   "premerge_h": 211.63,
+   "prs": 7
+  },
+  {
+   "base": "claude/render-lean",
+   "post_merge_h": 0.0,
+   "post_share_pct": 0.0,
+   "premerge_h": 0.74,
+   "prs": 1
+  },
+  {
+   "base": "claude/term-emitter-phase0-c376e4",
+   "post_merge_h": 0.0,
+   "post_share_pct": 0.0,
+   "premerge_h": 0.12,
+   "prs": 1
+  }
+ ],
+ "fig3_phases": [
+  {
+   "compilation_s": 4362.3,
+   "execution_s": 208.3,
+   "other_s": 262.1,
+   "planted_defects": 29,
+   "planted_defects_s": 209.7,
+   "run": "BS-36 run 2",
+   "rust_phases_total_s": 5042.4
+  },
+  {
+   "compilation_s": 4244.1,
+   "execution_s": 92.8,
+   "other_s": 285.9,
+   "planted_defects": 29,
+   "planted_defects_s": 287.8,
+   "run": "BS-36 run 3",
+   "rust_phases_total_s": 4910.6
+  },
+  {
+   "compilation_s": 1991.5,
+   "execution_s": 34.8,
+   "other_s": 120.3,
+   "planted_defects": 20,
+   "planted_defects_s": 135.2,
+   "run": "BS-07",
+   "rust_phases_total_s": 2281.8
+  },
+  {
+   "compilation_s": 709.6,
+   "execution_s": 499.2,
+   "other_s": 128.7,
+   "planted_defects": 29,
+   "planted_defects_s": 203.0,
+   "run": "BS-39 run 1",
+   "rust_phases_total_s": 1540.5
+  },
+  {
+   "compilation_s": 731.6,
+   "execution_s": 489.0,
+   "other_s": 125.1,
+   "planted_defects": 29,
+   "planted_defects_s": 203.6,
+   "run": "BS-39 run 2",
+   "rust_phases_total_s": 1549.3
+  },
+  {
+   "compilation_s": 842.9,
+   "execution_s": 141.0,
+   "other_s": 137.6,
+   "planted_defects": 29,
+   "planted_defects_s": 210.2,
+   "run": "BS-39 B1+B4",
+   "rust_phases_total_s": 1331.8
+  }
+ ],
+ "fig4_b4": [
+  {
+   "mean_s": 512.2,
+   "wall_s": [
+    499.99,
+    513.11,
+    523.36
+   ],
+   "workers": 1
+  },
+  {
+   "mean_s": 257.1,
+   "wall_s": [
+    261.87,
+    257.64,
+    251.72
+   ],
+   "workers": 2
+  },
+  {
+   "mean_s": 123.0,
+   "wall_s": [
+    122.34,
+    123.47,
+    123.06
+   ],
+   "workers": 4
+  }
+ ],
+ "fig5_b2b3": [
+  {
+   "median_pct": -2.848,
+   "paired_delta_pct": [
+    -2.85,
+    0.83,
+    -3.29
+   ],
+   "variant": "debug:none"
+  },
+  {
+   "median_pct": 8.156,
+   "paired_delta_pct": [
+    -2.31,
+    13.18,
+    8.16
+   ],
+   "variant": "group:4"
+  },
+  {
+   "median_pct": -0.624,
+   "paired_delta_pct": [
+    -7.56,
+    7.62,
+    -0.62
+   ],
+   "variant": "group:16"
+  },
+  {
+   "median_pct": -0.806,
+   "paired_delta_pct": [
+    -0.81,
+    6.46,
+    -7.98
+   ],
+   "variant": "group:64"
+  }
+ ],
+ "fig6_batching": [
+  {
+   "batch_2_6h_pct": -27.31,
+   "batch_3_12h_pct": -40.93,
+   "p_det": 0.0
+  },
+  {
+   "batch_2_6h_pct": -20.79,
+   "batch_3_12h_pct": -30.65,
+   "p_det": 0.05
+  },
+  {
+   "batch_2_6h_pct": -12.22,
+   "batch_3_12h_pct": -18.06,
+   "p_det": 0.12
+  },
+  {
+   "batch_2_6h_pct": -5.61,
+   "batch_3_12h_pct": -8.96,
+   "p_det": 0.2
+  },
+  {
+   "batch_2_6h_pct": -0.78,
+   "batch_3_12h_pct": -1.82,
+   "p_det": 0.25
+  },
+  {
+   "batch_2_6h_pct": 2.46,
+   "batch_3_12h_pct": 2.2,
+   "p_det": 0.3
+  },
+  {
+   "batch_2_6h_pct": 4.71,
+   "batch_3_12h_pct": 5.01,
+   "p_det": 0.36
+  }
+ ]
+}

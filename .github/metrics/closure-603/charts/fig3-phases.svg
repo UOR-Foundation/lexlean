@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="290" viewBox="0 0 760 290" role="img" aria-label="Local phase profiles of the three dominant bootstrap cases (diagnostic)"><style>text{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:12px}
+.bg{fill:#ffffff}
+.t{fill:#191919}
+.m{fill:#666666}
+.g{stroke:#e5e5e5}
+.axis{stroke:#666666}
+.ring{stroke:#ffffff}
+.s0{fill:#257de0}
+.l0{stroke:#257de0}
+.s1{fill:#f47230}
+.l1{stroke:#f47230}
+.s2{fill:#00b894}
+.l2{stroke:#00b894}
+.s3{fill:#f2a600}
+.l3{stroke:#f2a600}
+@media (prefers-color-scheme: dark){
+.bg{fill:#191919}
+.t{fill:#efefef}
+.m{fill:#9c9c9c}
+.g{stroke:#333333}
+.axis{stroke:#9c9c9c}
+.ring{stroke:#191919}
+.s0{fill:#338ced}
+.l0{stroke:#338ced}
+.s1{fill:#e76624}
+.l1{stroke:#e76624}
+.s2{fill:#00a888}
+.l2{stroke:#00a888}
+.s3{fill:#d28e05}
+.l3{stroke:#d28e05}
+}</style><title>Local phase profiles of the three dominant bootstrap cases (diagnostic)</title><rect class="bg" width="760" height="290"/><text class="t" x="16.0" y="24.0" text-anchor="start" font-size="15" font-weight="600">Local phase profiles of the three dominant bootstrap cases (diagnostic)</text><text class="m" x="16.0" y="42.0" text-anchor="start">Rust phases only; export not measured locally. Compilation is capped at 2 concurrent rustc (memory safeguard)</text><rect class="s0" x="170" y="51" width="10" height="10" rx="2"/><text class="t" x="184.0" y="60.0" text-anchor="start">compilation</text><rect class="s1" x="269" y="51" width="10" height="10" rx="2"/><text class="t" x="283.0" y="60.0" text-anchor="start">harness execution</text><rect class="s2" x="410" y="51" width="10" height="10" rx="2"/><text class="t" x="424.0" y="60.0" text-anchor="start">planted defects</text><rect class="s3" x="537" y="51" width="10" height="10" rx="2"/><text class="t" x="551.0" y="60.0" text-anchor="start">everything else</text><text class="t" x="162.0" y="84.0" text-anchor="end">BS-36 run 2</text><rect class="s0" x="170.0" y="70" width="430.6" height="18"/><rect class="s1" x="602.6" y="70" width="18.7" height="18"/><rect class="s2" x="623.2" y="70" width="18.8" height="18"/><path class="s3" d="M644.0,70.0 h22.0 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-22.0 z"/><text class="t" x="676.0" y="84.0" text-anchor="start">5,042 s</text><text class="t" x="162.0" y="114.0" text-anchor="end">BS-36 run 3</text><rect class="s0" x="170.0" y="100" width="418.8" height="18"/><rect class="s1" x="590.8" y="100" width="7.2" height="18"/><rect class="s2" x="600.0" y="100" width="26.5" height="18"/><path class="s3" d="M628.6,100.0 h24.3 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-24.3 z"/><text class="t" x="662.9" y="114.0" text-anchor="start">4,911 s</text><text class="t" x="162.0" y="144.0" text-anchor="end">BS-07</text><rect class="s0" x="170.0" y="130" width="195.5" height="18"/><rect class="s1" x="367.5" y="130" width="1.5" height="18"/><rect class="s2" x="370.9" y="130" width="11.4" height="18"/><path class="s3" d="M384.3,130.0 h7.9 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-7.9 z"/><text class="t" x="402.3" y="144.0" text-anchor="start">2,282 s</text><text class="t" x="162.0" y="174.0" text-anchor="end">BS-39 run 1</text><rect class="s0" x="170.0" y="160" width="68.4" height="18"/><rect class="s1" x="240.4" y="160" width="47.5" height="18"/><rect class="s2" x="289.9" y="160" width="18.1" height="18"/><path class="s3" d="M310.0,160.0 h8.8 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-8.8 z"/><text class="t" x="328.8" y="174.0" text-anchor="start">1,540 s</text><text class="t" x="162.0" y="204.0" text-anchor="end">BS-39 run 2</text><rect class="s0" x="170.0" y="190" width="70.5" height="18"/><rect class="s1" x="242.5" y="190" width="46.5" height="18"/><rect class="s2" x="291.0" y="190" width="18.2" height="18"/><path class="s3" d="M311.2,190.0 h8.4 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-8.4 z"/><text class="t" x="329.6" y="204.0" text-anchor="start">1,549 s</text><text class="t" x="162.0" y="234.0" text-anchor="end">BS-39 B1+B4</text><rect class="s0" x="170.0" y="220" width="81.6" height="18"/><rect class="s1" x="253.6" y="220" width="12.0" height="18"/><rect class="s2" x="267.6" y="220" width="18.8" height="18"/><path class="s3" d="M288.4,220.0 h9.6 a4,4 0 0 1 4,4 v10.0 a4,4 0 0 1 -4,4 h-9.6 z"/><text class="t" x="308.1" y="234.0" text-anchor="start">1,332 s</text><text class="m" x="170.0" y="276.0" text-anchor="start">seconds (4-processor, 16 GiB local host)</text></svg>
