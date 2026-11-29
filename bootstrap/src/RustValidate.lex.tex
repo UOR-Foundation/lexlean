@@ -2994,7 +2994,7 @@ definition{
           | Result.error problem55 => (ctor Result.error [Unit, Bytes] problem55))
         | Result.error problem56 => (ctor Result.error [Unit, Bytes] problem56))
       | Result.error problem57 => (ctor Result.error [Unit, Bytes] problem57))))
-    | Def.DConstant name result body org => (let cx : Cx := (record Cx {core := core, decl := decl, fallible := false, items := rows}); (match (tyOk cx result)
+    | Def.DConstant name result body org => (let cx : Cx := (record Cx {core := core, decl := decl, fallible := false, items := rows, ends := false}); (match (tyOk cx result)
       | Result.ok done => (match (constantShape result body)
         | Bool.false => (ctor Result.error [Unit, Bytes] (cat (text "constant: ") (cat (tick (idText name)) (text " is not an infallible closed literal"))))
         | Bool.true => (match (blockC (record St {bound := (nil Id), scope := (nil Id), moved := (nil Id), parted := (nil (Id * (List Nat))), propagates := false}) cx body true)
