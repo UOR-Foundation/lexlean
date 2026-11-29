@@ -102,7 +102,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "| Rule | Requirement |" (cons "|---|---|" (cons "| R1 | `model/*.toml` is the single source of every repository conformance claim and public diagnostic code; generated claim/error documentation must match. |" (cons "| R2 | Honesty levels are load-bearing: `some-true`, `build`, and `open` are never blurred. |" (cons "| R3 | A capability begins with a register row, then one scenario, then one failing named test, then implementation. |" (cons "| R4 | Nothing is deferred: no deferral marker, stub, placeholder component, empty branch, or feature switch that disables a normative capability. |" (cons "| R5 | Every public failure is registered and emitted through the closed error model; user input never panics. |" (cons "| R6 | Shipped dependency boundaries, versions, licenses, and sources are explicit and audited. |" (cons "| R7 | Every accepted LexLean source and canonical output satisfies complete lexical and symbolic closure. |" (cons "| R8 | Lean and LaTeX are both derived from one linked IR; neither backend may accept an opaque bypass. |" (cons "| R9 | Verified status requires Lean elaboration, kernel replay, exact axiom audit, and policy success. |" (cons "| R10 | Platform-independent artifacts are deterministic, source-mapped, and content-addressed. |" (nil String)))))))))))))
+      (cons "| Rule | Requirement |" (cons "|---|---|" (cons "| R1 | `model/*.toml` is the single source of every repository conformance claim and public diagnostic code; generated claim/error documentation must match. |" (cons "| R2 | Honesty levels are load-bearing: `some-true`, `build`, and `open` are never blurred. |" (cons "| R3 | A capability begins with a register row, then one scenario, then one failing named test, then implementation. |" (cons "| R4 | Nothing is deferred: no deferral marker, stub, placeholder component, empty branch, or unsanctioned feature switch that disables a normative capability; §8.4 names the one sanctioned feature and what a build without it must do. |" (cons "| R5 | Every public failure is registered and emitted through the closed error model; user input never panics. |" (cons "| R6 | Shipped dependency boundaries, versions, licenses, and sources are explicit and audited. |" (cons "| R7 | Every accepted LexLean source and canonical output satisfies complete lexical and symbolic closure. |" (cons "| R8 | Lean and LaTeX are both derived from one linked IR; neither backend may accept an opaque bypass. |" (cons "| R9 | Verified status requires Lean elaboration, kernel replay, exact axiom audit, and policy success. |" (cons "| R10 | Platform-independent artifacts are deterministic, source-mapped, and content-addressed. |" (nil String)))))))))))))
     ],
     constructor: DocRows::Item.table,
     type_arguments: []
@@ -232,7 +232,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "The production profile adds `UOR-GNAF-1-DRAFT-2`, the UOR-GNAF normative draft" (cons "`uor-gnaf/1-draft.2` that §17.15 models, identified by its source revision and" (cons "the SHA-256 of the document; a copy is vendored at" (cons "`model/authorities/UOR-GNAF-v1-draft.2.md`, and an authority row that vendors" (cons "its source names the copy in `vendored` with `checksum = \"sha256:<hex>\"`," (cons "which `cargo xtask validate-model` recomputes from the copy's bytes. Its ledger" (cons "claim is `some-true`, and the GN conformance IDs are `build` evidence that" (cons "LexLean realizes it." (nil String)))))))))
+      (cons "The production profile adds `UOR-GNAF-1-DRAFT-2`, the UOR-GNAF normative draft" (cons "`uor-gnaf/1-draft.2` that §17.15 models, identified by its source revision and" (cons "the κ-label of the document; a copy is vendored at" (cons "`model/authorities/UOR-GNAF-v1-draft.2.md`, and an authority row that vendors" (cons "its source names the copy in `vendored` with `checksum = \"blake3:<hex>\"`," (cons "which `cargo xtask validate-model` recomputes from the copy's bytes. Its ledger" (cons "claim is `some-true`, and the GN conformance IDs are `build` evidence that" (cons "LexLean realizes it." (nil String)))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -298,7 +298,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "`model-write` is the only normal path that rewrites the model files, SPEC.md and" (cons "the generated documentation." (nil String)))
+      (cons "`model-write` is the only normal path that rewrites the model files, SPEC.md and" (cons "the generated documentation. The chapter modules are edited by item with" (cons "`cargo xtask spec` (`replace-block`, `insert-after`, `port`; `NS-07`), which" (cons "writes a module only when the regenerated SPEC.md is the intended text outside" (cons "the derived regions." (nil String))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []

@@ -6,16 +6,238 @@ binary carry the SemVer below, each project selects the supported language
 identifier (`1.0`, `1.1`, or `1.2`), and each language's compiler-semantics ID is a
 digest over its normative language data, schemas, and pinned golden fixtures.
 
-SPEC.md §2.3 fixes `0.1.0` as the initial implementation version and `1.0.0` as
-the first release satisfying the complete specification. No tag before `1.0.0`
-is therefore a §30 release: `cargo xtask release-check` reads the complete
+SPEC.md §2.3 fixes `0.1.0` as the initial implementation version and names the
+completion release, the first release satisfying the complete specification:
+`0.5.0` when it satisfies the §30.4 criterion, and `1.0.0` otherwise. No tag
+before it is a §30 release: `cargo xtask release-check` reads the complete
 §30.3 artifact set and §30.4 completion criterion and refuses, naming every
 criterion that does not hold. That refusal is the accurate answer at these
-versions. Only `v0.1.0` has been tagged: the sections for `0.1.1`, `0.2.0`,
+versions. `v0.1.0` and `v0.4.0` are tagged; the sections for `0.1.1`, `0.2.0`,
 and `0.3.0` record what the workspace carried at those versions without a tag,
 and Unreleased holds what has landed since.
 
 ## Unreleased
+
+- `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
+  backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
+  new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`
+  line, rewrites `LANGUAGE_1_2_SEMANTICS_ID` and moves each production-request pin of a moved
+  target descriptor (read from `lexlean production targets` before and after). It refuses a
+  tree with tracked changes and removes only the build roots it created. `regenerate.yml` runs it in a first job, `identity`, whose patch every writer starts
+  from and `combine` applies first, so an identity-moving pull request regenerates in one push
+  (§9.4).
+- The `evaluation` proof (language 1.2, `{"kind":"evaluation"}`, notation `evaluation{}`): an
+  equality goal checked by the kernel alone (validation gates the language version only), with
+  its `semantic-module-v2` schema alternative and the conformance case `SM-44` (the register holds 522 IDs). It lowers to `MVarId.refl (check := false)` through `run_tac`,
+  so the elaborator's unifier never compares the two sides and the kernel decides the theorem when it is
+  added. Reflexivity over two runs of a step machine whose state holds unevaluated bytes needed more
+  than 13 GB in the unifier; the kernel checks the same theorems in seconds, and rejects a false one.
+- release/v0.4 is merged forward again, from `6a02d2c7` to its head: #431, #459, #492, #498,
+  #520 and #533. v0.4's §9.4, §22.11 and `VR-23` text is written into the modules of `spec/`.
+  The build script's address of the `rustc` that built the crate (#498) is hashed with the
+  certified `Sha256` package, compiled by that `rustc` into a hasher in `OUT_DIR`, so the
+  shipped crate still declares no `sha2` (`SL-05`, R6).
+- release/v0.4 is merged forward into release/v0.5 (#404, #405). Both lines had registered
+  `PF-24` and `SM-38` for different claims; the released maintenance line keeps its numbers
+  (`PF-24` decision regions, `SM-38` declaration IDs) and the v0.5 claims move unchanged to
+  `PF-27` (the runtime bounds of `LexLeanRuntime.Laws`) and `SM-42` (bitwise and shift
+  primitives over `Nat`), with their scenarios and named tests. v0.4's register rows, its
+  `LLC0205` diagnostic and its normative prose are written into the modules of `spec/`
+  (`NS-03`), not copied from v0.4's projections; the register holds 521 IDs. `cargo xtask
+  counts --write` writes moved counts into those modules and projects them again. The
+  same-run honesty job keeps the SIMD probe of #109 and every toolchain fetch of `ci.yml`
+  goes through `.github/retry.sh`. The language-1.2 compiler-semantics ID, the renderer
+  record and every lock that names the ID are the merged tree's. v0.4's `BS-28` twin
+  `locateModule` followed the oracle as v0.4 had it, which searched each kind in turn to its last
+  closing marker. v0.5's `AU-14` changed that oracle to the environment the structural parser
+  opens, ended at the first `\end` control atom. The twin is rewritten to the new oracle, reading
+  control atoms as the scanner does, and BS-28's statement, hand-built texts and planted defects
+  follow it. RP-14 now names the retried toolchain installs.
+
+- The standard library gains `LexLeanStd.Target` (#119, `GN-09`), the machine contracts of the production
+  targets decided in #109: for `x86_64-unknown-linux-gnu` with `avx2`, `aarch64-unknown-linux-gnu` with
+  `neon` and `wasm32-unknown-unknown` with `simd128`, three integer SIMD instructions each over `List Int`
+  lanes with their exact widths, widening, wrapping and signed saturation, nine production roots for
+  `rust-std`, and a cost per instruction as a step vector of operations `c` and bytes read `b`, whose
+  worst case over a declared domain of lane counts is bounded by `c` (#107, D2). The case holds each
+  root to the instruction itself, compiled by the pinned rustc under `#[target_feature]`: AVX2 in process,
+  SIMD128 as a WebAssembly module under Node.js, NEON executed in process on aarch64 hosts (Linux and macOS legs, compiled for the host); a target the
+  host cannot execute is built where the pinned toolchain has its standard library and otherwise
+  reported as not built. `ci.yml` adds the two non-host targets with `rustup target add`. No language or schema
+  data changes, so no compiler-semantics ID moves. The worst-case objective of a GNAF request and the
+  `#[target_feature]` attribute on exported packages belong to #120.
+- κ-addressing in LexLean (#127, `KA-01`..`KA-03`; decision D7 of #110): the `kappa` project, a member of
+  the workspace beside `stdlib`, outside `language/` and `schemas/` (no compiler-semantics ID moves). Its module
+  `Label` writes the sha256 axis of the κ-label and the data handle of decision D3 (`kind@label`); its module
+  `Json` writes the JSON canonical form of uor-addr (RFC 8785 with NFC over ASCII, Latin-1 and the combining
+  marks that compose with Latin-1 letters; anything else, a non-integer number and a repeated member name are
+  refused). uor-addr 0.2.0 is the oracle of the cases (a dependency of `repo-conformance`, never of a shipped
+  crate). The GGUF and ONNX forms, the other hash axes and composition are outside the package.
+- κ-label composition in LexLean (#127, `KA-04`): the module `Compose` of the `kappa` project writes the five
+  categorical compositions of uor-addr on the sha256 axis (`composeG2`, `composeF4`, `composeE6`, `composeE7`,
+  `composeE8`), each a production root held to `uor_addr::composition::compose_*` by a seeded differential of
+  the evaluator and rustc realizations; an operand that is not a sha256 label is refused. The GGUF and ONNX
+  forms and the blake3, sha3-256, keccak256 and sha512 axes remain outside the package.
+- The hash axes of uor-addr in LexLean (#127, `KA-05`, `KA-06`): the `kappa` project gains `Sha512`, `Keccak`
+  (the SHA-3 permutation, which SHA3-256 and Keccak-256 share), `Blake3` (with its chunk tree), and the
+  64-bit word operations they need in `Word`, and the module `Axis` whose production roots `labelOn`,
+  `isLabelOn`, and `jsonLabelOn` take the axis (`sha256`, `blake3`, `sha3-256`, `keccak256`, `sha512`) first.
+  The five compositions are written once over the axis (`composeG2On`, `composeF4On`, `composeE6On`,
+  `composeE7On`, `composeE8On`), and `composeG2` and its four siblings are these on `sha256`. Each root is held
+  to the corresponding function of uor-addr 0.2.0 (`address_*`, `compose_*_*`) by a seeded differential of the
+  evaluator and rustc realizations, with planted defects. The project raises `max_total_source_bytes` to
+  1 GiB in its own configuration. The GGUF and ONNX forms remain outside the package. No language or schema
+  data changes, so no compiler-semantics ID moves.
+- Language 1.2 applies the bitwise primitives and shifts to unbounded `Nat` (#317, `SM-42`):
+  `bit_and`, `bit_or` and `bit_xor` over two `Nat` operands and `shift_left` and `shift_right` over a
+  `Nat` operand and a `Nat` amount, each with result `Nat` and no `Option`, lowered to `Nat.land`,
+  `Nat.lor`, `Nat.xor`, `Nat.shiftLeft` and `Nat.shiftRight`. `LexLeanRuntime.Laws` gains the bit laws
+  `nat_bit_and`, `nat_bit_or`, `nat_bit_xor`, `nat_bit_shift_left`, `nat_bit_shift_right`,
+  `nat_or_xor_and`, `nat_witt_step` and `nat_bit_ext`, registered in `laws.toml` beside the runtime
+  bounds of `PF-27`. A production root over a `Nat` form is refused (`LLT4005`). This moves the
+  language-1.2 compiler-semantics ID. The same change moves the `SM-35` text that #299 edited in
+  `SPEC.md` and `model/ids.toml` into the chapter and register modules of `spec/`, where it belongs
+  (`NS-03`).
+- Forward merge of `release/v0.4` at `a1b925dc6` (the `v0.4.0` tag commit
+  `e0b74b81e` and the first post-tag landing) into this line: the heap half's
+  H5 (#298) and H6 (#304) of #91 stage 4 and the release-workflow fixes (#320,
+  #321, #323). The rows `RB-21` (the runtime text is never held) and `SP-30`
+  (every runtime item has its refinement statement) join the register, and
+  `RB-16`, `RB-17`, `RB-19`, `RB-20`, `SP-29`, `BS-05`, `BS-06`, and `BS-09`
+  take their `0.4.0` statements; the specification text of the `release/v0.4`
+  side is ported into the chapter modules of `spec/` (`cargo xtask spec port`
+  and `insert-after`, `NS-07`), since SPEC.md and the register are projections
+  on this line. The bootstrap validator `LexLeanBoot.RustValidate` carries both
+  sides again: the loop-end crates of #279 (37) with the machine families of
+  H6 (44), 473 runs of `validateCrate` (216 refused) and 336 of
+  `correspondCrate` (103 refused). Locks, records, goldens, the production
+  exports, the fixtures, the verification records, and the compiler-semantics
+  IDs are regenerated at the landing. The register is 474 IDs. The gate found
+  one race in the suite: the `RP-14` and `RP-18` decision cases run their
+  scripts on the process's `PATH` while the `SE` cases swap it for a wrapper,
+  so both now hold the environment's reader lock for the decisions (the
+  `RP-14` failure of #298's arm job was the same race).
+
+- Forward merge of `release/v0.4` (`93fbe7df9`, the `0.4.0` line) into this
+  line: every row of the `0.4.0` register below joins the register of this line,
+  and the two sides' hand-written sources are the union of both. Two identifiers
+  collided, and the `release/v0.4` row keeps its number in each case: the
+  loop-end row of #279 is `RB-22` (it was `RB-21` on this line before the
+  merge), and the three SHA-256 rows of #126 stage 2 are `SL-06`, `SL-07`, and
+  `SL-08` (they were `SL-05` to `SL-07`); `SL-03`, `SL-04`, and `SL-05` are the
+  `0.4.0` rows. The bootstrap validator `LexLeanBoot.RustValidate` and the Rust
+  oracle carry both the loop-end tail check of #279 and the machine callee and
+  the overflow value of #91 stage 4. `NS-07` plants a marker no sentence of the
+  specification carries, since the merged text has the word "tampered" of its
+  own (`LLR3007`, `EX-09`). Locks, records, goldens, the production
+  exports, and the compiler-semantics IDs are regenerated at the landing. The
+  register is 472 IDs.
+
+- Release identity (`RP-17`, `CL-18` amended, #113). SPEC.md §2.3 names the
+  completion release: `0.5.0` when it satisfies the §30.4 criterion, `1.0.0`
+  otherwise; §30.1 and §30.3 identify a release by its compiler version and,
+  for every supported language, the language and its compiler-semantics ID.
+  `lexlean --version` reports the languages `1.0`, `1.1` and `1.2`, each
+  followed by its own ID. `cargo xtask release-artifacts` writes
+  `release/compiler-semantics-id.txt` as one `<language> <ID>` line per
+  language, and writes `release-identity.json` with `compiler_semantics_ids`
+  beside `compiler_semantics_id` (language 1.0's, as before). `cargo xtask
+  release-check` reads the completion release and the version report from the
+  chapter modules instead of restating `1.0.0`, and compares every ID the
+  staged list and report carry with the ID compiled into the compiler for that
+  language (`lexlean::compiler_semantics_id_for`), where before it compared the
+  two staged files with each other. `release.yml` checks each host binary's
+  report against the §30.3 fence, its line count included, instead of a count
+  written in the workflow. Register 445.
+
+- SPEC.md §3 and §4 state production compilation and its guarantee (#112,
+  L1.1 of #106). §3 lists the Rust package per production root and target as
+  an output and states that production compilation exists so that every
+  production root is certified optimal over its declared universe, a root
+  being claimed optimal by its certificate and by nothing else (§17.15,
+  §17.18, §24.7). §4.1 adds production compilation to what language 1.2
+  supports; §4.2 adds three non-claims: optimality over an unrestricted
+  universe, representation minimality as execution optimality without a
+  proved bridge, and wall time established by a certificate. README's "What
+  it does" ties the statement to the `PD`, `TC`, `RB`, `SP`, `GN`, `GC` and
+  `PX` IDs. Edited in `spec/src/Chapter03` and `Chapter04` with `cargo xtask
+  spec`; no register row (no capability changes). Register 444.
+
+- The SIMD probe of decision #109 on the pinned Rust (first step of #119): the
+  `honesty` workflow builds `.github/simd-probe/probe.rs` with `rustc` 1.97.1 for
+  the four targets #109 lists, with and without `-C target-feature`, and holds
+  every outcome to the record in VERIFICATION.md. x86-64 agrees with the 1.97.0
+  record; aarch64 behaves the same; wasm32 accepts the call without the
+  attribute; thumbv7em refuses the `dsp` feature and its intrinsics as
+  unstable. Register unchanged (444).
+
+- A source's module is the environment the parser opens (`AU-14`, #241).
+  `lexlean::surface::module::locate` takes the first environment after the
+  `\begin{lexlean}` header and ends its body at the first `\end` control atom,
+  read over the scanner's control atoms with the escape `\\` as one atom.
+  Before, it took the first `\begin{<kind>}` and the last `\end{<kind>}` in the
+  text, kind by kind, so a tooling or core module whose strings quote another
+  kind's markers was read, formatted, decoded, and hashed as that kind or as no
+  module. Such a module is now its own kind in `lexlean::sdk`, `fmt`, the core
+  decoder, and the compiler-semantics ID; a body holding an unescaped end
+  marker is `LLP2003` and no module; every committed source classifies as
+  before. Register 444.
+
+- Runtime bounds (`PF-27`, #263): `LexLeanRuntime.Laws` states three bounds of
+  the runtime, registered as laws a language-1.2 `law` proof cites:
+  `split_exact_fits` (a split on a separator that is not empty has at most the
+  UTF-8 byte length plus one pieces, so a maximum above a bound on that length
+  admits it), `utf8_decode_length` (a decoded string's UTF-8 byte length is
+  bounded by the length of its bytes), and `checked_add_fits` (`UInt32`
+  `checked_add` of a value at most `n` and `b` is `some` when `n + b < 2^32`).
+  Each is kernel-checked with its axioms pinned. The decoder of core module 2
+  imports `Init.Data.String.Legacy` in full, so the split can be unfolded. The
+  fold-laws example's `Guards` module mirrors prism-code's too-many-lines,
+  line-overflow, and response too-large guards and proves each branch
+  unreachable by law. The language-1.2 compiler-semantics ID moves; locks,
+  goldens, calculus, production export, fixtures, and verification records are
+  regenerated by the writers. Register 448.
+
+- `RB-22` (#279): a fallible function rendered as a loop that is its value
+  returns the operand of each `Err` that ends the loop, so a call of another
+  fallible function there is in tail position and returns the callee's result
+  without `?`. `rust::validate` refused that call, so the module of #279 had no
+  `rust-std` rendering; it now checks those operands as the function's tail,
+  and `LexLeanBoot.RustValidate` mirrors it (`BS-05`: 37 loop crates, 17
+  plants). A loop of a fallible function that ends with a branch whose tails
+  are not fallible values, which the old end check let through, is refused.
+  The renderer digest and the language-1.2 compiler-semantics ID move.
+  Register 449.
+
+- CI toolchain fetches (#242): every step of `ci.yml`, `honesty.yml` and
+  `reproducibility.yml` that fetches elan, the pinned Lean toolchain, or the
+  pinned Rust toolchain runs the fetch through `.github/retry.sh`, at most three
+  attempts of the same command. An HTTP 5xx or a resolver failure from a
+  release host no longer fails a leg before its first test unless it lasts
+  through all three. What is pinned and checked is unchanged. Register 443.
+
+- The general performance corpus (`PC-01`, `PC-02`, #124, L4.6 of #106):
+  `examples/performance-corpus`, a language-1.2 project whose manifest
+  `corpus.toml` (`lexlean/performance-corpus/1`) fixes the closed kinds
+  `integer-kernels`, `byte-parsing`, `long-folds`, `maps-and-sets`,
+  `recursion`, and `compiler`, and one row per member: its identifier
+  `<kind>/<name>`, its production root, the targets and effects the root
+  declares, and its contract. `conformance_pc_01` reads the manifest against
+  the project's production roots and refuses each registered defect;
+  `conformance_pc_02` refuses a source package, a lexicon source outside the
+  project, an address, or a repository name (so no member is specific to a
+  consumer, C1) and exports every member through `lexlean::api::production`.
+  The `compiler` kind states its precondition (the compiler as a production
+  root, §17.23) and has no member while it does not hold. SPEC.md gains
+  §28.7. Register 447.
+
+- `cargo xtask spec` (`NS-07`, #244): edit the chapter modules of `spec/` by
+  item. `replace-block` and `insert-after` act on the paragraph, table or fence
+  found by its first line; `port` applies the hunks of a merged SPEC.md that lie
+  outside the derived regions. The edit goes through `lexlean::sdk` (which keeps
+  a module's own header), is split into items of at most 60 lines, and is
+  written only when the regenerated SPEC.md equals the intended text. Register
+  443.
 
 - `spec/` chapters: #232 shipped seven chapters (05, 08, 09, 17, 21, 27, 30)
   with the SDK writer's template title and without the `spec.titles` glossary,
@@ -50,15 +272,15 @@ and Unreleased holds what has landed since.
   row count from the projection instead of a literal. Count 430 becomes 434.
   No language, schema or compiler-semantics identity moves, and `model/errors.toml`
   is byte-identical.
-- The compiler running the package reproduces it (SPEC.md §17.22, `SL-07`,
-  #126 stage 2; no change to the compiler). `conformance_sl_07` holds the
+- The compiler running the package reproduces it (SPEC.md §17.22, `SL-08`,
+  #126 stage 2; no change to the compiler). `conformance_sl_08` holds the
   digests every committed production export records to the oracle, holds
   `lib.rs` of the two SHA-256 packages free of the digests that describe them,
   and, under the pinned Lean, rebuilds the standard library with the compiler
   and requires the committed packages and, for `sha256`, the file the compiler
   links. The register holds 433 IDs.
-- Every identity is the one `sha2` gave (SPEC.md §21, `SL-06`, #126 stage 2;
-  no change to the compiler). `conformance_sl_06` digests every tracked file
+- Every identity is the one `sha2` gave (SPEC.md §21, `SL-07`, #126 stage 2;
+  no change to the compiler). `conformance_sl_07` digests every tracked file
   of the repository with the compiler and with the oracle, holds the
   compiler-semantics IDs of the three languages to the values the committed
   example locks pin, runs the independent recomputations of the recipes, and
@@ -66,7 +288,7 @@ and Unreleased holds what has landed since.
   the compiler project, and the bootstrap project; three planted defects are
   detected on every run. The register holds 432 IDs.
 - The compiler's digest is the standard library's `Sha256` package (SPEC.md
-  §17.22, §21.1, §5.1, `SL-05`, #126 stage 2; no new diagnostic code, no
+  §17.22, §21.1, §5.1, `SL-06`, #126 stage 2; no new diagnostic code, no
   identity moves). `Sha256Digest::of`, `FramedHasher`, and `tree_digest`
   compute through the committed production export of `LexLeanStd.Sha256`,
   linked by `crates/lexlean/sha256_package.rs` (a link `audit-shipped`
@@ -75,7 +297,7 @@ and Unreleased holds what has landed since.
   `repo-conformance` keep it as the stage-0 oracle, which falsifies and never
   establishes. `[profile.dev.package.lexlean]` is `opt-level = 1`, because
   the package hashes 0.7 MB/s unoptimized and about 68 MB/s at that level.
-  `conformance_sl_05` holds the compiler's own API to the FIPS 180-4 and NIST
+  `conformance_sl_06` holds the compiler's own API to the FIPS 180-4 and NIST
   CAVP vectors, every length to 300 bytes and around each power of two to
   4 MiB, and a seeded corpus, and detects five planted defects. The framing
   recipes of §21.1 remain Rust (#92). The digests it states are `some-true`
@@ -84,6 +306,841 @@ and Unreleased holds what has landed since.
   vendored and recomputed by `validate-model`). Language 1.0, 1.1, and 1.2 identities,
   locks, goldens, and verification records are byte-identical.
 
+## Unreleased
+
+- A recursive definition with more than ten parameters states its recursive
+  argument (`SP-34`, SPEC.md §17.12). Lean's structural search tries no
+  candidate once more than ten are possible (`maxCombinationSize`) and
+  compiled such a definition by well-founded recursion, so a `reflexivity`
+  proof through it failed although both sides evaluate to the same value.
+  The backend now writes `termination_by structural` for it, executable or
+  not; a definition with at most ten parameters keeps its bytes. The register
+  is 522.
+- A lexicon entry is source (SPEC.md §13.1 to §13.6): `BS-55`, the module `LexiconEntry`, held
+  to `lexicon::entry::parse_entry` on the compiler's own committed lexicon packages, returning
+  every diagnostic the oracle raises rather than only the first. By the maintainer's decision
+  the bootstrap project's `max_file_bytes` is now 16 MiB, because the root's certificate
+  restates its whole reachable closure once per function.
+- By the maintainer's decision, the bootstrap project's `child_timeout_ms` is now 600,000 (10
+  minutes), raised from 300,000: `parseEntry`'s own certificate (`BS-55`) measured at 230 s to
+  type-check and 208 s to replay on an unloaded machine, and scaling by CI's own measured
+  0.4-2.1x spread against this laptop put it plausibly past 300 s on a slow CI runner.
+- The lexicon closure's `package@version` reference is source (SPEC.md §13.1, §12.2): `BS-54`,
+  the module `PackageRef`, held to `lexicon::package::PackageRef::parse` on the compiler's own
+  `\useglossary` directives and lexicon manifests.
+- The lexicon closure's reader for the TOML subset the compiler's own committed files use
+  (SPEC.md §13.1, §13.2, §12.3) is source: `BS-53`, the module `TomlRead`, held to the `toml`
+  crate on the compiler's own lexicon manifests, entry files, and language bootstrap data.
+- The bootstrap project configures `max_child_output_bytes = 268435456` (SPEC.md
+  §17.23, §10.2), by the maintainer's decision: the extraction of its export wrote
+  more than the default 33,554,432 bytes on `lean`'s output once the front end's
+  components (`BS-35`) joined it. The register is unchanged.
+- The text channel and the simple proof sentences as language-1.2 source
+  (SPEC.md §17.23, §15.5, §16.2, `BS-35`, #269; no new diagnostic code, no
+  change to the language-1.2 identity). `textTokens` and `parseProofSentence`
+  of `GrammarProof` return what `grammar::chart::text_tokens` and
+  `grammar::proof::parse_proof_sentence` return and admit no `recursion`. The
+  register is 495 IDs.
+- The bootstrap project configures `max_child_output_bytes = 268435456` (SPEC.md
+  §17.23, §10.2), by the maintainer's decision: the extraction of its export wrote
+  more than the default 33,554,432 bytes on `lean`'s output once the front end's
+  components (`BS-36`) joined it. The register is unchanged.
+- The printer of the semantic notation as language-1.2 source (SPEC.md
+  §17.23, §17.21, `BS-36`, #269; no new diagnostic code, no change to the
+  language-1.2 identity). `printAt` and `printSemanticModule` of
+  `SemanticPrint` return what `surface::semantic::print_at` and `print_module`
+  return, with the semantic-module schema as their input, and admit
+  `recursion`. The register is 494 IDs.
+- The bootstrap project configures `max_child_output_bytes = 268435456` (SPEC.md
+  §17.23, §10.2), by the maintainer's decision: the extraction of its export wrote
+  more than the default 33,554,432 bytes on `lean`'s output once the front end's
+  components (`BS-37`) joined it. The register is unchanged.
+- The reader of the semantic notation as language-1.2 source (SPEC.md
+  §17.23, §17.21, `BS-37`, #269; no new diagnostic code, no change to the
+  language-1.2 identity). `parseAt`, `parseSemanticModule`, and
+  `semanticSpans` of `SemanticRead` return what `surface::semantic::parse_at`,
+  `parse_module`, and `declaration_spans` return, with the semantic-module
+  schema as their input, and admit no `recursion`. The register is 494 IDs.
+- The bootstrap project configures `max_child_output_bytes = 268435456` (SPEC.md
+  §17.23, §10.2), by the maintainer's decision: the extraction of its export wrote
+  more than the default 33,554,432 bytes on `lean`'s output once the front end's
+  components (`BS-38`) joined it. The register is unchanged.
+- The canonical JSON of a native core module as language-1.2 source
+  (SPEC.md §17.23, §17.10, §21.7, `BS-38`, #269; no new diagnostic code, no
+  change to the language-1.2 identity). `coreJson` of `CoreJson` returns what
+  `surface::core::canonical_json` returns and admits `recursion`. The register
+  is 494 IDs.
+- The printer of the core notation as language-1.2 source (SPEC.md §17.23,
+  §17.21, `BS-39`, #269; no new diagnostic code, no change to the
+  language-1.2 identity). `printCoreModule` of `CorePrint` returns what
+  `surface::core::print_module` returns and admits `recursion`. The register
+  is 495 IDs.
+- The reader of the core notation as language-1.2 source (SPEC.md §17.23,
+  §17.21, `BS-40`, #269; no new diagnostic code, no change to the
+  language-1.2 identity). `readCoreModule` of `CoreRead` returns what
+  `surface::core::read_module` returns, the reader of `parse_module` before the
+  decoding of a declaration, and admits no `recursion`. `parse_module_with_spans`
+  reads with `read_module` and then decodes, with the same results and errors.
+  The register is 496 IDs.
+- The bootstrap project configures `max_child_output_bytes = 268435456` (SPEC.md
+  §17.23, §10.2), by the maintainer's decision: the extraction of its export wrote
+  more than the default 33,554,432 bytes on `lean`'s output once the front end's
+  components (`BS-42`) joined it. The register is unchanged.
+- The grammar of a mathematical island as language-1.2 source (SPEC.md
+  §17.23, §15.5, `BS-42`, #269; no new diagnostic code, no change to the
+  language-1.2 identity). `parseMath` of `GrammarMath` returns what
+  `grammar::math::parse_math` returns, with the glossary closure's projection
+  as its input, and admits no `recursion`. The register is 494 IDs.
+- The grammar keywords, the unknown-atom diagnosis, the binders, and the term
+  phrases of the text channel as language-1.2 source (SPEC.md §17.23, §15.3,
+  §15.4, `BS-43`, #269; no new diagnostic code, no change to the language-1.2
+  identity). `keywordEntry`, `unknownAtom`, `binderAlternatives`, and
+  `termPhrase` of `PropositionTerms` return what `keyword_entry` and the
+  `TextParser` methods return, with the glossary closure's projection as their
+  input, and admit no `recursion`. The register is 495 IDs.
+- The tables and predicates of the lexicon entry schema as language-1.2 source,
+  the first slice of the lexicon closure (SPEC.md §17.23, §13.1 to §13.6, `BS-50`,
+  #269; no new diagnostic code, no change to the language-1.2 identity).
+  `tokenIndex`, `shapeFacts`, `surfaceSafety`, `isLeanName`, `tomlCommentAt`,
+  and `entryPath` of `LexiconSchema` return what the schema's token tables,
+  `frame_permitted` with the category and frame facts, `surface_safety`,
+  `is_lean_name`, `toml_comment_at`, and `entry_path` return; `surfaceSafety`
+  reads the atoms of `scanSource`. None admits `recursion`.
+- The scopes, references, and outer shape of a LexLean Semantic Expression as
+  language-1.2 source, the second slice of the lexicon closure (SPEC.md §17.23,
+  §13.8, `BS-51`, #269; no new diagnostic code, no change to the language-1.2
+  identity). `checkScopes`, `referencedConsts`, and `outerShape` of `LseScopes`
+  return what `Lse::check_scopes`, `referenced_consts`, and
+  `outer_explicit_binders` with `result` return, over the expressions of
+  `BS-25`. None admits `recursion`.
+- The conservative checker of LexLean Semantic Expressions as language-1.2
+  source, the third slice of the lexicon closure (SPEC.md §17.23, §13.7,
+  `BS-52`, #269; no new diagnostic code, no change to the language-1.2
+  identity). `checkSignature` and `checkValue` of `LseTypes` return what
+  `lse::check_signature` and `check_value` return, the zonked type and the
+  literal types or the first error, with what the lookup answers given as a
+  table. Both admit `recursion`, structural over a bound on nesting the host
+  passes.
+
+## 0.4.5
+
+- Natural-number arithmetic laws (`PF-28`, SPEC.md §17.12, *Fold laws*, rule 7).
+  `omega` reads a product of two variables as an opaque atom, so a stage size
+  such as `mantissa * powTwo scale` could not be related to a shifted kernel.
+  `LexLeanRuntime.Laws` now states 23 laws over `Nat` and the runtime's
+  `multiply`, `quotient`, `remainder`, and `subtract`, as a document writes
+  them: commutativity, associativity, left commutativity, both distributive
+  laws, distribution over truncated subtraction, the unit and zero on each
+  side, the successor; `nat_mul_le_mul`, `nat_mul_lt_mul_of_pos_right`,
+  `nat_le_of_mul_le_mul_left` and its rewrite form `nat_mul_le_mul_left_iff`;
+  and the quotient and remainder identities by a positive divisor
+  (`nat_mul_div_cancel_left`, `nat_div_div_eq_div_mul`, `nat_mul_div_mul_left`,
+  `nat_div_add_mod`, `nat_mul_mod_left`, `nat_mod_mul_left_div_self`,
+  `nat_add_mul_div_left`, `nat_mod_lt`), each holding for every zero case.
+  Every row's axioms are within `propext`; core's
+  `Nat.mod_mul_right_div_self` depends on `Classical.choice`, so that law is
+  proved without it. A `law` proof applies each by name, and a language-1.2
+  `simplify` rewrites with each by its Lean name (`LexLeanLaws.nat_mul_comm`)
+  and imports the laws module, so a step proved by `linear_arithmetic` with a
+  law's instance as its premise is discharged by `simplify` naming the step
+  and the law. A language-1.2 `simplify` also accepts `Nat.ble_eq` and
+  `Nat.le_refl`. The fold-laws example gains `Arithmetic`, which proves an
+  instance of every law by `law` and another by `simplify` (the cancellation
+  `nat_le_of_mul_le_mul_left` by `law`, its rewrite form by both). The existing 120
+  declarations of the laws module are unchanged, declaration by declaration
+  (`tests/runtime-library/LAWS.md`). The language-1.2 compiler-semantics ID
+  changes. The register is 507.
+
+## 0.4.4
+
+- Every identity LexLean computes, names, or pins is a UOR κ-label on the BLAKE3 σ-axis,
+  `blake3:<64 lowercase hex>` (§21.1): the κ-label uor-addr writes on its `blake3` axis and the
+  address Hologram's store re-derives for the same bytes. The standard library's new certified
+  `LexLeanStd.Blake3` module (production root `blake3Label`) computes it; the crate compiles a
+  committed copy of its export, held byte for byte to the export (`SL-06`), in place of the `sha2`
+  crate, and no hash crate ships. Recipes keep the §21.1 framing on `-v2` domains, and an identity
+  framed into another is framed as its label. Every language's compiler-semantics ID moves, and
+  every format whose accepted bytes change raises its spec (`project/2`, `lock/3` and `/4`,
+  `semantic-snapshot/3` and `/4`, `attestation/3` and `/4`, `build-manifest/2`, and the rest),
+  with `*sha256*` fields renamed `*kappa*`. SHA-256 remains only where a format LexLean does not
+  own requires it, which the new `audit-hashes` (`AR-15`) enforces; `tests/kappa/vectors.json`
+  (`AR-16`) states cross-implementation vectors that an independent generator, the `blake3`
+  crate, and uor-addr reproduce. In WASM the identity hashes about six times faster than the
+  `sha2` crate it replaces.
+- `lexlean lean-modules` prints each module's axiom policies (SPEC.md §22.6,
+  §23.4, `CL-28`). Verification's policy stage now evaluates one table,
+  `lexlean::verify::policy::table`, and the command prints that same table
+  under `axiom_policies`, so a host that elaborates the modules itself holds
+  them to exactly the rules `verify` applies. Each row gives the declaration,
+  its policy kind and axioms, and its rule: `document`, `core`, `semantic`,
+  `model` with the generated declarations it governs, or `runtime`. Stage 11
+  keeps its diagnostics and attestation rows byte for byte. No language
+  identity moves; the register is 502.
+- `lexlean lean-modules [--all | INPUT...]` prints the Lean modules a build
+  of a selection elaborates (SPEC.md §23.4, `CL-27`). It renders the build as
+  `build` does and publishes nothing, so it takes no lock and writes nothing,
+  and the executable built for `wasm32-wasip1`, where `build` is refused,
+  prints the native bytes. Human mode writes one canonical
+  `lexlean/lean-modules/1` document: the manifest's compiler, language, Lean
+  toolchain, and source, semantic, and build IDs, then every module in the
+  order verification elaborates it, the shipped text-laws and runtime modules
+  the project imports first, each with its Lean module name, exact text, and
+  κ-label. A project module's text is the file `build` writes under that build
+  ID, byte for byte. JSON mode writes `check`'s command result named
+  `lean-modules` with the build ID. A host with Lean and no file lock, such as
+  a browser worker, can now elaborate exactly what native LexLean generates.
+  On `wasm32-wasip1` the printer of a native core module now runs on the
+  instance's one stack instead of a thread WASI cannot start, which refused
+  `examples/uor-atlas` with `LLS8002`; no native output changes. No language
+  identity moves; the register is 501.
+- `lexlean snapshot [--all | INPUT...]` writes the semantic snapshot of a
+  selection (SPEC.md §23.4, `CL-26`). In human mode its stdout is exactly the
+  snapshot's canonical file bytes, the bytes `Engine::snapshot` serializes, so
+  their κ-label is the snapshot ID; in JSON mode it writes the command result
+  `check` writes, named `snapshot`. A project `check` refuses exits and
+  reports as `check` does and prints no snapshot, and the command writes
+  nothing. Since a snapshot holds no path or host data, the executable built
+  for `wasm32-wasip1` prints the native bytes, so a WASI host with no other
+  host, such as a browser worker, can take a model's snapshot. No language
+  identity moves; the register is 500.
+- A release tag publishes what a browser prover loads (SPEC.md §7, §30.3,
+  `RP-20`). `lexlean-<version>-lean-wasm.tar.gz` holds the `.olean`,
+  `.olean.server`, `.olean.private`, `.ir`, and `.ilean` files of every runtime
+  module, built by the pinned Lean from the Lake package that the new
+  `cargo xtask runtime-package` writes. It also holds the WASM prover's driver,
+  now committed under `lean/wasm-prover/driver/` from foundry `43b66b26d38b`
+  byte for byte. `lexlean-<version>.wasm.gz` is the `wasm32-wasip1` executable
+  without `production-data`. Each is built twice and refused unless the two
+  builds agree. `lean-wasm.json` labels every file by the BLAKE3 κ of its raw
+  bytes, with the commit and the Lean version. CI builds the driver and the
+  runtime package in `RP-20`. No language identity moves; the register is 503.
+- An Atlas shard of the gate drops the part it uploaded in an earlier attempt
+  of its run before it runs (SPEC.md §9.4, `RP-14`). "Re-run all jobs"
+  downloaded that part with the rest, and the shard refused the non-empty
+  directory (`LLI9001`), so a gate could be recovered only by a new dispatch.
+- Arrays of fixed-width integers (SPEC.md §17.12, *Arrays*, `SM-39`; no new
+  diagnostic code; changes the language-1.2 identity). Language 1.2 gains the
+  type `array{element: T}` over one fixed-width integer type, lowered to the
+  pinned Lean's `Array`; `length` and `index` apply to it, and the primitives
+  `array_from_list`, `array_to_list`, and `array_set` convert it to and from
+  the list of its elements and replace one element, an offset at or past the
+  length leaving the array as it is. The runtime gains a native module,
+  `LexLeanRuntime.Arrays`: the two instances, the three primitives, and nine
+  laws that relate an array to its list, every row within `propext`
+  (`tests/runtime-library/ARRAYS.md`). A `law` proof now imports the module
+  that states its law, so a module that applies an array law does not import
+  `LexLeanRuntime.Laws`. `examples/arrays` proves, for all arrays, that an
+  int8 dot product computed by index equals its definition on lists, and that
+  a rectification written in place keeps the length. The array type and its
+  primitives are formal-only for production (§17.13): a root that reaches one
+  is `LLT4005`. That the pinned Lean writes a singly referenced array in place
+  is cited (`LEAN-ARRAY-4-32-2`), not established here. The design and the
+  decisions left to the owners are in `docs/proposals/verified-arrays.md`.
+  The register is 499 IDs.
+- Each push to a release line is merged forward by `forward.yml` (SPEC.md §9.4, `RP-14`):
+  the push is merged into the next line on `forward/vXY-to-vX(Y+1)-<head8>`, a conflict in a
+  generated projection or a lock takes the next line's side for `regenerate.yml` to rewrite,
+  SPEC.md and register changes of a line without `spec/` are carried into the next line's
+  modules by `cargo xtask spec port --register`, and any other conflict opens the pull
+  request as a draft naming its paths, an authored writer input such as an export's
+  `roots.json` among them. A newer push closes an older forward pull request only when its
+  branch holds nothing but the workflow's merge and regeneration, and only once the new one
+  is open; one with work finished by hand stays open and is linked.
+- CI runs the macOS AArch64 host's tests in lanes, as it does Windows' (SPEC.md §8.3): five lanes on `macos-15`,
+  the four conformance lanes of `.github/intel-host-lanes.json` and the `producer` lane, joined on
+  `ubuntu-24.04` under the unchanged context `build and non-Lean tests (aarch64-apple-darwin)`,
+  which passes only when the lanes' executed tests equal the host's listing, each once. The single
+  macOS AArch64 job took about 104 minutes. Linux AArch64 keeps its one `cargo test`.
+- At most one of BS-05..BS-08 per 10 GiB of the host's memory runs at a time
+  in one test process (no SPEC, language, or identity change), so a 16 GiB host
+  runs them one at a time. Each checks its own copy of the bootstrap project:
+  on a 16 GiB host BS-07 alone peaks at 4.4 GiB, and BS-05 with BS-07, like
+  the four together, was OOM-killed. The 16 GiB aarch64 runner lost the
+  `build and non-Lean tests (aarch64-unknown-linux-gnu)` job while the four
+  ran together. A waiting case is not timed.
+
+- `linear_arithmetic` decides a first-match chain of many conditions (`PF-26`,
+  SPEC.md §17.12). The fold laws gain `LexLeanLaws.ite_eq_iff`, an `if` equal
+  to a value read as the disjunction of its branches with their conditions.
+  The fixed script becomes the first alternative of a `first`; the second
+  repeats it with `ite_eq_iff` and `and_false, false_and, or_false, false_or,
+  not_false_eq_true, not_true_eq_false`, which drop each branch whose
+  condition is decided. Before, the script's `repeat' split` exhausted the
+  simplifier's step bound on a chain of more than about ten conditions and
+  `omega` failed: a fourteen-rule decision (a state machine's transition
+  table, a policy's rules) could not be proved. A proof the fixed script
+  already closes keeps its proof term and its axioms. The fold-laws example
+  carries a fourteen-condition `band` with theorems on its top and middle
+  bands. The language-1.2 compiler-semantics ID changes. The register is 509
+  IDs.
+
+## 0.4.3
+
+- A semantic module nests as deeply as the project's `max_scope_depth` allows
+  (SPEC.md §17.17, §17.21.3, `SM-12`; no new diagnostic code; no language
+  identity moves). The front end read a module's JSON with a fixed 128-level
+  limit and its notation with a fixed 256-level one, so a list of more than
+  about 122 elements was refused, and past about 115 the semantic snapshot
+  panicked writing its own bytes. Both readers now take the project's bound
+  on the compile thread's stack, and every later reading of what the linker
+  admitted (rendering, declaration IDs, the snapshot and its canonical bytes)
+  reads to the same depth on a stack sized for it: a list of 1000 elements
+  checks, builds, verifies, and has a snapshot. Past the bound the notation is
+  `LLP2001` and the data `LLT4001`, each naming `max_scope_depth`. The
+  authoring API (`lexlean::sdk`) reads, converts, and writes a semantic module
+  to 1024 levels, the default `max_scope_depth`, on a stack of its own, where
+  it read the notation to 256 and the JSON to 128 on its caller's. A module
+  within the old limits reads, renders, and hashes to the same bytes as
+  before. This reverses the decision of #375 to keep the 128-level limit.
+  The register is unchanged.
+- `lexlean check` builds and runs on `wasm32-wasip1`, #494 (SPEC.md §8.3,
+  `CL-25`). WASI has no threads, no file lock, and no processes: the check
+  pipeline runs on the instance's stack, a command that changes the project
+  is refused with `LLV7010` before it touches it, and the compiler-semantics
+  digest reads its files on the one thread. A file's identity there is the
+  device and inode WASI reports, read through `rustix`, so `LLC0104` still
+  refuses one file under two names; `fs4` and `same-file` are dependencies of
+  the other targets only. The executable is linked there with the 80 MiB
+  stack the depth plan assumes (`config::WASI_STACK_BYTES`, read by
+  `build.rs` and the plan alike), so deep input is `LLS8002` on WASI too, at a
+  hosted depth of 1,024. Native code is unchanged but
+  for the digest's reader, which reads on the calling thread when no thread
+  can be had. `CL-25` builds the target and compares it with the native
+  executable under Node's `node:wasi`; the register is 494.
+- Breaking security update: replace the single Lean 4.32.1 pin with
+  `leanprover/lean4:v4.32.2`, source commit
+  `f3b06c705e6c85f5314019d5d3baab0fec5b580c` (SPEC.md §8.2). The
+  [upstream point release](https://lean-lang.org/doc/reference/latest/releases/v4.32.2/)
+  fixes the nested-inductive kernel soundness issue
+  [leanprover/lean4#14576](https://github.com/leanprover/lean4/issues/14576).
+  All three compiler-semantics identities change; projects and generated
+  evidence must be regenerated under the new pin. The older toolchain is
+  refused. Historical evidence and frozen language-1.0/1.1 runtime text
+  retain their original bytes. This is a patch migration, not the separate
+  Lean 4.33.1 feature upgrade. The differential oracle's pinned commit names
+  4.32.1 and upstream has none naming 4.32.2, so its pin gains the optional
+  `source_lean_toolchain` (an exactly named earlier patch release, built with
+  the pinned Lean; SPEC.md §17.19).
+
+- Intel macOS runs on the line, not on every pull request (SPEC.md §8.3,
+  §9.4). The repository has about one hosted Intel runner and the host's
+  workload takes about three hours of it, so pull requests queued six hours
+  and more for it. `ci-plan.sh` writes `intel`: a ready pull request into a
+  release line runs the whole gate without the Intel construction, lanes and
+  aggregate, unless its head is a release cut (`cut/v*`) or its base is
+  `main`; a push and a request run them. A push landing a tree whose pull
+  request run passed every job but the skipped Intel jobs runs honesty and the
+  Intel jobs only. Such a run never counts as the whole gate for the plan, a
+  dispatch or `release-gate.sh`, so a tag's evidence is still one run with
+  every host. `RP-14` and `RP-18` pin the new cases.
+
+- `AU-01` reads the committed corpus one module at a time (SPEC.md §9.4). It
+  collected every semantic module of the repository as a value before checking
+  any, and the corpus holds modules of tens of megabytes, so the case alone
+  peaked at 11.2 GiB of resident memory in a debug test process. The
+  `bdd-verification` leg runs it on four test threads beside `AU-08`, `AU-09`
+  and the Lean processes of `NE-01` and the `VR` cases on a 16 GB runner, and
+  the leg intermittently exhausted memory and swap and lost the runner, failing
+  whichever case was running then. The case checks the same modules with the
+  same assertions; each is dropped once checked.
+
+- Canonical JSON refuses duplicate keys that differ only in their escapes (SPEC.md §21.7,
+  `AR-11`, #475). The duplicate check compared each key as written, so `{"a":1,"\u0061":2}`
+  passed it and `Json::parse` returned `{"a":2}`, dropping the first member; keys are now
+  compared after escape decoding. Equal keys in distinct objects stay admitted, and no valid
+  canonical document is affected.
+- Every part of a verification names its toolchain by address (SPEC.md
+  §22.11, §9.4). A shard writes `toolchain.json` (`lexlean/verify-toolchain/1`)
+  beside its output: the SHA-256 of the `lean`, `lake`, and `leanchecker` its
+  preflight hashed, of the running `lexlean`, and the address of the `rustc`
+  that compiled it (its executable and `rustc_driver` library, which the build
+  script hashes). A part that reads another refuses it (`LLI9001`, naming the
+  part, the tool, and both addresses) unless all five equal its own. A record
+  names only the executable it ran, so a part that ran another `lake`,
+  `lexlean`, or `rustc` was accepted before. `VR-23` plants another `lake`
+  address in a shard's output, and on unix a join whose own `lake` differs by
+  one byte. The bootstrap export's custody record becomes
+  `lexlean/ci-bootstrap-export/2`: it also names the SHA-256 of the pinned
+  `lake`, `lean`, and `leanchecker` and the address of the `rustc` that built
+  the exporting binary, and a leg whose own differ refuses the export (`RP-14`
+  plants another `leanchecker` and another `rustc`). Published directories,
+  attestations, and `expected/verify` are unchanged.
+- Releases and regeneration need no hand steps (SPEC.md §9.4). `regenerate.yml`
+  gains the job `deliver`: when the regenerated commit heads one open pull
+  request of this repository, the patch is committed on it, pushed to the pull
+  request's branch as a fast-forward, the gate is dispatched there, and the
+  `regenerate/` branch is deleted; the patch is still the run's artifact
+  otherwise. `ci.yml`'s plan treats a dispatch on a pull request's head branch
+  as that pull request (draft: honesty then `rest`), and a passed dispatched run
+  of a merged head lets the merge push run nothing, as a pull request run does.
+  A release is cut by pushing the line's head to `cut/vX.Y.Z`: `cut.yml` runs
+  the new `cargo xtask bump-version X.Y.Z` (every site of the workspace
+  version, the changelog's `## Unreleased` heading, and `Cargo.lock`), opens the
+  pull request, regenerates it, waits for the gate on the regenerated head,
+  merges the pull request at that head, and calls `tag.yml`, which tags the
+  merge, dispatches `release.yml`, and opens the pull request into `main`; no
+  person merges a cut. `tag.yml` still tags a person's merge of a cut, and
+  accepts the run that verified a merged head's tree without waiting for the
+  merge's own.
+- The whole gate verifies the bootstrap project once (SPEC.md §9.4). The
+  `bootstrap export` job, whose export already verified it whole through the
+  `examples` recipe's own `verify`, is now that project's part of the recipe:
+  `export-bootstrap` formats, locks, checks and builds a clean copy first and
+  then holds the export's verified directory to the recipe's checks (no
+  telemetry, records equal to `bootstrap/expected/verify`). The `examples` leg
+  runs `without:uor-atlas,bootstrap` and no longer spends about 53 minutes
+  verifying the project a second time; `LEXLEAN_EXAMPLES_PART=without:` takes
+  a comma-separated list. `RP-14` pins the job's assertion and the leg's.
+- The Intel and Windows aggregates no longer run in a run that was cancelled
+  (a newer push to the pull request), so a superseded head no longer reports
+  a failed host context; they still run after a failed or cancelled lane of a
+  run that goes on (SPEC.md §8.3, `RP-14`).
+- Decision regions (SPEC.md §17.12, `PF-24`, UOR-Foundation/PrismPM#605; no
+  new diagnostic code; changes the language-1.2 identity). The runtime gains a
+  sixth native module, `LexLeanRuntime.Regions`: a checker of local box
+  obligations for first-match decisions over natural-number fields, and
+  `LexLeanRegions.holds`, its soundness theorem, within `propext` and
+  `Quot.sound` (`tests/runtime-library/REGIONS.md`). The language-1.2 proof
+  form `region_check` proves a property `breaks request = false` of such a
+  decision with one kernel-decided obligation and that theorem; the lowered
+  data is definitionally the module's own definitions, so the lowering is not
+  trusted. Verdant Resonance (35 rules, 15 properties), which
+  `linear_arithmetic` could not prove, verifies. The register is 496 IDs.
+- A check-only build of the crate, #495. The `lexlean` crate's
+  `production-data` feature, on by default, embeds
+  `language/preservation-1.2/library/`, the native preservation library that
+  only certificate generation reads (32.2 of the 36.4 MB of embedded data).
+  Built with `--no-default-features`, the crate leaves it out and reports the
+  language-1.2 compiler-semantics ID from `LANGUAGE_1_2_SEMANTICS_ID`, which
+  `RP-10` now requires to equal the ID recomputed from disk; a project's
+  `check`, `lock`, `fmt`, and `build` behave as in a default build, and
+  `production build` and the `verify` of a project with a production root are
+  refused with the new `LLC0205` before anything is published (`RP-19`).
+  Its version report adds the line `variant check-only`: it shares the
+  compiler-semantics IDs of a full build, not its executable identity.
+  SPEC.md §8.4 names this feature as the one exception to its rule that no
+  feature disables a normative capability. A default build is unchanged.
+  A landing that moves the language-1.2 ID now also updates the constant;
+  `RP-10` names the new value when it is stale.
+- `RB-24`, the driver of a command root (#271). A `rust-std` root of the type of a
+  command's step gets `src/main.rs` beside `src/lib.rs`: a loop, printed from the
+  new language-1.2 module `RuntimeHost`, that calls the step and carries out each
+  request with one standard-library call (no signal API, no third-party crate).
+  The package manifest gains `entry`, the provenance gains `entry` and the digest
+  of `src/main.rs`, `RuntimeSyntax` gains the `cfgItem` item, the closed table of
+  the standard library grows from 51 to 121 names, and the validator gains the
+  rules `hidden-effect`, `cfg-condition`, `cfg-item`, and `cfg-pair`. The
+  language-1.2 compiler-semantics ID moves; 1.0 and 1.1 do not.
+  The register is 494 IDs.
+- A one-pass writer for the counts of the bootstrap count cases, #92.
+  Under `LEXLEAN_COUNTS=fast` each of `BS-05` to `BS-08` and `BS-11` to
+  `BS-15` records every count it checks in `target/count-report/` instead of
+  failing at the first that moved, and stops before its evaluator and rustc
+  runs (`LEXLEAN_COUNTS=report` runs it whole); `cargo xtask counts --write`
+  carries the moved counts into the case's constants, its §31 row, register
+  statement and scenario, and the prose of §17.23 that repeats them, and
+  lists every number it cannot place unambiguously. A landing that moved
+  the counts took a run and a hand mirror per stage of the cases; it takes
+  one pass. Unset, the cases assert as before. The register is unchanged.
+- The bootstrap project configures `max_child_output_bytes = 268435456` (SPEC.md
+  §17.23, the maintainer's decision): with `RB-24`'s runtime validator, Lean's
+  extraction of the project writes more than the 33,554,432 bytes it allowed. A
+  semantic input, so its lock and every package move.
+- The bootstrap project configures `max_total_source_bytes = 536870912` (SPEC.md
+  §17.23): with `BS-27` its production export is 135,273,215 bytes, beyond the
+  134,217,728 it configured. A semantic input, so its lock and every package move.
+- The authoring notation of a tooling module as language-1.2 source, the fifth
+  slice of the front end (SPEC.md §17.23, §17.20, §17.21, `BS-27`, #269; no new
+  diagnostic code, no change to the language-1.2 identity).
+  `printToolingModule`, `parseToolingModule`, and `declarationSpans` of
+  `SurfaceTooling` return what `surface::tooling::print_module`,
+  `parse_module`, and `declaration_spans` return; the printer admits
+  `recursion` and the other two do not. The register is 484 IDs.
+- `cargo xtask check-freshness` (SPEC.md §9.4), run in the honesty job before the expensive roots:
+  every input a committed build oracle records still hashes to its recorded digest, every lock
+  passes `lexlean lock --check`, and every committed export package names this compiler's
+  semantics and its project's committed semantic ID. Stale generated files fail in minutes.
+- CI exports the bootstrap project once per run (SPEC.md §9.4): the `bootstrap export` job
+  runs `cargo xtask export-bootstrap` at the `examples` leg's profile, requires the committed
+  packages, and uploads the bundle with a custody record (`lexlean/ci-bootstrap-export/1`); a
+  leg takes it when a case first needs it, and the harness checks the record against its own
+  run and checkout and replays the bundle. No bootstrap part verifies the bootstrap project.
+- CI runs the Windows x86-64 host's tests as five lanes of one run (SPEC.md §8.3): the four
+  conformance lanes of `.github/intel-host-lanes.json` and a `producer` lane with every other test
+  and doctest. A join on `ubuntu-24.04` keeps the context `build and non-Lean tests
+  (x86_64-pc-windows-msvc)` and passes only when the lanes' executed tests equal the host's
+  listing, each once. The single Windows job took 106-126 minutes.
+- Declaration IDs (SPEC.md §21.9, `SM-38`; no new diagnostic code, no change to
+  any compiler-semantics ID). A language-1.2 build publishes
+  `declarations/<module>.json` (`lexlean/declarations/1`, schema
+  `api/schemas/declarations.schema.json`) with a declaration ID for every
+  declaration of a semantic module, a framed SHA-256 over its canonical JSON
+  and the IDs of the project declarations it references, with each group of
+  declarations that reference one another hashed as one, and a statement ID
+  for every theorem that omits its proof. Builds of languages 1.0 and 1.1 are
+  unchanged. The register is 483 IDs.
+- The evaluator differential of the `BS` cases runs its corpus on every processor of the host:
+  the calling thread and helpers from one budget the process shares, each taking the next run.
+  The verdict and the disagreements it reports are the sequential ones; each `bdd-bootstrap-*`
+  part of the gate is a single case, so three of a runner's four processors were idle.
+- `regenerate.yml` (SPEC.md §9.4): a push to `regenerate/<name>`, or a dispatch, runs the write recipes on runners, the production
+  export, the verification records and the other oracles as three parallel jobs, and returns one
+  reviewed patch, so that a change which moves committed output is no longer regenerated on a
+  workstation.
+  A fourth job then writes the moved counts of the bootstrap count cases, the model documents,
+  and the stack bound of each recursive package that lacks one, so the patch is the whole landing.
+- `rustix` 1.1.6 (RUSTSEC-2026-0486: the extended-attribute functions marked unwritten bytes as
+  initialized for a zero-length buffer), so `cargo deny` passes; `errno` and `tempfile` resolve
+  `windows-sys` 0.59, the version `fs4` 0.13 and `rustix` 1.1.6 both accept.
+- The generic notation as language-1.2 source, fourth slice of the front end
+  (SPEC.md §17.23, §17.21, `BS-24`, #269; no new diagnostic code, no change to
+  the language-1.2 identity). `parseGeneric` and `printGeneric` of
+  `SurfaceGeneric` return what `surface::generic::parse` and `print` return, over
+  the standard library's `Json`; the reader admits no `recursion` and the printer
+  admits it. The register is 482 IDs.
+- The layout algebra of the authoring notation as language-1.2 source, third
+  slice of the front end (SPEC.md §17.23, §17.21, `BS-23`, #269; no new
+  diagnostic code, no change to the language-1.2 identity). `renderDoc` of
+  `SurfaceDoc` returns what `surface::doc::render` returns for a document at a
+  width; it admits no `recursion`. The register is 481 IDs.
+- The lexer of the authoring notation as language-1.2 source, second slice of
+  the front end (SPEC.md §17.23, §17.21, `BS-22`, #269; no new diagnostic code,
+  no change to the language-1.2 identity). `lexText` and `quoteText` of
+  `SurfaceLex` return what `surface::lex::lex` and `surface::lex::quote` return,
+  the tokens with their byte ranges or the first lexical error, and a quoted
+  text; they admit no `recursion`. The register is 480 IDs.
+- The build manifest as language-1.2 source (SPEC.md §17.23, §21.6, `BS-34`,
+  #274; no new diagnostic code, no change to the language-1.2 identity).
+  `buildManifest` of `ManifestText` returns the file bytes of
+  `BuildManifest::to_json` through the standard library's `Json` writer, and
+  admits `recursion` through it. The register is 493 IDs.
+- The structural grammar as language-1.2 source, first slice of the front end
+  (SPEC.md §17.23, §15.1, §15.2, `BS-21`, #269; no new diagnostic code, no change
+  to the language-1.2 identity). `parseModule` of `StructuralGrammar` reads the
+  atoms of `scanSource` and returns what `grammar::structural::parse_module`
+  returns, with its coverage rows, or the same refusal, to the byte on 267
+  hand-built vectors, the committed modules, and 2,000 seeded edits; 44 planted
+  defects are each detected by a vector of their own. It admits no `recursion`.
+  The largest certificate part is 2,879,430 bytes. The register is 479 IDs.
+- The reader of LexLean Rendering Expressions and the facts of a render as
+  language-1.2 source, the second slice of the lexicon (SPEC.md §17.23, §13.9,
+  `BS-26`, #269; no new diagnostic code, no change to the language-1.2
+  identity). `parseLre` and `renderFacts` of `LexiconLre` return what
+  `lexicon::lre::parse` and the walkers of `Render` return; neither admits
+  `recursion`. The register is 486 IDs.
+- The reader and the canonical printer of LexLean Semantic Expressions as
+  language-1.2 source, the first slice of the lexicon (SPEC.md §17.23, §13.8,
+  `BS-25`, #269; no new diagnostic code, no change to the language-1.2
+  identity). `parseLse` and `printLse` of `LexiconLse` return what
+  `lexicon::lse::parse` and `Lse::print` return; the reader admits no
+  `recursion` and the printer admits it. The register is 485 IDs.
+- Where the module of a source is, as language-1.2 source (SPEC.md §17.23,
+  §17.21, `BS-28`, #269; no new diagnostic code, no change to the language-1.2
+  identity). `locateModule` of `SurfaceModule` returns what
+  `surface::module::locate` returns and admits no `recursion`. The register is
+  479 IDs.
+- The human diagnostic output and the argument pre-scans of the command line as
+  language-1.2 source (SPEC.md §17.23, §20.6, §23, `BS-30`, #274; no new
+  diagnostic code, no change to the language-1.2 identity). `humanDiagnostics`,
+  `wantsJson`, and `namedCommand` of `CliOutput` return what
+  `cli::human_diagnostics_text`, `wants_json`, and `named_command` return; none
+  admits `recursion`. The register is 489 IDs.
+- The canonical diagnostic and the failure it makes as language-1.2 source
+  (SPEC.md §17.23, §20.1, §24.5, `BS-29`, #274; no new diagnostic code, no change
+  to the language-1.2 identity). `diagnosticText`, `sortDiagnostics`, and
+  `reportDiagnostics` of `Diagnostics` return what `Diagnostic::to_json`,
+  `sort_canonical`, and `LexLeanError::from_diagnostics(..).bounded(..)` return;
+  none admits `recursion`. The register is 488 IDs.
+- The canonical text of the project manifest and its digest as language-1.2
+  source (SPEC.md §10.1, §17.23, `BS-33`, #274; no new diagnostic code, no change
+  to the language-1.2 identity). `canonicalProject` and `configSha256` of
+  `ProjectText` return what `ProjectConfig::canonical_toml` and `config_sha256`
+  return; neither admits `recursion`. The register is 492 IDs.
+- The canonical text of the lock file as language-1.2 source (SPEC.md §11.2,
+  §17.23, `BS-31`, #274; no new diagnostic code, no change to the language-1.2
+  identity). `canonicalLock` and `tomlString` of `LockText` return what
+  `Lock::canonical_bytes` and `config::toml_string` return; neither admits
+  `recursion`. The register is 490 IDs.
+- The labeled hash recipes of content identity as language-1.2 source (SPEC.md
+  §17.23, §21.1 to §21.5, `BS-32`, #274; no new diagnostic code, no change to the
+  language-1.2 identity). `treeDigest`, `sourceId`, `semanticId`, `buildId`,
+  `attestationId`, and `pdfRecipeId` of `ContentId` return what the recipes of
+  `artifact::content_id` return; none admits `recursion`. The register is 491 IDs.
+  `recursion`.
+- Canonical JSON reading in the standard library, the fourth member the
+  self-hosted compiler needs, #276 (SPEC.md §17.22, `SL-13`). The module
+  `LexLeanStd.JsonRead` holds the production roots `readJson` and
+  `readJsonFile` for `rust-std`, which read the canonical JSON of §21.7 back
+  into the `Json` value of `LexLeanStd.Json` and refuse any text the writer
+  would not write: whitespace, `null`, a number past `i64` or not in its
+  shortest form, keys out of order or repeated, an escape the writer does not
+  emit, and a byte after the value. They are held to `Json::parse` with the
+  text required to be what `to_canonical_string` writes of it. `stdlib/lexlean.toml`
+  gains the entrypoint, so the locks of `stdlib` and its consumers move. The
+  register is 478 IDs.
+- Maps and sets in the standard library, the fifth member the self-hosted
+  compiler needs, #276 (SPEC.md §17.22, `SL-14`). The module `LexLeanStd.Map`
+  holds ten production roots for `rust-std` over strictly ascending lists of
+  `Bytes` keys: `mapFromEntries`, `mapInsert`, `mapGet`, `mapRemove`, and
+  `mapExtend` for a map of `Bytes` values, and `setContains`, `setRemove`,
+  `setUnion`, `setIntersection`, and `setDifference` for a set, held to
+  `BTreeMap` and `BTreeSet`, whose `String` keys the front end's tables and name
+  sets use. `stdlib/lexlean.toml` gains the entrypoint, so the locks of `stdlib`
+  and its consumers move, and the ten packages move the counts `BS-05` to
+  `BS-08` and `BS-11` to `BS-15` assert. The register is 477 IDs.
+- Canonical JSON writing in the standard library, the third member the
+  self-hosted compiler needs, #276 (SPEC.md §17.22, `SL-11`). The module
+  `LexLeanStd.Json` holds the recursive value of §21.7 and the production
+  roots `writeJson`, `writeJsonFile`, and `escapeString` for `rust-std`, held
+  to `canonical_json::Json::to_canonical_string` and `to_file_bytes`: keys in
+  UTF-8 byte order with the last of a repeated key kept, shortest integers,
+  the required escapes, no whitespace. `stdlib/lexlean.toml` gains the
+  entrypoint, so the locks of `stdlib` and its consumers move, and the three
+  packages move the counts `BS-05` to `BS-08` and `BS-13` to `BS-15` assert.
+  The register is 476 IDs.
+- Induction over a nested inductive type, #278 (SPEC.md §16.9, §17.10, §17.12,
+  `SM-37`). A new proof step, `nested_induction`, proves a statement about a
+  value of a nested inductive type (a type with a constructor that holds
+  itself under `List`, `Option`, `Result`, or a product) by the type's own
+  recursor: one branch for each constructor of the recursive family, in the
+  recursor's order, each binding its fields and one hypothesis for every field
+  that is a member of the family. The compiler checks the branch set, the
+  binder counts and the members before any backend and lowers the step to
+  `induction x using T.rec (motive_n := ...)` with positional `next` goals.
+  `induction` keeps refusing such a type, and its message now names
+  `nested_induction`. Moves the compiler-semantics identity: `semantic_ir` 15
+  to 16 and `proof_lowering` 3 to 4 in `language/semantics-1.2.toml`, and both
+  schemas gain the step; the locks, records, goldens, fixtures and packages the
+  digest binds are regenerated at landing. The register is 475 IDs.
+- Structural recursion over the recursive family of a nested inductive type,
+  #278 (SPEC.md §17.12, `DF-19`). A mutual definition group may decrease on any
+  member of the family the pinned Lean takes as the motives of the type's
+  recursor (the type, then each `List`, `Option`, `Result`, or product that
+  holds it, in the order of discovery), so a function over a type with a
+  constructor that holds `List (String * Json)` recurses through the list and
+  through the pair. One checker change; no file of the compiler-semantics
+  digest moves, so no identity moves. The register is 470 IDs.
+
+- The Intel macOS host-gate cost correction for #235 keeps SP-02's complete
+  certificate scaling families and TC-03's seeded argument/fuel sweep on the
+  normative Linux host, with fixed certificate vectors and committed fixture
+  assertions on every supported host. TC-03 and TC-05 render and parse their
+  shared fixture modules once for declaration membership checks. No
+  acceptance recipe, normative assertion, or kernel replay is removed.
+
+
+- `PD-10`, the first slice of the effects boundary (#271). The standard library
+  gains `LexLeanStd.Host`, the types a command root is written against, and the
+  production registry of language 1.2 gains the effects `files` and `process`
+  and one `[[request]]` row per constructor of `Request`. A root whose closure
+  builds a request must admit that request's effect, or it fails with `LLT4005`.
+  Nothing performs a request yet. The language-1.2 compiler-semantics ID moves;
+  1.0 and 1.1 do not.
+
+- `SP-33`, certificate B of a match arm that returns a boxed field (#310). `fold`
+  of the Rust lowering and `returnedLet` of `RustBodies` fold a returned clone,
+  which is the arm the library's `mCons` states (`LLV7015`). `lower.rs` is a file
+  of the renderer, so `rust_renderer` and the language-1.2 identity move.
+
+- `SP-32`, certificate A of a recursive function with a matched parameter before
+  its recursive argument (#314). The Lean backend states the declared argument
+  with `termination_by structural` when a definition is executable and matches
+  such a parameter, where Lean's own search took that parameter and left the
+  definition stuck on it (`LLV7013`). `lean_backend` of language 1.2 moves.
+
+- The #34 closure pass (documentation and evidence; no register row, language
+  datum, schema, or compiler source moves). Sixteen examples carry a `README.md`
+  that names the register rows whose gates run on them, what
+  `cargo xtask verify-examples` establishes, and what is not claimed
+  (`nat-add-zero` has none: `SE-07` holds the literal example's root to a closed
+  file set). Four README capability sentences and one SPEC prose paragraph each
+  are bound to what their certificates establish: the GNAF universe is the
+  request's declared grammar (§17.15), certificate E is end to end on the
+  declared Rust machine (§17.17), the neural realizations are exact integer
+  kernels (`MD-04`), and the reasoning GNAF requests are over the clinical rule
+  base's plans (`RS-13`); SPEC.md §4.2 states that its non-goals bound language
+  1.0 only.
+- Four negative fixtures under `tests/negative/` for the public language-class
+  refusals that had only an inline plant, #252 (`EX-07`'s prescribed table goes
+  from 298 to 302 classes): `production-package-name-keyword` (`LLB6005`),
+  `gnaf-request-malformed` (`LLB6006`), `gnaf-certificate-malformed`
+  (`LLB6007`), and `text-window-zero-capacity` (`LLT4016`). The inline plants
+  stay.
+- The seven examples whose modules carried the literal example's title,
+  #251 (`collections`, `higher-order`, `language-1.2`, `production`,
+  `production-coverage`, `recursion`, `recursive-data`), are retitled with a
+  per-example title glossary (`glossary/<package>.titles`, one label word per
+  module), as `fold-laws` does.
+
+- CI cost (SPEC.md §9.4, `RP-14`): a ready pull request whose base branch is
+  neither `main` nor `release/*` runs the `rest` leg only, as a draft does,
+  and says why in its step summary. Stacked pull requests (a feature branch
+  into another feature branch) ran the whole gate, about 500 runner-minutes,
+  on every push though they cannot land on a line; the pull request that
+  carries the stack into `main` or a release line runs the whole gate on the
+  tree that lands. `ci.yml` passes `BASE` to the plan, and `RP-14` plants a
+  ready pull request into a feature branch, into a release line, and into
+  `main`, and a draft into a feature branch. A base the event does not name
+  is the whole gate. The register is unchanged: the statement of `RP-14` is
+  extended.
+
+- Hexadecimal and decimal in the standard library, the first member the
+  self-hosted compiler needs, #276 (SPEC.md §17.22, `SL-09`). The module
+  `LexLeanStd.Numeral` holds `decimal` and `hexNat` (the digits of a natural
+  number), `hex` (the lowercase digits of bytes), and the canonical readers
+  `parseDecimal` and `parseHex`, each a production root for `rust-std`. Their
+  oracles are the compiler's own readings (`u64` formatting and parsing,
+  `canonical_digits`, `canonical_hex`, `Sha256Digest::to_hex`), so a reader
+  refuses exactly the text the front end refuses, and a canonical decimal past
+  the target width is an overflow as it is for `u64`. The case also checks that
+  each reader reads back its printer's output. `stdlib/lexlean.toml` gains the
+  entrypoint, so the locks of `stdlib`, `bootstrap`, and `examples/helpdesk`
+  move, and the `stdlib` records and production export are regenerated. The
+  five new packages move the counts `BS-05` and `BS-06` assert. The register is
+  459 IDs.
+- Sorting and order in the standard library, the second member the
+  self-hosted compiler needs, #276 (SPEC.md §17.22, `SL-10`). The module
+  `LexLeanStd.Order` holds the byte order of `Ord for [u8]` and one bottom-up
+  merge sort generic over an entry's value, with the production roots
+  `sortBytes`, `sortEntries` (stable on the key), `sortedSet`,
+  `insertSorted`, and `isAscending` for `rust-std`, held to `slice::sort`,
+  `slice::sort_by`, `BTreeSet`, and `windows(2)`. `stdlib/lexlean.toml` gains
+  the entrypoint, so the locks of `stdlib` and its consumers move, and the
+  `stdlib` records and production export are regenerated. The five new packages
+  move the counts `BS-05` to `BS-08` and `BS-11` to `BS-15` assert, and `BS-05`
+  now holds the list match under `rust-core` with a crate by hand, since the
+  mutants reach it too rarely to rely on. The register is 468 IDs.
+
+## 0.4.0
+
+Release `0.4.0` is cut at the downstream boundary (#92, 2026-10-25): what the
+downstream projects need, language 1.2 and the 1.1→1.2 migration (#257), with
+everything else that had landed on `release/v0.4` at `201519a1b`, and the
+release-workflow fixes and the one self-hosting landing (#298, H5) that reached
+the line while the tag waited on them. The register is 457 IDs; the language-1.2
+compiler-semantics ID is
+`1427f8b629013648a480454d67202788f2303f5396f1d7c70a7c350ddab6f694`, language
+1.1's `cac35ee3f026aa21a6c8cbc61f3af3c760da0b94555876a4540cc235f461bfdb`, and
+language 1.0's `07859acb5a756221018b7f65e7f725d99b00a694670eecc7cd264832ba1333fb`.
+Of the compiler's own pipeline as language-1.2 source (#92), this release ships
+exactly the stages the register carries: `BS-01` to `BS-06` and `BS-09`. Of the
+Rust runtime as source (#91), it ships the heap half through H5: `RB-15` to
+`RB-17`, `RB-19` to `RB-21`, `SP-21` to `SP-23`, and `SP-25` to `SP-29`. The Rust
+lowering as source (`BS-07`, `BS-08`, `BS-10` to `BS-14`), the number functions of
+the std runtime as machine calls with their refinement theorems (H6), and the H7
+audit are written and land in `0.4.1` on the same line, each with its identity
+regeneration; the remaining self-hosting steps are `0.5.0` material. Also in
+`0.4.1`, not here: the seven example retitles (#251) and the four negative
+fixtures for `LLB6005`, `LLB6006`, `LLB6007`, and `LLT4016` (#252), so at this tag
+those four refusals are evidenced by inline conformance cases only, and the
+negative-fixture bullet of #34 is not met for them. The language-model rows are
+`LM-01` to `LM-09` and `LM-13`. Nothing below claims more than the certificates
+of this tree show.
+
+- The LaTeX backend of the tooling modules is language-1.2 source (SPEC.md
+  §17.23, §17.20; `BS-20`, #270). `renderToolingLatex` of `ToolingLatex`, over
+  the closed schema of the tooling module as data (`ToolingAst`, each recursive
+  list a chain of its own `Nil` and `Cons`), the typings the checker infers and
+  the reserved tokens of the toolchain as arguments, writes line by line through
+  the standard library's `Buffer` with an explicit capacity, and is held to
+  `backend::tooling::latex_text` to the byte on the three committed tooling
+  modules, on modules made from them to stress the escaper, the quoting of a
+  name and a character, and the trimming of a line, and on seeded mutants,
+  with seventeen planted defects. `render_latex` now takes its text from
+  `latex_text`, so the oracle the case holds the module to is the text the
+  backend emits. The checker, the decoder of the module, the source map, the
+  Lean backend, and the verification driver stay in the host. The register is
+  469 IDs.
+- The release workflow's evidence is the gate run of the tagged commit (SPEC.md
+  §9.4, §30.3; `RP-18`). `release.yml` no longer runs `just vv` on one runner:
+  rehearsals 3 and 4 showed the `bdd` recipe alone takes over four hours there
+  and the job hits the six-hour limit before Atlas. `.github/release-gate.sh`
+  finds the `ci.yml` run that was the whole gate on the commit's tree (the
+  commit, or the second parent of a merge that lands its tree unchanged, as
+  `ci-plan.sh` reads a push), requires every job of it to have passed with the
+  Atlas join, every host, and every leg present, and writes `vv-evidence.txt`
+  with the run, its jobs, and the legs' retained transcripts. `conformance_rp_18`
+  requires the gate job to run the script and no recipe, and runs the script
+  against planted runs: a run with a failed job, a draft run, and no run are
+  refused, and a run on the tree-equal parent is accepted. The first tag run
+  (40321415513, on `aa6593e02`) then failed at `release-check`: the §30.3
+  criterion reads the line `just vv` prints when the whole gate passes, and
+  the legs' transcripts never say it. The script now ends the file with that
+  line as the summary of the run, the criterion is one function
+  (`repo_model::release::ci_evidence`) with its own test, and `RP-18` holds
+  the script's output to it, so the publish job, which no rehearsal runs,
+  cannot refuse what the rehearsals accepted.
+- `lexlean migrate --to 1.2 [--check]`, #257 (SPEC.md §17.12, §23.4,
+  `CL-24`): the one command that migrates a language-1.1 data-form project to
+  language 1.2. It rewrites every module to the authoring notation through
+  `lexlean::sdk::to_notation`, moves the builtin glossary references of the
+  sources and the imports of every path lexicon package to `1.2.0`, rewrites the
+  `language` row, and regenerates the lock as `lexlean/lock/2`, after proving
+  the result in a scratch copy; a refusal (`LLC0103`, `LLP2003`, or the check's
+  own diagnostic) writes nothing. The `1.1` to `1.2` recipe of §17.12 (change
+  the tag and the glossary versions, relock) is replaced: it produced a project
+  that language 1.2 refuses with `LLP2003` since #149. The negative fixture
+  `migrate-module-without-notation` holds a module that is not a language-1.1
+  module (a top-level member the schema forbids), which the notation cannot
+  spell. A file that changes between the proof and the replacement refuses the
+  migration (`LLV7010`), and a replacement that fails restores every file
+  already replaced and reports every restore that failed. A refusal creates no
+  build root, and a data form that is not canonical JSON (which language 1.1
+  `check` refuses with `LLT4001`) is refused with `LLP2003` and not
+  canonicalized.
+  `Engine` keeps its seven entry points; the function is
+  `lexlean::api::migrate::migrate`. The register is 453 IDs. The notation
+  reader no longer takes a keyword followed by `{` inside a parenthesised term
+  for the keyword's own form: a `match` (or `not`, `first`, `second`, `cons`,
+  `nil`, ...) that a readable form cannot carry, such as one holding a variable
+  named `first`, is printed generically (SPEC.md §17.21.1) and now reads back.
+- The `lexlean` crate that goes to crates.io is the crate the release attaches (`RP-18`, #260). `.github/workflows/crate.yml`, which `release.yml` calls on every run, packages the crate twice to the same bytes, runs `cargo publish --dry-run`, checks the archive for what crates.io needs (description, license, repository, the readme it names, at most 10 MiB), and compares its SHA-256 with `release/lexlean.crate` and the line `checksums.txt` lists for it; the tag's `publish` job repeats the comparison against the dry-run package and uploads to crates.io only when a `CARGO_REGISTRY_TOKEN` secret or trusted publishing (the repository variable `CRATES_IO_TRUSTED_PUBLISHING`) authorises it, and otherwise creates the release and says the crate was not uploaded, where before the first run failed after the tag was pushed because no `lexlean` crate and no trusted publisher existed. Dispatched on a `release/vX.Y` line, `crate.yml` does the same for the pre-release `X.Y.0-dev.N`, `N` being the commit's number of first-parent commits, and uploads it under the same authority. The decisions are in `.github/crate-publication.sh`, which the case runs against planted archives, checksums, refs and environments. SPEC.md §30.3 states the rule. Register 449.
+
+- `term_cases` decides constructor disjointness and injectivity (#280, SPEC.md
+  §17.10, `SM-35`). Its fixed `simp only` set adds `reduceCtorEq`, `false_implies`,
+  `imp_self`, `and_true`, `true_and`, the injectivity lemmas of `Option`, `Result`
+  (`Except`), and `List`, and the injectivity lemma of every constructor with a
+  field of the module's inductive types, so "if the check returns `bad p`, the
+  report names `p`" is proved and a false case is still rejected. No
+  compiler-semantics identity moves.
+- The Rust runtime as source, #91 stage 4 (SPEC.md §17.16, §17.17, `SP-21`,
+  `RB-15`, `SP-23`, `SM-35`, `SM-36`, `RB-16`, `SP-22`, `RB-17`, `SP-25`, `RB-19`, `BS-09`, `SP-26`, `SP-27`, `SP-28`, `SP-29`, `RB-20`, `SP-30`).
+  The declared Rust machine grows by the primitives the runtime is written in
+  (the bit operations, the natural and integer comparisons and remainders, the
+  checked natural and integer arithmetic that is `Some` or `None` on overflow)
+  and the Rust AST by the machine callee and the overflow value. Language 1.2
+  gains `term_cases` and `cases` on a Boolean as proof forms. The core
+  runtime's 110 numeric functions are the definitions of the module
+  `RustRuntime` (`coreCrate`), decoded and printed in place of the handwritten
+  text and held to it by a differential and to `RustSemantics` by a
+  `refines_<path>` theorem each; its support items (`use`, `Overflow`, the
+  work counter, the traits `Same` and `Key` and their impls, `equal`,
+  `compare`) are the definitions of `RuntimeSupport`, a crate of the second
+  closed module `RuntimeSyntax`, checked by a validator of 24 named rules, with
+  the meaning of `equal` and `compare` stated by `RuntimeSemantics` and proved
+  against the calculus primitives for the core profile's scalars and pairs of
+  two scalars (nested keys are validated, not proved: #249). The handwritten
+  base text is gone. The
+  compiler-semantics ID moves; records bound to it regenerate once, at the
+  landing. `RB-19` adds the constructs of the heap runtime (45 validator rules, twenty-one new): every name the printer writes is an identifier and not a keyword, a derive is in a closed table of five, a character literal is one scalar value, the head of a condition holds no struct literal outside parentheses, and a `let`, cast or type argument names no generic parameter; each site is planted, and a comparison whose left operand ends in a cast is printed with parentheses. `BS-09` holds the runtime validator's Lean twin (`RuntimeValidate`, a bootstrap root) to the Rust oracle. The twin carries the identifier, derive, character-literal, struct-head and type-scope rules of `RB-19` (45 rules), and the bootstrap project's `max_file_bytes` is 6 MiB because its certificate passed 4 MiB. The committed corpus `BS-05` and `BS-06` hold to the oracle grows by the `validate_runtime` package (256 manifests, 173 programs, 232 crates; 470 and 333 validator runs, 627 printer runs), and `validate_runtime` has its stack bound in `tests/stack-bounds.json`. `SP-26` kernel-checks the laws of the memory a runtime buffer lives in (`RustMemory`). `SP-27` kernel-checks the abstraction theorems of the list representation (`RustLists`). `SP-28` states the meaning of the buffer, share, and replace primitives over that model (`RustPrims`). `SP-29` and `RB-20` carry the list, byte, and text functions of the `rust-std` runtime, `append_list`, `length_list`, `index_list`, `slice_list`, `append_bytes`, `length_bytes`, `length_string`, `index_bytes`, `slice_bytes`, `utf8_encode`, `utf8_decode`, `compare_bytes`, `split_exact` and `join`, as source: the module `RustStd` defines each as one machine call (`Machine.listAppend` to `stringJoin`, families 26 to 39, whose meaning `RustSemantics` states as the calculus primitive of the runtime item of the same function), `refines_<function>` is kernel-checked against the run of the runtime item, the std text is the handwritten base with the generated functions in place of their oracle functions, and a differential with counted work holds them to the oracle. The shipped crate gains `Type::Param`, the fourteen machine families, and the decoder of the std module; the bootstrap project's `max_file_bytes` is 6 MiB; the library audit reads the std text as generated. `RB-20` also prints the types, impls, and helpers of the std runtime (`Str`, `Bytes`, `Node`, `Repr`, `List`, `chars`, and the `Same` and `Key` impls) from a second module, `RuntimeStd`, decoded, checked by the validator of `RuntimeSyntax` with the support items, and printed in place of the handwritten text. The runtime validator (`RB-19`) learns the associated function of a declared type, which the Lean twin (`BS-09`, now 709 crates) follows, the printer writes `x = x + e` as `x += e` (the package's lint gate refuses the first), and the library table lists the paths the printed text uses (`Rc::from`, `mem::replace`, `str::from_utf8`, and `pop`). With the number text (`canonical_decimal`, `parse_int`, the eight `format_`/`parse_` pairs) in `RuntimeStd`, no handwritten runtime text remains: the oracle at `tests/rust-runtime-oracle/` is replaced by a golden transcript (`tests/rust-runtime-golden/transcript.txt`, a 64-bit digest of the results and counted work of the calls under each label, recorded from the handwritten runtime at the last pass of the differential), and `RB-21` refuses any string literal of the `lexlean` sources that holds the head of a runtime item. The number functions are kernel-checked too: `RustStd` defines `parse_int`, `format_int`, and the eight `format_`/`parse_` pairs as one machine call each (`formatDecimal`, `parseDecimal`, `parseDecimalInt`, `formatDecimalInt`, families 40 to 43, whose meaning is the calculus primitive `formatDecimal` or `parseDecimal` at the width or at the integers) with a `refines_` theorem each; the decimal text of an integer, which the generated code called as `format_i64` with no statement of its own, is `format_int`, held to `format_i64`'s recorded digest. `SP-30` holds every runtime item to exactly one refinement statement at its profile, on the function the generated code calls for it (the trait functions `equal` and `compare` to the theorems of `SP-25`). The crate header, the `pub mod` wrapper, and the definitions it holds are `RuntimeSyntax` nodes (`defined`, `moduleItem`, `innerAttribute`) printed by `rt.rs`; `library` is a field of `Scaffold`; the two compound templates and the Cargo keys are declared printer grammar (SPEC.md §17.16); `RB-21` exempts only the format argument and extends its heads to `use`, `static`, `const`, `type`, and `mod`; `RB-10` reads every file that prints Rust; and a `RuntimeStd` that names `Rc::make_mut`, `RefCell`, or `Cell` is refused by the closed table. The register is 458 IDs.
+- Two source packages of the standard library and the application that uses
+  them, #32 (SPEC.md §17.22, §10.5, `SL-03`, `SL-04`, `EX-09`). `std-models`
+  (`LexLeanStdModels.Scores`) holds the score combinators `best`, `margin`, and
+  `decideOr` over `List Int` and the contract `Gating`, realization `Gate`,
+  evidence `GateEvidence`, and model `GateModel` generic over a type parameter;
+  `std-reasoning` (`LexLeanStdReasoning.Worklist`) holds the generic logic
+  `Countdown`, its rules `Tick` and `Burn`, the verifier `Drained`, and the
+  terminating work-list reasoner `Drain`. Both are workspace members that an
+  importer pins, hold their laws as kernel-checked theorems, and claim no
+  differential: language 1.2 is generic over types and not over predicates or
+  stages, so neither offers a composite that takes the importer's models
+  (SPEC.md §17.22 says so). `examples/helpdesk` imports them and `stdlib`: its
+  roots `classify` (the model alone), `plan` (the reasoner alone), and
+  `dispatch : Bytes -> Bytes` (both) are exported through the production
+  consumer, the packages committed under `tests/production-export/helpdesk/`.
+  The workspace file lists the three new members. No language data or schema
+  moves, so no language-1.2 record other than the new projects' own is
+  regenerated. The register is 436 IDs.
 - The audit of certificate A checks a mutual group of implementation records
   (`f._unsafe_rec`) by the union of the sets it prints for the group, against a
   pin that is the group's union (SPEC.md §17.17, `LLV7013` names the group).
@@ -374,6 +1431,138 @@ and Unreleased holds what has landed since.
   ones. The register is 430 IDs. A finding about the certificate generator,
   #222, is worked around by building the correspondence table in a definition
   of its own.
+- The Rust printer as language-1.2 source and the standard library's output
+  buffer (SPEC.md §17.23, §17.22, §17.16, `BS-06` and `SL-05`, #92; no new
+  diagnostic code, no change to the language-1.2 identity). `LexLeanStd.Buffer`
+  writes in order into a buffer of a given capacity, with the capacity
+  exceeded a refusal of `finish`; it is chunked over today's primitives
+  because a chain of `append` is quadratic (the work counter quadruples as n
+  doubles). `bootstrap/src/RustPrint.lex.tex` over `RustAst.lex.tex` declares
+  `printCrate` and `printExpr` as production roots for `rust-std`. `BS-06`
+  runs 2,566 vectors under the pinned `rustc` on every host, and on the
+  normative host the evaluator on 545 + 1,955 of them and 400 + 399 seeded
+  mutants, 2,984 more under `rustc`, twelve planted defects, and the certified
+  packages against the committed ones. The register is 445 IDs.
+- The failure typing of the Rust lowering as language-1.2 source, first slice of
+  the lowering (SPEC.md §17.23, §17.16, `BS-07`, #92; no new diagnostic code,
+  no change to the language-1.2 identity). `calculus::rust::fallible_functions`
+  is three production roots for `rust-std` composed by the host: `siteTrees`
+  of `CalculusCheck` (the type of each scrutinee and applied target, computed
+  by the module's own `walk` and `inferTy`), and `deadFunctions` and
+  `fallibleFunctions` of `RustLower`, which read that tree and never call
+  `walk`. One root holding the analysis measured a certificate part of
+  4,465,840 bytes against `max_file_bytes` of 4,194,304; the three measure
+  3,144,673, 1,250,877, and 1,003,841 (three quarters of the limit is
+  3,145,728). `BS-07` runs 927 vectors under the pinned `rustc` on every host,
+  and on the normative host the evaluator on 272 of them and 150 seeded
+  mutants, 4,500 more runs under `rustc`, thirteen planted defects, and the
+  certified packages against the committed ones. The oracle exposes
+  `calculus::sites::trees`; the dead functions are read from the crate
+  `rust::lower` renders (an empty match on the uninhabited parameter). The register
+  is 446 IDs.
+- The types of the Rust lowering as language-1.2 source, second slice of the
+  lowering (SPEC.md §17.23, §17.16, `BS-07`, #92; no new diagnostic code, no
+  change to the language-1.2 identity). `lowerTypes` of `RustLower` returns the
+  enum of each ADT and of each function type and the dispatch of each function
+  type as a `RustAst.Def` chain, given the typing tree and the dead and failing
+  functions of the first slice, and numbers the function types as the oracle
+  does. Its largest certificate part is 1,535,849 bytes (the budget is
+  3,145,728; the typing root is unchanged). `BS-07` runs 1,292 vectors under
+  `rustc` on every host and 6,000 seeded runs, the evaluator on 273 vectors
+  and 150 mutants per root, twenty planted defects. The register is 446 IDs.
+- The last-use moves of the Rust lowering as language-1.2 source, first pass of
+  the function bodies (SPEC.md §17.23, §17.16, `BS-08`, #92; no new diagnostic
+  code, no change to the language-1.2 identity). `applyMoves` of `RustMoves`
+  rewrites the function bodies of a `RustAst` crate as
+  `calculus::rust::moves::apply` does, held to the public oracle to the byte
+  on 382 crates and on seeded mutants of the smaller ones. Its certificate
+  part is 565,927 bytes, 13.5% of `max_file_bytes`. The register is 447 IDs.
+- The literal values of the Rust lowering as language-1.2 source, first pass of
+  the lowering of terms (SPEC.md §17.23, §17.16, `BS-10`, #92; no new diagnostic
+  code, no change to the language-1.2 identity). `lowerValueAt` of `RustTerms`
+  lowers the literal that is the body of a function of a program as
+  `Lowering::value` does, held to the tail of that function in the crate
+  `rust::lower` returns, to the byte, on 358 explicit runs and seeded ones; no
+  file of the renderer changes. Its certificate part is 2,004,962 bytes, 47.8% of
+  `max_file_bytes`. The bootstrap project's roots together passed the default
+  `max_total_source_bytes` at this root (67,815,299 bytes), so the project
+  configures 134217728 (SPEC.md §17.23). The register is
+  456 IDs.
+- The terms of a function body of the Rust lowering as language-1.2 source,
+  second pass of the lowering of terms (SPEC.md §17.23, §17.16, `BS-11`, #92;
+  no new diagnostic code, no change to the language-1.2 identity). `useTrees`
+  of `CalculusCheck` and `lowerFrame`, `lowerBodies`, and `foldBodies` of
+  `RustBodies` lower the function bodies of a program and fold them as
+  `Lowering::expr` and `fold` do, held to the Function items of `rust::lower`
+  by composition with `applyMoves`, to the byte, on 156 vectors and 320 seeded
+  mutants; no file of the renderer changes. The largest certificate part is
+  5,328,431 bytes (`lowerBodies`), 84.7% of `max_file_bytes`. The bootstrap
+  project configures `max_child_output_bytes = 33554432`, the Lean extraction
+  of `RustBodies` writing more than 16,777,216 bytes. Certificate B refuses a
+  match arm that returns a binder of the matched type (#310). The register is
+  458 IDs.
+- The value a function that can overflow returns, as language-1.2 source, third
+  pass of the lowering of terms (SPEC.md §17.23, §17.16, `BS-12`, #92; no new
+  diagnostic code, no change to the language-1.2 identity). `succeedBodies` of
+  `RustSucceed` pushes `Ok` into every tail of the bodies of the functions that
+  can overflow as `succeed` does, held to the Function items of `rust::lower`
+  by composition with the roots of `BS-11` and `applyMoves`, to the byte, on 76
+  vectors and 179 seeded mutants; no file of the renderer changes. Its
+  certificate part is 648,077 bytes, 10.3% of `max_file_bytes`. The register is
+  459 IDs.
+- A function whose self calls are all tail calls, rendered as a loop, as
+  language-1.2 source (SPEC.md §17.23, §17.16, `BS-13`, #92; no new diagnostic
+  code, no change to the language-1.2 identity). `loopFunction` of `RustLoops`
+  ports `tail::looped`, held to the Function items of `rust::lower` by
+  composition with the roots of `BS-11` and `BS-12` and `applyMoves`, function
+  by function with the counter of the fresh names, to the byte, on 92 vectors
+  and 79 seeded mutants; `lowerBodies` takes that counter and returns the one
+  after its bodies. No file of the renderer changes. The certificate part of
+  `loopFunction` is 744,534 bytes, 11.8% of `max_file_bytes`. The register is
+  460 IDs.
+- The crate around the bodies of the Rust lowering as language-1.2 source, last
+  pass of the lowering of terms (SPEC.md §17.23, §17.16, `BS-14`, #92; no new
+  diagnostic code, no change to the language-1.2 identity). `functionShells`
+  and `assembleItems` of `RustAssemble` make the parameters, the result type,
+  and the body of a function with an uninhabited parameter, and put the items
+  of the types, those shells, and what the loop pass returned into one chain,
+  held to the whole chain of items of `rust::lower`'s crate (the types' too) by
+  composition with the earlier roots and `applyMoves`, to the byte, on 326
+  vectors and 564 seeded mutants; what the Rust host still does is thread the
+  counter of the fresh names, and three hosts that do more are planted. The
+  largest certificate part is 1,195,444 bytes (`functionShells`). The register
+  is 461 IDs.
+- The package renderer as language-1.2 source, first slice of the package
+  (SPEC.md §17.23, §17.16, `BS-15`, #272; no new diagnostic code, no change to
+  the language-1.2 identity). `checkManifest` and `renderPackage` of
+  `RustPackage` make the checks `package::lower` runs on a manifest's own
+  fields before it reads the program, with the same refusals, and write the
+  `Cargo.toml` and the `provenance.json` of `package::package`, held to the
+  oracle to the byte on the 296 committed manifests, 182 rule manifests, and
+  2,000 seeded mutants, and on the 277 accepted manifests, 137 hand-built
+  inputs of the escaper and the scaffold, and 277 seeded mutants; twenty-one
+  planted defects are each detected. No file of the renderer changes. The
+  register is 467 IDs.
+Historical original #390 record (`ffb352ac`, before the final Host identity):
+the evidence and regeneration described in the following entry belong to that
+source. The current explicit redelivery is source-only; model projections,
+bootstrap products, combined counts and final acceptance remain pending.
+
+- The validation of a GNAF request as language-1.2 source, first part of the GNAF
+  requests and certification (SPEC.md §17.23, §17.15, §17.18, `BS-16`, #275; no new
+  diagnostic code, no change to the language-1.2 identity). `validateRequest` of
+  `GnafValidate` makes the checks `gnaf::validate` runs on a request, in the oracle's
+  order and with the same twenty-one refusals, and writes the refusal through the
+  standard library's `Buffer`; it is a production root for `rust-std`. It is held to
+  the oracle to the byte on 3,862 requests (60 committed, 802 hand-built, 3,000
+  seeded mutants; 3,522 refused), under the calculus evaluator and under the rendered
+  package compiled by the pinned rustc; twelve planted defects are each detected.
+  `bootstrap/lexlean.lock` and the production export are regenerated with the new
+  package, so the counts `BS-05`, `BS-06`, `BS-07`, `BS-08`, `BS-13`, `BS-14`, and
+  `BS-15` assert move by one manifest. What remains of #275: the answer, the
+  universe, and the certification (`BS-17` to `BS-19`), the premise facts after the
+  evaluator, `calculus::interp`, `realization`, and `Program::id`. The register is
+  470 IDs.
 - Explicit shared byte literals (#68, `SM-19`, `MD-02`; languages 1.1 and 1.2):
   a modeled byte literal is lowered as `_root_.ByteArray.mk #[…]` with every
   octet written `_root_.UInt8.ofNat (nat_lit n)`, an octet occurring four or

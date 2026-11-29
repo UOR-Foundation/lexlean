@@ -1,21 +1,29 @@
 # The release: a tag becomes evidence, a package, and a set of binaries.
 #
 # SPEC.md §30.3 fixes what a release publishes and §30.4 when the project is
-# complete; §2.3 fixes `1.0.0` as the first version satisfying the complete
-# specification. This workflow produces the whole §30.3 artifact set at
-# whatever version is tagged and then runs `cargo xtask release-check` over it,
-# so the release either meets every criterion or says exactly which it does
-# not. Before `1.0.0` the two version-bound criteria cannot hold, and the job
-# below allows those two and no others — at `1.0.0` the allowance is vacuous
-# because `release-check` exits zero.
+# complete; §2.3 names the completion release, the first version satisfying
+# the complete specification (`0.5.0` when it satisfies §30.4, `1.0.0`
+# otherwise). This workflow produces the whole §30.3 artifact set at whatever
+# version is tagged and then runs `cargo xtask release-check` over it, so the
+# release either meets every criterion or says exactly which it does not.
+# Before the completion release the version criterion `source-tag` cannot
+# hold, and the job below allows it and no other — at the completion release
+# the allowance is vacuous because `release-check` exits zero. The version
+# report (`version-output`) is checked at every version: it is the §30.3
+# report with the tagged version, whatever that version is.
 #
 # GitHub Packages has no Cargo registry, so the package this publishes there is
 # the container image: `ghcr.io/<owner>/lexlean`, carrying the compiler and the
 # pinned Lean toolchain its `verify` command needs. The host binaries, the
 # packaged crate, the software bill of materials, the checksums, and the gate
-# evidence are attached to the GitHub Release; the byte-identical verified
-# crate is also published to crates.io through short-lived trusted-publisher
-# credentials.
+# evidence are attached to the GitHub Release. The crate is proved on every run
+# (`crate.yml`: packaged to the same bytes twice, dry-run, checked against the
+# checksum the release lists), and a tag uploads the byte-identical crate to
+# crates.io only when a credential exists: a `CARGO_REGISTRY_TOKEN` secret in
+# the crates.io environment for the owner's first upload, or trusted publishing
+# once the owner has configured it (the repository variable
+# CRATES_IO_TRUSTED_PUBLISHING). With neither, the release is created without
+# the upload and says so (RP-18, #260).
 name: release
 
 on:
@@ -81,52 +89,58 @@ jobs:
             echo "lexlean $workspace (rehearsal at ${GITHUB_SHA:0:7}; nothing is published)"
           fi
 
-  # §30.3 CI evidence: the normative acceptance gate on the normative host,
-  # from a clean checkout, naming the tagged commit.
+  # The crate on crates.io is the crate this release attaches (#260): proved on
+  # every run, a rehearsal included, so a tag is not the first time it is tried.
+  crate:
+    name: crate readiness
+    needs: identity
+    uses: ./.github/workflows/crate.yml
+    # A reusable workflow is validated at startup against what its caller
+    # grants, before any `if` is read: `crate.yml`'s upload job asks for
+    # `id-token: write` and names the crates.io secret, so the call grants
+    # both or the whole run is a startup failure (rehearsal 40219629854).
+    # The upload job itself runs only on a dispatch of `crate.yml`.
+    permissions:
+      contents: read
+      id-token: write
+    secrets: inherit
+    with:
+      prerelease: false
+
+  # §30.3 CI evidence: the run of `ci.yml` that was the whole gate on the tree
+  # of the tagged commit and passed every job, found by `.github/release-gate.sh`
+  # under the rule `ci.yml`'s `plan` applies to a push (§9.4) and recorded with
+  # its jobs and the transcripts of its legs. The gate is not run here: run
+  # whole on one hosted runner it exceeds the six-hour job limit (the `bdd`
+  # recipe alone took over four hours in a rehearsal, with Atlas still to
+  # come), so a release gate that re-ran it would never conclude, while the
+  # sharded run of the line has already verified the tree.
   gate:
-    name: just vv (release evidence)
+    name: release evidence (the gate run of the tagged commit)
     needs: identity
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    env:
-      CARGO_INCREMENTAL: "0"
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-      - uses: taiki-e/install-action@b6b84cf49ebfe0176417bdce007c624f0db37f20 # v2.86.2
         with:
-          tool: just,cargo-deny
-      - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
-      - name: Reserve bounded overflow memory for native Atlas
-        run: |
-          set -euo pipefail
-          sudo fallocate -l 4G "$RUNNER_TEMP/lexlean-atlas.swap"
-          sudo chmod 600 "$RUNNER_TEMP/lexlean-atlas.swap"
-          sudo mkswap "$RUNNER_TEMP/lexlean-atlas.swap"
-          sudo swapon "$RUNNER_TEMP/lexlean-atlas.swap"
-          sudo sysctl vm.swappiness=10
-          swapon --show
-      - name: just vv
+          # The second parent of a merge, for the tree comparison.
+          fetch-depth: 2
+      - name: Locate the gate run of this commit and record it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          RELEASE_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OUT: release/vv-evidence.txt
         run: |
           set -euo pipefail
           mkdir -p release
-          {
-            echo "repository ${GITHUB_REPOSITORY}"
-            echo "commit ${GITHUB_SHA}"
-            echo "ref ${GITHUB_REF}"
-            echo "run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            echo "host $(uname -srm)"
-            echo "rustc $(rustc --version)"
-            echo "lean $(lean --version)"
-            echo
-          } > release/vv-evidence.txt
-          just vv 2>&1 | tee -a release/vv-evidence.txt
+          .github/release-gate.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: vv-evidence
@@ -163,25 +177,93 @@ jobs:
           fi
       - run: cargo build --locked --release -p lexlean
       # A release binary that cannot report its own identity is not one
-      # (§30.3): the four lines are checked here, on the host that built it.
-      - name: The binary reports its four-line identity
+      # (§30.3): the report is checked here, on the host that built it,
+      # against the §30.3 fence of SPEC.md, the text CL-18 reads. The line
+      # count is the fence's — the `lexlean` line, a `language` line and a
+      # `compiler-semantics` line per supported language, the `lean-toolchain`
+      # line — never a number written here, so a language the fence gains is
+      # expected without this file changing, and a report that drops one or
+      # keeps the shape of an earlier release is refused. Each ID is a
+      # 64-hex-digit digest here, and no more: the exact IDs are compared in
+      # `publish`, where `release-check` holds each ID that `release-artifacts`
+      # lists and reports from its own build of the tagged source to the ID
+      # compiled into that source (`lexlean::compiler_semantics_id_for`), and
+      # refuses `semantics-id` and `version-output` on a difference.
+      - name: The binary reports the §30.3 identity
         shell: bash
+        env:
+          VERSION: ${{ needs.identity.outputs.version }}
         run: |
           set -euo pipefail
           binary="target/release/lexlean"
           [ -f "$binary" ] || binary="target/release/lexlean.exe"
           "$binary" --version | tee identity.txt
-          lines="$(wc -l < identity.txt)"
-          if [ "$lines" -ne 4 ]; then
-            echo "::error::--version printed $lines lines, not the four of §30.3"
+          # The §30.3 fence, from its `lexlean <version>` line to its close.
+          awk 'f == 2 { if ($0 == "```") exit; print; next }
+               f == 1 { f = ($0 == "lexlean <version>") ? 2 : 0; if (f == 2) print; next }
+               $0 == "```text" { f = 1 }' SPEC.md > expected.txt
+          if ! [ -s expected.txt ]; then
+            echo "::error::SPEC.md §30.3 has no version report fence beginning \`lexlean <version>\`"
             exit 1
           fi
+          expected="$(wc -l < expected.txt | tr -d ' ')"
+          lines="$(wc -l < identity.txt | tr -d ' ')"
+          if [ "$lines" -ne "$expected" ]; then
+            echo "::error::--version printed $lines lines, not the $expected of the §30.3 report"
+            exit 1
+          fi
+          n=0
+          while IFS= read -r want; do
+            n=$((n + 1))
+            got="$(sed -n "${n}p" identity.txt)"
+            case "$want" in
+              'lexlean <version>') want="lexlean ${VERSION}"; [ "$got" = "$want" ] ;;
+              'compiler-semantics <digest>') printf '%s\n' "$got" | grep -Eq '^compiler-semantics [0-9a-f]{64}$' ;;
+              *) [ "$got" = "$want" ] ;;
+            esac || {
+              echo "::error::--version line $n is \`$got\`, not the \`$want\` of the §30.3 report"
+              exit 1
+            }
+          done < expected.txt
           mkdir -p "staged/bin/${{ matrix.target }}"
           cp "$binary" "staged/bin/${{ matrix.target }}/"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: bin-${{ matrix.target }}
           path: staged/bin/${{ matrix.target }}/*
+          if-no-files-found: error
+
+  # §30.3: the browser prover's assets. The runtime's `.olean` files built by
+  # the pinned Lean, the WASM prover's driver, and the executable for
+  # wasm32-wasip1, each built twice and labelled by the BLAKE3 κ of its raw
+  # bytes in `lean-wasm.json`.
+  lean-wasm:
+    name: browser prover assets
+    needs: identity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Add the WASI target of the pinned toolchain
+        run: rustup target add wasm32-wasip1
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Install b3sum
+        run: sudo apt-get update && sudo apt-get install -y b3sum
+      - name: Build and label the assets
+        env:
+          VERSION: ${{ needs.identity.outputs.version }}
+        run: .github/lean-wasm.sh "$VERSION" staged/lean-wasm
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lean-wasm
+          path: staged/lean-wasm/*
           if-no-files-found: error
 
   # The GitHub Packages artifact: one image per architecture, built natively,
@@ -260,13 +342,14 @@ jobs:
   # publish. This is the only job that writes to the repository.
   publish:
     name: publish the release
-    needs: [identity, gate, binaries, manifest]
+    needs: [identity, crate, gate, binaries, manifest, lean-wasm]
     # Only a tag is a release. A manual run has already proved the gate, the
     # binaries, and the image by reaching here.
-    if: needs.identity.outputs.tagged == 'true' 
+    if: needs.identity.outputs.tagged == 'true'
     environment: crates.io
     env:
       HAS_CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
+      TRUSTED_PUBLISHING: ${{ vars.CRATES_IO_TRUSTED_PUBLISHING == 'true' }}
     permissions:
       contents: write
       id-token: write
@@ -293,6 +376,7 @@ jobs:
             chmod +x "release/bin/$target/"* || true
           done
           cp downloaded/vv-evidence/vv-evidence.txt release/vv-evidence.txt
+          cp downloaded/lean-wasm/* release/
       - name: Generate the software bill of materials
         run: |
           set -euo pipefail
@@ -310,10 +394,11 @@ jobs:
         run: |
           set -euo pipefail
           # `release-check` refuses until every §30.3 artifact and §30.4
-          # criterion holds. §2.3 fixes `1.0.0` as the first version that can
-          # satisfy the version criteria, so before then `source-tag` and
-          # `version-output` are expected to be unmet and nothing else is. At
-          # `1.0.0` the command exits zero and this allowance is vacuous.
+          # criterion holds. §2.3 names the completion release as the first
+          # version that can satisfy the version criterion, so before then
+          # `source-tag` is expected to be unmet and nothing else is. At the
+          # completion release the command exits zero and this allowance is
+          # vacuous.
           # The report is written outside `release/`. A shell creates a
           # redirect target before the process it redirects ever runs, so
           # writing it inside would put an unlisted file in the directory
@@ -339,12 +424,12 @@ jobs:
               echo "::error::release-check refused but named no criterion"
               exit 1
             fi
-            unexpected="$(printf '%s\n' "$unmet" | grep -vxE 'source-tag|version-output' || true)"
+            unexpected="$(printf '%s\n' "$unmet" | grep -vxE 'source-tag' || true)"
             if [ -n "$unexpected" ]; then
               echo "::error::criteria unmet for reasons §2.3 does not explain: $unexpected"
               exit 1
             fi
-            echo "the only unmet criteria are the version-bound ones §2.3 defers to 1.0.0"
+            echo "the only unmet criterion is the version-bound one §2.3 defers to the completion release"
           else
             echo "release-check: the complete §30 criterion holds"
           fi
@@ -358,11 +443,42 @@ jobs:
         run: tar -czf "release/lexlean-${VERSION}-binaries.tar.gz" -C release bin
       - name: Checksum every assembled file
         run: cargo xtask release-artifacts
+      # What cargo would send is what the release attaches and lists (#260):
+      # the dry run is cargo's own packaging of the upload, so equality here is
+      # equality of the bytes, and the crate job proved the same digest.
+      - name: The crate cargo would upload is the crate this release attaches
+        env:
+          VERSION: ${{ needs.identity.outputs.version }}
+          CRATE_SHA256: ${{ needs.crate.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo publish --dry-run --locked --package lexlean --target-dir "${RUNNER_TEMP}/dry"
+          # The dry run leaves the archive where its cargo release puts it (1.97:
+          # `package/tmp-crate/`), so it is located by name, as in crate.yml.
+          dry_crate="$(find "${RUNNER_TEMP}/dry/package" -type f -name "lexlean-${VERSION}.crate" | head -1)"
+          [ -n "$dry_crate" ] || { echo "::error::cargo publish --dry-run left no lexlean-${VERSION}.crate under ${RUNNER_TEMP}/dry/package"; exit 1; }
+          sha256="$(.github/crate-publication.sh identity release "$dry_crate")"
+          if [ "$sha256" != "$CRATE_SHA256" ]; then
+            echo "::error::the crate packaged here ($sha256) is not the one the crate job checked ($CRATE_SHA256)"
+            exit 1
+          fi
+          echo "lexlean ${VERSION} sha256 ${sha256}"
+      - name: Decide how the upload is authorised
+        id: upload
+        shell: bash
+        run: echo "mode=$(.github/crate-publication.sh mode)" >> "$GITHUB_OUTPUT"
       - name: Acquire crates.io trusted-publisher token
-        if: env.HAS_CARGO_REGISTRY_TOKEN != 'true'
+        if: steps.upload.outputs.mode == 'trusted'
         uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18
         id: crates-auth
+      - name: No upload credential
+        if: steps.upload.outputs.mode == 'none'
+        env:
+          VERSION: ${{ needs.identity.outputs.version }}
+        run: echo "::notice::lexlean ${VERSION} was packaged and dry-run, and is on the GitHub release; no CARGO_REGISTRY_TOKEN and no trusted publishing, so it was not uploaded to crates.io"
       - name: Publish the exact verified crate to crates.io
+        if: steps.upload.outputs.mode != 'none'
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.crates-auth.outputs.token }}
           VERSION: ${{ needs.identity.outputs.version }}
@@ -396,7 +512,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          semantics="$(cat release/compiler-semantics-id.txt)"
+          semantics="$(paste -sd ',' release/compiler-semantics-id.txt)"
           {
             echo "## lexlean ${VERSION}"
             echo
@@ -429,10 +545,20 @@ jobs:
             cat release/checksums.txt
             echo '```'
             echo
+            echo "The browser prover's assets: \`lexlean-${VERSION}-lean-wasm.tar.gz\` holds"
+            echo "the runtime's \`.olean\` files built by the pinned Lean and the WASM prover's"
+            echo "driver, and \`lexlean-${VERSION}.wasm.gz\` the executable for wasm32-wasip1"
+            echo "without \`production-data\`. \`lean-wasm.json\` names every file in them with"
+            echo "the BLAKE3 κ of its raw bytes, the commit, and the Lean version:"
+            echo
+            echo '```text'
+            python3 -c 'import json; d=json.load(open("release/lean-wasm.json")); print("commit", d["lexlean_commit"]); print(d["lean_version"]); [print(f["kappa"], f["asset"] if f["path"] == "lexlean.wasm" else "", f["path"]) for f in d["files"]]'
+            echo '```'
+            echo
             echo "\`release-check.txt\` records what SPEC.md §30 refuses at this version."
-            echo "§2.3 fixes \`1.0.0\` as the first release satisfying the complete"
-            echo "specification, so this tag does not claim that criterion; the report names"
-            echo "each part of it that does not hold. See CHANGELOG.md."
+            echo "§2.3 names the completion release, the first release satisfying the"
+            echo "complete specification; a tag before it does not claim that criterion,"
+            echo "and the report names each part of it that does not hold. See CHANGELOG.md."
           } > notes.md
           gh release create "${GITHUB_REF_NAME}" \
             --title "lexlean ${VERSION}" \
@@ -452,5 +578,5 @@ jobs:
             release/SPEC.md \
             release/LICENSE-APACHE \
             release/LICENSE-MIT \
-            "release/lexlean-${VERSION}-binaries.tar.gz"
+            "release/lexlean-${VERSION}-binaries.tar.gz" "release/lexlean-${VERSION}-lean-wasm.tar.gz" "release/lexlean-${VERSION}.wasm.gz" release/lean-wasm.json
           echo "published ${GITHUB_REF_NAME} (compiler-semantics ${semantics})"

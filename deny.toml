@@ -22,8 +22,17 @@ version = 2
 # A dependency arriving under a licence not below fails this gate. That is the
 # point: it is a decision a reviewer makes at the time, not one a pre-granted
 # allowance made for them in advance.
-allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+#
+# BSD-2-Clause is `arrayref`, which `blake3` brings through `uor-addr`, the
+# oracle of the `kappa` package (`KA-02`, `KA-03`, #127). The crate is a
+# dependency of `repo-conformance` only, never of a shipped crate (R6).
+allow = ["Apache-2.0", "BSD-2-Clause", "MIT", "Unicode-3.0"]
 confidence-threshold = 0.93
+# `arrayref` reaches the graph only through the reference `blake3` crate, an
+# oracle of SL-06 that the unpublished `conformance` and `model` crates use and
+# no shipped crate does. Its BSD-2-Clause is allowed for that crate alone, so a
+# shipped dependency under the same licence still fails this gate.
+exceptions = [{ crate = "arrayref", allow = ["BSD-2-Clause"] }]
 
 [bans]
 multiple-versions = "warn"

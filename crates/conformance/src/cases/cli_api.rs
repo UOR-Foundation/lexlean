@@ -1,4 +1,4 @@
-//! The `cli-api` suite: CL-01..CL-22.
+//! The `cli-api` suite: CL-01..CL-24.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -503,12 +503,11 @@ pub(crate) fn run(id: &str) {
                     "{arguments:?}: sorted with import closure"
                 );
                 assert!(
-                    value["source_id"]
-                        .as_str()
-                        .is_some_and(|hex| hex.len() == 64)
-                        && value["semantic_id"]
-                            .as_str()
-                            .is_some_and(|hex| hex.len() == 64),
+                    value["source_id"].as_str().is_some_and(|label| {
+                        lexlean::artifact::content_id::Kappa::parse(label).is_ok()
+                    }) && value["semantic_id"].as_str().is_some_and(|label| {
+                        lexlean::artifact::content_id::Kappa::parse(label).is_ok()
+                    }),
                     "check reports its source and semantic IDs"
                 );
                 assert!(value.get("build_id").is_none(), "absent IDs are omitted");
@@ -738,7 +737,7 @@ pub(crate) fn run(id: &str) {
                 "LexLeanError",
                 "ErrorClass",
                 "Diagnostic",
-                "Sha256Digest",
+                "Kappa",
             ] {
                 assert!(
                     lib.contains(&format!("{name},"))
@@ -862,7 +861,7 @@ pub(crate) fn run(id: &str) {
             // Nasty configuration and lock bytes never panic either.
             for bytes in [
                 b"\xFF\xFE".to_vec(),
-                b"spec = \"lexlean/project/1\"\n[[lexicon_source]]\n[[lexicon_source]]\n".to_vec(),
+                b"spec = \"lexlean/project/2\"\n[[lexicon_source]]\n[[lexicon_source]]\n".to_vec(),
                 vec![b'['; 10_000],
                 b"limits = 5\n".to_vec(),
             ] {
@@ -927,7 +926,7 @@ pub(crate) fn run(id: &str) {
                     assert!(
                         stdout.starts_with(&format!(
                             "built 1 module at .lexlean/build/{}",
-                            baseline.to_hex()
+                            baseline.hex()
                         )),
                         "{stdout}"
                     );
@@ -936,10 +935,11 @@ pub(crate) fn run(id: &str) {
             );
 
             // §23.1: no source in `crates/lexlean/src` reads an environment
-            // variable beyond the four operational variables of §23.1
+            // variable beyond the five operational variables of §23.1
             // (`LEXLEAN_VERIFY_WIDTH`, `LEXLEAN_VERIFY_HINTS`,
-            // `LEXLEAN_VERIFY_MEMORY_KIB`, `LEXLEAN_CI_TELEMETRY`, in
-            // `verify/operational.rs`) and the toolchain locator's ambient
+            // `LEXLEAN_VERIFY_MEMORY_KIB`, `LEXLEAN_CI_TELEMETRY` in
+            // `verify/operational.rs`, and `LEXLEAN_VERIFY_STORE` in
+            // `verify/store.rs`) and the toolchain locator's ambient
             // `HOME`, `PATH`, and `ELAN_HOME` (`verify/child.rs` and
             // `verify/toolchain.rs`).
             fn undeclared_env_reads(sources: &[(String, String)]) -> Vec<String> {
@@ -948,6 +948,7 @@ pub(crate) fn run(id: &str) {
                     ("verify/operational.rs", "TELEMETRY_VARIABLE"),
                     ("verify/operational.rs", "HINTS_VARIABLE"),
                     ("verify/operational.rs", "MEMORY_VARIABLE"),
+                    ("verify/store.rs", "STORE_VARIABLE"),
                     ("cli.rs", "\"NO_COLOR\""),
                     ("verify/child.rs", "\"HOME\""),
                     ("verify/child.rs", "\"PATH\""),
@@ -1017,18 +1018,59 @@ pub(crate) fn run(id: &str) {
                 "{caught:?}"
             );
         }
-        // §30.3: the exact version report.
+        // §30.3: the exact version report, every supported language with its
+        // own compiler-semantics ID (§30.1, §21.2).
         "CL-18" => {
+            use std::fmt::Write as _;
             let (exit, stdout, _) = support::cli_in(&support::repo_root(), &["--version"]);
             assert_eq!(exit, 0);
-            let expected = format!(
-                "lexlean {}\nlanguage {}\ncompiler-semantics {}\nlean-toolchain {}\n",
-                lexlean::COMPILER_VERSION,
-                lexlean::LANGUAGE_VERSION,
-                lexlean::compiler_semantics_id().to_hex(),
-                lexlean::LEAN_TOOLCHAIN
+            let mut expected = format!("lexlean {}\n", lexlean::COMPILER_VERSION);
+            for language in lexlean::LANGUAGE_VERSIONS {
+                let _ = write!(
+                    expected,
+                    "language {language}\ncompiler-semantics {}\n",
+                    lexlean::compiler_semantics_id_for(language).label()
+                );
+            }
+            let _ = writeln!(expected, "lean-toolchain {}", lexlean::LEAN_TOOLCHAIN);
+            assert_eq!(
+                stdout, expected,
+                "§30.3: the compiler version, each supported language followed by its ID, the toolchain"
             );
-            assert_eq!(stdout, expected, "§30.3: the exact four-line report");
+            for language in ["1.0", "1.1", "1.2"] {
+                assert!(
+                    stdout.contains(&format!(
+                        "\nlanguage {language}\ncompiler-semantics {}\n",
+                        lexlean::compiler_semantics_id_for(language).label()
+                    )),
+                    "§30.3: language {language} is reported with its own semantics ID: {stdout:?}"
+                );
+            }
+            // The report is the §30.3 fence of SPEC.md with its placeholders
+            // filled, read here from the document and not from release-check.
+            let (_, after) = support::spec_text()
+                .split_once("```text\nlexlean <version>\n")
+                .expect("§30.3 has the version report fence");
+            let (body, _) = after.split_once("\n```\n").expect("the fence closes");
+            let mut filled = format!("lexlean {}\n", lexlean::COMPILER_VERSION);
+            let mut language = None;
+            for line in body.lines() {
+                if line == "compiler-semantics <digest>" {
+                    let named: &str = language.take().expect("a digest follows a language");
+                    let _ = writeln!(
+                        filled,
+                        "compiler-semantics {}",
+                        lexlean::compiler_semantics_id_for(named).label()
+                    );
+                } else {
+                    language = line.strip_prefix("language ");
+                    let _ = writeln!(filled, "{line}");
+                }
+            }
+            assert_eq!(
+                stdout, filled,
+                "§30.3: the binary prints the specified report"
+            );
         }
         // §24.1: snapshot is a read-only, backend-free stable operation.
         "CL-19" => {
@@ -1047,7 +1089,7 @@ pub(crate) fn run(id: &str) {
                 .expect("snapshot repeats");
             assert_eq!(first.canonical_bytes(), second.canonical_bytes());
             assert_eq!(first.snapshot_id(), second.snapshot_id());
-            assert_eq!(first.spec(), "lexlean/semantic-snapshot/1");
+            assert_eq!(first.spec(), "lexlean/semantic-snapshot/3");
             assert_eq!(first.language(), lexlean::LANGUAGE_VERSION);
             assert!(first.modules().iter().all(|module| {
                 !module.source().path().starts_with('/')
@@ -1234,6 +1276,11 @@ pub(crate) fn run(id: &str) {
             assert_eq!(row.exit, 3, "LLV7018 exits 3");
         }
         "CL-23" => super::production_export::cli(),
+        "CL-24" => super::migration::cli(),
+        "CL-25" => super::wasi::cli(),
+        "CL-26" => super::wasi::snapshot(),
+        "CL-27" => super::wasi::lean_modules(),
+        "CL-28" => super::wasi::lean_module_policies(),
         other => panic!("no cli-api case is wired for {other}"),
     }
 }

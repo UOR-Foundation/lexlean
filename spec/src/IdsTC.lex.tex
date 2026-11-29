@@ -8,7 +8,7 @@ definition{
   name: tc01,
   parameters: [],
   result: Rows::IdRow,
-  body: (record Rows::IdRow {id := "TC-01", level := "build", suite := "calculus", statement := "Hand-constructed target programs have canonical bytes and a SHA-256 content identity, alpha-equivalent programs canonicalize to identical bytes and identity, an ill-typed program has neither, and every committed fixture validates against the target schemas.", sections := "§17.14, §21.7"}),
+  body: (record Rows::IdRow {id := "TC-01", level := "build", suite := "calculus", statement := "Hand-constructed target programs have canonical bytes and a κ-label content identity, alpha-equivalent programs canonicalize to identical bytes and identity, an ill-typed program has neither, and every committed fixture validates against the target schemas.", sections := "§17.14, §21.7"}),
   executable: true
 }
 
@@ -24,7 +24,7 @@ definition{
   name: tc03,
   parameters: [],
   result: Rows::IdRow,
-  body: (record Rows::IdRow {id := "TC-03", level := "build", suite := "calculus", statement := "The calculus denotation is a kernel-checked LexLean definition that charges every evaluator operation, Lean's kernel reduces every kernel-reducible fixture to its expected outcome with its exact step count, no fixture program is stuck on its stated arguments or on seeded random well-typed arguments at any sampled fuel, and a wrong expected outcome is rejected by Lean.", sections := "§17.14"}),
+  body: (record Rows::IdRow {id := "TC-03", level := "build", suite := "calculus", statement := "The calculus denotation is a kernel-checked LexLean definition that charges every evaluator operation, Lean's kernel reduces every kernel-reducible fixture to its expected outcome with its exact step count, no fixture program is stuck on its stated arguments or, on the normative Linux x86-64 host, on seeded random well-typed arguments at any sampled fuel, and a wrong expected outcome is rejected by Lean.", sections := "§17.14"}),
   executable: true
 }
 

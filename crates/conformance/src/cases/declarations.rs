@@ -458,7 +458,7 @@ pub(crate) fn run(id: &str) {
             let verified = support::verify_ok_backed("DF-11", &project);
             if let Some(attestation) = verified {
                 assert!(attestation.root.as_std_path().is_dir());
-                assert_ne!(attestation.attestation_id, lexlean::Sha256Digest([0; 32]));
+                assert_ne!(attestation.attestation_id, lexlean::Kappa::ZERO);
             }
 
             let mutations = [
@@ -817,7 +817,7 @@ pub(crate) fn run(id: &str) {
                         }),
                     };
                     let copy = P::negative("declaration-lean-name");
-                    let data = serde_json::json!({"declarations": [declaration], "spec": "lexlean/semantic-module/2"});
+                    let data = serde_json::json!({"declarations": [declaration], "spec": "lexlean/semantic-module/3"});
                     copy.write(
                         "src/Main.lex.tex",
                         &format!(
@@ -903,7 +903,7 @@ pub(crate) fn run(id: &str) {
             // such name and the numbered ones of nested and mutual types.
             let member_project = |declaration: serde_json::Value, root: &str| {
                 let copy = P::negative("declaration-lean-name");
-                let data = serde_json::json!({"declarations": [declaration], "spec": "lexlean/semantic-module/2"});
+                let data = serde_json::json!({"declarations": [declaration], "spec": "lexlean/semantic-module/3"});
                 let _ = root;
                 copy.write(
                     "src/Main.lex.tex",
@@ -1055,7 +1055,7 @@ pub(crate) fn run(id: &str) {
             // project still verifies with no unexpected output.
             let phantom = P::copy_example("higher-order");
             let source = phantom.read("src/Combinators.lex.tex");
-            let end = r#"],"spec":"lexlean/semantic-module/2"}"#;
+            let end = r#"],"spec":"lexlean/semantic-module/3"}"#;
             phantom.write(
                 "src/Combinators.lex.tex",
                 &source.replacen(
@@ -1282,7 +1282,7 @@ pub(crate) fn run(id: &str) {
             ] {
                 let copy = P::copy_example("higher-order");
                 let source = copy.read(file);
-                let end = r#"],"spec":"lexlean/semantic-module/2"}"#;
+                let end = r#"],"spec":"lexlean/semantic-module/3"}"#;
                 assert!(source.contains(end), "{file} ends its declarations");
                 copy.write(file, &source.replacen(end, &format!(",{declarations}{end}"), 1));
                 // A function written with no parameter is not a function of the
@@ -1540,6 +1540,76 @@ pub(crate) fn run(id: &str) {
                 "primitive ListFold argument 0 has type ((Nat) -> (List (Nat)) -> (List (Nat))), expected ((List (Nat)) -> (Nat) -> (List (Nat)))",
             );
         }
+        // §17.12: a mutual definition group recurses over the whole recursive
+        // family of a nested inductive.
+        "DF-19" => {
+            // `Json` holds a `List` of itself and a `List` of pairs that end in
+            // itself, so its family is `Json`, `List Json`,
+            // `List (String * Json)` and `String * Json`; two groups of four
+            // members range over it.
+            let project = P::copy_tests_project("nested-family");
+            project.check_ok();
+            let rendered = support::rendered(&project);
+            let main = support::lean_text(&rendered, "Main");
+            for expected in [
+                "mutual\n@[expose] public def size : (value : Json) -> Nat\n",
+                "  | Json.object entries => (1 + sizeEntries (entries))\ntermination_by structural value => value\n",
+                "termination_by structural items => items\n",
+                "@[expose] public def sizeEntries : (entries : List ((Prod (String) (Json)))) -> Nat\n",
+                "  | List.cons head tail => (sizeEntry (head) + sizeEntries (tail))\ntermination_by structural entries => entries\n",
+                "@[expose] public def sizeEntry : (entry : (Prod (String) (Json))) -> Nat\n  | Prod.mk _ value => size (value)\ntermination_by structural entry => entry\nend\n",
+                "  | Prod.mk _ value => leaves (value)\ntermination_by structural entry => entry\nend\n",
+            ] {
+                assert!(main.contains(expected), "missing {expected:?} in:\n{main}");
+            }
+            assert_eq!(
+                main.matches("termination_by structural").count(),
+                8,
+                "one structural termination clause per member:\n{main}"
+            );
+            assert_eq!(main.matches("\nmutual\n").count(), 2, "{main}");
+            // The pinned Lean accepts every group and evaluates both on a
+            // value that nests all four members (the two theorems).
+            let _ = support::verify_ok_backed("DF-19", &project);
+            let reject = |from: &str, to: &str, message: &str| {
+                let copy = P::copy_tests_project("nested-family");
+                let source = copy.read("src/Main.lex.tex");
+                assert_eq!(source.matches(from).count(), 1, "{from}");
+                copy.write("src/Main.lex.tex", &source.replacen(from, to, 1));
+                let error = copy.check_fails_with("LLT4001");
+                assert!(
+                    error.to_string().contains(message),
+                    "expected {message:?}, got {error}"
+                );
+                copy.assert_no_backend_output();
+            };
+            // A pair's string is not a member of the family, so a `Json` made
+            // from it is not a smaller value of the pair.
+            reject(
+                r#""binders":["key","value"],"body":{"arguments":[{"kind":"var","name":"value"}],"function":{"name":"size"},"kind":"call"}"#,
+                r#""binders":["key","value"],"body":{"arguments":[{"arguments":[{"kind":"var","name":"key"}],"constructor":{"name":"Json.text"},"kind":"constructor"}],"function":{"name":"size"},"kind":"call"}"#,
+                "recursive call `size` is not on a structurally smaller value",
+            );
+            // The matched list itself is not smaller.
+            reject(
+                r#"{"arguments":[{"kind":"var","name":"tail"}],"function":{"name":"sizeEntries"},"kind":"call"}"#,
+                r#"{"arguments":[{"kind":"var","name":"entries"}],"function":{"name":"sizeEntries"},"kind":"call"}"#,
+                "recursive call `sizeEntries` is not on a structurally smaller value",
+            );
+            // A list of pairs whose first component is another type is a list
+            // of one element type, not a member of the family of `Json`.
+            reject(
+                r#""name":"sizeEntries","parameters":[{"name":"entries","type":{"element":{"kind":"product","left":{"kind":"string"}"#,
+                r#""name":"sizeEntries","parameters":[{"name":"entries","type":{"element":{"kind":"product","left":{"kind":"nat"}"#,
+                "mutual group `Size` members decrease on different recursive families",
+            );
+            // Such a pair is outside every family.
+            reject(
+                r#""name":"sizeEntry","parameters":[{"name":"entry","type":{"kind":"product","left":{"kind":"string"}"#,
+                r#""name":"sizeEntry","parameters":[{"name":"entry","type":{"kind":"product","left":{"kind":"nat"}"#,
+                "member `sizeEntry` decreases on a type outside every recursive family",
+            );
+        }
         other => panic!("no declarations case is wired for {other}"),
     }
 }
@@ -1609,7 +1679,7 @@ const POSITIVE_PATTERN_BINDERS: &str = r#"\begin{lexlean}{Main}
 \useglossary{lexlean.std.nat@1.2.0}
 \title{Natural number addition}
 \begin{semanticmodule}
-\semanticdata{{"declarations":[{"body":{"branches":[{"binders":[],"body":{"kind":"nat","value":"0"},"constructor":{"name":"Nat.zero"}},{"binders":["zero"],"body":{"kind":"var","name":"zero"},"constructor":{"name":"Nat.succ"}}],"kind":"match","scrutinee":{"kind":"var","name":"n"}},"executable":true,"kind":"definition","name":"pred","parameters":[{"name":"n","type":{"kind":"nat"}}],"recursive_argument":"n","result":{"kind":"nat"}},{"body":{"branches":[{"binders":[],"body":{"kind":"nat","value":"0"},"constructor":{"name":"List.nil"}},{"binders":["nil","cons"],"body":{"kind":"var","name":"nil"},"constructor":{"name":"List.cons"}}],"kind":"match","scrutinee":{"kind":"var","name":"values"}},"executable":true,"kind":"definition","name":"first","parameters":[{"name":"values","type":{"element":{"kind":"nat"},"kind":"list"}}],"result":{"kind":"nat"}},{"body":{"kind":"var","name":"none"},"executable":true,"kind":"definition","name":"keep","parameters":[{"name":"none","type":{"kind":"nat"}}],"result":{"kind":"nat"}}],"spec":"lexlean/semantic-module/2"}}
+\semanticdata{{"declarations":[{"body":{"branches":[{"binders":[],"body":{"kind":"nat","value":"0"},"constructor":{"name":"Nat.zero"}},{"binders":["zero"],"body":{"kind":"var","name":"zero"},"constructor":{"name":"Nat.succ"}}],"kind":"match","scrutinee":{"kind":"var","name":"n"}},"executable":true,"kind":"definition","name":"pred","parameters":[{"name":"n","type":{"kind":"nat"}}],"recursive_argument":"n","result":{"kind":"nat"}},{"body":{"branches":[{"binders":[],"body":{"kind":"nat","value":"0"},"constructor":{"name":"List.nil"}},{"binders":["nil","cons"],"body":{"kind":"var","name":"nil"},"constructor":{"name":"List.cons"}}],"kind":"match","scrutinee":{"kind":"var","name":"values"}},"executable":true,"kind":"definition","name":"first","parameters":[{"name":"values","type":{"element":{"kind":"nat"},"kind":"list"}}],"result":{"kind":"nat"}},{"body":{"kind":"var","name":"none"},"executable":true,"kind":"definition","name":"keep","parameters":[{"name":"none","type":{"kind":"nat"}}],"result":{"kind":"nat"}}],"spec":"lexlean/semantic-module/3"}}
 \end{semanticmodule}
 \end{lexlean}
 "#;

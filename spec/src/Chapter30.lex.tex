@@ -46,7 +46,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "- compiler crate/binary SemVer;" (cons "- language identifier `1.0`;" (cons "- project schema;" (cons "- lock schema;" (cons "- lexicon schema;" (cons "- entry schema;" (cons "- artifact schemas;" (cons "- compiler-semantics ID." (nil String)))))))))
+      (cons "- compiler crate/binary SemVer;" (cons "- language identifier, one of `1.0`, `1.1`, and `1.2`, each of which a release supports;" (cons "- project schema;" (cons "- lock schema;" (cons "- lexicon schema;" (cons "- entry schema;" (cons "- artifact schemas;" (cons "- compiler-semantics ID, one for each language identifier (§21.2)." (nil String)))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -60,7 +60,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "A compiler patch release may retain the semantics ID only when canonical accepted language, IR, diagnostics required for success/failure, and generated artifacts are unchanged." (nil String))
+      (cons "A release is identified by its compiler version together with, for every language it supports, the language identifier and that language's compiler-semantics ID; §30.3 states how its binaries report them." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -73,6 +73,20 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
+    arguments: [
+      (cons "A compiler patch release may retain the semantics ID only when canonical accepted language, IR, diagnostics required for success/failure, and generated artifacts are unchanged." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0007,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
     arguments: [3, 1, "30.2 Compatibility"],
     constructor: DocRows::Item.heading,
     type_arguments: []
@@ -81,7 +95,7 @@ definition{
 }
 
 definition{
-  name: i0007,
+  name: i0008,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -95,7 +109,7 @@ definition{
 }
 
 definition{
-  name: i0008,
+  name: i0009,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -109,7 +123,7 @@ definition{
 }
 
 definition{
-  name: i0009,
+  name: i0010,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -121,25 +135,11 @@ definition{
 }
 
 definition{
-  name: i0010,
-  parameters: [],
-  result: DocRows::Item,
-  body: constructor{
-    arguments: [(cons "A `1.0.0` release MUST publish:" (nil String))],
-    constructor: DocRows::Item.para,
-    type_arguments: []
-  },
-  executable: true
-}
-
-definition{
   name: i0011,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [
-      (cons "- source tag;" (cons "- checksums;" (cons "- supported-host binaries;" (cons "- crate package;" (cons "- compiler-semantics ID;" (cons "- generated `CONFORMANCE.md`;" (cons "- generated `ERRORS.md`;" (cons "- `SPEC.md`;" (cons "- license files;" (cons "- a software-bill-of-materials artifact;" (cons "- CI evidence that `just vv` passed on the tagged commit." (nil String))))))))))))
-    ],
+    arguments: [(cons "The completion release (§2.3) MUST publish:" (nil String))],
     constructor: DocRows::Item.para,
     type_arguments: []
   },
@@ -151,7 +151,9 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [(cons "Release binaries MUST report:" (nil String))],
+    arguments: [
+      (cons "- source tag;" (cons "- checksums;" (cons "- supported-host binaries;" (cons "- crate package;" (cons "- the compiler-semantics ID of every supported language;" (cons "- generated `CONFORMANCE.md`;" (cons "- generated `ERRORS.md`;" (cons "- `SPEC.md`;" (cons "- license files;" (cons "- a software-bill-of-materials artifact;" (cons "- CI evidence that `just vv` passed on the tagged commit: the `ci.yml` run that was the whole gate on that commit's tree, with its jobs and the transcripts of its legs (§9.4)." (nil String))))))))))))
+    ],
     constructor: DocRows::Item.para,
     type_arguments: []
   },
@@ -164,10 +166,9 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      "text",
-      (cons "lexlean 1.0.0" (cons "language 1.0" (cons "compiler-semantics <digest>" (cons "lean-toolchain leanprover/lean4:v4.32.1" (nil String)))))
+      (cons "Release binaries MUST report, where `<version>` is the release version and each `<digest>` is the compiler-semantics ID of the language on the line before it:" (nil String))
     ],
-    constructor: DocRows::Item.fence,
+    constructor: DocRows::Item.para,
     type_arguments: []
   },
   executable: true
@@ -178,8 +179,11 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [3, 1, "30.4 Completion criterion"],
-    constructor: DocRows::Item.heading,
+    arguments: [
+      "text",
+      (cons "lexlean <version>" (cons "language 1.0" (cons "compiler-semantics <digest>" (cons "language 1.1" (cons "compiler-semantics <digest>" (cons "language 1.2" (cons "compiler-semantics <digest>" (cons "lean-toolchain leanprover/lean4:v4.32.2" (nil String)))))))))
+    ],
+    constructor: DocRows::Item.fence,
     type_arguments: []
   },
   executable: true
@@ -190,7 +194,9 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [(cons "The project is complete for LexLean 1.0 only when:" (nil String))],
+    arguments: [
+      (cons "A build without the `production-data` feature (§8.4) is never a release binary. It reports these four lines followed by `variant check-only`." (nil String))
+    ],
     constructor: DocRows::Item.para,
     type_arguments: []
   },
@@ -203,7 +209,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "- every §31 ID is implemented at level `build`;" (cons "- no ID is represented by a stub or ignored test;" (cons "- all schemas are committed and exercised;" (cons "- built-in core, Nat, Int, and UOR Atlas lexicons validate;" (cons "- the literal example verifies;" (cons "- every negative fixture fails for the prescribed reason;" (cons "- every gate has falsifiability evidence;" (cons "- `just vv` passes from a clean checkout;" (cons "- the default branch has no `open` row used as a substitute for a capability;" (cons "- README claims are generated from or explicitly tied to model IDs;" (cons "- no normative behavior remains dependent on unspecified implementation choice." (nil String))))))))))))
+      (cons "The crate package MUST be the crate `cargo publish` would upload: the release workflow packages the crate twice to the same bytes, runs `cargo publish --dry-run`, and refuses a package whose SHA-256 differs from the one `checksums.txt` lists for the crate, from the dry-run package, or from what crates.io requires of an archive (a description, a license, a repository, the readme it names, and at most 10 MiB). It uploads to crates.io only when a `CARGO_REGISTRY_TOKEN` secret or trusted publishing authorises it, and otherwise creates the release without the upload and says so. A release tag also publishes the assets a browser prover loads (`RP-20`). `lexlean-<version>-lean-wasm.tar.gz` holds `runtime/`, the `.olean`, `.olean.server`, `.olean.private`, `.ir`, and `.ilean` files of every runtime module (§17.12), which `cargo xtask runtime-package` writes as a Lake package of the compiler's own runtime Lean and the pinned Lean builds, and `driver/`, the four committed files of `lean/wasm-prover/driver/`. `lexlean-<version>.wasm.gz` is the executable for `wasm32-wasip1` without `production-data` (§8.3, §8.4), compressed by `gzip -9 -n`. Each is built twice, in two directories or from two clean target directories, and refused unless the two agree byte for byte. `lean-wasm.json` (`lexlean/lean-wasm-assets/1`) names the commit, the pinned toolchain, and `lean --version`, and labels each asset and each file in it by the BLAKE3 κ of its raw bytes (`blake3:<hex>`), with its SHA-256 beside it; `checksums.txt` lists the three like every other asset. A commit of a release line `release/vX.Y` is published as the pre-release `X.Y.0-dev.N`, `N` being the number of first-parent commits of the line at that commit, so that a release `X.Y.0` supersedes every one of them; `RP-18` reads the workflows and runs the script that decides each of these." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -216,7 +222,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [3, 1, "30.5 Required implementation order"],
+    arguments: [3, 1, "30.4 Completion criterion"],
     constructor: DocRows::Item.heading,
     type_arguments: []
   },
@@ -229,7 +235,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Each capability change follows R3. At repository scale, the dependency order is:" (nil String))
+      (cons "The project is complete, and a release is the completion release of §2.3, only when:" (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -243,7 +249,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "1. adapt template identity, rules, errors, and gates;" (cons "2. commit normative schemas and built-in language data;" (cons "3. implement normalization, scanning, package loading, and locking;" (cons "4. implement token lattice, structural grammar, expressions, and proposition grammar;" (cons "5. implement scope, resolution, conservative elaboration, linking, and IR;" (cons "6. implement definitions and proof IR;" (cons "7. implement canonical Lean, LaTeX, maps, coverage, and manifests;" (cons "8. implement toolchain preflight, external probes, Lean compilation, replay, and axiom audit;" (cons "9. implement CLI and stable Rust API;" (cons "10. complete examples, negative fixtures, reproducibility, and release gates." (nil String)))))))))))
+      (cons "- every §31 ID is implemented at level `build`;" (cons "- no ID is represented by a stub or ignored test;" (cons "- all schemas are committed and exercised;" (cons "- built-in core, Nat, Int, and UOR Atlas lexicons validate;" (cons "- the literal example verifies;" (cons "- every negative fixture fails for the prescribed reason;" (cons "- every gate has falsifiability evidence;" (cons "- `just vv` passes from a clean checkout;" (cons "- the default branch has no `open` row used as a substitute for a capability;" (cons "- README claims are generated from or explicitly tied to model IDs;" (cons "- no normative behavior remains dependent on unspecified implementation choice." (nil String))))))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -253,6 +259,46 @@ definition{
 
 definition{
   name: i0020,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [3, 1, "30.5 Required implementation order"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0021,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "Each capability change follows R3. At repository scale, the dependency order is:" (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0022,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "1. adapt template identity, rules, errors, and gates;" (cons "2. commit normative schemas and built-in language data;" (cons "3. implement normalization, scanning, package loading, and locking;" (cons "4. implement token lattice, structural grammar, expressions, and proposition grammar;" (cons "5. implement scope, resolution, conservative elaboration, linking, and IR;" (cons "6. implement definitions and proof IR;" (cons "7. implement canonical Lean, LaTeX, maps, coverage, and manifests;" (cons "8. implement toolchain preflight, external probes, Lean compilation, replay, and axiom audit;" (cons "9. implement CLI and stable Rust API;" (cons "10. complete examples, negative fixtures, reproducibility, and release gates." (nil String)))))))))))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0023,
   parameters: [],
   result: DocRows::Item,
   body: constructor{

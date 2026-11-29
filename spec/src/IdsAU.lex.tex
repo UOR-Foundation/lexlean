@@ -24,7 +24,7 @@ definition{
   name: au03,
   parameters: [],
   result: Rows::IdRow,
-  body: (record Rows::IdRow {id := "AU-03", level := "build", suite := "authoring", statement := "Malformed notation fails closed and never panics: an unclosed delimiter, a keyword used as a name, a literal that is not canonical, an unknown kind, and every single-token deletion, duplication, and replacement of a committed module fail with a registered code at a position in the notation or link to a module that decodes, and a numeral with a redundant leading zero is LLL1003 outside a string and is not one inside it.", sections := "§17.21"}),
+  body: (record Rows::IdRow {id := "AU-03", level := "build", suite := "authoring", statement := "Malformed notation fails closed and never panics: an unclosed delimiter, a keyword used as a name, a literal that is not canonical, an unknown kind, a readable term or type nested beyond the notation bound, and every single-token deletion, duplication, and replacement of a committed module fail with a registered code at a position in the notation or link to a module that decodes, and a numeral with a redundant leading zero is LLL1003 outside a string and is not one inside it.", sections := "§17.21"}),
   executable: true
 }
 
@@ -105,6 +105,14 @@ definition{
   parameters: [],
   result: Rows::IdRow,
   body: (record Rows::IdRow {id := "AU-13", level := "build", suite := "authoring", statement := "Under language 1.2 a module written with a data argument (`\\semanticdata{…}`, `\\toolingdata{…}`, or `\\coredata{…}`) is refused with LLP2003 at the position of the data argument and naming the authoring notation, whichever of the three environments holds it; fmt does not rewrite it and reports the same refusal; lexlean::sdk::to_data_form is the one conversion into the data form and to_notation the one out of it; and the data form is still accepted under language 1.1, where the semantic example links, and is still the form of the Atlas under language 1.0.", sections := "§17.11, §17.21, §24.8"}),
+  executable: true
+}
+
+definition{
+  name: au14,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "AU-14", level := "build", suite := "authoring", statement := "A source's module is the environment the structural parser opens: lexlean::surface::module::locate takes the first environment after the header and ends its body at the first end control atom, so a tooling or core module whose strings quote the begin and end markers of another kind is read by the authoring API, formatted, and decoded as its own kind and contributes its data form to the compiler-semantics ID, a module whose body holds an unescaped end marker is refused with LLP2003 and is found as no module, and on every committed source the parser reads the module found is the one it opens.", sections := "§17.21, §21.2, §24.8"}),
   executable: true
 }
 \end{semanticmodule}

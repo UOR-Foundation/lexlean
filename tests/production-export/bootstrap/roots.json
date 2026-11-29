@@ -1,8 +1,40 @@
 {
   "roots": [
     {
+      "name": "apply_moves",
+      "root": "LexLeanBoot.RustMoves.applyMoves",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "assemble_items",
+      "root": "LexLeanBoot.RustAssemble.assembleItems",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
       "name": "audit_tokens",
       "root": "LexLeanBoot.TokenAudit.auditTokens",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "canonical_lock",
+      "root": "LexLeanBoot.LockText.canonicalLock",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "canonical_project",
+      "root": "LexLeanBoot.ProjectText.canonicalProject",
       "targets": [
         "rust-std"
       ],
@@ -17,6 +49,14 @@
       "version": "1.0.0"
     },
     {
+      "name": "check_manifest",
+      "root": "LexLeanBoot.RustPackage.checkManifest",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
       "name": "check_program",
       "root": "LexLeanBoot.CalculusCheck.checkProgram",
       "targets": [
@@ -25,8 +65,56 @@
       "version": "1.0.0"
     },
     {
+      "name": "config_kappa",
+      "root": "LexLeanBoot.ProjectText.configKappa",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
       "name": "correspond_crate",
       "root": "LexLeanBoot.RustValidate.correspondCrate",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "dead_functions",
+      "root": "LexLeanBoot.RustLower.deadFunctions",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "declaration_spans",
+      "root": "LexLeanBoot.SurfaceTooling.declarationSpans",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "fallible_functions",
+      "root": "LexLeanBoot.RustLower.fallibleFunctions",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "fold_bodies",
+      "root": "LexLeanBoot.RustBodies.foldBodies",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "function_shells",
+      "root": "LexLeanBoot.RustAssemble.functionShells",
       "targets": [
         "rust-std"
       ],
@@ -49,8 +137,120 @@
       "version": "1.0.0"
     },
     {
+      "name": "lex_text",
+      "root": "LexLeanBoot.SurfaceLex.lexText",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "loop_function",
+      "root": "LexLeanBoot.RustLoops.loopFunction",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "lower_bodies",
+      "root": "LexLeanBoot.RustBodies.lowerBodies",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "lower_frame",
+      "root": "LexLeanBoot.RustBodies.lowerFrame",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "lower_types",
+      "root": "LexLeanBoot.RustLower.lowerTypes",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "lower_value_at",
+      "root": "LexLeanBoot.RustTerms.lowerValueAt",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
       "name": "parse_audit_output",
       "root": "LexLeanBoot.AxiomOutput.parseAuditOutput",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_generic",
+      "root": "LexLeanBoot.SurfaceGeneric.parseGeneric",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_module",
+      "root": "LexLeanBoot.StructuralGrammar.parseModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_tooling_module",
+      "root": "LexLeanBoot.SurfaceTooling.parseToolingModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_crate",
+      "root": "LexLeanBoot.RustPrint.printCrate",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_expr",
+      "root": "LexLeanBoot.RustPrint.printExpr",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_generic",
+      "root": "LexLeanBoot.SurfaceGeneric.printGeneric",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_tooling_module",
+      "root": "LexLeanBoot.SurfaceTooling.printToolingModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "quote_text",
+      "root": "LexLeanBoot.SurfaceLex.quoteText",
       "targets": [
         "rust-std"
       ],
@@ -65,6 +265,30 @@
       "version": "1.0.0"
     },
     {
+      "name": "render_doc",
+      "root": "LexLeanBoot.SurfaceDoc.renderDoc",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "render_package",
+      "root": "LexLeanBoot.RustPackage.renderPackage",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "render_tooling_latex",
+      "root": "LexLeanBoot.ToolingLatex.renderToolingLatex",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
       "name": "scan_source",
       "root": "LexLeanBoot.PrimitiveScan.scanSource",
       "targets": [
@@ -73,8 +297,432 @@
       "version": "1.0.0"
     },
     {
+      "name": "site_trees",
+      "root": "LexLeanBoot.CalculusCheck.siteTrees",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "succeed_bodies",
+      "root": "LexLeanBoot.RustSucceed.succeedBodies",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "toml_string",
+      "root": "LexLeanBoot.LockText.tomlString",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "use_trees",
+      "root": "LexLeanBoot.CalculusCheck.useTrees",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
       "name": "validate_crate",
       "root": "LexLeanBoot.RustValidate.validateCrate",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "validate_request",
+      "root": "LexLeanBoot.GnafValidate.validateRequest",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "validate_runtime",
+      "root": "LexLeanBoot.RuntimeValidate.validateRuntime",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_lse",
+      "root": "LexLeanBoot.LexiconLse.parseLse",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_lse",
+      "root": "LexLeanBoot.LexiconLse.printLse",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_lre",
+      "root": "LexLeanBoot.LexiconLre.parseLre",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "render_facts",
+      "root": "LexLeanBoot.LexiconLre.renderFacts",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "locate_module",
+      "root": "LexLeanBoot.SurfaceModule.locateModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "diagnostic_text",
+      "root": "LexLeanBoot.Diagnostics.diagnosticText",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "report_diagnostics",
+      "root": "LexLeanBoot.Diagnostics.reportDiagnostics",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "sort_diagnostics",
+      "root": "LexLeanBoot.Diagnostics.sortDiagnostics",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "human_diagnostics",
+      "root": "LexLeanBoot.CliOutput.humanDiagnostics",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "named_command",
+      "root": "LexLeanBoot.CliOutput.namedCommand",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "wants_json",
+      "root": "LexLeanBoot.CliOutput.wantsJson",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "attestation_id",
+      "root": "LexLeanBoot.ContentId.attestationId",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "build_id",
+      "root": "LexLeanBoot.ContentId.buildId",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "pdf_recipe_id",
+      "root": "LexLeanBoot.ContentId.pdfRecipeId",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "semantic_id",
+      "root": "LexLeanBoot.ContentId.semanticId",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "source_id",
+      "root": "LexLeanBoot.ContentId.sourceId",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "tree_digest",
+      "root": "LexLeanBoot.ContentId.treeDigest",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "build_manifest",
+      "root": "LexLeanBoot.ManifestText.buildManifest",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "entry_path",
+      "root": "LexLeanBoot.LexiconSchema.entryPath",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "is_lean_name",
+      "root": "LexLeanBoot.LexiconSchema.isLeanName",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "shape_facts",
+      "root": "LexLeanBoot.LexiconSchema.shapeFacts",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "surface_safety",
+      "root": "LexLeanBoot.LexiconSchema.surfaceSafety",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "token_index",
+      "root": "LexLeanBoot.LexiconSchema.tokenIndex",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "toml_comment_at",
+      "root": "LexLeanBoot.LexiconSchema.tomlCommentAt",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "check_scopes",
+      "root": "LexLeanBoot.LseScopes.checkScopes",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "outer_shape",
+      "root": "LexLeanBoot.LseScopes.outerShape",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "referenced_consts",
+      "root": "LexLeanBoot.LseScopes.referencedConsts",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "check_signature",
+      "root": "LexLeanBoot.LseTypes.checkSignature",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "check_value",
+      "root": "LexLeanBoot.LseTypes.checkValue",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "keyword_entry",
+      "root": "LexLeanBoot.PropositionTerms.keywordEntry",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "unknown_atom",
+      "root": "LexLeanBoot.PropositionTerms.unknownAtom",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "binder_alternatives",
+      "root": "LexLeanBoot.PropositionTerms.binderAlternatives",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "term_phrase",
+      "root": "LexLeanBoot.PropositionTerms.termPhrase",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_math",
+      "root": "LexLeanBoot.GrammarMath.parseMath",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "text_tokens",
+      "root": "LexLeanBoot.GrammarProof.textTokens",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_proof_sentence",
+      "root": "LexLeanBoot.GrammarProof.parseProofSentence",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "core_json",
+      "root": "LexLeanBoot.CoreJson.coreJson",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_core_module",
+      "root": "LexLeanBoot.CorePrint.printCoreModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "read_core_module",
+      "root": "LexLeanBoot.CoreRead.readCoreModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_at",
+      "root": "LexLeanBoot.SemanticRead.parseAt",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_semantic_module",
+      "root": "LexLeanBoot.SemanticRead.parseSemanticModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "semantic_spans",
+      "root": "LexLeanBoot.SemanticRead.semanticSpans",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_at",
+      "root": "LexLeanBoot.SemanticPrint.printAt",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "print_semantic_module",
+      "root": "LexLeanBoot.SemanticPrint.printSemanticModule",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "toml_parse",
+      "root": "LexLeanBoot.TomlRead.tomlParse",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_package_ref",
+      "root": "LexLeanBoot.PackageRef.parsePackageRef",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "parse_entry",
+      "root": "LexLeanBoot.LexiconEntry.parseEntry",
       "targets": [
         "rust-std"
       ],

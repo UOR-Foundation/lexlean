@@ -5,7 +5,7 @@
 **Rust crate and executable:** `lexlean`  
 **Specification identifier:** `LEXLEAN-SPEC-1`  
 **Language identifiers:** `lexlean-language/1.0`, `lexlean-language/1.1`
-**Project-schema identifier:** `lexlean/project/1`  
+**Project-schema identifier:** `lexlean/project/2`  
 **Status:** Normative implementation specification  
 **Target initial release:** `1.0.0`
 
@@ -66,7 +66,7 @@ The root workspace metadata MUST be:
 
 ```toml
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.97"
 license = "MIT OR Apache-2.0"
@@ -77,7 +77,7 @@ keywords = ["lean", "latex", "formal-methods", "compiler", "proof"]
 categories = ["compilers", "development-tools"]
 ```
 
-The initial implementation version is `0.1.0`. The first release satisfying this complete specification is `1.0.0`.
+The initial implementation version is `0.1.0`. The completion release, the first release satisfying this complete specification and the release §30 names, is `0.5.0` when that release satisfies the completion criterion of §30.4, and `1.0.0` otherwise.
 
 ### 2.4 License
 
@@ -98,14 +98,19 @@ LexLean compiles a closed, glossary-defined mathematical document language with 
 2. canonical human-readable LaTeX;
 3. prose-free Lean 4 source;
 4. source maps and complete lexical-coverage records;
-5. deterministic build manifests; and
-6. verification attestations produced only after Lean elaboration, kernel replay, and axiom-policy checking succeed.
+5. deterministic build manifests;
+6. verification attestations produced only after Lean elaboration, kernel replay, and axiom-policy checking succeed; and
+7. for each production root of a language-1.2 project, a Rust package for each of its targets with the certificates that bind it to the root (§17.13–§17.19, §24.7).
 
 The central property is:
 
 > No accepted LexLean document contains an uninterpreted word, symbol, punctuation mark, control sequence, reference, or semantically relevant structural token.
 
 The document is a program. Human-visible mathematical text and kernel-visible Lean declarations are two renderings of one linked semantic object.
+
+Production compilation is the path from a verified project to executable code. Each production root (§17.13) is lowered to a program of the production realization calculus (§17.14) and rendered to Rust (§17.16); kernel-checked certificates relate the root's meaning to the lowered program and to each rendering (§17.17), and export publishes the packages with that evidence (§24.7).
+
+Production compilation exists so that every production root is certified optimal over its declared universe: a universe, a machine, and an objective fixed before any optimizer runs (§17.15), and a certificate whose premises cover every system of that universe (§17.18). A root is claimed optimal by its certificate and by nothing else; a root exported without one is certified to preserve its meaning and carries no optimality claim. §4.2 states what the guarantee never claims.
 
 ---
 
@@ -134,6 +139,8 @@ LexLean 1.0 MUST support:
 - a Rust library API and command-line interface;
 - deterministic, content-addressed build artifacts.
 
+Language 1.2 additionally MUST support production compilation as §3 states it: production eligibility (§17.13), the production realization calculus (§17.14), GNAF requests and certification (§17.15, §17.18), the Rust backend (§17.16), semantic preservation (§17.17), the differential validation oracle (§17.19), and production export (§24.7).
+
 ### 4.2 LexLean 1.0 deliberately does not support
 
 The following are outside the LexLean 1.0 language and MUST be rejected rather than approximated:
@@ -153,7 +160,12 @@ The following are outside the LexLean 1.0 language and MUST be rejected rather t
 - probabilistic or model-based translation;
 - a claim that `leanchecker` is an independent proof checker;
 - a claim that successful Rust generation alone establishes a theorem;
-- a claim that imported libraries are proved by LexLean.
+- a claim that imported libraries are proved by LexLean;
+- a claim of optimality over an unrestricted program universe, every calculus program and every Rust program included, rather than over the universe a GNAF request declares (§17.15);
+- a claim that representation minimality is execution optimality without a proved bridge (§17.18);
+- a claim that a certificate establishes wall time on hardware, which is only measured and recorded as an `open` ledger row (§27.3).
+
+The list above is the language-1.0 boundary and is frozen with it (§30.2). Languages 1.1 and 1.2 extend the closed language through semantic modules (§17), for example with document-defined inductive types, recursive definitions, and instances, which the list marks unsupported for 1.0; what each of them admits is fixed by §17 and its language data, not by this list.
 
 Complex Lean objects that LexLean 1.0 cannot define MAY be imported as closed external glossary entries. Their guarantees belong to their upstream repositories. LexLean verifies only that the generated declarations elaborate and check in the pinned environment and that their observed axiom dependencies satisfy their explicit policies.
 
@@ -165,7 +177,7 @@ Complex Lean objects that LexLean 1.0 cannot define MAY be imported as closed ex
 
 A verification attestation depends on:
 
-1. the exact LexLean compiler semantics identified in the build manifest, and the SHA-256 that computes every identity (the certified standard-library package of §17.22);
+1. the exact LexLean compiler semantics identified in the build manifest, and the κ-label that computes every identity (the certified standard-library package of §17.22);
 2. the pinned Lean 4 toolchain;
 3. Lean's elaborator and kernel;
 4. the `leanchecker` executable from that same toolchain, used as a separate-process replay check;
@@ -272,7 +284,7 @@ Every user-visible failure has a registered diagnostic code and a sanctioned exi
 
 ## 7. Repository layout
 
-The completed repository MUST have this layout. Additional files are allowed only when they have a defined role and are included by the repository audits; the tracked tree MUST NOT hold any `CACHEDIR.TAG` file or any path component the repository walkers skip (`target`, `.git`, `.lexlean`, `.lake`, `node_modules`, or `expected` outside the sanctioned `expected/` oracle directories under `bootstrap/`, `compiler/`, `stdlib/`, `examples/<example>/`, `tests/negative/<case>/`, `tests/tooling/<suite>/<case>/`, and `tests/fixtures/<suite>/<case>/`).
+The completed repository MUST have this layout. Additional files are allowed only when they have a defined role and are included by the repository audits; the tracked tree MUST NOT hold any `CACHEDIR.TAG` file or any path component the repository walkers skip (`target`, `.git`, `.lexlean`, `.lake`, `node_modules`, or `expected` outside the sanctioned `expected/` oracle directories under `bootstrap/`, `compiler/`, `std-models/`, `std-reasoning/`, `stdlib/`, `examples/<example>/`, `tests/negative/<case>/`, `tests/tooling/<suite>/<case>/`, and `tests/fixtures/<suite>/<case>/`).
 
 ```text
 .
@@ -283,8 +295,9 @@ The completed repository MUST have this layout. Additional files are allowed onl
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml
-│       ├── honesty.yml
 │       └── reproducibility.yml
+├── assets/
+│   └── lexlean-logo.svg
 ├── AGENTS.md
 ├── CONFORMANCE.md
 ├── ERRORS.md
@@ -442,6 +455,9 @@ The completed repository MUST have this layout. Additional files are allowed onl
 │       ├── nat/
 │       ├── nat-1.1/
 │       └── nat-1.2/
+├── lean/
+│   └── wasm-prover/
+│       └── driver/
 ├── model/
 │   ├── authorities/
 │   ├── authorities.toml
@@ -515,6 +531,8 @@ The completed repository MUST have this layout. Additional files are allowed onl
 
 `language/` is the compiler's versioned built-in language data. It is distinct from `model/`, which records claims about the repository.
 
+`lean/wasm-prover/driver/` holds the driver of the WASM prover, the Lean program a browser worker runs Lean's elaborator and kernel through: `Elab.lean`, `SymList.lean`, `lakefile.toml`, and `lean-toolchain`. It is handwritten Lean, not LexLean source: no LexLean project, lexicon, or identity reads it, it is not a tooling module (§17.20), and it is not embedded. A release publishes its bytes as they are committed and builds its `elab` and `symlist` executables with the pinned Lean (§30.3, `RP-20`).
+
 `tooling/schemas/` holds the schema of the compiler-tooling language (§17.20). It is not part of the compiler-semantics ID (§21.2) and is not embedded: a tooling module is accepted only in a project the compiler itself embeds, whose source is language data and so is hashed into that ID, so a change of the tooling language that matters changes that source and its ID, while a change that alters no embedded source changes no existing identity. The audit of generated documents checks that the schema is canonical JSON with its own `$id`, like the schemas of `schemas/`.
 
 ---
@@ -539,7 +557,7 @@ The workspace uses Rust edition 2021 and MSRV 1.97. The shipped crate MUST compi
 LexLean language 1.0 is pinned to:
 
 ```text
-leanprover/lean4:v4.32.1
+leanprover/lean4:v4.32.2
 ```
 
 The repository-root `lean-toolchain` file MUST contain exactly that line followed by LF.
@@ -547,10 +565,10 @@ The repository-root `lean-toolchain` file MUST contain exactly that line followe
 The corresponding Lean tag resolves to source commit:
 
 ```text
-f054605aea4b840552cca2e725580bffd1e1b704
+f3b06c705e6c85f5314019d5d3baab0fec5b580c
 ```
 
-LexLean MUST reject a verification environment whose reported Lean version is not 4.32.1. The verification attestation records the SHA-256 digest of the actual `lean`, `lake`, and `leanchecker` executables used, so platform-specific executable bytes do not need to be assumed identical.
+LexLean MUST reject a verification environment whose reported Lean version is not 4.32.2. The verification attestation records the κ-label of the actual `lean`, `lake`, and `leanchecker` executables used, so platform-specific executable bytes do not need to be assumed identical.
 
 ### 8.3 Supported hosts
 
@@ -562,9 +580,19 @@ The Rust crate MUST build and its non-Lean tests MUST pass on:
 - macOS AArch64;
 - Windows x86-64.
 
-`ci.yml` checks this on each of them, in every run that is the whole gate (§9.4), with one `cargo test --locked --workspace --all-features --no-fail-fast`, which reports every failing test of the host in one run and not the first failing test binary's (a host with two independent failures would otherwise cost one run for each), and which builds the library and the binary of the crate in the same profile, with the same locking and features, before it runs any test; there is no separate build step, because it would build nothing that run does not. The normative full verification and reproducibility gate runs on Linux x86-64. Other hosts produce platform-bound attestations and MUST obey the same source, manifest, and policy formats.
+`ci.yml` checks these hosts in every run that is the whole gate (§9.4), except macOS x86-64 on a pull request into a release line that is not a release cut, which the push that lands it checks instead (§9.4). The normative full verification and reproducibility gate runs on Linux x86-64. The Linux AArch64 leg runs one `cargo test --locked --workspace --all-features --no-fail-fast`, which builds the library and binary in the same locked, all-features test profile and reports every failing test binary rather than stopping at the first. This leg is unchanged by the partitions below. Each execution job MUST check the actual Rust host triple against the host it claims. Other hosts produce platform-bound attestations and MUST obey the same source, manifest, and policy formats.
+
+On macOS x86-64, one construction job and one conformance execution job per committed lane partition that same complete workspace test workload. Construction MUST compile all workspace test targets once from a clean checkout with the pinned Rust toolchain, locked dependencies, all features and the default test profile, and discover the executable test targets from Cargo's machine-readable output. It MUST execute every non-conformance test target, including the `repo-conformance` library, complete `bdd` meta target and other integration targets, and all workspace doctests. It MUST record each execution's outcome and continue independent executions after a test failure. A local test or doctest failure MUST NOT prevent the conformance jobs from running after successful construction; it remains a failure of the host aggregate.
+
+All conformance execution jobs MUST run the same constructed `repo-conformance` conformance executable, without rebuilding it. `.github/intel-host-lanes.json` defines a nonempty set of lanes, grouping complete existing parts of `.github/bdd-parts.json`; no fixture-sharing part is split. The conformance executable's actual harness inventory and its filtered inventories MUST prove that each test belongs to exactly one lane and that their union is the complete executable's inventory. Unknown, empty, duplicate or overlapping assignments MUST fail. The remainder owns future conformance tests until assigned, rather than a copied fixed test-name list omitting them. The constructed artifact MUST bind the repository, source commit and tree, workflow run and attempt, checkout path, actual Rust version and pin, native target, profile, features, lockfile, both plans, executable bytes and mode, and exact inventories and filters. Only the executable, its actual runtime dynamic-library closure, and dependency data required by its tests may be transferred; no target build cache, proof result or artifact from another run or attempt is accepted. Consumers MUST verify this custody and inventory before executing their filters, record the subprocess outcome and complete harness results, and bind their receipts and logs to the construction identity.
+
+The aggregate MUST require the construction result and exactly one successful receipt for each committed lane, reject missing, duplicate, foreign, changed, failed or incomplete evidence, and run even when a prerequisite failed or a lane was cancelled so absence cannot become success; only the cancellation of the whole run, which a newer push to the same pull request makes and which leaves no evidence, skips it. Its check context MUST remain exactly `build and non-Lean tests (x86_64-apple-darwin)`. The other auxiliary contexts remain exactly `build and non-Lean tests (aarch64-unknown-linux-gnu)`, `build and non-Lean tests (aarch64-apple-darwin)` and `build and non-Lean tests (x86_64-pc-windows-msvc)`. Previous-run and release evidence MUST require each of these four exact contexts once and passed, a skipped Intel context being absent evidence, not infer complete coverage from the number of matrix rows or accept a partition context in place of a host. The partition changes scheduling and custody only: it reduces no test, changes no assertion or corpus, and raises no host timeout.
+
+On Windows x86-64 and on macOS AArch64 that same complete workspace test workload runs, for each of the two hosts, as lanes of one run (`.github/scripts/host_lanes.py`): the conformance lanes of `.github/intel-host-lanes.json`, each running the conformance harness with that lane's filters, and a `producer` lane running every other test target of the workspace, the `repo-conformance` library, `bdd` meta target and other integration targets among them, and every doctest. Each lane is a job of its own clean checkout that builds with the pinned toolchain, locked dependencies, all features and the default test profile, checks its host triple, and records the commit, tree, run and attempt, the harness's listing, the producer's listing of the whole workspace, and every test it executed. Each host's aggregate, whose check context remains exactly `build and non-Lean tests (x86_64-pc-windows-msvc)` or `build and non-Lean tests (aarch64-apple-darwin)`, runs even when a lane failed or was cancelled, and passes only with exactly one passing receipt of that host for each lane of the run and commit, lanes that listed the same harness, and executed tests whose union is the whole listing with each test once. It reduces no test, changes no assertion, and raises no host timeout.
 
 Non-UTF-8 project paths are outside language 1.0 and produce a registered environment diagnostic.
+
+The `lexlean` executable MUST also build for `wasm32-wasip1` with the pinned toolchain, so that `check` runs where a WASI host is the only host, such as a browser worker over a file system held in memory. Run by a WASI host, `check` MUST give the native executable's exit code and JSON output on the same project. WASI has no threads, no file lock, and no processes, and three things follow on that target alone. The check pipeline runs on the instance's one stack rather than on a thread, and the executable is linked with the stack `Limits::compile_stack_plan` plans on there, `lexlean::config::WASI_STACK_BYTES` (80 MiB, which hosts a depth of 1,024), so nesting beyond the configured or the hosted depth is `LLS8002` as on every host (§25.5). The host supplies the rest of the instance's call stack; Node 22's default is sufficient at the hosted depth, and a host whose call stack ends sooner stops the instance with a trap, which is never a verdict. An embedder that links the library into a module of its own links it with at least that stack. A command that changes the project is refused with `LLV7010` before it touches the project, since the exclusive lock of §21.8 cannot be taken; `check` takes no lock. `verify` starts no toolchain process. A file's identity (§25.1) is the device and inode WASI reports for it, so a host that gives one file two names is refused with `LLC0104` there as well. `snapshot` (§23.4) runs there too and prints the native executable's bytes, since a snapshot holds no path or host data (`CL-26`). `lean-modules` (§23.4) runs there too and prints the native executable's bytes, so a host that cannot run `build` gets the exact Lean modules `build` would publish and elaborates them with the pinned toolchain itself (`CL-27`); the rendering it runs is on the instance's one stack as well, and a native core module deeper than that stack holds is `LLS8002`. `CL-25` builds the executable for the target from the tree under test and runs it under Node's `node:wasi`, over the real file system, beside the native executable on every single-step `check` fixture of §28.2 that sets no toolchain, overlay, or environment, and on every example.
 
 ### 8.4 Cargo dependency rules
 
@@ -574,7 +602,7 @@ Non-UTF-8 project paths are outside language 1.0 and produce a registered enviro
 - Unknown registries and unknown Git sources are denied.
 - `repo-model`, `repo-conformance`, and `xtask` are `publish = false`.
 - No shipped crate may depend on a `publish = false` repository crate.
-- Cargo features MUST NOT disable a normative capability. LexLean 1.0 defines no optional capability feature.
+- Cargo features MUST NOT disable a normative capability, with one exception, which R4 (§27.2) sanctions by this section. The `lexlean` crate's `production-data` feature, on by default, embeds `language/preservation-1.2/library/`, the native preservation library that only certificate generation reads (§17.17). A build without it is a checker: it embeds every other file of §21.2, reports the language-1.2 compiler-semantics ID from the constant `LANGUAGE_1_2_SEMANTICS_ID` that `RP-10` holds to the full tree, behaves as a default build for every command that generates no certificate, refuses `production build` and the `verify` of a project with a production root with `LLC0205` before any build, verification, or export is published, and adds the line `variant check-only` to its version report (§30.3) (`RP-19`). It shares the compiler-semantics IDs of a full build, not its executable identity: it does not replace a full binary for any certifying or producing use. Released binaries and the normative gate use the default features. LexLean defines no other optional capability feature.
 - Dependency additions require a license decision and an update to `deny.toml` only when the actual graph requires it.
 
 ### 8.5 Required implementation dependencies
@@ -584,7 +612,7 @@ The implementation MAY choose exact compatible releases through `Cargo.lock`, bu
 - CLI parsing;
 - TOML parsing;
 - JSON parsing and serialization;
-- SHA-256;
+- the κ-label (filled by the standard library's certified `Blake3` package, §17.22, and by no crate);
 - semantic-version parsing;
 - UTF-8 path handling;
 - Unicode NFC normalization;
@@ -601,9 +629,9 @@ Every dependency the shipped crate declares, for any target and of any kind but 
 | --- | --- |
 | `camino` | UTF-8 path handling |
 | `clap` | CLI parsing |
-| `fs4` | file locking |
-| `rustix` | process-group signalling (`kill` of a group, without an external `kill`; safe wrappers, the crate forbids unsafe code) |
-| `same-file` | file identity |
+| `fs4` | file locking (every target but WASI, which has no file lock; §8.3) |
+| `rustix` | process-group signalling (`kill` of a group, without an external `kill`; safe wrappers, the crate forbids unsafe code), and file identity on WASI (the device and inode of `stat`; §8.3) |
+| `same-file` | file identity (every target but WASI, where it refuses every path; §8.3) |
 | `semver` | semantic-version parsing |
 | `serde` | JSON and TOML deserialization and serialization |
 | `serde_json` | JSON parsing and serialization |
@@ -666,7 +694,7 @@ deny        cargo deny --all-features check
 vv          all recipes above, in order
 ```
 
-`test` runs every test target of every workspace crate except `repo-conformance`, and `bdd` is the sole owner of the complete `repo-conformance` suite: its library tests and doctests, its `conformance` target (one test per registered ID, §27.8), and its `bdd` meta-gate target. `cargo xtask bdd` runs `cargo test -p repo-conformance --all-features`, the whole suite; when `LEXLEAN_BDD_PART` names a part of `.github/bdd-parts.json`, it runs the same command with that part's harness filters, which is how CI runs it (§9.4). The two phases partition the workspace test set: `inventory` lists the tests of `cargo test --workspace --all-features`, of `test`, and of `bdd` (RP-13), and requires the last two to be disjoint, their union to equal the first, and every test target of `repo-conformance` to be in `bdd`'s list, so that no test is lost and none runs twice in `vv`. It also lists the tests of every part of the `bdd` plan with that part's harness filters, and requires the parts' lists to be disjoint, their union to equal `bdd`'s list, and every test a part names to be in that part's list, so that every test of `bdd` runs in exactly one part. The honesty workflow (§9.4) runs the meta-gate target alone, as a separate signal that is not part of `vv`. `just model-write` regenerates `CONFORMANCE.md` and `ERRORS.md`. Golden files are rewritten only by the explicit `just golden-write` recipe. No acceptance recipe rewrites source or expected output.
+`test` runs every test target of every workspace crate except `repo-conformance`, and `bdd` is the sole owner of the complete `repo-conformance` suite: its library tests and doctests, its `conformance` target (one test per registered ID, §27.8), and its `bdd` meta-gate target. `cargo xtask bdd` runs `cargo test -p repo-conformance --all-features`, the whole suite; when `LEXLEAN_BDD_PART` names a part of `.github/bdd-parts.json`, it runs the part with its Cargo target selectors and harness filters, which is how CI runs it (§9.4). The two phases partition the workspace test set: `inventory` lists the tests of `cargo test --workspace --all-features`, of `test`, and of `bdd` (RP-13), and requires the last two to be disjoint, their union to equal the first, and every test target of `repo-conformance` to be in `bdd`'s list, so that no test is lost and none runs twice in `vv`. It also lists the tests of every part of the `bdd` plan with that part's Cargo target selectors and harness filters, and requires the parts' lists to be disjoint, their union to equal `bdd`'s list, and every test a part names to be in that part's list, so that every test of `bdd` runs in exactly one part. The initial honesty part (§9.4) owns the complete meta-gate target within the same CI run, as a distinct signal before expensive jobs. `just model-write` regenerates `CONFORMANCE.md` and `ERRORS.md`. Golden files are rewritten only by the explicit `just golden-write` recipe. No acceptance recipe rewrites source or expected output.
 
 ### 9.3 Development container
 
@@ -676,30 +704,42 @@ The development container MUST install:
 - `just`;
 - `cargo-deny`;
 - `elan`;
-- `leanprover/lean4:v4.32.1`;
+- `leanprover/lean4:v4.32.2`;
 - the Rust Analyzer and Lean 4 editor extensions.
 
 Its image MUST install the pinned Rust and Lean toolchains at build, so that nothing is fetched when a session starts, and MUST NOT select an unpinned default; `RP-16` reads the Dockerfile against `rust-toolchain.toml` and `lean-toolchain`. The container configuration is development support; verification still performs its own version and digest preflight.
 
 ### 9.4 Continuous integration
 
-`ci.yml` MUST run every recipe of `just vv` from a clean checkout on Linux x86-64. It MUST install the exact Rust toolchain, Lean 4.32.1 through `elan`, `just`, and `cargo-deny`.
+`ci.yml` MUST run every recipe of `just vv` from a clean checkout on Linux x86-64. It MUST install the exact Rust toolchain, Lean 4.32.2 through `elan`, `just`, and `cargo-deny`.
 
-**What a run is.** `ci.yml` starts with the job `plan`, which decides from the event and the repository alone, through `.github/ci-plan.sh`, what the run is before any job that costs a runner starts. A pull request that is a draft is the `rest` leg and nothing else: a head pushed again before it is final costs one job and not the gate, the run is a development signal, and a draft is not mergeable on it; marking the pull request ready, and every push to it after, run the whole gate. A ready pull request, a `workflow_dispatch`, and a push to `main` or to a release line are the whole gate, every job below. One push to `main` or to a release line is not: when it is a merge commit whose tree is the tree of its second parent (a pull request head that already contained `main`) and a run of this workflow for that parent as a pull request of this repository passed every job, with none skipped, the join of Atlas, every host of §8.3, and every leg of `.github/vv-rows.json` among them, the push runs no job but the plan, which records the run: the tree it lands is byte for byte the tree that run verified, on the same runners and with the same pins. Any other push to `main` or to a release line, including one the plan cannot decide (a failed query, no run, a run of a draft, a merge that changed the tree, a push that is no merge), is the whole gate. `release.yml` runs `just vv` whole and reads no earlier run. `RP-14` runs the script against planted events and a plant in it fails the case, and reads the three workflows' push triggers, which name `main` and `release/**`.
+**What a run is.** `ci.yml` starts with the job `plan`, which decides from the event and the repository alone, through `.github/ci-plan.sh`, what the run is before any job that costs a runner starts. An automatic `pull_request` event for a draft allocates no `ci.yml` or `reproducibility.yml` runner: `plan` and `repro` skip until `ready_for_review`, when the whole gate runs, and every later ready-PR push runs it again. A manually dispatched run on the head of exactly one draft pull request still runs the initial honesty part then the `rest` leg as an explicit, nonqualifying development signal; no draft result authorizes merge or release. So is a ready pull request whose base branch is neither `main` nor a `release/*` line (a stacked pull request, whose base is another feature branch): only a pull request into `main` or a release line can land on a line, that pull request runs the whole gate on the tree it lands, and the stacked run says in its step summary that the base is why it runs honesty then the `rest` leg. A ready pull request into `main` or a release line, a `workflow_dispatch`, and a push to `main` or to a release line are the whole gate, every job below, except that a ready pull request into a release line runs no Intel macOS job (the construction, its lanes and their aggregate, §8.3) unless its head branch is a release cut, `cut/v*`: Intel macOS has about one hosted runner for this repository and its workload takes about three hours of it, so a pull request that waited for it waited for hours, and the push that lands the pull request runs those jobs on the tree it lands. The plan names this in the output `intel`, which is set on every whole gate but those pull requests, and the Intel jobs run when it is set; a pull request into `main` and a release cut run them, so the run that verified a tag's tree (§30.3) still holds every host. A `workflow_dispatch` on the head branch of exactly one open pull request of this repository is planned as that pull request, by its draft flag and base, because `regenerate.yml` commits to that branch with the workflow token, whose push starts no `pull_request` run, and dispatches the gate there instead; a dispatch on any other branch, or one whose pull request the plan cannot read, is the whole gate. A dispatch planned as a ready pull request whose head's tree such a run already verified, by the same walk down equal-tree merges from the head itself, runs no job but the plan, which records the run. One push to `main` or to a release line is not: when it is a merge commit whose tree is the tree of its second parent (a pull request head that already contained `main`) and a run of this workflow passed every job for that parent as a pull request of this repository or dispatched on its branch (or, while the parent is itself a merge whose tree is its second parent's, for that second parent, at most four merges down, as when a release merge that landed a regenerated head is carried to `main`), with none skipped, the join of Atlas, every host of §8.3, and every leg of `.github/vv-rows.json` among them, the push runs no job but the plan, which records the run: the tree it lands is byte for byte the tree that run verified, on the same runners and with the same pins. When the run of that parent passed every job but the Intel macOS jobs, which it skipped, with the Intel context once and skipped and every other host, leg and the join of Atlas passed, the push runs honesty and the Intel jobs only, and the plan records the run; such a run never counts as the whole gate, for the plan, a dispatch, or the release's evidence. Any other push to `main` or to a release line, including one the plan cannot decide (a failed query, no run, a run of a draft, a merge that changed the tree, a push that is no merge), is the whole gate. `release.yml` consumes the complete same-tree gate evidence described below. `RP-14` runs the script against planted events, among them a ready pull request into a feature branch, into a release line, and into `main`, a release cut, a dispatch on a draft's head, on a ready head, on a cut's head, and on a branch with no pull request, and a push landing a tree a run verified without the Intel jobs, and a plant in it fails the case, and reads the CI and reproducibility workflows' push triggers, which name `main` and `release/**`, and the forward merge's, which names `release/**`, with the regeneration it calls on the forward branch.
 
 **Release lines.** A release line is the branch `release/vX.Y` of the release X.Y: it is cut from `main` when work on X.Y begins, every pull request for the milestone X.Y targets it, each `vX.Y.Z` tag is made from it, and it is merged forward, by merge commit, into the next release line after each landing so that the next line carries every fix of the one before it. `main` is the newest released line: a release line is merged into `main` when its release is tagged, and nothing else lands on `main`. A release line is held to the same gate as `main`: a push to it is the whole gate under the rule above, and a pull request against it is a pull request of this repository.
 
-In a run that is the whole gate, the job runs the recipes as the legs of one matrix, the rows of `.github/vv-rows.json`, at once, each from its own clean checkout: `examples`, which verifies every example but UOR Atlas; `rest`, the other eleven recipes in the order of `vv`; and one `bdd-<part>` row for each named part of the `bdd` plan below, which runs `bdd` alone. Each leg runs `just` with its recipes, which stops at the first that fails, as `vv` does. The part of `examples` a job runs is named by its matrix row through `LEXLEAN_EXAMPLES_PART` and by nothing else: `without:uor-atlas` on the leg, `shard:uor-atlas:<shard>` and `join:uor-atlas` on the Atlas jobs below; unset or empty, which is what `just vv` and `release.yml` run, the recipe verifies every example whole. Together the legs and the Atlas jobs run every recipe of `vv`, every example, and every test of `bdd` exactly once, and the run passes only when every job passes, so it proves what one run of `just vv` proves; no recipe depends on another having run, and every recipe owns the files it builds. Its wall time is the longest path through the jobs rather than the sum. `just vv` remains the acceptance recipe of §9.2 for every other run, and `release.yml` runs it whole.
+**Forward merges.** `forward.yml` makes the forward merge of a line on every push to it, and when a workflow that merges onto the line with the workflow token, whose merge starts no push run, calls it with the line: when `release/vX.(Y+1)` exists and does not contain the pushed commit, `.github/scripts/forward-merge.sh` merges the commit, by merge commit, into the head of `release/vX.(Y+1)` on the branch `forward/vXY-to-vX(Y+1)-<the commit's first eight hex digits>`, pushes it, and opens its pull request into `release/vX.(Y+1)`. A conflict in a generated projection or a lock (`SPEC.md`, the five projected files of `model/`, CONFORMANCE.md, ERRORS.md, `Cargo.lock`, a `lexlean.lock`, an `expected/` oracle, the golden files, the packages under `tests/production-export/*/packages/`) takes the next line's side, because `regenerate.yml` writes those files again; a file a writer reads rather than writes, such as an export's `roots.json` or a measured row of `tests/stack-bounds.json`, is authored, and its conflict is listed like any other. While the pushed line has no `spec/`, the next line's projections are written from its modules, so what the line changed in SPEC.md and `model/ids.toml` is merged against their merge base and carried into the modules by `cargo xtask spec port --merged <SPEC.md> --register <ids.toml>`; the port refuses an added or removed register row, which is written in its module by hand. Every other conflict, a hunk both lines changed, a change of another model file, and a refused port are committed as the next line's side, and the pull request is opened as a draft naming each, for the change to be finished by hand and regenerated through `regenerate/`. Otherwise the pull request is opened ready and `regenerate.yml` is called on the merge with the branch named, so `deliver` commits the regenerated tree there and dispatches the gate, which verifies the merge as it does any pull request into the line. When the workflow token may not open pull requests, the step summary names the compare link instead, as `cut.yml`'s does. A newer push to the line cancels a forward merge job still working. Once the new pull request is open, it closes an open forward pull request of an older commit and deletes its branch only when that branch holds no commit but the workflow's merge and the regeneration delivered on it; one that carries any other commit, such as a conflict finished by hand, stays open and is named in the new pull request, and when no new pull request could be opened nothing older is closed. The delete is leased to the head the workflow inspected (`--force-with-lease`), so a branch pushed to since then refuses it, and the older pull request is closed only after its branch was deleted; one whose branch moved or whose delete failed stays open with its branch and is named on the new pull request.
 
-UOR Atlas is verified as the parts of one run. `.github/verify-shards.json` partitions its verification into shards, each naming the shards it needs, the modules it elaborates, and the modules it replays and audits, one of them named `join`; `cargo xtask ci-shards` checks, as the verifier would when a part ran, that every module is elaborated by exactly one shard and replayed by exactly one, that every import of a module a shard elaborates or replays is elaborated by that shard or by one it needs, directly or through another, and that `join` needs every other shard. Each shard is a job of its own clean checkout that runs the verifier's prelude whole (certificate generation, the preflights, staging, the generated-source audit, the probe), then elaborates, replays, and audits only the modules of its plan, reading the `.olean` files of the modules it imports from the output the jobs of the shards it needs uploaded in the same run, and uploads its own `.olean` files and process records as its output. The join runs the modules of its plan, reads every shard's records, requires each to name the executable the join itself hashed for the tool that produced it (`lean` for an elaboration or an audit member, `leanchecker` for a replay), judges each as the stage that produced it judges its own, and continues through policy, the attestation over every record in the canonical order of §22.11, publication, and the comparison of every normalized record with `expected/verify` (§29.5): what it publishes is what the whole verification publishes, record for record and attestation identity included (`VR-23`). A module without a record from any part, a record of a process no module owns, a record whose `executable_sha256` is not the join's digest of its tool (`LLI9001`, naming the record and both digests), or a shard whose plan leaves a module without the `.olean` it imports fails the run. Every process of the verification runs exactly once per run. The executable the Atlas jobs run is the one the `prefix` job built from its clean checkout, carried to the other jobs of the run as an artifact beside the shards' output; it, the output, and the records cross no run, and a job reads the artifacts of its own run only. The Atlas jobs run after the jobs of the shards they need, at the profile of the `examples` leg, and only in a run that is the whole gate.
+**Cutting a release.** A release `X.Y.Z` is cut by one push of the line's head to the branch `cut/vX.Y.Z`. `cut.yml` refuses a name that is not a version, a commit not on `release/vX.Y`, and a version already tagged; it runs `cargo xtask bump-version X.Y.Z`, which moves every site of the workspace version together (the `[workspace.package]` version and the workspace's path dependencies in `Cargo.toml`, the §2.3 block above, the identity literals of `RP-01` and `RP-12`, the changelog's `## Unreleased` heading, which becomes `## X.Y.Z` under a new empty `## Unreleased`, and the workspace rows of `Cargo.lock`), refuses to write anything when a site does not read as it expects or the version does not follow the workspace's, and puts every file back when the lock cannot be updated, commits that on the pushed commit, opens the pull request into the line, and calls `regenerate.yml` on the commit, which writes what the version moves and delivers it to the branch. The cut is the decision to release, and nothing after it waits for a person. `regenerate.yml` returns the head it delivered and dispatched `ci.yml` on; `cut.yml` waits for that run (in two jobs of at most six hours each, because the gate runs for hours) and lands the cut only when `.github/release-gate.sh` accepts it as the whole gate with every job passed, the evidence `release.yml` will attach. It then merges the pull request with a merge commit of exactly that head onto the line's head, which must be an ancestor of it, and pushes the merge with a lease on that line head, so a line that moves meanwhile refuses the push and the merge's tree is always the head's; a merge made with the workflow token starts no run, so `cut.yml` calls `tag.yml` on that merge itself. `tag.yml` also runs on every push to a release line, which is how a person's merge of a cut releases. It stops at once unless the commit changed the workspace version from its first parent's to one with no tag and a `## X.Y.Z` changelog entry; then it accepts the commit's tree as verified when `release-gate.sh` finds that run (on the commit, or, while it is a merge whose tree is its second parent's, on that parent), and otherwise waits for the push's own run of `ci.yml` (a call has none and stops); only when the tree is verified it tags the commit `vX.Y.Z`, dispatches `release.yml` on the tag (a tag pushed with the workflow token starts no run), opens the pull request that merges the line into `main`, dispatches `ci.yml` on the line (a pull request opened with the workflow token starts no run), whose plan finds the run that verified the tagged tree and runs nothing again, and merges that pull request, only while the line's head is still the tagged commit, when the line contains `main` (one such merge at a time across every line, since `main` takes changes only through a pull request and GitHub's merge cannot be bound to the base; the merge is then checked to have the `main` it examined as its first parent and the tagged tree as its tree, and fails loudly otherwise), so the merge lands that tree; when `main` has commits the line lacks, the pull request is left for a person. What stops the landing leaves the cut's pull request open, and merging it by hand releases as above: a gate that failed (re-running its failed jobs and then the cut run's failed jobs lands the cut), a gate with no verdict after both waits, no pull request, a line that moved since the cut, or a head pushed since the gate ran. A tag pushed by hand starts `release.yml` itself; nothing here changes what a release publishes or what evidence it requires.
 
-The `bdd` recipe runs as the parts of one run as well. `.github/bdd-parts.json` names parts of the `repo-conformance` suite by conformance ID, and a remainder, `rest`, that names none; the cases that share a fixture built once per test process, such as a verified project, an exported package set, or a compiled environment, are named by one part, so that a fixture is built in one part and not once per part. `cargo xtask bdd` runs `cargo test -p repo-conformance --all-features` with the harness filters of the part `LEXLEAN_BDD_PART` names: `--exact` and the test of every ID the part names, or for the remainder `--exact` and a `--skip` of every test another part names, so that the remainder runs the library tests, the doctests, the meta-gate target, and every conformance test no other part names, an ID added to the register included. The part a job runs is named by its matrix row and by nothing else: a `bdd-<part>` row names its part, the `rest` leg names the remainder, and the `examples` leg runs no `bdd` and names none; unset or empty, which is what `just vv` and `release.yml` run, the recipe runs the whole suite. The harness selects the tests, and no case decides whether it runs. `inventory` proves from the harness's own lists that the parts are disjoint and together are `bdd` (§9.2), and every part, the remainder included, is run by exactly one row. Each row builds from its own clean checkout; nothing passes between rows, and nothing crosses runs.
+**The release's evidence.** `release.yml` runs no recipe of the gate. The CI evidence a release attaches (§30.3) is a run of `ci.yml` that was the whole gate and passed every job, on the tagged commit or, while the commit is a merge whose tree is the tree of its second parent, on that parent, at most four merges down (the walk the plan makes); `.github/release-gate.sh` finds it under the rule `plan` applies to a push, and refuses, naming the commits it looked at, when no such run exists. The evidence names the run, every job of it with its conclusion, and the transcript of every leg the run still retains. The gate run whole on one hosted runner exceeds the six-hour job limit (the `bdd` recipe alone takes over four hours there, and Atlas follows it), so a release gate that re-ran it would never conclude, and the run of the line has already verified the tree.
 
-Every gate job runs on the standard GitHub-hosted runner, `ubuntu-24.04`; no larger runner is part of the gate. The verification resource profile (§22.11) of a job is named by its matrix row, or on an Atlas job by the job itself, and by nothing else, no repository or workflow variable and no input: the `examples` leg and every Atlas job verify at width 2, with the scheduling hints committed in `.github/verify-hints.json` (derived from a run's telemetry by `cargo xtask ci-hints`) and a memory budget of 12 GiB (12582912 KiB) for the summed expected peaks of the proof processes running at once; the other legs name no profile and run at the default. A profile is a schedule and never a verdict: every elaboration, replay, and audit member still runs on the pinned toolchain, the directory each project publishes is byte for byte the one of width 1 without hints or a budget (§22.11), and the leg and the join still require every example's normalized verification records to equal `expected/verify` (§29.5), so a profile that changed a byte would fail the gate rather than pass a different one. A stale hint reorders processes and never skips one. Width 1 is still verified whole on UOR Atlas by `release.yml`, which runs `just vv` with no profile. The budget is below the runner's 16 GB, with the 4 GiB swap file of the job as overflow, so two processes run together only when their expected peaks fit, and a process whose expected peak alone passes the budget runs alone. The gate has no path filter, no cache of a build directory, object, verification tree, attestation, or proof result, and no condition that skips a recipe of `just vv` but the plan's, which decides only what a run is, as above; the artifacts the jobs of one run exchange are read by that run alone, and every job starts from a clean checkout with the exact pinned toolchains. Each job writes its performance telemetry (§22.12) to `ci-evidence/` and uploads that directory as the artifact named after it, `acceptance-gate-evidence-<leg>` or `acceptance-gate-evidence-atlas-<shard>`: the gate log (`just --timestamp` stamps each recipe's first command on a leg, which is how a recipe is timed without changing it; an Atlas job's log is the recipe's own output), the host's memory and swap sampled every five seconds, the verifier's telemetry, and a summary of the wall time of each recipe and verification stage, the slowest modules and audit members, and the peak resident set and swap of the proof processes. The summary step also prints that summary to the job log and appends it to the step summary, and runs when the job failed, because an uploaded artifact cannot be read from the log; each table lists only its slowest rows and the part appended to the step summary is cut at 512 KiB, half of what GitHub accepts. None of it is an input of any recipe, and a timing is never a claim about a semantic property.
+In a run that is the whole gate, the jobs run the recipes as the rows of `.github/vv-rows.json`, each from its own clean checkout: `examples`, which verifies every example but UOR Atlas and the bootstrap project; `honesty`, which runs `fmt-check model spec-links bdd` before any expensive root; `rest`, the other recipes in the order of `vv`; and one `bdd-<part>` row for each named part of the `bdd` plan below, which runs `bdd` alone. Each leg runs `just` with its recipes, which stops at the first that fails, as `vv` does. The part of `examples` a job runs is named by its matrix row through `LEXLEAN_EXAMPLES_PART` and by nothing else: `without:uor-atlas,bootstrap` on the leg, `shard:uor-atlas:<shard>` and `join:uor-atlas` on the Atlas jobs below; unset or empty, which is what `just vv` runs, the recipe verifies every example whole. After honesty succeeds, the remaining rows but the `bdd-bootstrap-<part>` rows run as one matrix and the supported-host matrix, Intel construction, the bootstrap export and Atlas prefix may start; a failed or skipped honesty part starts none of these expensive roots. The `bdd-bootstrap-<part>` rows, every one of which takes the bootstrap export below, run as a second matrix, `vv-bootstrap`, with the steps and the `just vv (<part>)` context of the first, and it starts only when the bootstrap export has succeeded as well: a failed or skipped export starts none of them, so that run is not the whole gate that passed. `RP-14` requires the two matrices to run every planned row exactly once between them and the second to need the export. Together the legs, the bootstrap export and the Atlas jobs run every recipe of `vv`, every example, and every test of `bdd` exactly once, and the run passes only when every job passes, so it proves what one run of `just vv` proves; full-gate legs take only the custody-checked, same-run bootstrap export after its producer succeeds, while all other recipe work retains its own clean checkout and outputs. Its wall time is the longest path through the jobs rather than the sum. `just vv` remains the acceptance recipe of §9.2 for every other run, and release acceptance requires the complete same-tree run.
 
-`honesty.yml` MUST run the model/honesty gate separately so claim drift is distinguishable from code failure.
+UOR Atlas is verified as the parts of one run. `.github/verify-shards.json` partitions its verification into shards, each naming the shards it needs, the modules it elaborates, and the modules it replays and audits, one of them named `join`; `cargo xtask ci-shards` checks, as the verifier would when a part ran, that every module is elaborated by exactly one shard and replayed by exactly one, that every import of a module a shard elaborates or replays is elaborated by that shard or by one it needs, directly or through another, and that `join` needs every other shard. Each shard is a job of its own clean checkout that runs the verifier's prelude whole (certificate generation, the preflights, staging, the generated-source audit, the probe), then elaborates, replays, and audits only the modules of its plan, reading the `.olean` files of the modules it imports from the output the jobs of the shards it needs uploaded in the same run, and uploads its own `.olean` files and process records as its output. The join runs the modules of its plan, reads every shard's records, requires each to name the executable the join itself hashed for the tool that produced it (`lean` for an elaboration or an audit member, `leanchecker` for a replay), requires every shard's output to name the join's own toolchain addresses (§22.11), judges each as the stage that produced it judges its own, and continues through policy, the attestation over every record in the canonical order of §22.11, publication, and the comparison of every normalized record with `expected/verify` (§29.5): what it publishes is what the whole verification publishes, record for record and attestation identity included (`VR-23`). A module without a record from any part, a record of a process no module owns, a record whose `executable_kappa` is not the join's digest of its tool (`LLI9001`, naming the record and both digests), a shard whose output names no toolchain addresses or another address of any tool (`LLI9001`, naming the part, the tool, and both addresses), or a shard whose plan leaves a module without the `.olean` it imports fails the run. Every process of the verification runs exactly once per run. The executable the Atlas jobs run is the one the `prefix` job built from its clean checkout, carried to the other jobs of the run as an artifact beside the shards' output; it, the output, and the records cross no run, and a job reads the artifacts of its own run only. The Atlas jobs run after the jobs of the shards they need, at the profile of the `examples` leg, and only in a run that is the whole gate.
+
+The `bdd` recipe runs as the parts of one run as well. `.github/bdd-parts.json` names parts by conformance ID, complete integration-test targets in `targets`, and a remainder, `rest`. Cases that share a fixture built once per test process belong to one part. The `honesty` part owns the complete `bdd` meta-gate target, including any tests added to that target; no copied test-name list selects it. `cargo xtask bdd` runs `cargo test -p repo-conformance --all-features` with the Cargo target selectors and harness filters of `LEXLEAN_BDD_PART`. A target part selects its targets through `--test`; an ID part uses `--exact` and the test of each ID. The remainder discovers all integration-test targets from Cargo metadata, selects every target no target part owns, and keeps the library and binary tests and doctests; Cargo requires doctests in a separate invocation when target selectors are present. Its `--exact` and `--skip` filters omit every conformance test an ID part owns. A new test in a target belongs to that target's part; a new integration target and a new conformance ID belong to the remainder until assigned. No case decides whether it runs. `inventory` lists the tests using the same selectors and filters, proves disjointness and equality with the whole `bdd` suite, and requires a target part to own every test of its target (§9.2). Exactly one row runs every part, the remainder included. The initial honesty row names its part; each later `bdd-<part>` row and the `rest` row name theirs. Unset or empty, as in local `just vv`, the recipe runs the whole suite unchanged. Each row builds from its own clean checkout; no build or evidence crosses runs.
+
+Every normative gate job runs on the standard GitHub-hosted runner, `ubuntu-24.04`; no larger runner is part of the gate. The supported-host execution jobs run on their named hosts (§8.3); the Intel, Windows and macOS AArch64 aggregates run on `ubuntu-24.04` and execute no host test. The verification resource profile (§22.11) of a job is named by its matrix row, or on an Atlas job by the job itself, and by nothing else, no repository or workflow variable and no input: the `examples` leg and every Atlas job verify at width 2, with the scheduling hints committed in `.github/verify-hints.json` (derived from a run's telemetry by `cargo xtask ci-hints`) and a memory budget of 12 GiB (12582912 KiB) for the summed expected peaks of the proof processes running at once; the other legs name no profile and run at the default. A profile is a schedule and never a verdict: every elaboration, replay, and audit member still runs on the pinned toolchain, the directory each project publishes is byte for byte the one of width 1 without hints or a budget (§22.11), and the leg and the join still require every example's normalized verification records to equal `expected/verify` (§29.5), so a profile that changed a byte would fail the gate rather than pass a different one. A stale hint reorders processes and never skips one. Local `just vv` verifies UOR Atlas whole at width 1 with no profile. The budget is below the runner's 16 GB, with the 4 GiB swap file of the job as overflow, so two processes run together only when their expected peaks fit, and a process whose expected peak alone passes the budget runs alone. The gate has no path filter, no cache of a build directory, object, verification tree, attestation, or proof result, and no condition that skips a recipe of `just vv` but the plan's, which decides only what a run is, as above; the artifacts the jobs of one run exchange are read by that run alone, and every job starts from a clean checkout with the exact pinned toolchains. Each proof or fan-out job writes its performance telemetry (§22.12) to `ci-evidence/` and uploads that directory as the artifact named after it, `acceptance-gate-evidence-<leg>` or `acceptance-gate-evidence-atlas-<shard>`: the gate log (`just --timestamp` stamps each recipe's first command on a leg, which is how a recipe is timed without changing it; an Atlas job's log is the recipe's own output), the host's memory and swap sampled every five seconds, the verifier's telemetry, and a summary of the wall time of each recipe and verification stage, the slowest modules and audit members, and the peak resident set and swap of the proof processes. The summary step also prints that summary to the job log and appends it to the step summary, and runs when the job failed, because an uploaded artifact cannot be read from the log; each table lists only its slowest rows and the part appended to the step summary is cut at 512 KiB, half of what GitHub accepts. The initial honesty job retains its recipe timing and summary in the same evidence format, without Lean processes or proof-resource samples. None of it is an input of any recipe, and a timing is never a claim about a semantic property.
+
+The bootstrap production export (§24.7) is made once per run. Every bootstrap case compares the packages of the bootstrap project's export with the committed packages, and a test process that needs the export exports the project, which verifies it whole; each part that ran a bootstrap case ran that verification. In a run that is the whole gate, the job `bootstrap-export` runs `cargo xtask export-bootstrap` from its clean checkout after honesty, at the profile of the `examples` leg, requires every exported package to equal the committed package, and uploads the bundle as the artifact `bootstrap-export` with a custody record (`lexlean/ci-bootstrap-export/2`) that names the repository, the run and its attempt, the commit and its tree, the κ-label of `rust-toolchain.toml`, `lean-toolchain` and `Cargo.lock`, what `rustc -vV` and `lean --version` report, the κ-label of the pinned toolchain's `lake`, `lean` and `leanchecker` executables and the address of the `rustc` that compiled the job's own binary (§22.11), the bundle's project-relative path, and the digest of its files. The `bdd-bootstrap-<part>` legs start after that job, as above; the other legs do not wait for it to start. Each leg of such a run starts `.github/scripts/take-bootstrap-export.sh`, which asks nothing until a case of the leg needs the export, then downloads that artifact of its own run, or records that the export job ended without it, and the case fails with that reason. Producer failure or missing uploads cannot qualify a full gate. The harness names the directory it waits in through `LEXLEAN_BOOTSTRAP_EXPORT`; before any case reads the bundle it requires the record to name the leg's own repository, run, commit, tree, pins, toolchains and executable addresses, an attempt at most the leg's (a rerun of failed jobs keeps the export that passed, on the same commit), the digest of the files it received, and a path below the project, and it replays the bundle (§24.7). A record that differs in any of these fails the case. Unset or empty, as in `just vv` and in a run that is not the whole gate, each process that needs the export runs it itself. The export crosses no run, as the Atlas parts do not; `RP-14` checks the job, the legs' fetcher, and the record against planted changes. The export verifies the bootstrap project whole through the same `verify`, over the same selection and at the same profile, that the `examples` recipe runs, so the job is also the bootstrap project's part of that recipe and the `examples` leg does not verify it a second time: before exporting, `export-bootstrap` formats, locks, checks and builds a clean copy of the project as the recipe does (`fmt --check`, `lock --check`, `check`, `build`), and after it requires the export's verified directory to hold no performance telemetry (§22.12) and its normalized verification records to equal `bootstrap/expected/verify` (§29.5), printing the recipe's lines, which the job asserts.
+
+The Intel host factory is separate from the normative BDD and Atlas partitions above: it transfers only the same-run host test construction and dependency data of §8.3. Construction requires successful honesty and the plan's `intel`; consumers require construction; the aggregate requires all of them and cannot skip an incomplete result. A run whose plan does not set `intel` skips all three, and its Intel context is skipped, never passed, so that run is not evidence of the Intel host for the plan or the release. The factory's behavioral tests run in the initial honesty job, before the expensive roots, and exercise inventory completeness, custody and fail-closed result joins without needing an Intel runner. These tests do not substitute for execution of the complete workload on Intel macOS.
+
+`ci.yml` MUST expose the initial `honesty` job (retaining the previous check context) separately so claim drift is distinguishable from code failure. It runs the existing format, model and specification-link recipes and the complete BDD meta-gate target, without Lean. Before them it runs `cargo xtask check-freshness`, also without Lean: every input a committed build oracle (`expected/build/manifest.json`) records still has its recorded digest and length, every such project's lock passes `lexlean lock --check`, every oracle and every committed package under `tests/production-export/` names this compiler's semantics, and every such package names its project's committed semantic ID. A tree committed without regenerating what its change moves fails there in minutes, before the expensive roots; the check adds a precondition and replaces no check of the gate, which still compares every generated byte. The remaining rows, supported hosts, the bootstrap export and Atlas prefix MUST require its success; these recipes and meta tests run once in the normative gate. Both the plan's previous-run evidence and release evidence MUST require the honesty row, including its successful conclusion; missing, failed or skipped honesty never establishes full acceptance. The separate `honesty.yml` workflow is subsumed by this same-run job.
 
 `reproducibility.yml` MUST perform two builds in distinct absolute directories and compare every platform-independent artifact byte-for-byte after path normalization.
+
+`regenerate.yml` is not part of the gate: it runs the write recipes of §9.2 on runners, so that a change which moves committed output is regenerated from a clean checkout rather than on a workstation. A push to a branch under `regenerate/`, or a `workflow_dispatch` on a ref, first runs the job `identity`: `just relock-identity` on a clean checkout of that commit (it refuses a tree with tracked changes) builds its compiler and reads its target descriptors, writes the Rust backend records of `language/semantics-1.2.toml` (`rust_renderer`, `rust_runtime_core`, `rust_runtime_std`, §17.16) by `cargo xtask semantics-records --write`, builds the compiler again, relocks every tracked `lexlean.lock` and keeps a new lock only when the one line it changed is `compiler_semantics`, moving from the ID most locks of its language carry at that commit (a lock whose relock moves anything else, or does not resolve, is put back), rewrites `lexlean::LANGUAGE_1_2_SEMANTICS_ID` to the new language-1.2 ID (`RP-10`), and moves every target pin of a tracked production request that named its target's descriptor at that commit to the new descriptor, every target at once, leaving a pin that named none (a fixture's own) and building nothing for a request, editing each request as parsed JSON in its own layout, writing nothing else, and removing only the build roots it created and the `.lock` helper a lock run adds to an existing one; it returns that as a patch, empty when the ID did not move. Three jobs then start at once, each from its own clean checkout of that commit with the identity patch applied: `production-export-write`; `verify-write` over every example but UOR Atlas, or over every example when the branch is under `regenerate/atlas/` or the `atlas` input is set; and `golden-write fixtures-write calculus-write model-write`. They verify with the profile of the `examples` leg, which changes no byte of what is written (§22.11). Each returns what its recipes wrote as a binary patch, and the job `combine` applies the identity patch and then these in turn to a clean checkout of the same commit, failing when two write one path. The job `finish` then applies that tree and writes what follows from it: the counts the bootstrap count cases assert, by `cargo xtask counts --write` over runs of the parts of `.github/bdd-parts.json` that hold a `crate::counts!` check under `LEXLEAN_COUNTS=fast`; the model documents, by `validate-model --write`; and the row of `tests/stack-bounds.json` of each recursive package of the bootstrap and stdlib exports that has none (`PD-08`), measured by a whole run under `LEXLEAN_MEASURE_STACK=all` of the case whose source names the package's root, which also checks the counts just written, while a row of a package no longer exported is dropped. It returns the result as one patch with the list of its paths, the counts the writer reported, and the commit it applies to. Its writers read the repository and write nothing to it (`contents: read`, no persisted credentials). The job `deliver` then commits the patch on the commit it was made from and pushes that commit, as a fast-forward, to the branch the commit heads: the head branch of the one open pull request of this repository whose head is the commit, or the branch a caller (`cut.yml`) names; a branch pushed again in the meantime rejects the push and is left alone. It dispatches `ci.yml` on that branch and deletes the `regenerate/` branch that started the run when that branch still names the commit. When the patch is empty and a caller named the branch, it dispatches `ci.yml` there all the same. With no such pull request it pushes nothing and the patch stays the run's artifact. The delivered commit is reviewed in its pull request like any other written output (§28.3), and the gate then verifies the tree that carries it.
 
 ---
 
@@ -723,7 +763,7 @@ No project file may override the language grammar, backend, verifier sequence, a
 `lexlean.toml` is UTF-8, NFC, LF-terminated TOML. Comments are forbidden. Unknown fields are errors. Every field below is required except `[pdf]`.
 
 ```toml
-spec = "lexlean/project/1"
+spec = "lexlean/project/2"
 name = "example-project"
 language = "1.0"
 module_prefix = "ExampleProject"
@@ -732,7 +772,7 @@ entrypoints = ["src/Main.lex.tex"]
 build_root = ".lexlean"
 lockfile = "lexlean.lock"
 lean_workspace = "."
-lean_toolchain = "leanprover/lean4:v4.32.1"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[lexicon_source]]
 package = "lexlean.std.nat"
@@ -754,11 +794,11 @@ child_timeout_ms = 300000
 
 #### Canonical project serialization
 
-The parsed project has one canonical TOML serialization used by `project_config_sha256` and `source_id`. It writes:
+The parsed project has one canonical TOML serialization used by `project_config_kappa` and `source_id`. It writes:
 
 1. scalar top-level keys in the order shown by the schema example;
 2. `lexicon_source` tables sorted by `package`, with keys in the order `package`, `kind`, then kind-specific fields;
-3. language 1.2 only: `artifact_source` tables sorted by `sha256`, with keys in the order `sha256`, `path`, omitted entirely when there are none, so a project without artifacts keeps its bytes;
+3. language 1.2 only: `artifact_source` tables sorted by `kappa`, with keys in the order `kappa`, `path`, omitted entirely when there are none, so a project without artifacts keeps its bytes;
 4. language 1.2 only: `source_package` tables sorted by `package`, with keys in the order `package`, `version`, `kind`, `path`, omitted entirely when there are none, so a project without source packages keeps its bytes;
 5. `[limits]` with keys in the order shown;
 6. optional `[pdf]` last, with keys in the order shown;
@@ -771,7 +811,7 @@ Input whitespace does not affect this canonical serialization. A project may be 
 
 | Field | Rule |
 |---|---|
-| `spec` | Exactly `lexlean/project/1`. |
+| `spec` | Exactly `lexlean/project/2`. |
 | `name` | Lower-case ASCII package identifier: `[a-z][a-z0-9-]{0,62}`. |
 | `language` | Language version: `1.0`, `1.1`, or `1.2`. |
 | `module_prefix` | One or more dot-separated ASCII Lean-name segments matching `[A-Z][A-Za-z0-9_]*`, the first of which is none of `Init`, `Std`, `Lean`, `Lake`, `LakeMain`, `LeanChecker`, `LeanIR` (module roots of the pinned toolchain, beside which a module of the project would be found, and which `leanchecker` replays against), `IO` (a namespace of Lean's prelude, which generated Lean never writes: the audit of §18.2 rejects it), or one of the roots this compiler ships or generates (`LexLeanAudit`, `LexLeanCollections`, `LexLeanCore`, `LexLeanExtract`, `LexLeanIdentityProbe`, `LexLeanLaws`, `LexLeanModels`, `LexLeanPreserve`, `LexLeanProbe`, `LexLeanReasoning`, `LexLeanTokenProbe`, which `conformance` checks against the roots of the shipped certificate library, `LexLeanTarget`, `LexLeanPreservation`, and `LexLeanRuntime` excepted). A prefix that begins with one is `LLC0101`, the fixtures `module-prefix-reserved` and `module-prefix-shipped-root`. A prefix that begins with `LexLeanTarget`, `LexLeanPreservation`, or `LexLeanRuntime`, the roots of the calculus modules, of the proof library the certificates import, and of the runtime modules every generated language-1.2 module that uses the runtime imports (the repository's `compiler` project uses the first, the library's own project, §17.17, the second, and the runtime's own project, §17.12, the third), is accepted for a project without a production root, and `LLT4005` for a module with one (fixture `module-prefix-target-production`): its certificates would import the library's module for the project's. |
@@ -782,7 +822,7 @@ Input whitespace does not affect this canonical serialization. A project may be 
 | `lean_workspace` | Project-relative directory containing `lean-toolchain` and a Lake configuration. |
 | `lean_toolchain` | Exactly the language-1.0 toolchain string. |
 | `lexicon_source` | Unique by package and sorted by package identifier. |
-| `artifact_source` | Language 1.2 only (another language rejects the field, `LLC0101`): optional `[[artifact_source]]` tables `sha256 = "<64 lowercase hex>"`, `path = "<project-relative file>"`, sorted by `sha256`, unique by digest and by path, never beneath the build root. Each names the content-addressed bytes of one model artifact (§17.12); `check`, `build`, `fmt`, and `verify` read the file, confined (§25.1), and require its SHA-256 to equal the configured digest (`LLR3007`). Artifacts are never fetched. |
+| `artifact_source` | Language 1.2 only (another language rejects the field, `LLC0101`): optional `[[artifact_source]]` tables `kappa = "blake3:<64 lowercase hex>"`, `path = "<project-relative file>"`, sorted by `kappa`, unique by digest and by path, never beneath the build root. Each names the content-addressed bytes of one model artifact (§17.12); `check`, `build`, `fmt`, and `verify` read the file, confined (§25.1), and require its κ-label to equal the configured digest (`LLR3007`). Artifacts are never fetched. |
 | `source_package` | Language 1.2 only (another language rejects the field, `LLC0101`): optional `[[source_package]]` tables `package = "<identifier>"`, `version = "<reader's string>"`, `kind = "path"`, `path = "<workspace-relative member directory>"`, sorted and unique by `package`, with `package` an identifier of the form of `name` and `version` a string of at most 64 ASCII letters, digits, `.`, `+`, and `-` that begins with a letter or digit. `path` is resolved from the workspace root, not the project's (§10.5); a kind other than `path` is `LLC0101`, and a path that is absolute or has a `..` segment escapes the workspace and is `LLS8001`. |
 | `limits` | Every listed positive integer is required. There are no hidden compiler defaults. |
 
@@ -841,9 +881,9 @@ When `[pdf]` is absent, no PDF is requested or emitted. When present, all fields
 [pdf]
 mode = "external"
 program = "tools/tectonic"
-program_sha256 = "64-lowercase-hex-digits"
+program_kappa = "blake3:64-lowercase-hex-digits"
 version_argv = ["--version"]
-version_stdout_sha256 = "64-lowercase-hex-digits"
+version_stdout_kappa = "blake3:64-lowercase-hex-digits"
 compile_argv = ["--outdir", "{out_dir}", "{input}"]
 output = "{stem}.pdf"
 resources = []
@@ -876,7 +916,7 @@ members = ["app", "base", "lib"]
 
 **The manifest of a package** declares language 1.2, no `artifact_source`, no `[pdf]`, and only builtin `lexicon_source`s: those would read files outside what the pin covers, or glossaries the importing project does not have. A violation is `LLC0101`. The glossaries a package module uses (`\useglossary`) are resolved in the closure of the importing project, so a package that uses one the project does not load fails `LLR3001`.
 
-**The pin.** `lexlean.lock` (§11) carries one `[[source_package]]` row for every package in the transitive closure of the project's declarations, sorted by `id`: the identifier, the declared `version`, `kind`, the workspace-relative `source`, the package's `module_prefix`, `tree_sha256` over the package's `lexlean.toml` and every regular file beneath its `source_roots` (the tree digest of §11.5, over package-relative paths in bytewise order), `manifest_sha256` over its `lexlean.toml`, and `imports`, the `id@version` of the packages its own manifest declares, sorted. The digests are recomputed by every command: `lock --check`, `check`, `fmt`, `build`, and `verify` read the package and require the lock's row to be the package as it now is. A changed byte, a changed version, source, prefix, or declared package is `LLC0105`, naming the package and the locked and the found values, before anything is linked. A row for a package the closure of the project's declarations does not reach is `LLC0106`, and so is one identifier with two sources. `lexlean lock` writes the rows, and a package that depends on itself or on the importing project is `LLR3003`.
+**The pin.** `lexlean.lock` (§11) carries one `[[source_package]]` row for every package in the transitive closure of the project's declarations, sorted by `id`: the identifier, the declared `version`, `kind`, the workspace-relative `source`, the package's `module_prefix`, `tree_kappa` over the package's `lexlean.toml` and every regular file beneath its `source_roots` (the tree digest of §11.5, over package-relative paths in bytewise order), `manifest_kappa` over its `lexlean.toml`, and `imports`, the `id@version` of the packages its own manifest declares, sorted. The digests are recomputed by every command: `lock --check`, `check`, `fmt`, `build`, and `verify` read the package and require the lock's row to be the package as it now is. A changed byte, a changed version, source, prefix, or declared package is `LLC0105`, naming the package and the locked and the found values, before anything is linked. A row for a package the closure of the project's declarations does not reach is `LLC0106`, and so is one identifier with two sources. `lexlean lock` writes the rows, and a package that depends on itself or on the importing project is `LLR3003`.
 
 Two limits are deliberate. `version` is required in a `[[source_package]]` table because a changed version must be refused and the pin is the digest, so there is nowhere else to write it; and a package manifest declares only builtin `lexicon_source`s and no `artifact_source` or `[pdf]`, because those would name files outside the manifest and source roots that the pin covers. Each is a limit, not an omission; lifting one would be a change to the pin and its own register row.
 
@@ -894,20 +934,20 @@ Two limits are deliberate. `version` is required in a `[[source_package]]` table
 
 ### 11.1 General
 
-`lexlean.lock` is generated, canonical TOML with no comments and final LF. Users MUST NOT hand-edit it. `lexlean lock --check` regenerates it in memory and compares exact bytes. Language 1.0 and 1.1 use `spec = "lexlean/lock/1"`. Language 1.2 uses `spec = "lexlean/lock/2"`. `lexlean lock` migrates locks to the appropriate schema for the project language.
+`lexlean.lock` is generated, canonical TOML with no comments and final LF. Users MUST NOT hand-edit it. `lexlean lock --check` regenerates it in memory and compares exact bytes. Language 1.0 and 1.1 use `spec = "lexlean/lock/3"`. Language 1.2 uses `spec = "lexlean/lock/4"`. `lexlean lock` migrates locks to the appropriate schema for the project language.
 
 The top-level schema is:
 
 ```toml
-spec = "lexlean/lock/1"
+spec = "lexlean/lock/3"
 language = "1.0"
-compiler_semantics = "64-lowercase-hex-digits"
-project_config_sha256 = "64-lowercase-hex-digits"
-lean_toolchain = "leanprover/lean4:v4.32.1"
+compiler_semantics = "blake3:64-lowercase-hex-digits"
+project_config_kappa = "blake3:64-lowercase-hex-digits"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[workspace_file]]
 path = "lean-toolchain"
-sha256 = "..."
+kappa = "..."
 
 [[package]]
 id = "lexlean.core"
@@ -915,8 +955,8 @@ version = "1.0.0"
 kind = "builtin"
 source = "embedded"
 revision = "compiler-semantics"
-tree_sha256 = "..."
-manifest_sha256 = "..."
+tree_kappa = "..."
+manifest_kappa = "..."
 imports = []
 
 [[package]]
@@ -925,8 +965,8 @@ version = "1.2.3"
 kind = "path"
 source = "glossary/example.algebra"
 revision = "none"
-tree_sha256 = "..."
-manifest_sha256 = "..."
+tree_kappa = "..."
+manifest_kappa = "..."
 imports = ["lexlean.core@1.0.0"]
 ```
 
@@ -941,13 +981,13 @@ version = "1.0.0"
 kind = "path"
 source = "lib"
 module_prefix = "PkgLib"
-tree_sha256 = "..."
-manifest_sha256 = "..."
+tree_kappa = "..."
+manifest_kappa = "..."
 imports = ["base@1.0.0"]
 ```
 
 Language-1.2 model artifacts (§10.1, §17.12) have no lock rows: each is pinned
-by its `sha256` in `lexlean.toml`, whose canonical bytes the lock's project
+by its `kappa` in `lexlean.toml`, whose canonical bytes the lock's project
 digest and the source ID cover, and every `check`, `build`, `fmt`, and
 `verify` re-reads and re-digests the bytes.
 
@@ -972,15 +1012,15 @@ A source import names an exact package and exact version. Version ranges are not
 - `lexlean lock --allow-network` may acquire missing exact Git commits.
 - no other command accepts `--allow-network`;
 - verification fails if a locked package is absent or its digest differs;
-- an acquired Git package is stored at `<build_root>/cache/git/<revision>/<tree_sha256>/` and is revalidated before use;
+- an acquired Git package is stored at `<build_root>/cache/git/<revision>/<tree_kappa>/` and is revalidated before use;
 - Git submodules, Git LFS indirection, and nested repositories are rejected.
 
 ### 11.5 Tree digest
 
-A package tree digest is SHA-256 over:
+A package tree κ is the κ-label of:
 
 ```text
-"lexlean-tree-v1\0"
+"lexlean-tree-v2\0"
 + for each regular file in bytewise-sorted project-relative path order:
     u32be(path_byte_length)
     + path_utf8_bytes
@@ -2066,7 +2106,7 @@ PROOF-STEPS
 
 Requirements mirror cases. The eliminator descriptor distinguishes constructor fields from induction hypotheses and fixes their binding order. Every case occurs exactly once.
 
-The backend emits pinned Lean `induction` syntax. LexLean does not synthesize an induction principle or infer missing cases.
+The backend emits pinned Lean `induction` syntax. LexLean does not synthesize an induction principle or infer missing cases. A nested inductive type has a recursor of several motives that `induction` does not use; language 1.2 names it in `nested_induction` (§17.10, `SM-37`).
 
 ### 16.10 Calculation chains
 
@@ -2134,6 +2174,15 @@ The proof parser MUST reject:
 - a proof step after the current branch has closed;
 - a branch that does not close.
 
+A language-1.2 proof cites a lemma of the runtime library only through the
+`law` form (§17.12, *Fold laws* and *Runtime bounds*), which applies a
+registered theorem of `LexLeanRuntime.Laws` by name; no raw Lean names it. The
+runtime bounds `split_exact_fits`, `utf8_decode_length`, and
+`checked_add_fits` bound the piece count of `split_exact` by the UTF-8 byte
+length plus one, the UTF-8 byte length of a decoded string by the length of
+its bytes, and the result of `UInt32` `checked_add`, so that a model proves its
+defensive error branches unreachable.
+
 ---
 
 ## 17. Semantic elaboration and IR
@@ -2183,7 +2232,7 @@ pub struct ExternalConstRef {
     pub entry: QualifiedEntryId,
     pub lean_module: LeanModuleName,
     pub lean_name: LeanName,
-    pub signature_hash: Sha256Digest,
+    pub signature_hash: Kappa,
 }
 ```
 
@@ -2390,7 +2439,9 @@ name, module, or feature. Generated Lean may import only the foundational
 modules listed in the core data and other modules in the generated graph. The
 generic environment-reconstruction runtime may privately import `Lean`, and
 the runtime of a version 2 module also `Lean.Meta.Constructions.SparseCasesOn`
-in full (below); no
+in full (below) and `Init.Data.String.Legacy` in full, whose bodies of
+`String.splitOn` and its loop Lean does not expose and the runtime bound of
+`split_exact` unfolds (§17.12, *Runtime bounds*); no
 generated module may import an independently authored implementation of the
 declarations being generated.
 
@@ -2616,7 +2667,14 @@ Fixed-width conversion produces `Option` of the explicit target type. Fixed
 addition, subtraction, multiplication, signed negation, and quotient produce
 `Option` and return none for overflow or, for quotient, a zero divisor.
 Bitwise operations preserve one fixed-width type. A shift amount is `UInt32`,
-and the result is none unless it is less than the width. Append preserves an
+and the result is none unless it is less than the width. In language 1.2 the
+binary bitwise operations also accept two `Nat` operands with result `Nat`, and
+`shift_left` and `shift_right` accept a `Nat` operand and a `Nat` amount with
+result `Nat`, with no `Option`, because a shift of an unbounded value is total
+(`SM-42`); `bit_not` stays fixed-width, since the complement of an unbounded
+value has no `Nat`. A `Nat` form lowers to `Nat.land`, `Nat.lor`, `Nat.xor`,
+`Nat.shiftLeft` and `Nat.shiftRight`, and a production root that uses one is
+refused, because no bounded-width production realization exists. Append preserves an
 equal list or byte type. Length returns `Nat`; index and slice return `Option`.
 UTF-8 decode returns `Option String`; byte comparison is unsigned
 lexicographic `Ordering`. `equal` accepts two operands of exactly the same
@@ -2657,7 +2715,9 @@ unchanged.
 The closed proof variants are reflexivity, decidable Boolean bridging,
 `simp only` over a nonempty sorted unique set of document definitions,
 induction hypotheses, and the fixed `Bool.and_eq_true`, `Nat.beq_eq`, or
-`Nat.blt_eq` Boolean-to-proposition bridge lemmas; constructor
+`Nat.blt_eq` Boolean-to-proposition bridge lemmas, which language 1.2
+extends with `Nat.ble_eq`, `Nat.le_refl`, and every registered law named by
+its Lean name (§17.12, *Fold laws*, rule 7); constructor
 congruence, cases, and structural induction. Each has one fixed proof-term or
 tactic lowering and one canonical LaTeX description; users cannot supply a
 tactic name or argument string. Cases and induction require a `Nat`, `List`,
@@ -2676,9 +2736,112 @@ expected values are canonical Nat literals. The backend emits fixed natural
 deduction using primitive Nat direction lemmas and locally proved Boolean
 conjunction/reflexivity bridges. It does not invoke `propext` or a general
 tactic.
+An `evaluation` proof (language 1.2, `SM-44`) closes an equality goal by the kernel alone:
+it lowers to `run_tac _root_.Lean.Elab.Tactic.liftMetaFinishingTactic fun llGoal => _root_.Lean.MVarId.refl llGoal (check := false)`,
+which assigns `Eq.refl` of the left side without the elaborator's unifier
+comparing the two sides, and the kernel checks the theorem by reduction when it
+is added, so a statement that does not hold is rejected there (a kernel
+declaration type mismatch). A module with such a proof imports, as `meta`,
+exactly `Lean.Elab.Tactic.Basic` and `Lean.Meta.Tactic.Refl`. Validation admits
+it in language 1.2 and does not otherwise restrict the statement; its intended
+workload is a closed equality between two evaluations. It exists because the
+elaborator's unifier can exhaust memory comparing unevaluated subterms of such
+sides where the kernel's check of the same statement completes (measured:
+equalities between long step-machine runs whose bytes are not literals); no
+general complexity bound is claimed for either. It carries no tactic name,
+option, or argument, and adds no axiom: the theorem's policy states the set the
+kernel observes.
 An `apply` proof names one prior theorem and supplies exactly its ordered,
 type-checked semantic arguments; it lowers to one `exact` application and
 cannot carry a proof-term or tactic string.
+
+A `term_cases` proof (language 1.2, `SM-35`) names a document term and a
+nonempty, strictly sorted, duplicate-free list of prior document definitions.
+The term's type must be an inductive type of the document. It lowers to
+`set_option linter.unusedSimpArgs false in cases llCase : <term> <;> simp (config := {decide := true}) only [<definitions>, llCase, ite_true, ite_false, reduceCtorEq, false_implies, imp_self, and_true, true_and, Option.some.injEq, Except.error.injEq, Except.ok.injEq, List.cons.injEq, <injectivity>]`,
+where `<injectivity>` is `<T>.<c>.injEq` for every constructor `c` with at least
+one field of every inductive type `T` the module declares, in declaration order:
+the goal is split on every constructor of the term's type, `llCase` is the
+hypothesis that equates the term to the constructor, and the definitions, that
+hypothesis, the reduction of a conditional on a decided condition, and the fixed
+constructor rules are the only rewrite rules, with closed propositions decided.
+Deciding closed propositions does not decide an equation between constructors
+over variables, such as `Verdict.good = Verdict.bad p` or
+`Verdict.bad x = Verdict.bad p`; the constructor rules do. `reduceCtorEq`, the
+pinned Lean's no-confusion simplification procedure, rewrites an equation between
+two different constructors to `False`; each `injEq` lemma, which Lean generates for
+every constructor with a field, rewrites an equation between two applications of
+that constructor to the equations of their fields; `false_implies`, `imp_self`,
+`and_true`, and `true_and` close the implication and the conjunction those
+equations leave. The
+constructors of `Option`, of `Result` (Lean's `Except`), and of `List` are named
+because a statement about a document term commonly returns one of them. So a
+theorem such as "if the check returns `bad p`, the report names `p`" is proved, and
+a case that is false is still left open and the theorem rejected. The rule set is
+fixed by the module's declarations, and every rule is named in the script; none is
+drawn from `simp`'s default set. The unused-argument linter is off for the one
+script, because the list is a superset the unfolding draws on and an unused name is
+not an error. It is
+admitted because an evaluation that matches on the same term twice, once
+through a wrapper that matches on the result of the first, is a case-of-case
+that conversion does not commute, so such an equation cannot be proved by
+`reflexivity` or by `cases` on a local, which needs a name for the value; the
+runtime profile's refinement statements (§17.17, `SP-22`) are of this shape.
+The proof carries no tactic name, option, or lemma: the definitions are the
+only free choice, and each must be a prior definition of the document, so the
+rewrite set is the document's own text and the hypothesis. It adds no axiom of
+its own: the theorem's policy states the exact set the pinned Lean observes,
+which `simp` with decided propositions draws from `propext` (and from
+`Classical.choice` and `Quot.sound` where the unfolded definitions use them), as
+for `simplify`. The name `llCase` is reserved, so a theorem parameter cannot
+take it. The canonical LaTeX of a semantic module is a catalog of its
+declarations that states a theorem's statement and axiom policy and no proof, for
+every proof form, so the form adds nothing to it.
+
+A `nested_induction` proof (language 1.2, `SM-37`) is induction over a nested inductive type
+of the document: one that holds a member of itself under `List`, `Option`, `Result`, or a
+product, and is in no mutual group. The pinned Lean's `induction` tactic refuses such a type
+(`The induction tactic does not support the type … because it is a nested inductive type`),
+and the recursor Lean generates for it, `T.rec`, has one motive for each member of the type's
+recursive family (§17.12 *Recursion* rule 2: the type itself, then each such application, in
+the order of discovery) and one minor premise for each constructor of each member, the type's
+first, then the members' in the family's order. The proof names the scrutinee, a parameter of
+the theorem of that type; one proposition for each auxiliary member, in the family's order,
+over a fresh binder of the member's type and the theorem's other parameters (the motive of
+the type itself is the theorem's statement); and a branch for every constructor of the type
+and of each member, in any order. A branch binds the constructor's fields followed by one
+hypothesis for each field whose type is a member of the family, in field order: the binders
+of the constructor's minor premise. The proof lowers to
+`induction <scrutinee> using T.rec (motive_2 := fun <binder> => <proposition>) …`
+and then one `next <binders> =>` for each minor premise, taken in the order of the recursor
+whatever order the branches are written in. The goals are named by position, because the
+constructors of two members can share a name (`nil` of `List Json` and of
+`List (String * Json)`), which `induction … with` refuses. LexLean synthesizes no induction
+principle: it names the one Lean generated, as §16.9 says for `induction`, and the proof
+carries no tactic, option, or lemma. It adds no axiom of its own: the theorem's policy states
+the exact set the pinned Lean observes, which for the example's theorem under Lean 4.32.2 is
+`propext` and `Quot.sound`. The linker refuses, as `LLT4001`, a use in language
+1.1; a scrutinee that is not a theorem parameter whose type is a document inductive that
+holds itself under a container and lies in no mutual group (a type with no nested field is
+inducted over by `induction`, and a mutual group has no recursor this form names); a member
+that is missing, repeated, not of the family, or out of order; a binder used by two members;
+a proposition that is not well typed or not a proposition; a missing or repeated branch; a
+branch for no constructor; and a branch with the wrong number of binders. There is no
+`generalizing` list: a proposition states the parameters it quantifies. `induction` on a
+nested type is refused (§17.12 rule 7). The canonical LaTeX states no proof for any proof
+form, so the form adds nothing to it. The example `examples/nested-induction` proves
+`leaves_le_size` over a `Json` value, with mutual `size` and `leaves` groups over the four
+members of its family (`DF-19`).
+
+A `cases` proof (§17.10) may name a local of type `Bool` (language 1.2, `SM-36`): the
+branches are exactly `false` and `true`, each without binders, and the proof lowers to
+`cases` on the local with those two alternatives, as it does for a natural number, a
+list, or a document inductive. A use in language 1.1 is refused, a missing, repeated,
+or non-constructor branch is refused by the exhaustiveness check every `cases` proof has,
+and `induction` on a Boolean is refused because a Boolean has no recursive field to
+bind a hypothesis for. The form exists because a Boolean parameter of a runtime function
+cannot be split by `term_cases`, which splits on a term of an inductive type of the
+document, and the refinement of `bool_and` needs its two values.
 
 Every definition and theorem has an exact axiom policy. An omitted `axioms`
 member means the exact empty set; a present member is a strictly sorted,
@@ -2727,37 +2890,40 @@ backend runs.
 
 | 1.2-only construct | Schema | Meaning |
 |---|---|---|
-| `let` term | `lexlean/semantic-module/2` | A typed, nonrecursive local definition `{"binder":{"name":...,"type":...},"kind":"let","value":...,"body":...}`. The value is checked in the enclosing scope and must have exactly the binder type; the binder is in scope only in `body`, may not shadow any local, and is never treated as a structurally smaller recursive argument. It lowers to the Lean term `(let x : T := v; b)` and contributes its binder type, value, and body to `max_ir_nodes`. |
-| `product` type | `lexlean/semantic-module/2` | `{"kind":"product","left":T,"right":U}`, the binary product of two closed types, lowered to `(Prod (T) (U))`. |
-| `pair`, `first`, `second` terms | `lexlean/semantic-module/2` | `{"kind":"pair","left":a,"right":b}` has the product of its component types and lowers to `(a, b)`; `first` and `second` require a product operand and lower to `(v).1` and `(v).2`. A `match` on a product has exactly one `Prod.mk` branch with two binders. |
-| recursive inductive | `lexlean/semantic-module/2` | A constructor field may mention the inductive being declared, under the recursive-data rules below. |
-| `mutual` inductive label | `lexlean/semantic-module/2` | `"mutual":"Label"` on an inductive places it in a mutual group under the recursive-data rules below. |
-| `function` type | `lexlean/semantic-module/2` | `{"kind":"function","parameters":[T...],"result":U}` with at least one parameter, lowered to `((T1) -> ... -> (U))`. |
-| `lambda`, `apply`, `function_ref` terms | `lexlean/semantic-module/2` | Anonymous functions with explicit captures, full application of a function value, and a document definition as a function value, under the higher-order rules below. |
-| generic definitions and theorems | `lexlean/semantic-module/2` | `type_parameters` on a definition or theorem and `type_arguments` on a `call`, a `function_ref`, or an `apply` proof, under the higher-order rules below. |
-| `executable` definitions | `lexlean/semantic-module/2` | `"executable":true` asserts production eligibility under the higher-order rules below. |
-| `mutual` definition label | `lexlean/semantic-module/2` | `"mutual":"Label"` on a structurally recursive definition places it in a mutual definition group under the recursion rules below. |
-| `termination` evidence | `lexlean/semantic-module/2` | `{"measure":m,"evidence":[theorem...]}` on a definition declares well-founded recursion under the recursion rules below. |
-| `linear_arithmetic` proof | `lexlean/semantic-module/2` | `{"kind":"linear_arithmetic"}`, optionally with `definitions`, a strictly sorted list of prior document definitions and no other member. It lowers to one fixed script (*Fold laws* below): `intros`; with definitions, `subst_vars`; one `simp only [...] at *` over, in order, the named definitions, the Boolean-comparison bridges `← Bool.not_eq_true, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', and_true, true_and, Option.some.injEq, Nat.beq_eq, Nat.blt_eq, Nat.ble_eq`, the runtime definitions `LexLeanRuntime.subtract, LexLeanRuntime.multiply, LexLeanRuntime.negate, LexLeanRuntime.equal`, the Lean lemmas `beq_iff_eq, decide_eq_true_eq, decide_eq_false_iff_not, Nat.add_assoc, Int.add_assoc, Int.neg_neg, Int.emod_neg, Int.neg_zero, ↓reduceIte`, the registered rewrite set of the fold laws, and for each fixed-width type `T` (`UInt8`, `UInt16`, `UInt32`, `UInt64` read by `toNat`; `Int8`, `Int16`, `Int32`, `Int64` read by `toInt`) first `T.le_iff_v_le, T.lt_iff_v_lt` and then `T.reduceToNat` or `T.reduceToInt` and `← T.v_inj`; a second `simp only [...] at *` over `UInt8.toNat` … `Int64.toInt` and `BitVec.toInt_eq_toNat_cond`, which reads every remaining fixed-width value as the bounded natural number of its bits; `all_goals (repeat' split)`, which splits every `if` and `match` left in the goal; and `all_goals omega`. Each `simp only` is under `try` with the unused-argument linter off, so a goal the simplifier already closed leaves nothing for `omega`. With definitions, hypotheses equating a local with a constructor value are substituted and a measure over them unfolds to linear arithmetic. A module with this proof imports `LexLeanRuntime.Laws`. |
-| `law` proof | `lexlean/semantic-module/2` | `{"kind":"law","name":N,"type_arguments":[T...],"arguments":[...],"premises":[theorem...]}` (`type_arguments` and `premises` omitted when empty): exact application of the registered fold law `N` (*Fold laws* below) to explicit type arguments, arguments, and prior theorems discharging its premises in order. Linking checks the counts, the type arguments, each argument against the registered parameter type, and that each premise names a prior theorem; Lean checks the statement. It lowers to `exact @L (T1) … (a1) … p1 …`, `L` the law's Lean name, and a module with it imports `LexLeanRuntime.Laws`. |
-| integer order | `lexlean/semantic-module/2` | The order propositions `le` and `lt`, which language 1.1 types over `Nat` only, take two operands of one integer type: `Nat`, `Int`, or one fixed-width type. They lower to Lean's `<=` and `<` on that type, which on a fixed-width type is the order of its mathematical value. |
-| `map`, `set` types | `lexlean/semantic-module/2` | `{"kind":"map","key":K,"value":V}` and `{"kind":"set","element":K}` over an ordered key type, under the collection rules below. |
-| `map_literal`, `set_literal`, `graph_literal` terms | `lexlean/semantic-module/2` | Literal collections of literal keys, canonicalized in linking under the collection rules below. |
-| collection primitives | `lexlean/semantic-module/2` | The `primitive` operations `map_insert`, `map_remove`, `map_lookup`, `map_contains`, `map_size`, `map_keys`, `map_values`, `map_entries`, `map_fold`, `set_insert`, `set_remove`, `set_contains`, `set_size`, `set_elements`, `set_union`, `set_intersection`, `set_difference`, `set_fold`, `list_fold`, `iterate`, `iterate_until`, `graph_successors`, `graph_reachable`, and `graph_topological`, under the collection rules below. |
-| `less_than` primitive | `lexlean/semantic-module/2` | `{"kind":"primitive","operation":"less_than","arguments":[a,b],"result":{"kind":"bool"}}` over two values of one ordered key type (rule 1 under *Collections and state threading*): `true` exactly when `a` precedes `b` in that type's fixed order. It lowers to `LexLeanCollections.lessThan`. |
-| `to_int`, `to_nat` primitives | `lexlean/semantic-module/2` | `{"kind":"primitive","operation":"to_int","arguments":[v],"result":{"kind":"int"}}` over any fixed-width integer `v` (`int8`..`int64`, `uint8`..`uint64`), and `{"kind":"primitive","operation":"to_nat","arguments":[v],"result":{"kind":"nat"}}` over any unsigned fixed-width integer `v` (`uint8`..`uint64`), under the widening-conversion rules below. |
-| `artifact` declaration | `lexlean/semantic-module/2` | A typed constant decoded from content-addressed project bytes, under the model rules below. |
-| `contract` declaration | `lexlean/semantic-module/2` | Typed input, output, and optional state interfaces, proposition-valued predicates, and their runtime validators, under the model rules below. |
-| `realization` declaration | `lexlean/semantic-module/2` | A deterministic, rule, statistical, neural, or composite denotation of an interface, under the model rules below. |
-| `evidence` declaration | `lexlean/semantic-module/2` | Closed claims about a realization against a contract, each discharged by a theorem, under the model rules below. |
-| `model` declaration | `lexlean/semantic-module/2` | A contract bound to a realization of its interface, with evidence and entry theorems, under the model rules below. |
-| `checked_apply` term | `lexlean/semantic-module/2` | `{"kind":"checked_apply","model":M,"type_arguments":[T...],"arguments":[...],"checks":[...]}`, a model application that runs the named validators, under the model rules below. |
-| `contract_violation` type | `lexlean/semantic-module/2` | `{"kind":"contract_violation"}`, the closed type of a validator refusal, with the four nullary constructors `ContractViolation.precondition`, `.input_invariant`, `.postcondition`, and `.output_invariant`, under the model rules below. |
-| `logic` declaration | `lexlean/semantic-module/2` | A state type with a relation, an optional invariant, and an optional ranking, under the reasoning rules below. |
-| `inference_rule` declaration | `lexlean/semantic-module/2` | A guarded transition of a logic's state with exact soundness and progress theorems, under the reasoning rules below. |
-| `verifier` declaration | `lexlean/semantic-module/2` | An executable check of a candidate answer, sound (and optionally complete) for a specification, under the reasoning rules below. |
-| `reasoner` declaration | `lexlean/semantic-module/2` | A bounded forward, search, or generate-and-verify engine with a verified or proved-correct answer, under the reasoning rules below. |
-| `reasoning_failure` type | `lexlean/semantic-module/2` | `{"kind":"reasoning_failure"}`, the closed type of a reasoner's missing answer, with the four nullary constructors `ReasoningFailure.exhausted`, `.unsolved`, `.rejected`, and `.invalid_step`, under the reasoning rules below. |
+| `let` term | `lexlean/semantic-module/3` | A typed, nonrecursive local definition `{"binder":{"name":...,"type":...},"kind":"let","value":...,"body":...}`. The value is checked in the enclosing scope and must have exactly the binder type; the binder is in scope only in `body`, may not shadow any local, and is never treated as a structurally smaller recursive argument. It lowers to the Lean term `(let x : T := v; b)` and contributes its binder type, value, and body to `max_ir_nodes`. |
+| `product` type | `lexlean/semantic-module/3` | `{"kind":"product","left":T,"right":U}`, the binary product of two closed types, lowered to `(Prod (T) (U))`. |
+| `pair`, `first`, `second` terms | `lexlean/semantic-module/3` | `{"kind":"pair","left":a,"right":b}` has the product of its component types and lowers to `(a, b)`; `first` and `second` require a product operand and lower to `(v).1` and `(v).2`. A `match` on a product has exactly one `Prod.mk` branch with two binders. |
+| recursive inductive | `lexlean/semantic-module/3` | A constructor field may mention the inductive being declared, under the recursive-data rules below. |
+| `mutual` inductive label | `lexlean/semantic-module/3` | `"mutual":"Label"` on an inductive places it in a mutual group under the recursive-data rules below. |
+| `function` type | `lexlean/semantic-module/3` | `{"kind":"function","parameters":[T...],"result":U}` with at least one parameter, lowered to `((T1) -> ... -> (U))`. |
+| `lambda`, `apply`, `function_ref` terms | `lexlean/semantic-module/3` | Anonymous functions with explicit captures, full application of a function value, and a document definition as a function value, under the higher-order rules below. |
+| generic definitions and theorems | `lexlean/semantic-module/3` | `type_parameters` on a definition or theorem and `type_arguments` on a `call`, a `function_ref`, or an `apply` proof, under the higher-order rules below. |
+| `executable` definitions | `lexlean/semantic-module/3` | `"executable":true` asserts production eligibility under the higher-order rules below. |
+| `mutual` definition label | `lexlean/semantic-module/3` | `"mutual":"Label"` on a structurally recursive definition places it in a mutual definition group under the recursion rules below. |
+| `termination` evidence | `lexlean/semantic-module/3` | `{"measure":m,"evidence":[theorem...]}` on a definition declares well-founded recursion under the recursion rules below. |
+| `linear_arithmetic` proof | `lexlean/semantic-module/3` | `{"kind":"linear_arithmetic"}`, optionally with `definitions`, a strictly sorted list of prior document definitions and no other member. It lowers to one fixed script (*Fold laws* below): `intros`; with definitions, `subst_vars`; one `simp only [...] at *` over, in order, the named definitions, the Boolean-comparison bridges `← Bool.not_eq_true, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', and_true, true_and, Option.some.injEq, Nat.beq_eq, Nat.blt_eq, Nat.ble_eq`, the runtime definitions `LexLeanRuntime.subtract, LexLeanRuntime.multiply, LexLeanRuntime.negate, LexLeanRuntime.equal`, the Lean lemmas `beq_iff_eq, decide_eq_true_eq, decide_eq_false_iff_not, Nat.add_assoc, Int.add_assoc, Int.neg_neg, Int.emod_neg, Int.neg_zero, ↓reduceIte`, the registered rewrite set of the fold laws, and for each fixed-width type `T` (`UInt8`, `UInt16`, `UInt32`, `UInt64` read by `toNat`; `Int8`, `Int16`, `Int32`, `Int64` read by `toInt`) first `T.le_iff_v_le, T.lt_iff_v_lt` and then `T.reduceToNat` or `T.reduceToInt` and `← T.v_inj`; a second `simp only [...] at *` over `UInt8.toNat` … `Int64.toInt` and `BitVec.toInt_eq_toNat_cond`, which reads every remaining fixed-width value as the bounded natural number of its bits; `all_goals (repeat' split)`, which splits every `if` and `match` left in the goal; `all_goals omega`; and `done`. That sequence is the first alternative of a `first`; the second is the same sequence without `done`, whose first `simp only` also takes `LexLeanLaws.ite_eq_iff`, which reads an `if` equal to a value as the disjunction of its branches, each with its condition, and the propositional simplifications `and_false, false_and, or_false, false_or, not_false_eq_true, not_true_eq_false`, which drop a branch whose condition is decided, so a first-match chain of many conditions becomes cases `omega` decides rather than nested splits. A proof the first alternative closes keeps the proof term and the axioms it had before the second existed. Each `simp only` is under `try` with the unused-argument linter off, so a goal the simplifier already closed leaves nothing for `omega`. With definitions, hypotheses equating a local with a constructor value are substituted and a measure over them unfolds to linear arithmetic. A module with this proof imports `LexLeanRuntime.Laws`. |
+| `law` proof | `lexlean/semantic-module/3` | `{"kind":"law","name":N,"type_arguments":[T...],"arguments":[...],"premises":[theorem...]}` (`type_arguments` and `premises` omitted when empty): exact application of the registered law `N` (*Fold laws* below: a fold, array, or natural-number arithmetic law) to explicit type arguments, arguments, and prior theorems discharging its premises in order. Linking checks the counts, the type arguments, each argument against the registered parameter type, and that each premise names a prior theorem; Lean checks the statement. It lowers to `exact @L (T1) … (a1) … p1 …`, `L` the law's Lean name, and a module with it imports `LexLeanRuntime.Laws`. |
+| `region_check` proof | `lexlean/semantic-module/3` | `{"kind":"region_check"}` and no other member, the whole proof of a theorem whose statement is `breaks request = false` over a decision fragment (*Decision regions* below). It lowers to `exact LexLeanRegions.holds R d P B (by decide +kernel) [(request).f1, …] rfl`, with the rules `R`, the `otherwise` answer `d`, the property `P`, and its box `B` read from the module, and a module with it imports `LexLeanRuntime.Regions`. |
+| integer order | `lexlean/semantic-module/3` | The order propositions `le` and `lt`, which language 1.1 types over `Nat` only, take two operands of one integer type: `Nat`, `Int`, or one fixed-width type. They lower to Lean's `<=` and `<` on that type, which on a fixed-width type is the order of its mathematical value. |
+| `map`, `set` types | `lexlean/semantic-module/3` | `{"kind":"map","key":K,"value":V}` and `{"kind":"set","element":K}` over an ordered key type, under the collection rules below. |
+| `map_literal`, `set_literal`, `graph_literal` terms | `lexlean/semantic-module/3` | Literal collections of literal keys, canonicalized in linking under the collection rules below. |
+| collection primitives | `lexlean/semantic-module/3` | The `primitive` operations `map_insert`, `map_remove`, `map_lookup`, `map_contains`, `map_size`, `map_keys`, `map_values`, `map_entries`, `map_fold`, `set_insert`, `set_remove`, `set_contains`, `set_size`, `set_elements`, `set_union`, `set_intersection`, `set_difference`, `set_fold`, `list_fold`, `iterate`, `iterate_until`, `graph_successors`, `graph_reachable`, and `graph_topological`, under the collection rules below. |
+| `less_than` primitive | `lexlean/semantic-module/3` | `{"kind":"primitive","operation":"less_than","arguments":[a,b],"result":{"kind":"bool"}}` over two values of one ordered key type (rule 1 under *Collections and state threading*): `true` exactly when `a` precedes `b` in that type's fixed order. It lowers to `LexLeanCollections.lessThan`. |
+| `to_int`, `to_nat` primitives | `lexlean/semantic-module/3` | `{"kind":"primitive","operation":"to_int","arguments":[v],"result":{"kind":"int"}}` over any fixed-width integer `v` (`int8`..`int64`, `uint8`..`uint64`), and `{"kind":"primitive","operation":"to_nat","arguments":[v],"result":{"kind":"nat"}}` over any unsigned fixed-width integer `v` (`uint8`..`uint64`), under the widening-conversion rules below. |
+| `array` type | `lexlean/semantic-module/3` | `{"kind":"array","element":T}`, a sequence of values of one fixed-width integer type `T`, lowered to the pinned Lean's `Array (T)`, under the array rules below. |
+| array primitives | `lexlean/semantic-module/3` | The `primitive` operations `array_from_list`, `array_to_list`, and `array_set`, and `length` and `index` applied to an array, under the array rules below. |
+| `artifact` declaration | `lexlean/semantic-module/3` | A typed constant decoded from content-addressed project bytes, under the model rules below. |
+| `contract` declaration | `lexlean/semantic-module/3` | Typed input, output, and optional state interfaces, proposition-valued predicates, and their runtime validators, under the model rules below. |
+| `realization` declaration | `lexlean/semantic-module/3` | A deterministic, rule, statistical, neural, or composite denotation of an interface, under the model rules below. |
+| `evidence` declaration | `lexlean/semantic-module/3` | Closed claims about a realization against a contract, each discharged by a theorem, under the model rules below. |
+| `model` declaration | `lexlean/semantic-module/3` | A contract bound to a realization of its interface, with evidence and entry theorems, under the model rules below. |
+| `checked_apply` term | `lexlean/semantic-module/3` | `{"kind":"checked_apply","model":M,"type_arguments":[T...],"arguments":[...],"checks":[...]}`, a model application that runs the named validators, under the model rules below. |
+| `contract_violation` type | `lexlean/semantic-module/3` | `{"kind":"contract_violation"}`, the closed type of a validator refusal, with the four nullary constructors `ContractViolation.precondition`, `.input_invariant`, `.postcondition`, and `.output_invariant`, under the model rules below. |
+| `logic` declaration | `lexlean/semantic-module/3` | A state type with a relation, an optional invariant, and an optional ranking, under the reasoning rules below. |
+| `inference_rule` declaration | `lexlean/semantic-module/3` | A guarded transition of a logic's state with exact soundness and progress theorems, under the reasoning rules below. |
+| `verifier` declaration | `lexlean/semantic-module/3` | An executable check of a candidate answer, sound (and optionally complete) for a specification, under the reasoning rules below. |
+| `reasoner` declaration | `lexlean/semantic-module/3` | A bounded forward, search, or generate-and-verify engine with a verified or proved-correct answer, under the reasoning rules below. |
+| `reasoning_failure` type | `lexlean/semantic-module/3` | `{"kind":"reasoning_failure"}`, the closed type of a reasoner's missing answer, with the four nullary constructors `ReasoningFailure.exhausted`, `.unsolved`, `.rejected`, and `.invalid_step`, under the reasoning rules below. |
 
 #### Recursive data (language 1.2)
 
@@ -2797,22 +2963,35 @@ either backend runs; they do not defer to what Lean would accept.
    definition decreases only on `Nat`, `List`, or a self-recursive inductive
    with no nested occurrence and no mutual group, exactly the types
    `induction` accepts: a nested or mutual type has no single structural
-   eliminator for one function.
+   eliminator for one function. The argument Lean recurses on is the declared
+   one: with no stated argument Lean takes the first parameter that every
+   recursive call decreases, and a call can decrease only a parameter the body
+   matches, so an executable definition that matches a parameter before its
+   declared argument states the argument with `termination_by structural`
+   (`SP-32`). Lean's search tries no candidate at all once more than ten are
+   possible and then compiles the definition by well-founded recursion, which
+   reduction cannot unfold, so a definition with more than ten parameters
+   states its argument as well, executable or not (`SP-34`). Certificate A
+   reduces the definition on the declared argument.
 7. **Induction.** `induction` applies to a self-recursive inductive with no
    nested occurrence and no mutual group, and binds the constructor fields
    followed by one hypothesis per direct recursive field, in field order.
-   `cases` applies to every inductive.
+   `cases` applies to every inductive. A nested inductive in no mutual group is
+   inducted over by `nested_induction` (§17.10, `SM-37`), which binds one
+   hypothesis per constructor field whose type is a member of the type's
+   recursive family (rule 2), in field order; `induction` on such a type is
+   refused, and its message names `nested_induction`.
 8. **Lowering.** Each inductive lowers to one `public inductive` with
    positional `(_ : T)` fields; each mutual group lowers to one
    `mutual ... end` block. A constructor's identity is its owner and name,
    `Owner.ctor`, qualified by its module when imported; constructor names are
    unique within their owner and lowered in declaration order. The canonical
-   LaTeX of a `lexlean/semantic-module/2` module additionally lists the type
+   LaTeX of a `lexlean/semantic-module/3` module additionally lists the type
    parameters of every parameterized inductive, structure, or class, every
    constructor with its field types, the mutual group label, and every
    structure or class field; language-1.1 documents keep their bytes.
 9. **Accounting.** Every constructor field type is charged recursively to
-   `max_ir_nodes`, and a `lexlean/semantic-module/2` module is also charged
+   `max_ir_nodes`, and a `lexlean/semantic-module/3` module is also charged
    one node per type parameter, per constructor, and per mutual group label,
    so no part of a data declaration is free; language-1.1 modules keep their
    historical count.
@@ -2828,7 +3007,7 @@ either backend runs; they do not defer to what Lean would accept.
     instead qualifies `_root_.ByteArray.mk` and `_root_.UInt8.ofNat (nat_lit n)`
     from the root and binds literal-local `let __byteN` variables whose `__`
     prefix no source binder can spell). In a
-    `lexlean/semantic-module/2` module no binder (a type parameter, a value
+    `lexlean/semantic-module/3` module no binder (a type parameter, a value
     parameter, or a pattern, `let`, quantifier, lambda, or proof binder) is
     spelled like a declaration of the module, one of those built-in names, or
     the first segment of the module prefix, because Lean would resolve the
@@ -2881,7 +3060,7 @@ either backend runs; they do not defer to what Lean would accept.
     `binder-pattern-constructor-name`; every other binder named like a
     constructor (`zero`, `red`, `nil`) is a variable in a pattern too. The
     language-1.1 contract is frozen and does not carry this rule.
-11. **Source maps.** In a `lexlean/semantic-module/2` module every
+11. **Source maps.** In a `lexlean/semantic-module/3` module every
     declaration is its own mapping node in both artifacts, relating its
     generated Lean and LaTeX to exactly its object in the source; the
     preamble and closing map to the whole module. Language-1.1 maps keep
@@ -2930,7 +3109,7 @@ either backend runs; they do not defer to what Lean would accept.
 5. **Identity.** Binder names are part of the semantic value and therefore
    of every source and semantic identity. A language-1.2 snapshot also
    records, for each source definition (and, in an elaboration, each
-   elaborated definition), `alpha_id`: the SHA-256 of the canonical
+   elaborated definition), `alpha_id`: the κ-label of the canonical
    JSON of the definition after renaming its type parameters to `T0, T1, ...`
    and its value parameters and every term binder to `_0, _1, ...` in
    evaluation order (the parameters, then the body's subterms as they are
@@ -2980,10 +3159,25 @@ Termination evidence is semantic data, never tactic or backend text; no
    or references; every member calls into the group and the graph is
    strongly connected, so no member is outside the mutual recursion. For a
    structural group: Every member's decreasing type belongs to one *recursive
-   family*: the naturals; the lists of one element type; or one inductive
-   group at one instantiation of its type parameters, together with `List`
-   or `Option` of its members exactly when the group's constructors nest a
-   member under that container. In a member's
+   family*: the naturals; the lists of one element type; or the family of one
+   inductive group at one instantiation of its type parameters (`DF-19`).
+   That family is the members of the group, then every other type that
+   holds a member: scanning the members in order, and the constructor fields
+   of each in the order the pinned Lean takes the constructors (declaration
+   order for a document inductive; `nil`, `cons`; `none`, `some`; `error`,
+   `ok`; `mk`), each field that mentions a member without being one is
+   a maximal application of `List`, `Option`, `Result`, or a product (by
+   strict positivity, §17.12 recursive-data rule 3) and joins the family
+   once, at its first occurrence. A member is the group at these type
+   arguments: the group applied to others is another type and joins nothing,
+   so `Rose Item | node : Item -> List (Rose Item)` at `Rose (Rose Nat)` has
+   the two members `Rose (Rose Nat)` and `List (Rose (Rose Nat))`, as
+   `Rose.rec` has two motives at any instantiation. These are the motives of the recursor the
+   pinned Lean 4.32.2 generates for the group (`#check @T.rec`), in its
+   order: for `Json` with `array (List Json)` and `object (List (String *
+   Json))`, `Json`, `List Json`, `List (String * Json)`, and `String *
+   Json`, so a group may decrease on any of the four, and a list of pairs
+   whose first component is another type is not one of them. In a member's
    top-level match, every pattern binder whose type belongs to the family is
    structurally smaller, and every call to a group member passes a smaller
    binder in that member's decreasing position. Members see each other; the
@@ -3144,7 +3338,7 @@ Termination evidence is semantic data, never tactic or backend text; no
    namespace `LexLeanCollections` (*Runtime modules* below).
 
 **Runtime modules.** The runtime of language 1.2 is LexLean source, not text
-of the backend: five native core modules (§17.10) of the embedded project
+of the backend: seven native core modules (§17.10) of the embedded project
 `language/runtime-1.2/library/` (module prefix `LexLeanRuntime`, registry
 `language/runtime-1.2/library.toml`, tag `lexlean/runtime-library/1`), whose
 Lean the compiler generates like any other core module's:
@@ -3153,14 +3347,21 @@ fixed-width arithmetic, byte strings, and decimal text the primitives apply),
 `LexLeanRuntime.Collections` (namespace `LexLeanCollections`, rule 6),
 `LexLeanRuntime.Models` (namespace `LexLeanModels`, rule 12 of the model
 rules), and `LexLeanRuntime.Reasoning` (namespace `LexLeanReasoning`, rule 11
-of the reasoning rules; it imports the first two), and `LexLeanRuntime.Laws`
-(namespace `LexLeanLaws`, *Fold laws* below; it imports the first two). A
+of the reasoning rules; it imports the first two), `LexLeanRuntime.Laws`
+(namespace `LexLeanLaws`, *Fold laws* below; it imports the first two),
+`LexLeanRuntime.Arrays` (namespace `LexLeanArrays`, *Arrays* below; it
+imports the first), and `LexLeanRuntime.Regions` (namespace `LexLeanRegions`,
+*Decision regions* below; it imports only `Init`). A
 generated language-1.2
 module publicly imports, after `Init` and before its own imports, exactly the
-runtime modules it uses: `Portable` when it applies a primitive or has a
-reasoning declaration, `Collections` under rule 6, `Models` when it has a
-model declaration, `Reasoning` when it has a reasoning declaration, and
-`Laws` when it has a `linear_arithmetic` or `law` proof; it carries no runtime
+runtime modules it uses: `Portable` when it applies a primitive, has a
+reasoning declaration, writes the array type, or applies an array primitive,
+`Collections` under rule 6, `Models` when it has a
+model declaration, `Reasoning` when it has a reasoning declaration,
+`Laws` when it has a `linear_arithmetic` proof or a `law` proof of a law the
+laws module states, `Arrays` when it writes the array type, applies an array
+primitive, or has a `law` proof of an array law, and `Regions` when it has a
+`region_check` proof; it carries no runtime
 text. Every declaration of a runtime module pins its exact
 axioms; a verification that needs a runtime module compiles it before the
 project's modules, replays it with `leanchecker`, audits each of its
@@ -3168,7 +3369,8 @@ declarations, and refuses any observed axiom set but the pinned one
 (§22.3–§22.6, `RT-03`). The first four runtime modules were migrated once,
 losslessly, from the texts the backend spliced, with the equivalence evidence
 in `tests/runtime-library/MIGRATION.md`; `Laws` was exported once from Lean,
-with its evidence in `tests/runtime-library/LAWS.md`. A declaration is the same up to the
+with its evidence in `tests/runtime-library/LAWS.md`, and `Regions` likewise,
+with its evidence in `tests/runtime-library/REGIONS.md`. A declaration is the same up to the
 module that holds it, so a runtime name is `LexLeanRuntime.x`, never
 `<module>.LexLeanRuntime.x` (`RT-01`). The decoder of core module 2 (§17.10)
 is the one Lean text of the language-1.2 compiler that is not generated from a
@@ -3203,9 +3405,13 @@ rules are LexLean's own; the diagnostic each linking failure raises is
    `lexlean/runtime-laws/1`) names what the compiler uses of the module:
    the ordered rewrite set of `linear_arithmetic`, and the laws a `law`
    proof applies, each with its explicit type parameters, its parameter
-   types in the semantic schema, and its number of premises. It states no
+   types in the semantic schema, and its number of premises. A law of
+   another runtime module names that module in its row (the array laws name
+   `LexLeanRuntime.Arrays`), and a module with a `law` proof imports the
+   module that states its law. It states no
    law. The runtime build refuses a registry that names a declaration the
-   module does not have or registers a law twice.
+   module does not have, in the module its row names, or registers a law
+   twice.
 3. **Bridges.** `less_than` on `Nat`, `Int`, and every fixed-width type is
    `decide` of the order of mathematical values; `quotient` and `remainder`
    on `Nat` and `Int` are an `if` on a zero divisor around `/` and `%`, or
@@ -3235,6 +3441,109 @@ rules are LexLean's own; the diagnostic each linking failure raises is
 6. **Closed instances.** `decide` evaluates a closed statement and does not
    decide one with a free variable, so a statement over all inputs is proved
    by the laws and `omega`, never by enumerating inputs.
+7. **Natural-number arithmetic.** `omega` reads a product of two variables
+   as an opaque atom, so a fact about products and quotients needs a law.
+   The module states, over `Nat` and the runtime's `multiply`, `quotient`,
+   `remainder`, and `subtract` exactly as a document writes them, so that
+   each matches without unfolding: `nat_mul_comm`, `nat_mul_assoc`,
+   `nat_mul_left_comm`, `nat_left_distrib`, `nat_right_distrib`,
+   `nat_mul_sub` (truncated subtraction), `nat_mul_one`, `nat_one_mul`,
+   `nat_mul_zero`, `nat_zero_mul`, `nat_mul_succ`; `nat_mul_le_mul`,
+   `nat_mul_lt_mul_of_pos_right`, `nat_le_of_mul_le_mul_left`, with their
+   order premises, and `nat_mul_le_mul_left_iff`, the cancellation as a
+   rewrite of the product order (the factor of `nat_le_of_mul_le_mul_left`
+   is absent from its conclusion, so `simp` cannot instantiate it); and
+   `nat_mul_div_cancel_left`, `nat_div_div_eq_div_mul`,
+   `nat_mul_div_mul_left`, `nat_div_add_mod`, `nat_mul_mod_left`,
+   `nat_mod_mul_left_div_self`, `nat_add_mul_div_left`, `nat_mod_lt`. Each
+   quotient and remainder law has a positive divisor among its premises
+   (for `nat_mul_div_mul_left`, a positive common factor and one zero case),
+   so it holds for every zero case, which is an explicit argument; a zero
+   case on the right side is one of the left side's. A law is
+   used two ways: a `law` proof applies it by its name (`nat_mul_comm`), and
+   in language 1.2 `simplify` rewrites with it by its Lean name
+   (`LexLeanLaws.nat_mul_comm`), discharging its premises with the other
+   names it lists; a module whose `simplify` names a law imports the module
+   that states it. A step proved by `linear_arithmetic` with a law's
+   instance as its premise, then discharged by `simplify` naming the step
+   and the law, combines a law with `omega`. Every row's axioms are within
+   `propext`.
+
+**Runtime bounds.** `LexLeanRuntime.Laws` also states three bounds of the
+runtime, registered in `language/runtime-1.2/laws.toml` as laws a `law` proof
+applies by name like a fold law, so that a model proves a defensive error
+branch of the split, the decoder, or checked addition unreachable without raw
+Lean (§16.12). Each conclusion is an implication from a bound on the input, and
+each closed side condition is a premise a prior theorem discharges:
+
+- `split_exact_fits` (`LexLeanLaws.splitExact_fits`, parameters `s d : String`,
+  `m : UInt32`, `n : Nat`, premises `equal d "" = false` and `n < toNat m`):
+  `length (utf8_encode s) <= n` implies that `split_exact s d m` is `some`,
+  written `(match split_exact s d m | none => false | some _ => true) = true`.
+  A split on a separator that is not empty has at most the UTF-8 byte length
+  of the string plus one pieces, so a maximum above any bound on that length
+  admits it.
+- `utf8_decode_length` (`LexLeanLaws.utf8Decode_length`, parameters
+  `b : Bytes`, `s : String`, `n : Nat`, no premise): `utf8_decode b = some s`
+  implies that `length b <= n` implies `length (utf8_encode s) <= n`; a
+  decoded string's UTF-8 byte length is bounded by the length of the bytes it
+  was decoded from.
+- `checked_add_fits` (`LexLeanLaws.checkedAdd_fits`, parameters
+  `a b n : UInt32`, premise `toNat n + toNat b < 4294967296`): `a <= n`
+  implies that `checked_add a b` is `some`, written as for the split.
+
+The split and the decoder pin `Classical.choice`, so the first two laws and a
+theorem proved by them observe `Classical.choice`, `Quot.sound`, and
+`propext`; `checked_add_fits` observes `Quot.sound` and `propext`. The fold
+laws and the rewrite set of `linear_arithmetic` do not use them.
+
+#### Decision regions (language 1.2)
+
+A property of a long first-match decision (a judge of many rules over a
+request of natural-number fields) is not proved by splitting the judge into
+cases: the cases grow with the rules. `region_check` proves it by local box
+obligations instead, through a checker proved sound once. These rules are
+LexLean's own; a linking failure is `LLT4001`, and a property Lean does not
+accept is `LLV7002`.
+
+1. **The regions module.** `LexLeanRuntime.Regions` is a native runtime
+   module (*Runtime modules* above) importing only `Init`. It declares, in
+   the namespace `LexLeanRegions`, the data `Cond` (a field, an operator code,
+   a constant), `Rule`, and `Property`; the semantics `opHolds`, `allHold`,
+   `judge`, `bad`, and `breaks`; the obligation `obligation B R d P : Bool`;
+   and `holds : obligation B R d P = true → x.length = B.length → breaks R d P
+   x = false`. Every row pins its exact axioms, within `propext` and
+   `Quot.sound`. It was exported once from Lean and its regenerated
+   environment checked declaration by declaration
+   (`tests/runtime-library/REGIONS.md`).
+2. **The shapes are the backend's.** The operator codes are 0 `x < c`, 1
+   `x ≤ c`, 2 `c < x`, 3 `c ≤ x`, 4 `x = c`, 5 `c = x`, 6 `x ≠ c`, 7 `c ≠ x`,
+   and `opHolds` writes each exactly as the backend writes the comparison
+   (`Nat.blt`, `Nat.ble`, `Nat.beq`, `!`); `allHold` folds `&&` from the left
+   and `judge` tests each rule with `if b then`. So for a module in the
+   fragment, the module's `breaks request` is definitionally `breaks R d P
+   [(request).f1, …]` of the lowered data, and the kernel checks that
+   equality when it checks the proof. The lowering is not trusted: a misread
+   module yields a proof Lean refuses, never a false theorem.
+3. **The fragment.** The theorem has one parameter, of a local structure
+   whose fields are all `Nat`, and states `breaks request = false`, where
+   `breaks` is a prior local Boolean definition whose body is a conjunction,
+   folded from the left, of comparisons of one field with one constant (a
+   literal, or a parameterless definition whose body is one), ending in
+   `judge request =? a` (the answer must not be `a`) or its negation (the
+   answer must be `a`). `judge` is a prior local `Nat` definition whose body
+   is `if t1 then a1 else if … else d`, each test a call of a prior
+   one-parameter Boolean definition, or a conjunction, of comparisons of the
+   same kind, using no `!=`, and each answer a constant. Every field is
+   bounded above by `breaks`'s own comparisons (`<`, `<=`, or `=`); its box is
+   `[0, bound]` per field. Linking refuses a theorem outside the fragment,
+   naming the part that is outside it, and a `region_check` used as a branch.
+4. **The obligation.** For each rule whose answer breaks the property, the
+   part of the rule's box inside the property's box, minus the boxes of the
+   rules before it, is empty; and the property's box minus every rule's box
+   is empty when `d` breaks it. Each is box subtraction over a few intervals,
+   which the kernel decides by `decide +kernel`; no compiled evaluation is
+   trusted (`PF-17`).
 
 #### Models, contracts, realizations, and evidence (language 1.2)
 
@@ -3247,7 +3556,7 @@ eligibility, extraction, and the axiom audit read only the elaboration; the
 canonical document and the snapshot read the source declaration together with
 its elaboration (rule 13). No prompt text, free-form description, raw JSON,
 unchecked code, or untyped blob defines any meaning: every member of every
-model declaration belongs to the closed `lexlean/semantic-module/2` schema,
+model declaration belongs to the closed `lexlean/semantic-module/3` schema,
 every closed set below is a closed enumeration of that schema, and an unknown
 member or value is an ordinary schema failure (`LLT4001`).
 
@@ -3261,11 +3570,11 @@ member or value is an ordinary schema failure (`LLT4001`).
    parameters; nothing is inferred. A model declaration's `axioms` row is
    the exact axiom policy of every Lean declaration it generates (rule 12).
 2. **Artifacts** (`LLR3007`, `LLR3008`). `{"kind":"artifact","name":W,
-   "role":R,"sha256":H,"length":N,"schema":S,"type":T}` names the project
+   "role":R,"kappa":H,"length":N,"schema":S,"type":T}` names the project
    bytes configured as `[[artifact_source]]` with digest `H` (§10.1). Linking
    reads each configured artifact once, confined (§25.1), within
    `max_file_bytes`, and counted toward `max_total_source_bytes` (§10.2), and
-   requires its SHA-256 to equal the configured digest. A missing file, a
+   requires its κ-label to equal the configured digest. A missing file, a
    digest or length differing from the configuration or the declaration, or
    a declaration whose digest no configured source has is `LLR3007`. The
    closed schemas are `bytes` (decoding to `bytes`); `int_tensor` with an
@@ -3619,7 +3928,7 @@ structures, definitions, and theorems over the existing `match`, `if`,
 `list_fold`, `iterate_until`, and set primitives, which the ordinary rules
 then check again. There is no reasoner primitive, no runtime template of its
 own, and no oracle, prompt, or model-based escape hatch: every member of
-every reasoning declaration belongs to the closed `lexlean/semantic-module/2`
+every reasoning declaration belongs to the closed `lexlean/semantic-module/3`
 schema, and an unknown member, strategy, or claim is an ordinary schema
 failure (`LLT4001`). The Lean backend, production eligibility, extraction,
 and the axiom audit read only the elaboration.
@@ -3871,7 +4180,7 @@ reaches a model only as the tokens `encodeText` makes of it.
 
 1. **Closed declarations** (`LLT4001`). `tokenizer`, `context_window`,
    `text_generator`, and `text_classifier` are declarations of
-   `lexlean/semantic-module/2`; a member, scheme, disposition, policy,
+   `lexlean/semantic-module/3`; a member, scheme, disposition, policy,
    generator, or distribution outside the closed schema is a schema
    violation. A declaration's `axioms` row is the exact axiom policy of every
    Lean declaration it elaborates to, sorted, unique, and qualified
@@ -3978,12 +4287,101 @@ reaches a model only as the tokens `encodeText` makes of it.
    `string` or `bytes` operand to a function, a term, or source: every
    primitive that takes either has a data result, the primitive registry and
    the production registry's primitive rows list the same operations, and a
-   text declaration of `lexlean/semantic-module/2` states no member of type
+   text declaration of `lexlean/semantic-module/3` states no member of type
    `string`. A prompt is data, and reaches a model only as the tokens
    `encodeText` makes of it.
 
 `examples/models` carries the vocabulary the conformance cases tokenize; the
 end-to-end text-model example is not part of this release.
+
+#### Arrays (language 1.2)
+
+An array is a sequence of fixed-width integers that is read and written by
+position. These rules are LexLean's own and are checked in linking; the
+diagnostic each failure raises is `LLT4001`, a statement Lean does not accept
+is `LLV7002`, and a production root that reaches an array is `LLT4005`.
+
+1. **The type.** `{"kind":"array","element":T}` is admitted exactly when `T`
+   is one of `Int8`, `Int16`, `Int32`, `Int64`, `UInt8`, `UInt16`, `UInt32`,
+   and `UInt64`. Any other element (a natural number, a mathematical integer,
+   a Boolean, a container, a document type, a type parameter, another array)
+   is refused, so an array is always a flat sequence of machine integers. The
+   type has no readable form in the notation (§17.21.4): it is written
+   generically, `array{element: Int8}`, so that no document type named
+   `Array` changes its spelling. The canonical document names it
+   `Array (T)`.
+2. **The value.** The value of an array is the list of its elements, in
+   order: two arrays are equal exactly when their lists are. Generated Lean
+   represents `array T` as the pinned Lean's own `Array (T)`, written
+   `_root_.Array` so that no declaration of the document can capture the
+   name and no document name is reserved for it. An array has no literal and
+   cannot be the scrutinee of a `match`: it is made from a list and read by
+   position.
+3. **Operations.** `length` of an array is the number of its elements, a
+   `Nat`. `index` of an array and a `Nat` offset is `Option T`: the element
+   at the offset, or none at or past the length. `array_from_list` of a
+   `List T` is the array of its elements, and `array_to_list` is the list of
+   an array's elements; each is the inverse of the other. `array_set` of an
+   array, a `Nat` offset, and a `T` is the array with the element at the
+   offset replaced; at or past the length it is the array unchanged. The
+   write is total, as removal of an absent key is the identity (rule 4 under
+   *Collections and state threading*), so every law about it is an equation
+   and a write never produces an `Option` to take apart. A bounds-checked
+   write is the document's own conditional on `offset < length`.
+4. **Loops.** A loop over an array is an ordinary definition: structural
+   recursion on a natural-number fuel that carries the position, or
+   well-founded recursion with evidence (*Recursion* above). No form of
+   iteration is particular to arrays, and none is unbounded.
+5. **Runtime.** A module that writes the array type or applies an array
+   primitive imports the runtime module `LexLeanRuntime.Arrays` (*Runtime
+   modules* above), namespace `LexLeanArrays`, which imports `Portable` and
+   declares: the instances through which the portable `length` and `index`
+   resolve on an array (`Array.size`, and the pinned Lean's optional
+   indexing); `fromList`, `toList`, and `set` (`List.toArray`,
+   `Array.toList`, and `Array.setIfInBounds`); and the laws of rule 6. A
+   module that only measures or indexes an array another module made names
+   no array construct, and reaches the instances through that module's
+   public import. Generated Lean names the namespace from the root,
+   `_root_.LexLeanArrays`.
+6. **Laws.** The registry (*Fold laws*, rule 2) names nine array laws, each
+   with one explicit type parameter, the element type, and no premise;
+   `LexLeanRuntime.Arrays` states them, and none depends on an axiom other
+   than `propext`. For an array `a`, a list `xs`, offsets `i` and `j`, and an
+   element `v`:
+
+   | Law | Statement |
+   | --- | --- |
+   | `array_to_list_from_list` | `array_to_list (array_from_list xs) = xs` |
+   | `array_from_list_to_list` | `array_from_list (array_to_list a) = a` |
+   | `array_length` | `length a = length (array_to_list a)` |
+   | `array_index` | `index a i = index (array_to_list a) i` |
+   | `array_index_beyond` | `length a <= i -> index a i = none` |
+   | `array_set_length` | `length (array_set a i v) = length a` |
+   | `array_set_index_same` | `i < length a -> index (array_set a i v) i = some v` |
+   | `array_set_index_other` | `(i =? j) = false -> index (array_set a i v) j = index a j` |
+   | `array_set_beyond` | `length a <= i -> array_set a i v = a` |
+
+   A `law` proof states one as a theorem of the document, which `simplify`
+   then rewrites with. `array_index` and `array_length` carry a loop over an
+   array to the same loop over the list of its elements, where the
+   list-indexing equations hold by `reflexivity` and the proof is an ordinary
+   induction; `examples/arrays` proves this way that an int8 dot product
+   computed by index equals its definition by recursion on two lists, for
+   all arrays.
+7. **Execution.** Nothing in the meaning of an array depends on how it is
+   stored. The pinned Lean's compiler and runtime index an `Array` in
+   constant time and perform `Array.setIfInBounds` in place when the array is
+   referenced once, copying it otherwise; that is a property of Lean, cited
+   as `LEAN-ARRAY-4-32-2` in `model/authorities.toml` and not established
+   here. A document obtains
+   the in-place write by passing the array along and not keeping the old
+   one, as `examples/arrays` does in its rectification loop.
+8. **Production.** The array type and the three array primitives are
+   `formal-only` in `language/production-1.2.toml` (§17.13): no production
+   target has a realization of an array, so a root whose closure reaches one
+   is refused with `LLT4005`, as a root that reaches a text component is.
+   `length` and `index` keep their `runtime` rows; applied to an array they
+   are refused through the array's type.
 
 #### Widening conversions (language 1.2)
 
@@ -4020,9 +4418,9 @@ content, so no byte sequence has two meanings:
 
 | Project language | `semanticdata` schema | Snapshot envelope | Lock schema | Builtin packages |
 |---|---|---|---|---|
-| `1.0` | rejected (`LLP2003`) | `lexlean/semantic-snapshot/1` | `lexlean/lock/1` | `1.0.0` |
-| `1.1` | exactly `lexlean/semantic-module/1` | `lexlean/semantic-snapshot/1` | `lexlean/lock/1` | `1.1.0` |
-| `1.2` | exactly `lexlean/semantic-module/2` | `lexlean/semantic-snapshot/2` | `lexlean/lock/2` | `1.2.0` |
+| `1.0` | rejected (`LLP2003`) | `lexlean/semantic-snapshot/3` | `lexlean/lock/3` | `1.0.0` |
+| `1.1` | exactly `lexlean/semantic-module/1` | `lexlean/semantic-snapshot/3` | `lexlean/lock/3` | `1.1.0` |
+| `1.2` | exactly `lexlean/semantic-module/3` | `lexlean/semantic-snapshot/4` | `lexlean/lock/4` | `1.2.0` |
 
 `schemas/semantic-module-v2.schema.json` is the language-1.1 module schema
 with the `/2` discriminator and the 1.2-only constructs added;
@@ -4039,7 +4437,7 @@ name, type parameters, parameters, statement (an ordinary proposition, a fixed
 `LexLeanReasoning` proposition, or an implication between them), and the
 closed `template` that proves it (`generatedTheorem`).
 `schemas/lock-v2.schema.json` has the lock shape of
-`schemas/lock.schema.json` with `spec` fixed to `lexlean/lock/2` and
+`schemas/lock.schema.json` with `spec` fixed to `lexlean/lock/4` and
 `language` fixed to `1.2`.
 
 The project, lock, lexicon-manifest, and build-manifest schemas of §7 pin
@@ -4049,7 +4447,7 @@ partition rather than edits to those files. A language-`1.1` or `1.2`
 `lexlean.toml` validates against `schemas/project-v2.schema.json`, its lexicon
 manifests against `schemas/lexicon-v2.schema.json`, and its build manifest
 against `schemas/build-manifest-v2.schema.json`; a language-1.1 lock validates
-against `schemas/lock-1.1.schema.json` (`lexlean/lock/1`, `language` fixed to
+against `schemas/lock-1.1.schema.json` (`lexlean/lock/3`, `language` fixed to
 `1.1`) and a language-1.2 lock against `schemas/lock-v2.schema.json`.
 
 Compatibility rules:
@@ -4072,22 +4470,45 @@ All of these failures occur before Lean or LaTeX generation and before any
 child process starts.
 
 Migration is explicit and versioned. A language-1.1 project becomes a
-language-1.2 project only by changing its `language` row, rewriting each
-`semanticdata` discriminator from `/1` to `/2`, changing builtin glossary
-references from `1.1.0` to `1.2.0`, and regenerating the lock with
-`lexlean lock`. Every language-1.1 value is a valid language-1.2 value with
-the same meaning, so the migration changes identities (the compiler-semantics
-ID, the lock, and every source and semantic ID) but not generated Lean
-declarations; the generated text differs only in the portable runtime, which
-a language-1.2 module imports as the runtime module `LexLeanRuntime.Portable`
-with every definition exposed instead of splicing the language-1.1 text
-(rule 6 under *Collections and state threading*, *Runtime modules*), and the
-`reducible` attribute of proposition-valued definitions (rule 11 under
-*Models, contracts, realizations, and evidence*), which change no
-definition, type, or compiled code. No command migrates a project
-implicitly: building an
-unmigrated project under a newer compiler keeps its declared language and its
-historical identities and artifact bytes.
+language-1.2 project only through `lexlean migrate --to 1.2` (§23.4, `CL-24`),
+never implicitly: building an unmigrated project under a newer compiler keeps
+its declared language and its historical identities and artifact bytes. Changing
+the `language` row and the schema tag by hand does not migrate a project,
+because language 1.2 refuses the data form of a module with `LLP2003`
+(`AU-13`, §17.21.1); the command does everything a migration needs in one
+step:
+
+- every module of every source root is rewritten from `\semanticdata{...}` to
+  the authoring notation (§17.21) through `lexlean::sdk::to_notation`, after its
+  schema tag moves from `lexlean/semantic-module/1` to
+  `lexlean/semantic-module/3`; the notation reads back to exactly that module
+  or the module is refused, so the declaration names, theorem statements, and
+  axiom policies are those of the language-1.1 module;
+- each builtin glossary reference moves from `1.1.0` to `1.2.0` in every
+  `\useglossary` of every source and in the `imports` of every path lexicon
+  package, whose manifest `language` becomes `1.2` (the package's own version
+  and its entries are unchanged);
+- the `language` row of `lexlean.toml` becomes `1.2`, in canonical form;
+- the lock is regenerated as `lexlean/lock/4`.
+
+The migrated project is written into a scratch copy first, locked, and checked
+as a language-1.2 project; a project that does not check there is refused, and
+on every refusal no file of the project is written. A project whose language
+is not `1.1` is refused with `LLC0103`, and a module that is not a
+language-1.1 semantic module in the data form (one whose data is not the
+canonical JSON that language 1.1 `check` refuses with `LLT4001` is not, and is
+not canonicalized by the migration), or whose notation does not read
+back to the module (the conversion is checked; no schema-valid module is known
+to fail it), with `LLP2003`. Every language-1.1 value is a valid
+language-1.2 value with the same meaning, so the migration changes identities
+(the compiler-semantics ID, the lock, and every source and semantic ID) but not
+generated Lean declarations; the generated text differs only in the portable
+runtime, which a language-1.2 module imports as the runtime module
+`LexLeanRuntime.Portable` with every definition exposed instead of splicing the
+language-1.1 text (rule 6 under *Collections and state threading*, *Runtime
+modules*), and the `reducible` attribute of proposition-valued definitions
+(rule 11 under *Models, contracts, realizations, and evidence*), which change
+no definition, type, or compiled code.
 
 ### 17.13 Production eligibility
 
@@ -4105,18 +4526,24 @@ declares no production root is never analysed for production, so theorems,
 propositions, and non-executable definitions remain ordinary formal content
 and coexist with executable roots in the same module.
 
-**Registry.** The registry fixes three closed sets:
+**Registry.** The registry fixes four closed sets:
 
 - *targets*, each a machine profile with `allocation` (whether heap
   allocation exists) and the bit widths of the natural-number and
   mathematical-integer representations. Language 1.2 registers `rust-core`
   (no allocation, 64-bit widths) and `rust-std` (allocation, 64-bit widths);
 - *effects*: `allocation` (heap storage whose exhaustion stops the
-  realization with an explicit failure), `overflow` (a `Nat` or `Int` value
-  outside the target width stops the realization with an explicit failure,
-  never wrapping or truncating), and `recursion` (a stack depth bounded only
-  by the input; exhausting the stack aborts the process, and no failure is
-  stated for it);
+  realization with an explicit failure), `files` (the host's file system, read
+  and changed through the requests of `LexLeanStd.Host`, §17.22), `overflow` (a
+  `Nat` or `Int` value outside the target width stops the realization with an
+  explicit failure, never wrapping or truncating), `process` (child processes,
+  started, waited for, and stopped through those requests), and `recursion` (a
+  stack depth bounded only by the input; exhausting the stack aborts the
+  process, and no failure is stated for it). `files` and `process` are kinds
+  of authority, not confinements: `files` reaches every path, and a child has
+  the authority of the process that started it, whatever else the root admits;
+- *requests*: one row per constructor of `LexLeanStd.Host::Request`, naming the
+  effect a closure that builds it realizes (`exit` names none);
 - *constructs*: one row per semantic construct kind (`type.<kind>`,
   `term.<kind>`, `primitive.<operation>`, `declaration.<kind>`, the
   refinements `declaration.inductive.recursive` and
@@ -4132,7 +4559,7 @@ and coexist with executable roots in the same module.
 
 The registry is language data: it is embedded and hashed into the
 language-1.2 compiler-semantics ID, so changing a disposition changes
-LexLean's identity. Every construct kind of `lexlean/semantic-module/2` has
+LexLean's identity. Every construct kind of `lexlean/semantic-module/3` has
 exactly one row; a construct with no row is rejected rather than defaulted.
 
 **Closure.** Eligibility is decided after linking and before any backend runs,
@@ -4204,7 +4631,12 @@ that reaches it:
    effects are `allocation` when the closure requires allocation on a target
    that provides it, `overflow` for every construct whose registry row names
    the representation of its result, and `recursion` for every recursive
-   definition and every construct whose registry row implies it.
+   definition and every construct whose registry row implies it, and each
+   effect its row names for every request the closure builds (`PD-10`). No
+   event carries a request and nothing else makes one, so a closure can return
+   only the requests it builds, and a walk of its constructors is sound without
+   a flow analysis. Rule 4 refuses a request on a target without allocation by
+   the type it builds, whose fields are heap storage.
 
 Two realization obligations follow from these rules and bind every later
 production stage. A `Nat` or `Int` value crossing a root boundary is
@@ -4300,7 +4732,7 @@ reproducibility gates of §28.6. No meaning is read from rendered Rust text.
 `.lex.tex` modules `TargetSyntax`, `TargetSemantics`, `TargetOracle`,
 `RustSyntax`, `RustSemantics`, the reasoning oracles, and `Main`, and the
 project's configuration (which is the production example's under its own name,
-checked against it), are written and edited as `.lex.tex` (§17.21). No program
+without the example's titles glossary, checked against it), are written and edited as `.lex.tex` (§17.21). No program
 generates or compares them with its own output. What is generated from them,
 and compared byte for byte by `cargo xtask check-calculus`, are the fixtures and
 the modules that state them, the Rust packages, and the shipped copies of the
@@ -4345,7 +4777,7 @@ rule is `LLB6005`, and nothing is repaired or guessed.
 **Canonical form and identity.** The canonical form of a valid program renames
 every local of a function to its first-binding order (parameters, then
 binders in evaluation order), so alpha-equivalent programs have
-byte-identical canonical JSON (§21.7). A program's identity is the SHA-256 of
+byte-identical canonical JSON (§21.7). A program's identity is the κ-label of
 its canonical bytes. An invalid program has neither.
 
 **Denotation.** `TargetSemantics.run fuel program entry arguments` binds the
@@ -4494,7 +4926,7 @@ linked with a harness, and run; its output must equal the denotation's, its
 work count must not exceed the steps, and planted value and work
 discrepancies must be detected. This is `build` evidence for the renderings,
 not a proof of them; preservation of meaning from LexLean to the calculus is
-§17.17, and from the calculus to Rust is a separate obligation.
+§17.17, which also states what certificates B and E establish about a rendering on the declared Rust machine; that `rustc` agrees with that machine is `build` evidence there, not a proof.
 
 ### 17.15 GNAF requests over the calculus
 
@@ -4512,7 +4944,7 @@ computed from an optimizer. The model is source, written and edited as
 check-calculus` generates are the requests, the manifest, and the module that
 states their answers.
 
-**Request.** A request (`lexlean/gnaf-request/1`,
+**Request.** A request (`lexlean/gnaf-request/2`,
 `schemas/gnaf-request.schema.json`) names:
 
 1. the problem: a reference program and a non-empty domain of arguments
@@ -4529,7 +4961,7 @@ states their answers.
    comparison boundary (§10.8) is `complete`, `prepared_state`, or
    `prepared_plan`, and the prepared artifacts bound in the common initial
    state of every competitor each name the preparation action that produced
-   it and the SHA-256 of its bytes;
+   it and the κ-label of its bytes;
 3. the universe U_sys (§8.3): a carrier, its completeness evidence, and its
    `SystemUniverseId`. The only admitted carrier is a grammar of complete
    systems: an argument type, a result type, plans shared by every system,
@@ -4541,7 +4973,7 @@ states their answers.
    program whose entry function (index 0) is its selector and whose plans
    sit at indices 1 onward. The only admitted completeness evidence is
    `grammar_equality`, which cites the kernel theorem `Gnaf.expandComplete`.
-   The `SystemUniverseId` is the framed SHA-256 `lexlean-gnaf-universe-v1`
+   The `SystemUniverseId` is the framed κ-label `lexlean-gnaf-universe-v2`
    of the problem, the machine, and the carrier in canonical JSON, computed
    from the request before any evaluation; a stated identity is only an
    equality check against it;
@@ -4647,7 +5079,7 @@ the host cannot represent is `LLS8002` as well, never a cost the model would
 not report. Evaluation runs on a stack sized for the request's fuel, and a
 panic of the evaluation thread is `LLI9001`.
 
-**Fixtures.** The requests under `compiler/gnaf/` (`lexlean/gnaf-fixture/1`,
+**Fixtures.** The requests under `compiler/gnaf/` (`lexlean/gnaf-fixture/2`,
 `schemas/gnaf-fixture.schema.json`) each name a request and its expected
 answer. They include a Pareto frontier of incomparable systems; ties from a
 duplicated plan, in an argmin and in a frontier; GNAF-VEC-02 posed over the
@@ -4726,7 +5158,7 @@ GNAF-VEC-04, GNAF-VEC-17 (the pointwise envelope, the uniform worst case,
 and the fair randomized expectation), GNAF-REJ-14, and GNAF-REJ-29 (§16) are
 theorems of `Gnaf` over the same `argmin`, `frontier`, and certification the
 answers are computed by, decided by the kernel. `compiler/gnaf.manifest.json`
-is the dependency manifest §20 requires: the draft's revision and SHA-256,
+is the dependency manifest §20 requires: the draft's revision and κ-label,
 every kind, operation, machine, cost, proof, interchange, and address profile
 with its role, the certificate profiles of §17.18, every restriction of the
 admitted universe, and the claim classes the model actually answers. An answer
@@ -4734,7 +5166,7 @@ enumerates the universe; a claim over it is certified without enumerating it
 only by a certificate (§17.18), and an enumeration answer, a correct system,
 or a GNAF-normal one is never that certificate. The authority's requirements are
 `some-true` here: reproduced from the cited document, a copy of which is
-vendored at `model/authorities/UOR-GNAF-v1-draft.2.md` and whose SHA-256
+vendored at `model/authorities/UOR-GNAF-v1-draft.2.md` and whose κ-label
 `cargo xtask validate-model` recomputes. The model and its fixtures are
 `build` evidence that LexLean realizes them, not a proof of the authority.
 UOR-NAF is informative to UOR-GNAF (§20) and is neither cited as evidence
@@ -4849,8 +5281,13 @@ closures can: the least fixed point of these rules, computed by a worklist
 over the reverse call and application edges. A function that can overflow
 returns `R<T>` and every call to it ends in `?`, except in tail position,
 where its result is returned as it is; any other function returns its value
-and no call to it propagates. The length of a sequence cannot exceed
-`2^64 - 1` on any machine that holds it, so `length` cannot overflow.
+and no call to it propagates. The operand of an `Err` that ends a loop which
+is the value of a function that can overflow is in tail position when it is a
+call: the loop breaks with it, so the callee's result is the value the function
+returns. An application of a fallible closure there is refused today, because
+the application check enters the loop with no tail. The length of a
+sequence cannot exceed `2^64 - 1` on any machine that holds it, so `length`
+cannot overflow.
 
 **Checks.** Before printing, `rust::validate` refuses, as `LLB6005`:
 
@@ -4870,7 +5307,10 @@ and no call to it propagates. The length of a sequence cannot exceed
    in `validate::CORRESPONDENCE`, whose row does not name the element of its
    own origin, whose width (a fixed-width runtime function's or literal's)
    differs from its origin's, or whose origin the program does not use; and
-   a type the crate names whose row names no element the program uses. The
+   a type the crate names whose row names no element the program uses. A
+   machine call (`Callee::Machine`) is a construct with no row, so a lowered
+   crate that holds one is refused; machine calls appear only in the runtime
+   profile (§17.17). The
    pair and result constructs that a loop's state and break carry (`type:pair`,
    `type:result`, `destructure:pair`, `construct:pair`, `construct:ok`,
    `construct:err`) name `expr:call` among their origins, so they are admitted
@@ -4910,12 +5350,12 @@ alone when it cites none; or a construct of the closed AST. The audit
 table does not list, a row the text does not use or lists twice, a row
 citing a name that is not a primitive, and a primitive no row cites.
 
-**Packages.** A package manifest (`lexlean/rust-package/1`,
+**Packages.** A package manifest (`lexlean/rust-package/2`,
 `schemas/rust-package.schema.json`) names a crate and its version (three
 canonical decimals, each at most `2^64 - 1`, as Cargo reads them; the schema
 pattern and the renderer agree), a profile, a target program, the exported
 functions, and its `sources`: the semantic IDs (§21.4) of the LexLean builds
-whose linked IR states the program, as lowercase SHA-256 hex, strictly
+whose linked IR states the program, as κ-labels, strictly
 ascending, and empty for a program no LexLean build states. The renderer
 checks their form and records them; that they name the build stating the
 program is established by the conformance suite against the verified build
@@ -4974,17 +5414,19 @@ of one language-1.2 semantic module, `RustPackage`, written in the authoring
 notation at `language/package-1.2/library/src/RustPackage.lex.tex`. It is under `language/`,
 so the language-1.2 compiler-semantics ID (§21.2) covers it, and a changed
 lint, edition, or gate changes LexLean's identity. The renderer reads it, and
-neither evaluates it nor splices it into a rendering (the library's path is
-not in it: `src/lib.rs` is the package's layout, `package::LIBRARY_PATH`, which
-the provenance schema also fixes): `rust::scaffold` decodes
+neither evaluates it nor splices it into a rendering (the library's path,
+`src/lib.rs`, is its `library` field, which `Cargo.toml`'s `[lib] path`, the
+file the renderer writes, and the provenance schema's file list all read):
+`rust::scaffold` decodes
 the module's semantic data, accepting exactly the shapes the module uses and
 the declarations it names, and `package.rs` prints `Cargo.toml` over the
 record. The crate attributes are derived, not stored: `#![no_std]` is the
 target row of `language/production-1.2.toml` with `allocation = false`, and
 `#![forbid(lint)]` restates each gate on rustc's lints at level `forbid` (so
 `#![forbid(unsafe_code)]` and `unsafe_code = "forbid"` come from one row, and
-a `lib.rs` built outside Cargo still forbids unsafe code). No source of the
-renderer holds a string the module states (`scaffold::audit`). The module
+a `lib.rs` built outside Cargo still forbids unsafe code). No file under
+`calculus/rust/` that prints Rust, the renderer's and the runtime's printer, decoder, and validator alike, holds a
+string the module states (`scaffold::audit`). The module
 states that no allowed lint is in Clippy's `correctness` group as a theorem
 over the same list. The reader refuses a lint in that group and checks the
 theorem by its shape (the predicate is false exactly on `correctness`, and the
@@ -4992,6 +5434,15 @@ theorem equates it over the list with `true`); the module is the project
 `language/package-1.2/library`, whose check types it, and the kernel's replay
 of the theorem's proof is that of `verify`, which no gate of this repository
 runs on it.
+
+**The printer's own grammar.** Three kinds of text are the printer's, neither data of the module nor runtime text:
+the section and key names of `Cargo.toml` (`[package]`, `name`, `version`, `edition`, `publish`, `[lib]`, `path`,
+`[lints.rust]`, `[lints.clippy]`), the two shapes of a lint line (`lint = "level"` and `lint = { level = "level",
+priority = n }`), and the shape of a crate attribute line (`#![name]` and `#![name(args)]`); and the one-call templates
+of the closed `Machine` primitives (`u8::checked_add(a, b)`, `List::length(&a)`, and the rest), among them the two
+compound ones, `IntRem` and `CheckedIntQuot`, which bind their operands once and test the divisor. They are declared
+here as the grammar of the printer, as `fn` and `match` are the grammar of the AST printer; each holds no value the
+module states, and the audit above holds the files that print them to that.
 
 | Lint | Clippy group | Reason |
 | --- | --- | --- |
@@ -5012,21 +5463,21 @@ group, and reason.
 
 Every committed package passes this gate, and the fixtures exercise every
 shape of **Lowering** and every exception above: removing any one rule or
-exception makes a committed package fail the gate. `provenance.json` (`lexlean/rust-provenance/1`,
+exception makes a committed package fail the gate. `provenance.json` (`lexlean/rust-provenance/2`,
 `schemas/rust-provenance.schema.json`) binds the crate's name and version, the
 profile, the program's identity, the language-1.2 compiler-semantics ID
-(§21.2), the SHA-256 of the runtime the profile carries, the sources, the
-effects, the exports, and the SHA-256 of `Cargo.toml` and `src/lib.rs`. The
+(§21.2), the κ-label of the runtime the profile carries, the sources, the
+effects, the exports, and the κ-label of `Cargo.toml` and `src/lib.rs`. The
 `effects` are those the manifest states (above): for a package a production
 root exports, the set eligibility requires of the root on the profile, which
 understates what the realization can exhibit (issue 105); a host that runs a
 package whose effects include `recursion` gives the call a stack its
 input-dependent depth fits, and exhausting a stack aborts the process.
-`language/semantics-1.2.toml` records the SHA-256 of each profile's runtime
+`language/semantics-1.2.toml` records the κ-label of each profile's runtime
 (`rust_runtime_core`, `rust_runtime_std`) and the digest of the renderer's
 sources (`rust_renderer`: one §21.1 frame per file of
 `rust::RENDERER_FILES`, the nine files of `calculus/rust/`, labeled by its
-name, under the domain `lexlean-rust-renderer-v1`). Unit tests of the runtime
+name, under the domain `lexlean-rust-renderer-v2`). Unit tests of the runtime
 and the renderer and the conformance suite check both records, so neither
 the runtime nor any rendering can change without changing LexLean's
 compiler-semantics ID, and two different renderings never claim one
@@ -5242,6 +5693,13 @@ A derivation of certificate B is built without recursion in the number of a
 match's arms, so a limit that allows thousands of arms cannot overflow the
 stack (`conformance_sp_08` derives 9000 on a 2 MiB stack).
 
+The package manifest and target program replay readers accept the same lowered
+program depth: 512 arrays and objects in the program, and one additional object
+for the manifest wrapping it. They check that bound before recursively reading
+JSON on the module reader stack, without the JSON reader's smaller default
+limit, and still reject duplicate keys, malformed input and trailing values.
+The manifest writer canonicalizes without that smaller reader limit too.
+
 The lowered program is bounded in depth too, by a limit of the implementation
 and not a rule of the language. The program is written as canonical JSON and
 read back (`Program::to_file_bytes`) by code that recurses with its nesting, so
@@ -5368,10 +5826,19 @@ because they bound what verification can be given. Checking a project holds
 memory that grows linearly with the number of its functions when they are
 independent (1500, 3000, 7000, and 14000 trivial functions take 56, 101, 223,
 and 435 MB), before any limit of this section or of `max_ir_nodes` is reached;
-a chain of calls is the case above. And a semantic module is JSON read with the
-reader's recursion limit of 128 levels: a term nested deeper than that (a chain
-of 130 nested `let`s) is `LLT4001`, `invalid semantic-module JSON: recursion
-limit exceeded`, whatever `max_scope_depth` says; a chain of 100 is read.
+a chain of calls is the case above. And a semantic module nests as deeply as
+the project's `max_scope_depth` allows, as the compile thread's stack hosts it
+(§25.5), in its notation and in the JSON the notation reads to; a list of n
+elements nests about n levels, and a chain of n nested `let`s about n. Notation
+nested deeper is `LLP2001`, and JSON nested deeper is `LLT4001`, each naming
+`max_scope_depth`; the JSON diagnostic also recommends splitting long lists
+into smaller definitions joined by `prim append`. Both locate the
+semantic-module body, not the nested term; neither reports coordinates in
+generated JSON as positions in the authored source. Every later reading of
+what the linker admitted (the rendering of a build, declaration IDs, the
+semantic snapshot and its canonical bytes) reads it to the same depth, on a
+stack sized for it, never on its caller's: a list of 1000 elements checks,
+builds, verifies, and has a snapshot (`SM-12`).
 
 **Proof.** The proof follows the source term construct by construct through
 the library's compatibility lemmas. A recursive definition's relation is
@@ -5606,7 +6073,7 @@ except a length, never overflows on its boundary values and seeded inputs
 item that reports it.
 
 **Library.** `language/preservation-1.2/library/` is a LexLean project
-(`lexlean/project/1`, language 1.2, module prefix `LexLeanPreservation`)
+(`lexlean/project/2`, language 1.2, module prefix `LexLeanPreservation`)
 whose `src/` holds the proof library as one native core module per file
 (`Core`, `Values`, `Primitives`, `Fixed`, `Keys`, `Templates`, certificate
 B's `RustBase`, `RustCorr`, `RustLemmas`, `RustMatches`, `RustSound`, the
@@ -5697,15 +6164,15 @@ an oversized one. It publishes each certificate
 under `preserve/`, the audit output, process records, the lowered program of
 each root (`preserve/program/R<i>.json`) and the rendered crate of each
 target (`preserve/crate/R<i>.<target>.rs`), and
-`preserve/preservation.json` (`lexlean/preservation/1`,
-`schemas/preservation.schema.json`): the registry's SHA-256, the root
+`preserve/preservation.json` (`lexlean/preservation/2`,
+`schemas/preservation.schema.json`): the registry's κ-label, the root
 theorem axioms, and per root its targets, certificate module, theorem, and
-the certificate's byte length and SHA-256, and per target its certificate
-B's module, theorem, byte length, and SHA-256, its certificate E's module,
-theorem, byte length, and SHA-256, the byte length and SHA-256 of its crate,
+the certificate's byte length and κ-label, and per target its certificate
+B's module, theorem, byte length, and κ-label, its certificate E's module,
+theorem, byte length, and κ-label, the byte length and κ-label of its crate,
 and its entry (the function of the program a caller of the crate invokes, the
 boundary entry when the program has one and function 0 otherwise, and its
-symbol `f<n>`), and per root the byte length and SHA-256 of its program, which
+symbol `f<n>`), and per root the byte length and κ-label of its program, which
 the attestation binds. The entry is the function certificate E states of the
 crate (`Rust.fnIdent`) and the crate defines, and `conformance_sp_05` checks
 the three agree. Certificate B is about that crate and E about the root's
@@ -5734,10 +6201,20 @@ whose pattern matches; `?` on `Err` raises out of the function, which returns
 `Err(Overflow)` exactly when its result type is `R<T>`; an application
 dispatches through the `apply` arm of the closure's function and capture
 count. A *machine primitive* is a function of the machine's standard library that the
-runtime reaches and cannot state in the AST. `RustSyntax` declares eight
-(`Machine`), each at a width: `checkedAdd`, `checkedSub`, `checkedMul`,
-`checkedQuot`, `checkedNeg`, `checkedShl`, and `checkedShr` of a width, and
-`tryFrom` to a width, and a call names one as the callee `Callee.machine`, beside
+runtime reaches and cannot state in the AST. `RustSyntax` declares twenty-six
+(`Machine`): `checkedAdd`, `checkedSub`, `checkedMul`,
+`checkedQuot`, `checkedNeg`, `checkedShl`, and `checkedShr` of a width,
+`tryFrom` to a width (`SP-18`), and `bitAnd`, `bitOr`, `bitXor`, and `bitNot` of a
+width, `natEq`, `natLe`, and `natLt` of two naturals, and `natRem` and `intRem` of
+a dividend, a divisor, and the value a zero divisor gives (`SP-21`), and the natural and
+integer arithmetic of the runtime's scalar functions (`SP-23`): the checked sum and product of
+naturals and the checked sum, difference, product, negation, and quotient of integers, each the
+calculus primitive's value as `Some`, or `None` when that primitive overflows, so that a body can
+observe the overflow and return `Err(Overflow)`, and the difference and quotient of naturals,
+which cannot overflow. The runtime's width families are written out, one definition per width,
+and not as an `ItemDef` constructor over a kind list, because stating what an instance is would
+need a substitution function over `RustSyntax` and a lemma that evaluation commutes with it
+(#91). A call names one as the callee `Callee.machine`, beside
 `Callee.function` and `Callee.runtime`. Its meaning is the calculus primitive of
 the same name on the same operands, the `Option` value that primitive states
 (`checkedAdd` of two `u8` is `Some` of their sum, or `None` when it exceeds
@@ -5745,8 +6222,325 @@ the same name on the same operands, the `Option` value that primitive states
 excepted; a primitive is not a runtime item, so it does not pass through the
 item tables. The literal `Lit.overflow` is the unit struct `Overflow` of the
 runtime, which the machine represents by the unit value, as an `Err(Overflow)`
-carries it. Neither is yet written by the renderer: the scalar items are
-expressed over them by the stage of #91 that follows (`SP-18`). A *loop*
+carries it. The Rust AST mirrors both (`rust::ast::Machine`, `Callee::Machine`,
+`Lit::Overflow`, `RB-15`): a machine call prints as the Rust operation its primitive
+names (`u8::checked_add(a, b)`, `u32::try_from(a).ok()`, `core::ops::BitAnd::bitand(a, b)`,
+`core::cmp::PartialOrd::lt(&a, &b)`), the validator refuses a call with another number of
+operands than its primitive takes and an overflow value outside the payload of an
+`Err`, and no lowering emits either: they are the constructs the runtime profile of #91 is
+authored in, so they have no row of the correspondence between a rendering and its
+program. The runtime is that authoring (`RB-16`, `SP-22`). The core runtime every package
+carries is a base text and the functions of the language-1.2 module `RustRuntime` of the
+compiler project, which defines `coreCrate`, a `RustSyntax` crate; its shipped copy,
+`language/rust-runtime-1.2/RustRuntime.lex.tex`, is the compiler project's module byte for byte,
+because the compiler-semantics ID hashes the embedded tree and the proofs are about the other
+file. The Rust crate decodes the shipped copy (`rust::source`), never evaluates it, and
+prints each function after the base, where the handwritten function of the same name stood,
+and the text it hashes into `rust_runtime_core` and `rust_runtime_std` is the result. The
+decoder accepts exactly the constructors of `RustSyntax`, each with its arity, and the
+closed reference to another definition of the module, and refuses a module that names
+another constructor, a runtime function or machine primitive `RustSyntax` does not declare,
+a datum with parameters, a reference to a definition it lacks, or no `coreCrate`. The error type of `R<T>`,
+the runtime's own unit struct, is the node `RustType.overflow` (`Type::Overflow`), so a
+failure prints as `Err::<u64, Overflow>(Overflow)`. The decoded crate is checked by the
+validator that checks every rendering (`runtime::core` runs it; `validateCrate` of `BS-05`, the
+normative validator, reads the crate the same way), with the runtime's reading of
+the arithmetic rule: an `Err` whose payload is the overflow value and whose error type is
+`RustType.overflow` is a fallible value, and it is the only way a runtime function fails; an
+`Err` of another value or of another error type is not one, and a heap type in the core
+runtime is the hidden allocation the validator refuses in every `rust-core` crate. A printed
+`match` whose scrutinee begins with a block, which the machine forms of `int_rem` and `int_quot`
+are, binds it first (`{ let value = <block>; match value { … } }`), as a loop's step is bound,
+because Clippy's default lints refuse a block as a scrutinee. A harness calls the generated runtime on the boundary and seeded
+values of each defined function and records, per label, a 64-bit FNV-1a digest of what each
+call returned (its debug form) and the work it counted; the digests are the golden transcript
+`tests/rust-runtime-golden/transcript.txt` (section `core`), which was recorded from the handwritten runtime at the
+last pass of the differential, when the handwritten and the printed runtime were compiled
+together and agreed on every call (VERIFICATION.md names the commit). The handwritten runtime
+is not in the tree. A function the module defines that the golden transcript has no label for
+is refused by the case. Each
+function has a theorem `refines_<function>` in the module (`SP-22`), where `<function>` is the function's exported path with `::` written `_` (`refines_fixed_u8_checked_add` for `fixed_u8::checked_add`): for all arguments of
+its parameter types, the declared semantics' run of the function in `coreCrate` equals the
+run of the runtime item of the same name, proved by `term_cases` (`SM-35`) and accepted with the
+axioms its policy states; the fuel is fixed in each theorem (12) and only the run of the
+function spends it, so a fuel too small for a body would make that side `exhausted`, and the
+theorem would be unprovable, never a false equation proved; the set of theorems equals the set of defined functions, and a
+theorem that runs another function than its name says is refused. The functions of a width are
+written out, one definition per function and width, and not as a family (#91): an exported name
+that is a path `fixed_u8::checked_add` prints inside `pub mod fixed_u8 { … }` under its last
+segment, so the module's path is the runtime item's path and the printer, which groups the
+consecutive functions of one module, adds no construct to `RustSyntax`. The conversion to a width
+takes `i128`, the node `RustType.i128` (`Type::I128`), and is a call of the machine primitive
+`tryFrom`; its theorem states the run of the item on an `int`.
+
+The base is not handwritten either (`RB-17`, `SP-25`). The core runtime's support items are the
+definitions of a second language-1.2 module of the compiler project, `RuntimeSupport`, shipped byte
+for byte at `language/rust-runtime-1.2/RuntimeSupport.lex.tex`, which defines `supportCrate`, a crate
+of `RuntimeSyntax`. `RuntimeSyntax` is a second closed module beside `RustSyntax`, not a widening of
+it: a generated program holds no trait, impl, or generic, and the calculus that proves a generated
+program is not asked about one. Its set is closed, and an item or construct outside it is refused by
+name. *Items:* a `use`; a unit struct with derives; a type alias with parameters; a static; a trait
+of method signatures; an impl, of a trait or of a type, with bounded generic parameters; a function
+with bounded generic parameters. *Types:* the unit type, `bool`, a natural (`u64`), a fixed width,
+`Ordering`, `Self`, a generic parameter by index, a reference, a pair, and a named struct or alias.
+*Expressions:* a variable, a unit, Boolean, or natural literal, a path, a call of a path, a method
+call, a field of a pair, a borrow, an equality, and a `match` over wildcard, binding, and path
+patterns, whose arms are expressions. A name that is not declared by the crate is one entry of a
+closed table of the standard library (the types `Result` and `AtomicU64`, the call `AtomicU64::new`,
+the methods `fetch_add`, `load`, and `cmp`). The Rust crate decodes the shipped copy
+(`rust::rt_decode`) with the reader of `rust::source`, never evaluates it, checks it with a validator
+of its own (`rust::rt_validate`), and prints it (`rust::rt`) where the handwritten base stood, so
+`runtime::core` holds no handwritten Rust text. The validator names each rule it refuses by:
+`profile-root` (a `use` outside the profile's roots: `core` in the core profile, `core` and `std` in
+the std profile, `alloc` in neither), `duplicate-name`, `type-name` and `type-arity` (a type neither
+declared nor in the table, which in the core profile is the hidden allocation the validator refuses in
+every `rust-core` crate), `type-parameter`, `self-type`, `bound-trait` (a bound on a trait the crate
+does not declare), `impl-trait`, `impl-complete`, `impl-signature`, `impl-extra`, `impl-visibility`
+(an impl states each method of its trait once with the trait's signature, and no more, and none is
+`pub`), `function-visibility`, `function-receiver`, `call-name`, `call-arity`, `method-name`,
+`method-arity`, `method-bound` (a method of a trait called on a parameter whose bounds do not provide
+it), `variable-scope`, `path-name`, `match-arms`, `trait-method` (a trait that declares a method twice), and `use-path`: 24 rules, each planted by `RB-17`, and the case reads the rules from the validator's source, so a rule added there fails until it is planted. The golden transcript
+`tests/rust-runtime-golden/transcript.txt` (section `support`), recorded from the handwritten core runtime, holds `equal`, `compare`, `tick`, and `work`
+to its result and counted work on the boundary and seeded values of the core profile. The
+validator of this module is the Rust rule set above and its plants: the evidence for the closed set is
+the differential and the plants, and nothing in the repository yet reads the module through a second
+implementation. The condition on the heap profile (R8: whoever moves the machine moves the normative
+validator) is that a Lean twin of `rust::rt_validate`, a bootstrap root with its own row beside `BS-05` (`BS-09`),
+exists before any function that allocates is source. The meaning of a trait method is
+declared by `RuntimeSemantics`, which evaluates a `RuntimeSyntax` crate over the values of the
+calculus and finds a method by the shape of its receiver among the impls the crate declares;
+`RuntimeSupport` holds, for each value of the core profile's predicate that the calculus types as the
+arguments of `equal` (a Boolean, a natural, a fixed width, an `Ordering`) and of `compare` (a Boolean, a
+natural, an integer, a fixed width, and a pair of two of those), where a natural is a `u64` and an
+integer an `i64` in the generated Rust and so is dispatched to the impl of that width, a
+theorem that the evaluation of `equal` or of `compare` in `supportCrate` equals the calculus
+primitive of the same name on the same values (`SP-25`). `tick` and `work` are effects of a static
+counter that the erased-value semantics does not model; the counted-work gate (`RB-06`, `TC-07`)
+holds them, and `SP-22` states that its refined functions and its support items are the two sets
+that hold every authored item, and refuses an authored item in neither.
+
+The heap constructs (`RB-19`). `RuntimeSyntax` grows by exactly the constructs the functions of the
+`rust-std` runtime are written in, and every one of them is used by the probe module `RuntimeProbe`
+(`probeCrate`, shipped byte for byte at `language/rust-runtime-1.2/RuntimeProbe.lex.tex`) whose
+printed functions the pinned rustc compiles under `warnings = deny` and a harness checks against an
+independent computation. *Items:* a tuple struct, a record struct, and an enum with unit, tuple, and
+record variants, each with generic parameters and derives; a `pub mod` of functions and of definitions that the crate's `RustSyntax` module gives, named by path (`RtItem.moduleItem`, `RtItem.defined`); and an inner attribute of the crate header, `no_std` or `forbid` of named lints (`RtItem.innerAttribute`). *Types:* `u128` and `i128`, `usize`,
+`char`, `str`, a slice `[T]`, and `&mut T`. *Literals:* a character and a string. *Patterns:* a
+`mut` binding, a tuple, a tuple struct, a struct (or a record variant) with named fields, and a
+literal; a `match` arm may carry a guard. *Expressions:* `let` with an optional type, which binds for
+the statements after it, an assignment, `if` with `else`, `while`, `while let`, `loop`, `for`,
+`break`, `return`, a tuple, a struct literal, a binary operation over `+ - * / % && || != < <= > >=`
+(`==` is the equality of `RB-17`), `!`, a cast, an index, a range slice, a dereference, `&mut`, a method
+call with type arguments, a field by name, and a block. There are no closures, no macros, no `dyn`, and
+no lifetimes: the functions that used them are rewritten without them, and the differential holds the
+rewrite to the original. The closed table of the standard library (121 names): `Result`, `Option`, `AtomicU64`, `Rc`, `Vec`, `File`, `Metadata`, `Command`, `Child`, `Instant`, `Error`, `String`, `AtomicU64::new`, `Rc::new`, `Rc::from`, `Rc::try_unwrap`, `Rc::get_mut`, `Vec::new`, `Vec::with_capacity`, `String::new`, `mem::replace`, `str::from_utf8`, `usize::from`, `usize::try_from`, `mem::take`, `fs::read`, `fs::write`, `fs::read_dir`, `fs::symlink_metadata`, `fs::create_dir_all`, `fs::remove_file`, `fs::remove_dir_all`, `fs::rename`, `fs::canonicalize`, `File::create`, `env::args_os`, `env::current_dir`, `env::current_exe`, `env::vars_os`, `io::stdout`, `io::stderr`, `process::exit`, `Command::new`, `Command::spawn`, `Stdio::null`, `Instant::now`, `Duration::from_millis`, `thread::sleep`, `Builder::new`, `Some`, `Ok`, `Err`, `fetch_add`, `load`, `cmp`, `len`, `is_empty`, `chars`, `next`, `min`, `max`, `push`, `pop`, `truncate`, `push_str`, `extend_from_slice`, `iter`, `rev`, `get`, `copied`, `ok`, `clone`, `to_string`, `as_bytes`, `strip_prefix`, `starts_with`, `split`, `collect`, `is_ascii_digit`, `kind`, `file_name`, `into_encoded_bytes`, `into_os_string`, `is_symlink`, `is_file`, `is_dir`, `sort`, `contains`, `skip`, `elapsed`, `as_millis`, `saturating_add`, `try_wait`, `kill`, `wait`, `id`, `code`, `arg`, `current_dir`, `env_clear`, `env`, `stdin`, `stdout`, `stderr`, `status`, `process_group`, `stack_size`, `spawn`, `join`, `write_all`, `flush`, `is_terminal`, `lock`, `dev`, `ino`, `text`, `octets`, `uncons`, `parse`, `Clone`, `Drop`. A call
+of `from` or `try_from` is also admitted for every integer type. The names of the table that allocate
+(`Rc`, `Vec`, `String`, `Rc::new`, `Rc::from`, `Rc::try_unwrap`, `Rc::get_mut`, `Vec::new`, `Vec::with_capacity`, `String::new`, `push`, `pop`, `truncate`, `push_str`, `extend_from_slice`, `to_string`, `collect`, `sort`) are refused in the core profile as `hidden-allocation`. Twenty-one rules join the
+24 of `RB-17`, 45 in all: `assign-immutable`, `assign-place`, `attribute-args`, `attribute-name`, `attribute-position`, `break-position`, `char-literal`, `defined-path`, `derive`,
+`hidden-allocation`, `identifier`, `let-position`, `module-member`, `param-duplicate`, `pattern-duplicate`, `pattern-fields`,
+`struct-fields`, `struct-head`, `tuple-arity`, `type-scope`, and `variant-name`; each is planted, and each site of a
+rule is: the printer writes every name as it is, so every name it writes is an identifier that is not a keyword (an
+item, a generic, a field, a variant, a parameter, a binding, a field by name, a segment of a path or of a `use`, and
+the alias of a `use`), a derive is one of `Clone`, `Copy`, `Debug`, `Eq` and `PartialEq`, a character literal is one
+scalar value, the head of an `if`, a `while`, a `while let`, a `for` or a `match` holds no struct literal outside
+parentheses, and a `let`, a cast and a type argument name no generic parameter, because the printer writes them
+without the generics in scope. A comparison whose left operand ends in a cast is printed with that operand in
+parentheses, so that `rustc` does not read `<` as the arguments of the cast's type. `RtType.wide` takes a Boolean that is true for `u128` and false for `i128`. `RuntimeSemantics` evaluates each of the expression constructs the module grew by as `stuck`, except a block expression, which evaluates its block, and a string literal, which is a string value; a character literal is `stuck`. Of the pattern constructs it grew by, a mutable binding binds as a binding does, and the tuple, tuple-struct, struct, and literal patterns are `stuck`. As the type of a value, `RtType.refMut` is its inner type and the other types it grew by (`RtType.wide`, `size`, `char`, `str`, `slice`) match no value.
+This row declares no meaning for the constructs it leaves `stuck`, and a theorem about a function that uses one is a claim it does not make.
+The memory of a buffer (`SP-26`). `RustMemory`, a module of the compiler project over the calculus's
+values, models what a runtime `Vec` and the slices of it stand on: a buffer (`Buf`) is its slots,
+indexed from zero, whose number is its capacity, and a length, and a window (`Window`) is its base
+slots, an offset, and a count, with `subWindow` taking a window of a window. A write is `put`, which
+replaces the slot at an index and leaves the number of slots as it was (`size_put`); `put` beyond the
+slots is a no-op in the model (`CNil` returns `CNil`) and is not the runtime's behaviour, which
+refuses out-of-bounds access. A slot is read back at the index it was written (`get_put_same`, which
+reads `none` for an index that is no slot), and the slots below (`get_put_below`) and above
+(`get_put_above`) a written index are as they were; the index of a neighbour is given as a sum with a
+gap, because the proof language has no premises (a prior theorem can be a rewrite rule, but a hypothesis cannot be assumed), so that the three laws cover every index. A new buffer
+of a capacity has that number of slots, each the fill (`size_blank`, `get_blank`). A push (`bufPush`)
+is guarded by `lessThan len (size slots)`: a buffer whose length is its capacity has no
+room (`no_room_at_capacity`), and its push is the result `none`, writing nothing (`push_at_capacity`);
+one with a slot at its length has room (`room_before_slot`), the write lands in that slot
+(`push_lands_in_slot`, `put_in_slot`), and its push is the result `some` of the buffer with the item
+in that slot and the length one more (`push_with_room`). Both push theorems are closed by simplifying
+with the prior theorems of the module as rules, which the proof language admits. Truncation
+(`bufTruncate`) lowers the length to the least of the new and the old and so its guarded read
+(`bufGet`) admits the indices below both (`below_truncated`, `get_truncated`), and a window of a window
+adds its offsets (`plus_assoc`, `window_of_window`), and the count of a window of a window is the least of the count asked for and what the parent has left after the skip (`window_count`, `subWindow`, `minusNat`). The claim is the model's. That the runtime's `Vec`
+has this behaviour, that a slice is the view the model reads, and that a push beyond the capacity
+reallocates (the declared effect `allocation`) are the evidence of the differential and of rustc, and
+the growth of a capacity is not part of this row.
+
+The driver of a command (`RB-24`). A `rust-std` root whose type is `Option S -> LexLeanStd.Host::Event
+-> S * LexLeanStd.Host::Request` is a command: the package manifest names its export in `entry`, the
+package carries `src/main.rs` beside `src/lib.rs`, and the provenance records `entry` and the digest of
+`src/main.rs`. The driver is the text of the language-1.2 module `RuntimeHost` of the compiler project,
+shipped byte for byte at `language/rust-runtime-1.2/RuntimeHost.lex.tex`, which defines seven crates of
+`RuntimeSyntax`: `hostBase` (the loop, the start event, the exit, the failure of a request), `stepFallible`
+and `stepPlain` (the call of an entry that can and cannot overflow), and for each of `files` and `process`
+a crate of the arms that carry out its requests (`filesOn`, `processOn`) and one of arms that refuse them
+(`filesOff`, `processOff`). The renderer picks the crates by the effects the root admits, rewrites each
+`use host::Name` of the module to the package's own crate (a type of the host module is the program type
+that the walk of the entry's signature found for it, since program types are nameless), keeps each import
+once, checks the crate with the validator of `RuntimeSyntax`, and prints it after the scaffold's
+attributes. A group the root does not admit is printed as refusals, so a binary whose root lacks `process`
+holds no code that starts a process. The validator knows the names a driver needs beyond the table above
+(the `HOST` table lists those that reach the host, with the effects that realize each; `File` is also `process`'s, since a `spawn` request names the files a child's output and errors are written to), refuses a name of the table none of whose effects the root admits as `hidden-effect`, reads a path of one segment that names a function of the crate as that function (the driver hands `drive` to the thread it spawns), reads one attribute, `cfg(unix)` or `cfg(not(unix))`,
+on a `use` or a function, and refuses a function under one condition that has no twin of the same name and
+arity under the other (`cfg-pair`). The driver calls the step in a loop on a thread with a stack of one
+gibibyte, keeps its state, performs one request per call with one standard-library call, and ends with the
+status the root's `exit` request gives; a step that overflows ends it with status 70.
+
+The representation of a list (`SP-27`). `RustLists`, a module of the compiler project on the buffers of
+`RustMemory` and over the calculus's values, models the runtime's `List` as a *handle*: the items of the
+cells in front of it (`spine`, the newest first) and a *terminal*, either the empty list or a *run*, the
+first `more + 1` slots of the buffer at an address of a *store*. A store is a chain of `Buf` indexed by
+position; a write at an address beyond it writes nothing and a read beyond it finds no cells, so that no
+operation faults. A handle reads as the list of the calculus (`absHandle`): its spine followed by its
+run's slots in reverse, the newest slot first. The counting of references is derived and not stored: a
+handle holds a buffer when its terminal is a run on the buffer's address (`holds`, the sameness of
+addresses of `RustMemory`, `same_with_itself`, `holder_on_own_buffer`, `holder_without_run`, and for a run on another address, above or below, `apart_above`, `apart_below`, `holds_apart_above`, `holds_apart_below`), and
+`aloneOn` is the test that no handle among the others holds it, the flag `Rc::get_mut` answers; it is
+what `consWorld` consults, so that a holder blocks the in-place write (`own_blocks`, `holder_blocks`) and a
+handle on another buffer, above or below, does not (`others_allow_above`, `others_allow_below`,
+`holder_elsewhere_above`, `holder_elsewhere_below`).
+
+For a buffer with room the law is one theorem, `cons_in_place`: the first buffer of a store, with the run `lead` and `front`, one slot of room after it at `old`, and any length at least the run's (a sum with a gap), cons'd onto through `consWorld` with no other handle, reads as the item before the old list. It is closed by simplifying with the pieces below as rewrite rules (`min_keeps_run`, `room_before_slot`, `put_run_abs`), which is why they are stated apart. The in-place cons of a run on a buffer nobody else holds is `consIn`: it truncates the buffer to the
+run's length (`bufTruncate`) and pushes the item with the push of `RustMemory` (`bufPush`), keeping the
+buffer when the push is refused. The guard of that push is `F = lessThan m (size slots)` with `m` the
+length after truncation, and the model states what follows in separate theorems, because the proof
+language has no premises and `bufPush` is not recursive: where `F` holds the run read back is the item
+before the old list (`push_run_abs` for the cells, `walk_cons` through a store, which states the read as
+a pick between the write and the old run by `F`; `inplace_view` and `cons_view` for the handle, the
+latter choosing the in-place write by `aloneOn`); a refused push is exactly a push at capacity
+(`full_is_capacity`, `isFull`), in which case the outcome of `consWorld` is `Full`, the store is as it
+was, and the caller grows the buffer. Growth (`growBuf`, the declared effect `allocation`) appends
+slots after the buffer's own: the slots read as they did (`append_run_abs`, `grow_run_abs`) and the grown
+buffer has room (`room_after_growth`, `grown_has_room`), so that the cons that was refused lands after
+it. The truncation keeps the whole run of a buffer at least as long as the run (`min_keeps_run`, and `truncate_keeps_run` for `bufTruncate`),
+which is the state of a run that does not outrun its buffer. The first cons onto the empty list allocates a
+buffer of length one and capacity sixteen, the item and fifteen blank slots behind it, as the runtime's
+list reserves (`alloc_capacity`, `alloc_length`), at the end of the store, at `storeLen` and no other address (`walk_alloc`,
+`cons_alloc_view`, `cons_alloc_store`), and the buffers before it are read as they were (`alloc_frame`);
+a cons onto a spine, or onto a run another handle holds, adds a cell and writes no buffer
+(`cons_cell_view`, `cons_cell_store`, `cons_shared_view`, `cons_shared_store`, and `cons_held_store` for a holder among the other handles of `consWorld`). The uncons of a spine takes
+its first item, the uncons of a run reads the slot at its last position and leaves the run one shorter,
+or the empty list when it was the last (`run_uncons_abs`, `run_last_abs`, `walk_uncons`,
+`walk_uncons_last`, `uncons_cell_abs`, `uncons_cell_taken`, `uncons_run_abs`, `uncons_run_taken`,
+`uncons_last_abs`, `uncons_last_taken`). A write to the buffer at one address is read through that
+address and through no other: `cons_frame` states it for every pair of addresses by their sameness, and
+`inplace_frame` for the handle of a run on another buffer, so that the handles that do not hold the
+buffer written read as they did. Releasing a chain of cells one at a time, as the `Drop` of a node does and
+stopping at the first cell another handle holds, ends within as many steps as the chain has cells, needs a
+step for each cell of a chain nobody else holds, and takes one step for each cell (`release_ends`,
+`release_one_short`, `release_needs_fuel`, `release_one_cell`). Every theorem is total, for the reason of
+`SP-26`. The claim is the model's: that the runtime's `Rc`, `Vec`, and `List` behave as the model, that the
+model's reference count is the `Rc`'s, and that the `Drop` loop is the release loop are the evidence of the
+differential and of the pinned rustc. The model does not count the steps of a cons or an uncons.
+
+The meaning of the primitives (`SP-28`). `RustPrims`, a module of the compiler project on `RustMemory` and
+`RustLists`, states what the runtime's buffer, clone, and replace primitives are, for the semantics that reads a
+`Vec` or an `Rc` as the value it holds. A buffer reads as the list of its items in order (`readBuf`: the first
+`len` slots, `firstOf`). The primitives have an erased meaning on that list: `buffer_push` is the calculus
+primitive `append` of the list and the one item (`erasedPush`), `buffer_len` is `length` (`erasedLength`), both
+stated on a list by `prim_append_nil`, `prim_append_cons`, `prim_length_nil` and `prim_length_cons`,
+`buffer_truncate` keeps a prefix (`erasedTruncate`), and `buffer_new` is the empty list. What the runtime does is
+the model's: `bufNew` (`Vec::with_capacity`: the slots of a capacity, none in use), the push of `RustMemory` after a
+growth when the buffer is full (`pushGrow`), `bufTruncate`, and the length field. The growth is the model's
+`len + 1` slots (`growBuf`), which at least doubles a full buffer's capacity; the runtime's `Vec` grows
+by doubling, and the capacity it reaches is compared by the differential and not claimed here. The laws that a
+statement `runExport … = runItem …` of a heap function needs are these: the push reads as the items and the item
+after them for a buffer whose items are in front of its room, whether the room is a slot or the buffer must grow
+(`push_reads`, built from `first_of_snoc`, `append_nothing`, `less_than_itself`,
+`put_into_blank`); a new buffer reads as no items (`new_reads`); a truncation reads as the first items
+(`truncate_reads`, `first_of_take`); the length is the number of items (`length_reads`, built from `first_of_front`, `length_of_items`). A buffer
+is valid when its length is the number of its items in front of its room, which the statements encode as
+`append front back` with length `size front` because the proof language has no premises. A clone of a list's buffer
+is the `clone` of its `Rc` (`cloneHandle`): it reads as the handle it clones, holds the buffer that handle holds,
+and so keeps the buffer from being alone (`clone_reads`, `clone_holds`, `clone_blocks`); `clone_reads`,
+`clone_holds`, `alone_without_others` and the two `replace` laws below restate definitions (an identity and projections) and are checked as
+that and no more. `share_unique` is `aloneOn`, true with no other handle (`alone_without_others`) and false with a
+holder (`holder_blocks` of `SP-27`); `share_release` is the release of `SP-27`; `replace` returns the old value and
+installs the new one (`replaceHandle`, `replace_old_reads`, `replace_now_reads`). `share_copy` of the shipped
+library table is `Rc::from` of a slice or text, a shared buffer holding a copy, not the clone of a list's buffer, and
+is given no meaning here: it belongs to H4b with `Str` and `Bytes`. The claim is the model's. That the runtime's
+`Vec`, `Rc`, and `mem::replace` behave as the model, and that the declared semantics gives these primitives these
+readings (the `Machine` constructors of `RustSyntax` and their evaluation in `RustSemantics`, which move the
+compiler-semantics ID), are not claimed here: the second is the opening of the first function of H4a, measured
+before the others.
+
+The std runtime as source (`RB-20`, `SP-29`). The text of the `rust-std` runtime is the types, impls, and helpers
+of the language-1.2 module `RuntimeStd`, then the functions of the language-1.2 module `RustStd` of the compiler project. `RuntimeStd` is shipped
+byte for byte at `language/rust-runtime-1.2/RuntimeStd.lex.tex` and defines `stdSupportCrate`, a `std` crate of
+`RuntimeSyntax`: the types `Str`, `Bytes`, `Node`, `Repr`, and `List`, their impls (the constructors, `Clone`, the
+release of a list, the walks that tick the work counter), `chars`, and the `Same` and `Key` impls of texts and byte
+strings. The Rust crate decodes it (`rt_decode::decode_std`), never evaluates it, checks it with the validator of
+`RuntimeSyntax` together with the support items it stands on (a call of an associated function of a declared type is
+checked against its impl, as a call of a variant is against its enum), and prints it where the handwritten text stood. `RustStd`,
+shipped byte for byte at `language/rust-runtime-1.2/RustStd.lex.tex`, defines `stdCrate`, a crate of
+`RustSyntax` with the std profile. The Rust crate decodes it (`source::decode_std`), never evaluates it, checks it
+with the validator that checks every rendering, and prints each function where the handwritten function of the
+same name stood; the handwritten std runtime is not in the tree, and `tests/rust-runtime-golden/transcript.txt` (section `std`) holds what it returned and counted. The functions are the list functions `append_list`, `length_list`, `index_list`, and `slice_list` and the byte and text
+functions `append_bytes`, `length_bytes`, `length_string`, `index_bytes`, `slice_bytes`, `utf8_encode`, `utf8_decode`,
+`compare_bytes`, `split_exact`, and `join`, and the number functions `parse_int`, `format_int`, and the `format_` and `parse_` function of each fixed width (`u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`). The body of each is one machine call on its parameters,
+`Machine.listAppend`, `listLength`, `listIndex`, `listSlice`, `bytesAppend`, `bytesLength`, `stringLength`,
+`bytesIndex`, `bytesSlice`, `utf8Encode`, `utf8Decode`, `bytesCompare`, `stringSplit`, `stringJoin`, `formatDecimal` and `parseDecimal` (each at its width), `parseDecimalInt`, and `formatDecimalInt`, whose meaning
+`machinePrimitive` states as the calculus primitive of the runtime item of the same function (`append`, `length`,
+`index`, `slice`, `utf8Encode`, `utf8Decode`, `compareBytes`, `splitExact`, `join`, `formatDecimal`, and `parseDecimal` at the width or at the integers, of `TargetSyntax.Prim`), as the
+arithmetic items of the core runtime are one machine call each. The signatures are those of the handwritten functions
+with the type parameter `T: Clone` of the list functions (`fn append_list<T: Clone>(a: List<T>, b: List<T>) ->
+List<T>`, and so on; `fn index_bytes(a: Bytes, i: u64) -> Option<u8>`, `fn split_exact(text: Str, delimiter: Str,
+maximum: u32) -> Option<List<Str>>`, `fn join(texts: List<Str>, delimiter: Str) -> Str`), the type parameter being the
+node `RustType.param`, which the syntax carries, `fallibleType` and the semantics erase, and the printer writes as the
+generic list of the function. The calls print as calls of a method of `List`, `Bytes`, or `Str` (`List::append(a, b)`,
+`List::length(&a)`, `Bytes::slice(&a, start, count)`, `Str::split_exact(&text, &delimiter, maximum)`, `Str::join(texts,
+&delimiter)`, `Str::format_u8(a)`, `Str::parse_u8(&text)`, `Str::parse_int(&text)`, `Str::format_i64(a)` for `format_int`, the integers being `i64` in the printed runtime, and so on), where each is a method of `RuntimeStd`: the walk of the cells or the bytes that ticks
+the work counter as the handwritten function did, moved out of the function it was the body of. The theorems
+`refines_<function>` (`SP-29`) have the shape of those of the core runtime: for every list, byte string, text, and number (and
+every position, start, count, delimiter, and maximum), the run of the function in `stdCrate` equals the run of the
+runtime item of the same name; the set of the module's theorems equals the set of the functions it defines. That is
+the whole of what is kernel-checked. It does not refine the walks: that each method counts, copies, or reads the cells or
+the bytes of the value the handle abstracts, ticks as the handwritten function did, and touches no buffer it does not own
+is held by the abstraction theorems of `RustLists` and `RustPrims` (`SP-27`, `SP-28`), by the validator twin of `BS-09`,
+and by the transcript of `RB-20`, which compiles the printed runtime and compares, with the golden digest, the result
+and the counted work of the functions on lists of every length from 0 to 70 and of 1,000, 4,096 and 200,000 cells, built
+fresh, after an uncons has made a unique buffer longer than its run, shared by a clone, and with cells in front, on
+byte strings and texts of the empty, the single, the multi-byte, the invalid, and the long, at the positions, counts,
+delimiters, and maxima that include the ends and the largest `u64` and `u32`, and on lists of texts of every shape, and on the order in which a list is taken apart and the equality and order of texts and byte strings. The length walk's count overflows where
+the `natResult` of `Prim.length` overflows, at 2^64 cells; the differential cannot construct such a list, so that point
+is declared and not exercised. The number text (`canonical_decimal` and the methods `Str::parse_int`, `Str::format_<width>`, and `Str::parse_<width>`) is in `RuntimeStd`, the eighteen functions that call it are in `RustStd`, and the transcript holds them on the bounds of each width and on numerals that are and are not canonical; `canonical_decimal` and the digits of the methods are evidence, not proof, as the walks are. `parse_int` is fallible: its machine call is optional (`machineOptional`), the overflow of the integer being `None`, which the function turns into `Err(Overflow)` as `nat_add` does. `format_int` is the function of the item `formatInt`, the decimal text of an integer, which the handwritten runtime called as `format_i64`: it is one call of `formatDecimalInt`, whose meaning is `formatDecimal` at the integers, it prints as the call of the same method, and the transcript holds it to the digest of `format_i64` on the same values (it has no label of its own, as the handwritten runtime had no such function). The module name `RustStd` is also the suffix of the certificate-B module of a `rust-std` crate
+(`production/rust_cert.rs`); the two are different Lean modules (`LexLeanTarget.RustStd` here, `<certificate A>.RustStd`
+there) and nothing imports one as the other. The shipped crate changes in this row, each with its plant in the case:
+`RustType.param` and the generic list it prints (a signature printed without it does not compile), the eighteen machine
+families 26 to 43 (arity one to three, refused with the wrong number of operands by the validator), and the decoder of
+the std crate (a module without `stdCrate` or of another profile is refused), the decoder of `RuntimeStd` (a module without `stdSupportCrate` or of another profile is refused), and the validator rule for an associated function (`Gauge::absent` and `Gauge::fresh()` are refused). The bootstrap validator twin of
+`RustValidate` names a machine call by its family and so learns the twenty-seventh to the forty-fourth; its measurement is
+repeated with this row.
+
+Every runtime item has its refinement statement (`SP-30`). The compiler's table of runtime items (`runtime::Item::all`, every fixed width included: the items the lowering can call) is compared with the statements of the theorems `refines_<function>` of `RustRuntime` and `RustStd`, each read for the function its statement runs (`runExport 12 <crate> "<function>"`) and the item it equates that run with (`runItem <profile> Item.<item>`); neither list is read from the other. An item is held when exactly one theorem states it, at its profile (`std` for an item that takes or returns heap storage, `core` otherwise) and in the module of that profile, on the function the generated code calls for it (`Item::path`); `equal` and `compare`, which the generated code calls as the trait functions of `RuntimeSupport`, are held by the theorems of `SP-25` instead. That Lean accepts the statements is `SP-22`'s and `SP-29`'s; this row is the bijection between the items and the statements, and it runs without Lean. A runtime item with no refinement statement, a statement of another item than the one its function is called for, a statement at the other profile, an item the generated code calls another function for (the decimal text of an integer called as `format_i64`, as it was before this row), and a trait item without its theorems are each refused naming the item. With this row every runtime item but the two trait functions is a kernel-checked refinement of its calculus primitive; what it does not cover is named in the paragraph above: the walks and the number text the machine primitives print as calls of, which are evidence.
+
+The runtime text is never held (`RB-21`). No string literal in the sources of the `lexlean` crate holds the head of
+a runtime item as the printer writes it: a line that starts, after an optional `pub`, with `fn`, `struct`, `enum`,
+`trait`, `macro_rules!`, `impl`, `type`, `mod`, `static`, `const`, or `use` of a path and a name. A head is a printer's
+template, and not runtime text, only when it stands in the format argument of a formatting macro (`format!`, `write!`,
+`writeln!`, `print!`, and the like) and holds a substitution (`{}`, `{name}`, `{0}`); doubled braces alone do not make a
+template, and a head with a literal name in a format string is found. The case scans every `.rs` file under
+`crates/lexlean/src`, strings of the test modules among them, with a
+reader of comments, character literals, and strings that is its own; it must read `runtime.rs`, `rt.rs`, and `ast.rs`
+and more than a thousand literals, so a scan that reads nothing is refused, and each of ten planted constants is found in
+the copy of `runtime.rs` it is planted in and only there. There is no list of literals the scan lets pass. The oracle
+directory `tests/rust-runtime-oracle/` is absent. The golden transcript is one file,
+`tests/rust-runtime-golden/transcript.txt`: a header that names the format and the κ-label of the lines after it
+(so the file is content-addressed), then a section (`core`, `support`, or `std`), a label, and a 16-digit
+hexadecimal digest per line. It is written by `cargo xtask check-golden --write` from the printed runtime and reviewed
+as a diff (§28.3), never edited; `check-golden` without `--write` compares it to the printed runtime's transcript, and a
+digest changed, a label dropped or added, or a header rewritten is refused by the case. The comparison is against a
+recorded transcript of the removed oracle, not against the oracle: VERIFICATION.md records the oracle's commit and
+the run of the differential that produced the first file. This is `build` evidence: the transcript digests are 64-bit,
+and what they hold is what the handwritten runtime did on the harness's calls, not a proof about the printed one
+(`SP-29`, `SP-22` prove the machine calls).
+
+A *loop*
 (`Expr.loop`, `SP-19`) is the one construct of the machine that repeats: it names
 a state, a local the enclosing block has bound, and a body block. The body is
 evaluated in the environment with the state, and its value is a `Result`: `Ok`
@@ -6188,15 +6982,15 @@ against `Gnaf`'s own definitions. GNAF-normality is a status of
 its own and is never optimality: no definition and no theorem here makes the
 one the other (UOR-GNAF §1.3, §6.4, Theorem 11.7).
 
-**Certificate.** A certificate (`lexlean/gnaf-certificate/1`,
+**Certificate.** A certificate (`lexlean/gnaf-certificate/2`,
 `schemas/gnaf-certificate.schema.json`) names: the verifier,
 `lexlean/gnaf-certification/1`; the `SystemUniverseId` of the request it is for
 (§17.15), so a certificate for one problem, machine, or carrier cannot be
 read as one for another; the objective, claim class, and scope, which are the
 request's; a route; and one premise for each system of the request's
-universe, in the expansion's order. Its identity is the framed SHA-256
-`lexlean-gnaf-certificate-v1` of its canonical JSON. A certificate fixture
-(`lexlean/gnaf-certificate-fixture/1`) names a request fixture of §17.15, a
+universe, in the expansion's order. Its identity is the framed κ-label
+`lexlean-gnaf-certificate-v2` of its canonical JSON. A certificate fixture
+(`lexlean/gnaf-certificate-fixture/2`) names a request fixture of §17.15, a
 certificate, its identity, and the verdict the model gives it.
 
 **Premises.** A premise offers evidence about one system, and the checker
@@ -6388,7 +7182,7 @@ globally optimal and argmin complete, and `not_certified` are all verdicts.
 
 **Host side.** `lexlean::gnaf::certification` transcribes the checker step
 for step: `load` reads a certificate, reporting `LLB6007` for a document that
-is not a closed `lexlean/gnaf-certificate/1`; `load_fixture` also checks the
+is not a closed `lexlean/gnaf-certificate/2`; `load_fixture` also checks the
 stated identity; `check` evaluates a certificate against a request on the
 evaluation stack of §17.15 and is `LLS8002` beyond its capacity, which is 65,536
 premises, 1,024 positions in a list, numbers of 2^32, and the request's;
@@ -6465,9 +7259,9 @@ crate's modules named `oracle*` (`oracle`, `oracle_corpus`,
 **Pin.** `oracle/lean4-prod.toml` (`lexlean/oracle-pin/1`) states the
 oracle's remote, the exact commit, `git_tree` (the commit's tree, for a reader
 with git), the path prefixes of the files the integration uses (`lean/`,
-`rust/`, and `rust-toolchain.toml`), and the SHA-256 of their canonical frame:
-the domain `lexlean-oracle-tree-v1`, then, for each file in ascending byte
-order of its path, the path and the SHA-256 of its bytes, each preceded by its
+`rust/`, and `rust-toolchain.toml`), and the κ-label of their canonical frame:
+the domain `lexlean-oracle-tree-v2`, then, for each file in ascending byte
+order of its path, the path and the κ-label of its bytes, each preceded by its
 length as a big-endian `u64` (a `.git`, `.lake`, or `target` directory is not
 part of the tree). Its role is `validation-evidence`; any other value, a
 missing or unknown field, a commit or digest that is not lowercase
@@ -6479,7 +7273,10 @@ carry. Nothing of the oracle is therefore vendored; it is *acquired*. The
 pin's `rust_toolchain` and `lean_toolchain` are LexLean's own, and must equal
 the channel of `rust-toolchain.toml` and the content of `lean-toolchain`; so
 must the `lean/lean-toolchain` of the oracle's own files, which the digest
-covers. A bump of either toolchain that leaves the pin behind makes the oracle
+covers, unless the pin's optional `source_lean_toolchain` names exactly the
+release that file names, which must be an earlier patch release of the same
+Lean version as `lean_toolchain` (a pin naming any other value is malformed);
+the oracle is then built with `lean_toolchain` all the same. A bump of either toolchain that leaves the pin behind makes the oracle
 *unavailable* with a message that names both values (a toolchain drift, to be
 repaired by repinning below), not a build that fails somewhere else.
 
@@ -6526,7 +7323,7 @@ commit, or a dependency is removed from the registry, acquisition fails with
 the reason, the normative host fails the cases that need the oracle (it never
 passes them), and the differential stays red until the pin is moved. To
 repin: fetch the new commit; record its commit, git tree, file count, and
-`tree_sha256` in `oracle/lean4-prod.toml` (a mismatch prints the digest and the
+`tree_kappa` in `oracle/lean4-prod.toml` (a mismatch prints the digest and the
 count of the files it found, and `oracle::tree_digest` computes them); run
 `just vv`; turn each new difference into a row of `oracle/known-differences.toml`
 or `oracle/known-non-overlap.toml` (raising the table's `version` and recording
@@ -6671,7 +7468,7 @@ deliberate differences* are the rows of `oracle/known-differences.toml`
 (`lexlean/oracle-differences/1`): a kind, a name, the reason the
 two compilers are meant to differ there, and the exact roots on which they
 do. The table and `oracle/known-non-overlap.toml` are versioned by content: each
-`version` names the SHA-256 of the table's rows (canonical JSON; comments and
+`version` names the κ-label of the table's rows (canonical JSON; comments and
 layout do not count), recorded in `oracle/table-versions.toml`, and the run
 fails when a row changes without a new version, when a version is raised
 without its digest recorded, and when a version changes nothing. A difference of the run that no row names is a *disagreement*; a row that
@@ -6737,7 +7534,7 @@ the ordinary declaration environments (§15), the native `coremodule` (§17.10),
 and the `semanticmodule` (§17.11, §17.12): after the module header and title it
 is exactly one `\begin{toolingmodule}` environment containing exactly one
 `\toolingdata{...}` argument, canonical JSON of the closed schema
-`lexlean/tooling-module/1` (`tooling/schemas/tooling-module.schema.json`), or the
+`lexlean/tooling-module/2` (`tooling/schemas/tooling-module.schema.json`), or the
 authoring notation of the same module (§17.21.7). A module never mixes two
 forms.
 
@@ -6786,7 +7583,7 @@ constant that the registry does not:
   sorted, distinct, and non-empty, and no constant is plumbing in two rows or
   plumbing and declared;
 - every type and call carries the toolchain source file that defines it and the
-  SHA-256 of that file, and a source path that leaves the toolchain source or a
+  κ-label of that file, and a source path that leaves the toolchain source or a
   digest that is not 64 lowercase hexadecimal digits is refused.
 
 A name is declared once, and the rows are a set: a row may name a constant that
@@ -6947,7 +7744,7 @@ environment's end). A numeral with a redundant leading zero outside a string
 is `LLL1003` (§12.4); inside a string it is string data.
 
 The notation is read to the canonical JSON of the module, with the schema
-tag the language names (`lexlean/semantic-module/2`), and that JSON is decoded
+tag the language names (`lexlean/semantic-module/3`), and that JSON is decoded
 and linked exactly as a module written as data. What a module means is decided
 there and nowhere else: the JSON a module in the notation reads to is the
 module the SDK writes as its data form (§24.8), and the source maps relate each
@@ -6986,8 +7783,13 @@ with that member left out. Members are written in the order `name`,
 `type_parameters`, `parameters`, `type`, `result`, `statement`, `fields`,
 `constructors`, `arguments`, `body`, `proof`, `axioms`, then the others in
 key order, and are read in any order; a member written twice, an integer
-beyond 64 bits, a value nested deeper than 256 levels, and a word that is not
-a name where a string is expected are errors. Because the generic notation
+beyond 64 bits, a value nested deeper than its reader reads, and a word that
+is not a name where a string is expected are errors. A project's semantic
+module is read to its `max_scope_depth` (§17.17, the limits of the front end);
+the authoring library (§24.8) reads a semantic module to 1024 levels, the
+`max_scope_depth` a project is created with, on a stack sized for them; any
+other text read with no project, to 256 levels.
+Because the generic notation
 covers every value, no value of any schema is unspellable, and a variant added
 to a schema has a notation the day it is added.
 
@@ -7018,7 +7820,8 @@ not canonical, or a default written out is written generically.
 | `named` | `Name`, `Module::Name`, or `(Name A B)` with arguments |
 
 A document-named type that is spelled like a type of the table is written
-generically.
+generically. The `array` type has no readable form and is always written
+generically, `array{element: T}` (§17.12, *Arrays*, rule 1).
 
 *Terms.* The head words `let if match fun forall nil cons first second not
 apply ctor record project prim ref checked`, the words `then else with`, and
@@ -7081,7 +7884,9 @@ survive `fmt`.
   exact inverses over every committed module (`AU-08`, `AU-13`).
 - **Failing closed (`AU-03`).** Every single-token deletion, duplication, and
   replacement of a committed module either fails with a registered code or links
-  to a module that decodes.
+  to a module that decodes. Readable terms and types nested beyond the
+  notation bound are refused with `LLP2001` at the offending token, including
+  when their closing delimiters are missing.
 - **Tooling modules (`AU-05`).** The same laws for a tooling module: read and
   written back equal for every committed one, rendering with a source map that
   names the notation, `fmt` the identity on the notation, and every
@@ -7130,13 +7935,24 @@ survive `fmt`.
   are exact inverses over every module; and language 1.1 still links the
   semantic example in the data form while the Atlas (language 1.0) is still
   written as `\coredata`.
+- **The module a source holds (`AU-14`).** A source's module is the
+  environment the structural parser opens (§15.1): the first environment after
+  the header, whose body ends at the first `\end` control atom, found over
+  the scanner's atoms (§12.2) and not by a search of the text. A marker a
+  string quotes is written `\\begin{…}`, an escaped backslash and a word, and
+  is never a marker, so a tooling or core module whose strings quote another
+  kind's markers is read by the authoring API (§24.8), formatted, and decoded
+  as its own kind, and contributes its data form to the compiler-semantics ID
+  (§21.2). An unescaped `\end` control in the body closes the environment
+  there for both: the parser refuses the source with `LLP2003`, and no module
+  is found.
 
 #### 17.21.7 Tooling modules
 
 A tooling module (§17.20) is a typed registry and typed functions over it, so
 its notation has no readable forms of its own: it is the generic notation
 (§17.21.3), which is exact for every value, of the one object the module is,
-without its `spec` member, which the language implies (`lexlean/tooling-module/1`
+without its `spec` member, which the language implies (`lexlean/tooling-module/2`
 under language 1.2; the notation under any other language is `LLT4013`, like
 the module). The body of `\begin{toolingmodule}` is that object laid out as in
 §17.21.5 and ended by a line feed, or one `\toolingdata{…}` argument. A
@@ -7283,6 +8099,8 @@ a member whose outcome differs from its oracle on any input is not committed.
 A member's declaration admits exactly the effects its runtime closure realizes
 on its target, so the eligibility report of every member is its own text.
 
+Host is a types-only module of the standard library. It declares FailureKind, Failure, EntryKind, Entry, Child, Waited, Start, Event and Request. Event.start carries a Start record with arguments excluding the executable name, fallible working-directory and executable-path results, environment name/value pairs and the stderr-terminal flag. Entry records carry an optional file identity. Request.wait carries child identifiers and a wait budget; Event.waited carries finished statuses and a clock value. Request paths and arguments are String; incoming host text and file contents are Bytes. The typed consumer constructs every request and event, and a changed spawn environment type is rejected (SL-12). These declarations are ordinary data: constructing a Request performs no effect and grants no authority to execute it.
+
 The first module, `Text`, is bytes and text over `Bytes`. A `String` has no
 scalar iteration in language 1.2, so text is handled as its UTF-8 bytes, a
 character class is a comparison of `UInt8` by `equal`, and a member that is
@@ -7327,34 +8145,389 @@ bound (§17.16), and a linear chain of sixty-four is past it. Its roots and orac
 | `sha256Hex (message : Bytes) : Bytes` | the FIPS 180-4 example digests, every vector of the NIST CAVP `SHA256ShortMsg` and `SHA256LongMsg` files under `tests/stdlib/sha256/`, and the `sha2` crate on a seeded corpus whose lengths cover every padding boundary |
 
 A disagreement with an oracle fails the case (`SL-02`) and is a defect; it is
-never resolved by adopting the oracle's digest. **The compiler's digest (`SL-05`, #126 stage 2).** Every content identity of
-§21 is computed by the rendered `rust-std` package of `sha256`, and no other
-implementation of SHA-256 is part of the compiler: the shipped crate links the
-committed export (`tests/production-export/stdlib/packages/rust-std/sha256/src/lib.rs`)
-through the in-crate link `crates/lexlean/sha256_package.rs`, which `cargo
-package` dereferences and `audit-shipped` requires to resolve to that file,
-and its manifest has no `sha2` dependency. The crate is a dependency of the
-product's identities, not of their inputs, which is why it does not recurse on
-itself: the file contains no digest of anything (the digests that describe the
-package, its file hashes, program identity, and source identity, are in its
-`provenance.json`, beside it), the compiler is built from the committed file
-and not from a build of the project, and the package is not part of any
-compiler-semantics ID (§21.2), exactly as the `sha2` crate was not. What holds
-the function instead is the case of `SL-05` (the authorities, the oracle, and
-the planted defects) and the byte-identity of every committed identity.
-Regenerating the export is two steps for that reason: the export is rewritten
-by the compiler, the compiler is rebuilt from the rewritten file, and the
-export is checked again. Of the compression function, the standard's
-authorities (the rows `NIST-FIPS-180-4`, `NIST-SHA256-EXAMPLES`, `NIST-FIPS-180-2`,
-and `NIST-CAVP-SHA256-SHORTMSG` and `-LONGMSG` of `model/authorities.toml`, level
-`some-true`) establish the digest and the Lean certificates of the package
-establish its program; `sha2` falsifies and establishes nothing. The Rust
-runtime text the package embeds (§17.16) is the declared Rust machine's, as it
-is for every production package, so what remains outside LexLean source under
-the digest is that text and the framing of §21.1, which is Rust until it is
-authored in LexLean (#92). A message of 2^61 bytes or more is outside the
-domain of FIPS 180-4 and is not allocatable on any supported host, so the
-package's `Overflow` for it is a host impossibility and not a public failure.
+never resolved by adopting the oracle's digest. The module is a function the
+library offers; the compiler's own identities (§8, §21) are computed by the
+module `Blake3` below.
+
+The module `Blake3` is the BLAKE3 hash of its specification over the 32-bit
+words of the standard library: the chunk tree of 1024-byte chunks and a parent
+for every two subtrees, the seven-round compression function, and the
+initialization vector and message permutation of the specification. Its
+production root `blake3Label (message : Bytes) : Bytes` is `blake3:` and the
+lowercase hexadecimal digest, the κ-label of §21.1. Every identity of §21 is
+computed by the rendered `rust-std` package of `blake3_label`, and no other
+implementation of a hash is part of the compiler. The shipped crate compiles
+`crates/lexlean/blake3_package.rs`, a committed copy of the export
+`tests/production-export/stdlib/packages/rust-std/blake3_label/src/lib.rs`
+that `SL-06` holds byte for byte to the export; a copy rather than a link,
+because the build script computes the address of its compiler (§22.11) with
+the same package and a build script cannot follow a link that a host checks
+out as a text file. Its manifest has no hash crate (`sha2`, `blake3`,
+`uor-addr`) as a dependency of any kind. The package contains no digest of
+anything, the compiler is built from the committed file and not from a build
+of the project, and the package is not part of any compiler-semantics ID
+(§21.2). The reference team's published test vectors (the row
+`BLAKE3-TEST-VECTORS` of `model/authorities.toml`, level `some-true`, vendored
+at `tests/stdlib/blake3/test_vectors.json`) establish the digest and the Lean
+certificates of the package establish its program; the `blake3` crate and
+uor-addr's `blake3` σ-axis, the derivation Hologram's store re-derives,
+falsify and establish nothing (`SL-06`).
+
+The fifth module, `Numeral`, is the decimal and hexadecimal text of numbers
+and bytes (#276), the first of the members the self-hosted compiler needs
+(#92). Its oracles are the compiler's own readings, not a crate: a natural
+number is the `u64` of the `rust-std` target, its digits are those `u64`
+formatting prints, and the readers take exactly the canonical text the
+compiler's front end takes (`canonical_digits` and `canonical_hex`), so a
+decimal with a leading zero, a sign, or white space and a hexadecimal with an
+uppercase digit or an odd length are refused and never read leniently. A
+printer's digits come from a table of the radix by `slice`, the readers test a
+byte's value by `to_nat`, and every scan is `iterate_until` under the length
+or the number as its fuel. Its members and their oracles:
+
+| Member | Oracle |
+| --- | --- |
+| `decimal (number : Nat) : Bytes` | `u64::to_string` |
+| `hexNat (number : Nat) : Bytes` | `format!("{:x}")` of a `u64` |
+| `parseDecimal (text : Bytes) : Option Nat` | `none` unless `canonical_digits`, then `u64::from_str`, whose overflow is the member's |
+| `hex (bytes : Bytes) : Bytes` | two lowercase digits per byte, as `Kappa::hex` |
+| `parseHex (text : Bytes) : Option Bytes` | `none` unless `canonical_hex`, then the bytes the digit pairs state |
+
+The readers' laws are the round trips `parseDecimal (decimal n) = some n` and
+`parseHex (hex b) = some b`, checked by evaluation on the printers' corpora;
+like `Text`, the module states no theorem over `Bytes` (`SL-09`).
+
+The sixth module, `Order`, is the byte order and the sorts over it (#276),
+the order of every canonical identity (§8, §21) and of a map's keys. Two byte
+strings compare as `Ord for [u8]` compares them: lexicographically, a proper
+prefix first, which is what `compare_bytes` states. The sorts are one bottom-up
+merge sort, `sortByKey`, generic over the value an entry carries: singleton
+runs merged pairwise until one remains, each merge an `iterate_until` under the
+two runs' lengths and each pass one under the number of runs, so no member
+recurses and the work is `n log n`. A merge takes the left run's entry unless
+the right run's key is strictly less, so entries of one key keep their input
+order. Its members and their oracles:
+
+| Member | Oracle |
+| --- | --- |
+| `sortBytes (items : List Bytes) : List Bytes` | `slice::sort` |
+| `sortEntries (entries : List (Bytes * Bytes)) : List (Bytes * Bytes)` | the stable `slice::sort_by` on the key |
+| `sortedSet (items : List Bytes) : List Bytes` | the elements of a `BTreeSet` |
+| `insertSorted (items : List Bytes) (key : Bytes) : List Bytes` | `BTreeSet::insert` on a strictly ascending list |
+| `isAscending (items : List Bytes) : Bool` | `windows(2)`, every pair strictly ascending |
+
+`isAscending` is also held to the sorts' own results: a sorted set ascends
+strictly, and a sorted list does exactly when its input repeats no key. Like
+`Text`, the module states no theorem over `Bytes` (`SL-10`).
+
+The seventh module, `Json`, writes the restricted canonical JSON of §21.7
+(#276), the form every normative record takes and every identity hashes. The
+value is one recursive type, `Json`: a boolean, an integer as a sign and a
+magnitude (an `i64` is in range), a string of bytes, an array, and an object;
+the elements of an array and the members of an object are spines of the same
+type (a nil and a cons, a member holding its key), the shape the bootstrap's
+`Expr` has. The
+writer is mutually recursive over that type, so its roots admit `recursion` and
+carry a measured stack bound (`PD-08`). An object is written with its members
+in the byte order of `Order` (§17.22, `SL-10`), and of members that repeat a
+key the last is kept, which is what the oracle's `BTreeMap` insertion keeps;
+the stable sort keeps their input order, so the last of a run of equal keys is
+the one that survives. An integer is its shortest decimal, `-` before a nonzero
+magnitude; a string is its bytes with `"` and `\` escaped, `\b`, `\f`, `\n`,
+`\r`, and `\t` for their controls, `\u00` and two lowercase hexadecimal digits
+for every other byte below 0x20, and every other byte raw, so a string that is
+valid UTF-8 stays so. Its members and their oracles:
+
+| Member | Oracle |
+| --- | --- |
+| `writeJson (value : Json) : Bytes` | `Json::to_canonical_string` |
+| `writeJsonFile (value : Json) : Bytes` | `Json::to_file_bytes`, the payload and one final LF |
+| `escapeString (text : Bytes) : Bytes` | the string escape of `write_escaped`, quotes included |
+
+The strings are the bytes of a Rust `String`, so the module does not validate
+UTF-8; the reader that refuses non-canonical input is the next member. Like
+`Text`, the module states no theorem over `Bytes` (`SL-11`).
+
+The eighth module, `Map`, is the maps and sets the compiler keeps its tables
+and name sets in (#276): the `BTreeMap<String, _>` and `BTreeSet<String>` of
+the front end, whose keys are the bytes of a `String`. A map is a list of
+entries and a set a list of keys, each strictly ascending in the byte order of
+`Order` (§17.22, `SL-10`), the order a tree iterates in, so a member takes such
+a list and returns one and its oracle is the method of the tree. The members
+work in the entries' type of `Bytes` keys and `Bytes` values, which is the
+instance the roots need; each is a `list_fold` over the list, so none recurses
+and the work is linear in the list. An insertion places the entry before the
+first key greater than its own and replaces the value of an equal key, as
+`BTreeMap::insert` does; collecting sorts the entries stably by `Order` and
+keeps the last of a run of equal keys, as `BTreeMap::from_iter` does; an
+extension is one insertion for each of the other map's entries, so the other
+map's value wins. The set union is `Order`'s `insertSorted` for each key of
+the second set. Its members and their oracles:
+
+| Member | Oracle |
+| --- | --- |
+| `mapFromEntries (entries : List (Bytes * Bytes)) : List (Bytes * Bytes)` | `BTreeMap::from_iter`, the entries in order |
+| `mapInsert (entries : List (Bytes * Bytes)) (key value : Bytes) : List (Bytes * Bytes)` | `BTreeMap::insert` |
+| `mapGet (entries : List (Bytes * Bytes)) (key : Bytes) : Option Bytes` | `BTreeMap::get` |
+| `mapRemove (entries : List (Bytes * Bytes)) (key : Bytes) : List (Bytes * Bytes)` | `BTreeMap::remove` |
+| `mapExtend (entries other : List (Bytes * Bytes)) : List (Bytes * Bytes)` | `BTreeMap::extend` |
+| `setContains (items : List Bytes) (key : Bytes) : Bool` | `BTreeSet::contains` |
+| `setRemove (items : List Bytes) (key : Bytes) : List Bytes` | `BTreeSet::remove` |
+| `setUnion (left right : List Bytes) : List Bytes` | `BTreeSet::union` |
+| `setIntersection (left right : List Bytes) : List Bytes` | `BTreeSet::intersection` |
+| `setDifference (left right : List Bytes) : List Bytes` | `BTreeSet::difference` |
+
+The members' precondition is a strictly ascending list, and `mapFromEntries`
+makes one of any list, so the other members' results stay ascending. Like
+`Text`, the module states no theorem over `Bytes` (`SL-14`).
+
+The ninth module, `JsonRead`, reads the canonical JSON of §21.7 back into the
+`Json` value of the module `Json` (#276): the reader the writer's text names as
+its next member, the form the compiler reads when it validates a recorded
+manifest or a content-addressed output before reuse (§21.8). It accepts a text
+exactly when the text is canonical, which is how the oracle, `Json::parse`, is
+held to it: the compiler parses the text and must write what it parsed back to
+the same bytes. So the reader refuses whitespace, `null`, a number that is not
+an integer in its shortest decimal form (a leading zero, a plus sign, minus
+zero, a fraction or an exponent) or whose magnitude is past `i64`, a key that
+is not strictly greater than the one before it in the byte order of `Order`
+(§17.22, `SL-10`), which includes a repeated key, a string with an escape the
+writer would not emit (`\/`, `\u` of a printable byte, of a byte with a short
+form, or in capital letters) or with a raw control byte, a comma before a
+closing bracket, and any byte after the value. A string is read to the bytes
+the writer escaped, and the text is taken to be valid UTF-8, which the module
+does not check, as the writer does not; the oracle's own limit of 128 levels
+of nesting is not modelled either. The reader is one machine that steps over
+the text with an explicit stack of the open arrays and objects, under the
+text's length as its fuel, so it does not recurse. Its members and their
+oracles:
+
+| Member | Oracle |
+| --- | --- |
+| `readJson (text : Bytes) : Option Json` | `Json::parse`, the text being what `to_canonical_string` writes of it |
+| `readJsonFile (text : Bytes) : Option Json` | the same, the text being what `to_file_bytes` writes of it: the payload and one final LF |
+
+Like `Text`, the module states no theorem over `Bytes` (`SL-13`).
+
+#### Source packages of the library
+
+The fourth module of the library, `Buffer`, is the output a root writes into
+(`SL-05`, #92): a buffer of a given capacity that is written in order and
+read back once. `new (capacity)`, `writeBytes (buffer) (piece)`, `writeByte
+(buffer) (byte)`, `writeDecimal (buffer) (number)` (the decimal of a `Nat`; the sign of an
+`Int` is written by the caller, with the decimal of its magnitude), `length`, and
+`finish` are its interface; a write that would pass the capacity leaves the buffer
+refused and every later write a no-op, and `finish` returns the bytes or the
+refusal `output exceeds the capacity of the buffer`, so capacity overflow
+reaches the host as a value of the root's result and never as a failure of the
+run. The realization keeps sealed chunks of at least 256 bytes and one pending
+chunk: a write copies at most the pending chunk and the piece, and `finish`
+joins the chunks once, by pairwise merging. It is not contiguous, because the
+production registry (`language/production-1.2.toml`) has no primitive that
+writes in place: a chain of `append` copies both operands at each call, so n
+writes of one byte cost n squared units of work (the work counter of the
+rendered runtime is 50,005,000 at n = 10,000 and 12,800,080,000 at n =
+160,000), and a contiguous buffer written in place is a registry primitive and
+a change of the language, which belongs to the next rendering work. The
+interface is the one a contiguous realization keeps, so no root changes when
+that realization replaces this one. The chunk size is a measurement
+(VERIFICATION.md, `SL-05`). The roots `writeAll (capacity) (pieces)`,
+`writeEach (capacity) (bytes)`, and `writeNumbers (capacity) (numbers)` are
+production roots over the three writes; a printer or a packager of the
+bootstrap project (§17.23) writes through the same members.
+
+Two further members of the library are projects of their own, `std-models`
+(`LexLeanStdModels`) and `std-reasoning` (`LexLeanStdReasoning`), so that an
+importing project pins and imports each without the other and without `Text`
+or `Sha256` (§10.5). Each declares language 1.2, builtin lexicons only, and no
+source package, artifact, or glossary, and each is a member of the repository's
+workspace. They are not production roots: neither is exported, and an importer
+that names a definition of either in a production root certifies it in its own
+closure (§10.5, *Production*).
+
+Language 1.2 is generic over types and not over predicates or stages, and that
+bounds what a library of models and reasoners can offer. It offers generic
+interfaces (a contract, a realization, evidence, and a model over a type
+parameter), combinators written as ordinary generic definitions with theorems,
+and generic logics, rules, verifiers, and reasoners; it does not offer a
+composite that takes the importer's models, because a composite abstracts over
+a stage. The behavior of both packages is held by theorems the kernel checks
+and by nothing else. The differential of `SL-01` compares a root with a
+function of Rust's standard library, and neither package has such a function
+to be compared with, so no differential is claimed for them.
+
+`std-models` has one module, `Scores`, over `List Int`, the scores a model
+produces:
+
+| Member | Meaning |
+| --- | --- |
+| `best (scores) : Nat` | the index of the first maximal score, as the denotation of a `statistical` realization (§17.12) picks its label |
+| `margin (scores) : Int` | the distance of the greatest score from the greatest of the others, where a duplicated maximum is its own runner-up, and 0 for fewer than two scores |
+| `decideOr (threshold) (scores) : Option Nat` | `best scores` when at least two scores are given and the margin is not below the threshold, and an abstention (`none`) otherwise |
+| `Candidate T`, `Gate T`, `Gating T`, `GateEvidence T`, `GateModel T` | a stateless contract, realization, evidence, and model over a type parameter: the model commits to a value exactly when the candidate was marked confident |
+
+Their laws are theorems of the module. The laws of the score combinators are
+stated at closed instances: the first maximal score is kept on a tie, the
+margin of a tie is zero, and `decideOr` commits on a clear margin and abstains
+on a tie, a single score, and no score. No law over every list is claimed. The
+law of the gate is general over the type parameter: it commits exactly when it
+is confident (`gate_faithful`, the evidence of `GateEvidence`) (`SL-03`).
+
+`std-reasoning` has one module, `Worklist`: the logic `Countdown` over a
+state of a type parameter and a work count, ranked by the count; its rules
+`Tick` (a step while more than two remain) and `Burn` (two, then one); the
+verifier `Drained`; and the reasoner `Drain`, which runs the rules forward
+under a fuel of the count plus one until the count is zero. The bound that
+the ranking is below the fuel is the theorem `drain_bound`, which the reasoner
+declaration requires to state exactly the generated obligation (`LLT4010`
+otherwise), and the runs from a count of three are theorems of the module
+(`SL-04`). A reasoner of the importing project instantiates the logic, rules,
+and verifier at its own type, and calls `Drain` itself at that type.
+
+The `helpdesk` example (`examples/helpdesk`, `EX-09`) is the application of
+both packages and of `Text`. Its production root `dispatch : Bytes -> Bytes`
+trims the request with `Text.trim`, applies an integer feed-forward model
+whose two weight tables are content-addressed artifacts through its required
+precondition check (`LLT4008` when the check is left out), derives the topic
+with `best`, abstains with `decideOr` below a margin of two, commits through
+`GateModel` instantiated at the example's own `Topic`, and plans the reply
+with `Drain` at that type. Its roots `classify` (the model alone) and `plan`
+(the reasoner alone) show each component used without the other. The example
+holds no file of Lean or Rust source, its export is committed under
+`tests/production-export/helpdesk/` and compared by
+`cargo xtask check-production-export` (§24.7), and a changed byte or version
+of a package is `LLC0105`, a module of a package the example does not declare
+`LLR3009`, and a tampered artifact `LLR3007`.
+
+The `Target` module (`GN-09`, #119) is the machine contract of §17.15 taken
+from weighted calculus steps to the production targets decided in D4:
+`x86_64-unknown-linux-gnu` with `avx2`, `aarch64-unknown-linux-gnu` with
+`neon`, and `wasm32-unknown-unknown` with `simd128`. `thumbv7em-none-eabihf`
+with `dsp` is not modeled, because its intrinsics are neither stable nor safe
+on the pinned Rust. Each target has three integer SIMD instructions, written
+over `List Int` lanes, whose semantics is exact in the lane width, the
+widening, and the saturation or wrap: a multiply-add of adjacent lane pairs
+(`_mm256_maddubs_epi16`, which saturates a signed sixteen-bit lane, and
+`_mm256_madd_epi16`, which wraps a signed thirty-two-bit lane), a widening
+product (`vmull_s8`, `i16x8_extmul_low_i8x16`), a pairwise widening add
+(`vpaddlq_s16`), a dot product (`i32x4_dot_i16x8`), and a saturating add
+(`_mm256_adds_epi16`, `vqaddq_s16`, `i16x8_add_sat`). The operands are in
+the lane range of their type; a lane outside it has no meaning to the
+instruction, and the model does not say what it would. The nine roots are
+production roots eligible for `rust-std`, so the evaluator and the rendered
+Rust run the same program, and the edge cases are kernel-checked theorems.
+
+A cost is a step vector, not a number: `Cost` holds the operations `c` and the
+bytes read `b` of a kernel, where `price` of an instruction for a number of
+lanes is the whole instructions that cover the lanes and the bytes of the
+operands they read. The objective over a declared domain of lane counts is
+the worst case (D2, UOR-GNAF §9.5): `worstCase` is the price of the lane
+count that reads the most bytes, with the first of equal ones, and the theorem
+`worst_case_bounded_by_operations` states that its `b` is at most its `c`
+times the bytes one instruction reads, for every instruction, on the
+committed domain. The model prices; it measures nothing on hardware (C5).
+
+The differential is against the instruction, not against a second model
+(C9). The pinned rustc compiles each instruction under `#[target_feature]` in
+safe Rust, and the lanes it computes are compared with the evaluator's on a
+seeded corpus that fixes every lane at each edge of its range. A host runs
+what it can execute: AVX2 in process on an x86-64 host that has it, NEON in
+process on an aarch64 host (Linux or macOS, compiled for the host without
+`--target`), and WebAssembly SIMD128 as a module under Node.js. A target the
+host cannot execute is built for its triple when the pinned toolchain has its
+standard library and is otherwise reported as not built; on the normative host
+every target is executed or built, and AVX2 and SIMD128 are always executed.
+The worst-case objective as a GNAF `Objective` and the
+rendering of `#[target_feature]` into exported packages belong to the
+realization grammar of #120, which these contracts price.
+
+The κ-label and the canonical forms of uor-addr are written as the `kappa`
+project (`kappa/`, `KA-01`), a member of the workspace beside `stdlib` that
+declares the standard library as its one source package. It lives outside
+`language/` and `schemas/`, so it moves no compiler-semantics identity (decision
+D7 of #110), and uor-addr, the crate that defines the forms, is the oracle of
+its cases and never an authority. The module `Label` states the sha256 axis of
+the κ-label (`KA-02`): `kappaLabel` is `sha256:` followed by the lowercase
+hexadecimal SHA-256 of the canonical bytes, 71 bytes; `isLabel` accepts exactly
+that form; and `handleWire` writes the data handle of decision D3, a kind of
+lowercase letters, digits, and hyphens and the label of its canonical form, as
+the kind, `@`, and the label. The module `Json` states the JSON realization
+(`KA-03`): `canonicalJson` parses a document in one pass over an explicit stack
+of open arrays and objects, writes numbers as the integers they are, sorts the
+members of an object by the bytes of their NFC keys, and escapes strings as
+RFC 8785 does, and `jsonLabel` is the label of the result. The package computes
+the NFC form of a string only for ASCII, Latin-1, and the combining marks
+U+0300 to U+0303, U+0308, U+030A, and U+0327 after a letter that composes with
+them (the 53 composites of Latin-1), and refuses with no output any other
+non-ASCII scalar, any number that is not an integer, and a repeated member name,
+because a root that guessed an NFC form or kept the first of two members would
+address a document by bytes uor-addr does not. The crate in the version pinned
+by `Cargo.lock` keeps both members of a repeated name; its unreleased
+`main` refuses them, as the package does. The module `Compose` states the five
+categorical compositions of uor-addr on the sha256 axis (`KA-04`): each takes
+one operand label, or two for the product, refuses with no output an operand
+that `isLabel` does not accept (the crate refuses a label of another axis, as
+an error), and is the label of a canonical form: `composeG2` of the smaller
+operand label followed by the larger, `composeF4` of `sha256:` and the smaller of
+the digest and its nibble-wise complement, `composeE6` of a degree byte (`05`, or
+`06` when the first digest byte modulo nine is eight) followed by the operand,
+`composeE7` of `sha256:` and the four quarters of the digest in ascending order,
+and `composeE8` of the operand itself. The module `Axis` names the five σ-axes
+of uor-addr (`KA-05`): `labelOn` is the axis, a colon, and the lowercase
+hexadecimal digest of the canonical bytes under SHA-256, BLAKE3, SHA3-256,
+Keccak-256, or SHA-512 (71, 71, 73, 74, and 135 bytes), `isLabelOn` accepts
+exactly that form for the axis it is given, and `jsonLabelOn` is `labelOn` of
+`canonicalJson`; a name that is none of the five gives no output. The hashes are
+the modules `Sha512`, `Keccak`, and `Blake3` over the 64-bit words of `Word` and
+the 32-bit words of the standard library: `Keccak` is the SHA-3 permutation and
+its sponge, which SHA3-256 and Keccak-256 share and which differ only in the
+padding byte (`06` against `01`); `Blake3` hashes the chunk tree of its
+specification, a chunk of 1024 bytes and a parent for every two subtrees, and
+not only a single chunk; and `Word` adds 64-bit words by halves, since
+`checked_add` of two `UInt64` is none on overflow and no primitive wraps. The
+compositions are written once over the axis (`composeG2On`, `composeF4On`,
+`composeE6On`, `composeE7On`, and `composeE8On`, `KA-06`), with the quarters of
+E7 a quarter of the digest wide and the degree of E6 read after the axis prefix,
+and the five roots of the sha256 axis are these on `sha256`. Every root carries
+the closure of every hash of the axis it dispatches on, so the project raises
+`max_total_source_bytes` to 1 GiB in its own configuration, since the
+certificates of its roots together pass the default of 64 MiB, and `max_file_bytes` to 16 MiB, since the certificate
+of `onnxLabelOn` alone passes the default of 4 MiB. The module `Gguf`
+states the GGUF v3 realization (`KA-07`): `canonicalGguf` reads the header, the
+metadata, and the tensor infos of a file in passes over explicit state,
+measuring a nested array over an explicit stack of frames, and writes the
+skeleton of uor-addr, the header and the alignment, each metadata pair in the
+byte order of its key as the SHA-256 of the key, its type tag, and its value (a
+scalar as stored, a string or an array by its length fields and the SHA-256 of
+the rest), and each tensor in the byte order of its name as the SHA-256 of the
+name, its shape and ggml type, its offset in a data section laid out again in
+that order, and the SHA-256 of its data; `ggufLabel` is the label of the
+skeleton and `ggufLabelOn` its label on an axis. It refuses, with no output,
+every file the crate refuses, and since a natural number of `rust-std` is 64
+bits wide it compares a count with what is left of the file instead of adding it
+to a position. The module `Onnx` states the ONNX realization (`KA-08`): `scan`
+reads the protocol-buffers wire form, a field only as far as the crate reads it,
+and `canonicalOnnx` writes the skeleton of uor-addr, whose graph is emitted by a
+machine over an explicit list of tasks, a literal or a graph to expand, so that
+the subgraphs of attributes are written in place without recursion; nodes are
+ordered as the crate orders them, the last ready node least by its name,
+operator type, and domain, and a message of another kind is digested over an
+explicit stack of frames, its fields in the order of their numbers and a payload
+that reads as a message digested again to thirty-two levels; `onnxLabel` is the
+label of the skeleton and `onnxLabelOn` its label on an axis. Every committed
+fixture of uor-addr is so labelled by the package.
+
+**The host's types.** The module `Host` of the standard library holds types and no
+definition, so it has no member and no differential: `Failure` (a closed `FailureKind` and the
+host's message as bytes), `Entry` (a closed `EntryKind`, a size, and the identity of the file where
+the host has one), `Child`, `Waited`, `Start`, `Request`, and `Event`. Text a closure sends to the
+host is `String`, so an ill-formed path does not exist; text the host sends is `Bytes`. The
+constructors of `Request` are the closed set of the registry's request rows (§17.13, `PD-10`), and
+each stands for one call of Rust's standard library: `read`, `write`, `list`, `stat`, `createDir`,
+`removeFile`, `removeTree`, `rename`, `canonical`, and `lock` realize `files`; `spawn`, `wait`, and
+`stop` realize `process`; `exit` realizes neither. There is no request for a blocking run of a
+child, because the order, the width, the memory budget, the timeout, and the output cap of §22.11
+and §25.5 are semantic, and a closure computes them from these.
 
 ### 17.23 The bootstrap project
 
@@ -7561,7 +8734,7 @@ The fourth component is the target calculus's checker (§17.14, step 4 of issue 
 
 The roots take a program as calculus data and not as its canonical JSON: reading a program (`Program::parse`, `canonical`, `load`) belongs to the front end (step 7 of the plan) and is not part of the row. `Ty`, `Value`, and `Expr` are three inductives that mirror `Ty`, `Value`, and `Expr` of `calculus/mod.rs`, constructor for constructor and in order, with `Shape`, `Prim`, `IntKind`, and the ordering value; a list of a recursive type is a *chain* of the type's own `Nil` and `Cons` constructors (the `Fn` parameters and the constructors, fields, and parameter types of a declaration are chains of `Ty`; a literal's items and fields chains of `Value`; operands, captures, and arms chains of `Expr`, whose `Arm` is a constructor of it). The chain is the list: `adts` is the chain of the declarations, each the chain of its constructors, each the chain of its field types; `types` the chain of the functions' parameter-type chains, `results` the chain of their result types, `bodies` the chain of their bodies, and `parameters` their parameter names, a `List (List Nat)`. A result is `Result.ok ()` or `Result.error` of the oracle's reason as UTF-8 bytes. The chains are not a style: certificate A (§17.17) cannot take as a root parameter, nor build in a definition, a `List` of a recursive type, and its commands cut a nested recursive group's rows in a large closure (issue 208); the case therefore decodes the arguments of every vector back to the program the oracle read (`list ↔ chain`, on the 175 committed programs and on every vector) and compares it with it. The oracle's reasons are reproduced to the byte, including the `{:?}` spelling of types, shapes, primitives, and literals, and the base-ten spelling of an index, a count, and an integer bound by decimal comparison; the one part they do not reproduce is Rust's `Debug` for a `str`, which escapes by the Unicode tables of `char::is_printable` and `Grapheme_Extend`: a string literal spelled in a reason is escaped as Rust escapes ASCII and `U+0080`..`U+009F` and copied for every other scalar, so a reason that spells a scalar beyond `U+009F` as `\u{…}` (such as `U+00A0` or a combining mark) is outside the claim, and the corpora leave those runs out (the fixed point, step 7, replaces the oracle's escaping by a closed escaping on both sides).
 
-`BS-04` holds both roots to the oracle. The counts here are the case's own report at the change's head on its base (b5871e8b9), and the committed corpus grows with the repository. On every host the rendered `rust-std` packages of both roots, compiled by the pinned rustc, run the 1,756 vectors of `checkProgram` (1,483 refused) and the 303 of `checkArguments` (129 refused): the 175 distinct programs committed in the repository, each read by the oracle's reader (the fixtures of `compiler/fixtures/`, the programs of the committed Rust packages, and the lowered programs a verification record preserves, among them the two roots' own), the refusals of `TC-02` as the edits that test makes, one program for each rule a planted defect removes, and the literal, primitive, and shape corpora at a fixed seed; the arguments are those of the committed fixtures, as stated and mutated. On the normative host the lowered programs of both roots under the calculus evaluator (§17.14) agree on the same vectors and on 4,722 seeded programs (3,933 refused) and 403 seeded argument runs (202 refused), mutations at the level of the data (a retyped operand, a dropped, duplicated, or reshaped arm, a changed binder, an undeclared function or declaration, a closure over every parameter, an operand dropped or added, each primitive at wrong operand types, a literal respelled or out of range, a specification changed), the rendered packages agree on 9,296 more under rustc, in harnesses of at most 1,000 runs, and twelve planted defects in the source are each detected by the same differential. Under the pinned Lean, the production export (§24.7) certifies both roots beside those of the other components under `tests/production-export/bootstrap/`.
+`BS-04` holds both roots to the oracle. The counts here are the case's own report at the change's head on its base (b5871e8b9), and the committed corpus grows with the repository. On every host the rendered `rust-std` packages of both roots, compiled by the pinned rustc, run the 1,756 vectors of `checkProgram` (1,483 refused) and the 315 of `checkArguments` (129 refused): the 175 distinct programs committed in the repository, each read by the oracle's reader (the fixtures of `compiler/fixtures/`, the programs of the committed Rust packages, and the lowered programs a verification record preserves, among them the two roots' own), the refusals of `TC-02` as the edits that test makes, one program for each rule a planted defect removes, and the literal, primitive, and shape corpora at a fixed seed; the arguments are those of the committed fixtures, as stated and mutated. On the normative host the lowered programs of both roots under the calculus evaluator (§17.14) agree on the same vectors and on 4,722 seeded programs (3,933 refused) and 403 seeded argument runs (202 refused), mutations at the level of the data (a retyped operand, a dropped, duplicated, or reshaped arm, a changed binder, an undeclared function or declaration, a closure over every parameter, an operand dropped or added, each primitive at wrong operand types, a literal respelled or out of range, a specification changed), the rendered packages agree on 9,296 more under rustc, in harnesses of at most 1,000 runs, and thirteen planted defects in the source are each detected by the same differential. Under the pinned Lean, the production export (§24.7) certifies both roots beside those of the other components under `tests/production-export/bootstrap/`.
 
 The fifth component is the Rust crate validator (§17.16), the module
 `RustValidate`, with two production roots for `rust-std`:
@@ -7592,7 +8765,9 @@ body that moves a name outside it, or a component of one, is refused with the
 least such name in the oracle's order of names, and the value a fallible loop
 ends with, at each `Err` of its body, must be a fallible value; the body is
 checked as a block that is not a tail, for its applications as for its moves,
-and the correspondence traversal treats it as a block.
+except that the operand of each `Err` that ends a loop which is the value of a
+fallible function is that function's tail, and the correspondence traversal
+treats it as a block.
 `correspondCrate` lists the constructs a crate emits instance by instance and
 checks each against the 98 rows of the correspondence table, the element it was
 lowered from, its width, and the elements the program uses; a repeated
@@ -7602,21 +8777,25 @@ the claim, and a crate whose exported name or origin element holds a non-ASCII
 or non-printable scalar is outside it.
 
 `BS-05` holds both roots to the oracle. The crates are those the renderer
-lowers (`rust::lower`) from the 164 distinct programs among the 247 committed
+lowers (`rust::lower`) from the 277 distinct programs among the 360 committed
 package manifests of `compiler/rust` and `tests/production-export` and the 122
-fixtures of `compiler/fixtures` (223 distinct crates over both profiles, with
-the `elements` the renderer realizes), a rule corpus that reaches each of the
-48 refusals a crate of the closed AST can reach three times (132 `validateCrate`
+fixtures of `compiler/fixtures` (336 distinct crates over both profiles, with
+the `elements` the renderer realizes), a rule corpus that reaches 47 of the
+48 refusals a crate of the closed AST can reach three times each (129 `validateCrate`
 runs and 12 `correspondCrate` runs, asserted: the corpus fails if its draws run
-out first; the refusal that a construct has no row of the table cannot be
-reached), 17 crates by hand for the merge of moved sets at an `if` and a
-`match`, 34 by hand for the loop rules, 5 by hand for the rule of a constant, and 3 by hand for a match on a list
-(§17.16 *Constants*); that is 415 runs of `validateCrate`
-(172 refused) and 270 of `correspondCrate` (46 refused), and the case asserts
+out first), 17 crates by hand for the merge of moved sets at an `if` and a
+`match`, 37 by hand for the loop rules, 5 by hand for the rule of a constant
+(§17.16 *Constants*), one by hand for the 48th, a list match under `rust-core`, which the mutants reach too rarely to rely on, and 55 by hand for the machine callee and
+the overflow value (a call of each of the 44 families of machine primitives with
+one operand too many, three with the right count, a propagating call, the overflow
+value alone, one in an `Err`, one function that takes the error type of the runtime, one that takes `i128`, and the failure of a runtime function: a fallible function whose tail is `Err::<T, Overflow>(Overflow)`, which both validators accept, and the same `Err` with another payload and with another error type, which both refuse), which reach the three refusals no mutant of a
+committed crate reaches (an operand count, a stray overflow value, and the
+construct `call:machine`, which no row of the table has); that is 575 runs of
+`validateCrate` (214 refused) and 440 of `correspondCrate` (103 refused), and the case asserts
 these counts. On every host, the rendered `rust-std` packages of both
 roots (§17.16), compiled by the pinned rustc, are run on all of them. On the
 normative host, the lowered programs of both roots are run under the calculus
-evaluator (§17.14) on the crates of at most 400 expressions (201 of the 223;
+evaluator (§17.14) on the crates of at most 400 expressions (228 of the 336;
 the larger ones are the compiler's own packages and are held to the oracle by
 the compiled run) with the rule corpus, and on 500 seeded mutants of the
 crates of at most 80 expressions (a node replaced by another of the crate, a
@@ -7625,7 +8804,7 @@ binding or arm dropped, doubled, or swapped, a call's propagation flipped, a
 dispatch arm restated, a block run in a loop, the profile exchanged, and the
 elements of the program changed); the rendered packages are also run on 2,000 further seeded mutants
 per root. The outcome of a run is the result and, for a refusal, the message,
-and one difference fails the case. Sixteen planted defects in the source (a heap
+and one difference fails the case. Twenty-one planted defects in the source (a heap
 type admitted under `rust-core`, a name bound twice accepted, the moves of
 earlier match arms forgotten, a component moved after its whole accepted, an
 undeclared ADT type accepted, a `?` in an infallible function accepted, a
@@ -7633,11 +8812,1048 @@ fallible call without propagation accepted, an `apply` arm's failure not
 compared with its function's, a correspondence row narrowed, the width of a
 runtime call not compared, a name or a component moved in a loop body accepted,
 the end of a fallible loop not checked, a loop's state not moved into the loop,
-the name a loop's refusal reports not the least, and a loop body checked as a
-tail) are each detected by the same differential, and
+the name a loop's refusal reports not the least, a loop body checked as a
+tail, the end of a fallible loop not checked as its function's tail, the
+operands of a machine call not counted, a stray overflow value accepted, the
+overflow value in an `Err` refused, and a machine call not an instance of the
+correspondence) are each detected by the same differential, and
 under the pinned Lean the production export (§24.7) certifies both roots beside
 the others, whose packages are the committed ones under
 `tests/production-export/bootstrap/`.
+
+The sixth component is the Rust printer (§17.16), the module `RustPrint` over the
+module `RustAst` (`BS-06`), with two production roots for `rust-std`:
+
+| Root | Oracle |
+| --- | --- |
+| `printCrate (capacity : Nat) (header : Bytes) (krate : Crate) : Result Bytes Bytes` | `calculus::rust::ast::print` |
+| `printExpr (capacity : Nat) (expr : Expr) : Result Bytes Bytes` | `calculus::rust::ast::print_expr` |
+
+`RustAst` is the AST of `RustValidate` with the payloads a printer reads and a
+validator does not: the value of a literal (a magnitude and a sign, at most 64
+bits), the text of a string and the octets of a byte string, the ordering a
+pattern matches, and the width of a machine call. It reuses the sorts of
+`RustValidate` that carry them already, and its lists of a recursive sort are
+chains (`#208`). The printer writes sequentially into the `Buffer` of the
+standard library (§17.22): the layout of the oracle's printer (a fixed
+indentation of four spaces, a block, an arm, and an item laid out one way) is
+reproduced by writing each part once, in order, and the few places where the
+oracle decides by the text of a part (an `else` that is an empty block, a
+scrutinee that begins with a brace, a negation of a comparison) are decided by
+the shape of the part. `header` is the attributes of the profile and the
+runtime, which the host reads from semantic modules (`scaffold` and `source`
+of the oracle, step 7); the roots add the items. The result is `Result.ok` of
+the bytes or `Result.error` of the refusal of the buffer, so a capacity that
+the output exceeds is a value of the result and never a failure of the run.
+A crate whose exported name holds a non-ASCII scalar, a literal of more than 64
+bits, and a machine call with fewer operands than its primitive (which the
+oracle indexes past) are outside the claim.
+
+`BS-06` holds both roots to the oracle. The counts here are the case's own
+report: it asserts them, so a tree that no longer gives them fails the case.
+The tree is the one with the packages of the two roots of this component and
+of the three roots of `Buffer` (`SL-05`), the five roots of `Numeral` (`SL-09`), the five roots of `Order` (`SL-10`), the three roots of `Json` (`SL-11`), and those of the roots of
+`BS-07` to `BS-16` and `BS-20` (eighteen) committed, so the committed manifests are 360; `BS-05` asserts the same corpus. On every host
+the rendered packages, compiled by the pinned rustc, run 3,178 vectors: 849
+of `printCrate` (612 the distinct crates the renderer lowers from the 277
+distinct programs among the 360 committed manifests and 122 fixtures and the
+crates of the 360 committed packages, the hand-built crates of every item and
+profile, the real header of each profile, and 78 runs with a capacity one byte
+short of the output) and 2,329 of `printExpr` (1,532 hand-built expressions of
+every construct, literal, runtime row and machine primitive, and the function
+bodies of the committed crates). The items of each of the 360 committed
+libraries are the oracle's printed items; the header before them is the
+runtime of the committed export, which the regeneration of the records moves
+with the runtime. On the normative host the evaluator agrees on 612 and 2,329
+of those vectors (the crates of at most 6,000 nodes of data) and on 400 and
+400 seeded mutants of the crates of at most 80 expressions, the rendered
+packages agree on 2,989 further mutants, thirteen planted defects in the source
+are each detected, and the production export (§24.7) certifies both roots
+beside the others under `tests/production-export/bootstrap/`.
+
+`BS-09` holds `validateRuntime` of `RuntimeValidate` to `rust::rt_validate::validate`. The module is the
+oracle's rule set, rule for rule, over the crate as module data: the sorts `Ty`, `Pat`, and `Expr` are
+chains (a statement list, an argument list, and a list of arms are each a chain of the sort's own `Nil`
+and `Cons`, and a `let` statement a `LetS` that binds for the rest), a record is the one constructor of
+its structure, and the tables of types, calls, methods, type-argument methods, standard traits, and
+integers are read from the oracle's source by the generator of the module, so the two cannot drift. The
+constructors an encoder names are read by the case from the module's own text. The corpus is 728
+crates: the committed `supportCrate` and `probeCrate` and each in the other profile, the 122 crates
+that break one rule, or one site of a rule, each (the text plants of `RB-17` on the module, its nine plants on the decoded
+crate, the twenty-four of `RB-19` on the probe, and its 78 site plants, which are crates of names, derives, literals, heads,
+type scopes, the lint names of an inner attribute and the segments of a `defined` path (#360), and the five sites of `hidden-allocation`, and the nine plants of `RB-24` on the support crate: a `cfg` item under another condition, of another kind, without its twin, and with twins of two arities, a twin whose last definition changes a call's arity, and four effects of the host table), the two crates of `RB-24` whose `cfg` items hold, and 600 seeded mutants of the two committed modules
+(a string, a constructor of the same enum, a mutable flag, a visibility, or a type parameter replaced by another of the module's), 584 of the 728 refused, so that the
+refusals are by each of the 49 rules the oracle names and by no other. The module carries what the five rules added by `RB-19`
+(`identifier`, `derive`, `char-literal`, `struct-head`, `type-scope`) read: a literal its number of scalar values, a binary
+operator its code, an item its derives. The outcome of a run is the
+result and, for a refusal, the message, and one difference fails the case. On every host the rendered
+`rust-std` package, compiled by the pinned rustc, is run on all of them; on the normative host the
+calculus evaluator (§17.14) also runs on all 728 and eight planted defects in the source (a name
+declared twice, a tuple of one, a `break` outside a loop, a private free function, a `std` use under
+`rust-core`, an assignment to an immutable name, a match with no arm, and a heap type under
+`rust-core`, each accepted) are each detected by the differential. Under the pinned Lean the production
+export certifies the root beside the others and its package is the committed one.
+
+The seventh component is the failure typing and the types of the lowering
+(§17.16), which are `calculus::rust::fallible_functions` and the enums and
+dispatch of the crate that `rust::lower` builds (`BS-07`, the first two slices
+of the lowering, step 4 of issue 92). The analysis reads the checker's types at two kinds of
+site only, the type of a match scrutinee and the type of an applied target, and
+one call of `CalculusCheck`'s `walk` per site is what made a single root's
+certificate larger than the file limit: the measured part of one root holding
+the whole analysis was 4,465,840 bytes against `max_file_bytes` of 4,194,304.
+The analysis is therefore roots that the host composes, each held to the oracle
+on the same vectors:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.CalculusCheck.siteTrees` | the program | the tree of typing sites | `calculus::sites::trees` |
+| `LexLeanBoot.RustLower.deadFunctions` | the program, the tree | which functions have a parameter no value inhabits | the functions of the crate `rust::lower` renders as an empty match |
+| `LexLeanBoot.RustLower.fallibleFunctions` | the program, the tree, the dead functions | which functions can overflow | `calculus::rust::fallible_functions` |
+| `LexLeanBoot.RustLower.lowerTypes` | the program, the tree, the dead functions, the failing functions | the items of the crate that declare its types, a `RustAst.Def` chain | the items of the crate of `rust::lower` before its first function |
+
+The tree has the shape of the program's own chains: a node is the pair of its
+own type (nil when it reads none) and the chain of its children, a leaf is nil,
+and the bodies of the functions are chained as a chain of terms is. The two
+consumers read it with their own recursion over the program and never call
+`walk`, so their closures do not carry it. The typing root is `walk` and
+`inferTy` of `CalculusCheck`, the single copy `checkProgram` runs on, and no
+type is computed by the host: each leg is held to the oracle on the same
+vectors, so the host's composition of the roots gives the oracle's result on every
+vector, leg by leg.
+
+The second slice, `lowerTypes`, is the first root of the lowering that returns
+the Rust AST: the `Enum` item of each ADT (a row per constructor, a field boxed
+in `Rc` where its in-place storage reaches its owner again), then the `Enum` and
+the `Apply` item of each function type in the order the oracle numbers them (a
+row and a dispatch arm per live closure of that type in the order the closures
+are met, a capture read as unit, unbox, copy, or clone, and an application
+fallible when some closure of the type is). The numbering is the oracle's: the
+types of each function and its result before its body, a closure's type and
+record before its captures, and the fields of the ADTs last; the collector the
+consumers share follows it, and the numbers appear only in this root's output.
+A root that returns a value of a recursive sort needed no encoding: certificate
+B accepts the `Def` chain (a probe root returning a chain of `n` items
+certified with parts of 48,495 and 40,258 bytes before the slice was built).
+
+The four fixpoints of `RustLower` are `iterate_until` calls with a fuel, which
+returns the state it has when the fuel runs out, so each fuel is stated here
+because the source has no place for a comment (the notation has no comments,
+`LLL1002`). Each step of a fixpoint that does not return `none` adds at least
+one member to a set that only grows, and the set is finite, so the number of
+members, plus one for the step that returns `none`, is enough: the dead
+functions of `livenessStep` and the failing functions of `fallibleFunctions`
+are flags over the functions, so `1 + count` of them; the inhabited owners of
+`inhabitation` are over the owners (the ADTs and the function types), so
+`1 + |owners|`; and the closed edges of `closeEdges` are pairs of owners, so
+`1 + |owners|^2`. A fuel too small would stop with a partial state, which the
+differential on the vectors sees as a disagreement with the oracle, and the
+plant "the failures are followed one round" is that defect.
+
+The measured largest part of a certificate is, in bytes: 3,144,673 for
+`siteTrees` (1,055 below three quarters of `max_file_bytes`, 3,145,728; the
+fold of the chain of function bodies into the site recursion bought the
+12,000 bytes over that its first build had), 1,273,118 for `deadFunctions`,
+1,058,398 for `fallibleFunctions`, and 1,535,849 for `lowerTypes` (the
+consumers grew by 22,000 and 55,000 bytes with the numbering of the second
+slice); the closure of `walk` alone measured
+2,977,029. The rule for the later slices of `BS-07`: nothing is added to the
+closure of `siteTrees`; a slice that needs more of the typing root splits it,
+by item or by kind of site, and measures, rather than growing it. The room for
+the remaining slices is in the consumers.
+
+`BS-07` holds the four roots to the oracle. On every host the rendered
+packages, compiled by the pinned rustc, run 1,392 vectors (446 per root: the
+committed target programs, the 22 programs of the rules of the analysis, the
+programs of the corpora of `BS-04` that the checker accepts); on the normative
+host the evaluator agrees on the 315 of them of at most 300 nodes and on 142
+seeded mutants, the rendered packages agree on 6,000 further runs (1,500
+seeded mutants per root), twenty planted defects in the source are each
+detected (three in the typing root, seven in the types), and the production
+export (§24.7) certifies the four roots. The bound of 300 nodes is a
+measurement: the evaluator takes 117 seconds for the four roots within it
+(with the 150 mutants), and 874 seconds for `siteTrees` alone with all 309
+vectors of the first slice, against 39 within the bound: the programs it leaves
+out are the largest, on the root that carries `walk`.
+
+The eighth component is the first pass of the function bodies of the lowering
+(§17.16): the last-use moves, `calculus::rust::moves::apply` (`BS-08`, the
+third slice of the lowering, step 4 of issue 92), the module `RustMoves` with
+one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.RustMoves.applyMoves` | the items of a crate, a `RustAst.Def` chain | the same items with every function body rewritten | `calculus::rust::moves::apply` on each function body |
+
+A read of a binding that nothing after it reads is a move, and the projection
+of a pair component that nothing after it reads moves that component out of
+the pair. The pass runs backwards through the evaluation order with the set of
+what is read later (a count for the binding as a whole and a count for each
+component, the most on any path where two alternatives meet). It is written as
+two recursions over the expression, the reads of an expression given what is
+read after it, and the rewrite of an expression given the same, because a
+value that holds a recursive sort is not returned beside the set. The oracle
+function is public, so this pass is held to it directly, on any block, to the
+byte; the passes that follow it (the folds, the loops, the lowering of terms)
+are private to the renderer and are carried by their own rows, held by their
+composition to the final functions of `rust::lower`, with no change to the
+renderer. An exported name in an expression (`Ident::Export`) is outside the
+claim: the pass identifies the names of a lowered body, which are never
+exported names.
+
+The measured largest part of the certificate of `applyMoves` is 565,927
+bytes (part B; part A is 551,083), 13.5% of `max_file_bytes`; the oracle source
+is 218 lines, so the pass costs about 2,600 bytes of certificate per line, the
+calibration for the passes after it. `BS-08` holds the root to the oracle on 473 crates (the
+hand-built crates of every rule of the pass, the hand-built crates of
+`BS-05`, and the crates the renderer lowers from the 360 committed manifests),
+on the normative host the evaluator on the 365 of them of at most 400
+expressions and on 150 seeded mutants of the crates of at most 80
+expressions, the rendered package on 1,500 further mutants, eight planted
+defects in the source, and the production export (§24.7).
+
+The ninth component begins the lowering of terms (§17.16): the literal values,
+`Lowering::value` (`BS-10`, the fourth slice of the lowering, step 4 of issue
+92), the module `RustTerms` with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.RustTerms.lowerValueAt` | a program as in `BS-07`, the tree of `siteTrees`, and the index of a function | the `RustAst.Expr` of the literal that is the body of that function, or none when the body is no literal | the tail of that function in the crate `rust::lower` returns |
+
+`Lowering::value` is private to the renderer, whose files the
+compiler-semantics digest frames, so it is not edited to be exposed. The
+function of a literal body is, in the crate the renderer returns, the literal
+and nothing else: no later pass (the folds, the moves, the loops) changes a
+block of one expression, and the case asserts that it has no binding. The
+root is therefore held to that tail, to the byte, by composition. The same
+function lowers the literals nested in a term, which the later passes call;
+the root is its entry point for a program and carries the same analysis as
+`lowerTypes` (the numbering of the function types and the edges that decide
+which field of an ADT is boxed), because a literal of an ADT stores a field in
+place or behind a box as the type items do. A literal is read as the checker
+accepts it (canonical decimal text, a minus only for a negative number,
+lower-case hexadecimal of even length): the text the checker refuses
+(`+5`, `007`, upper-case or odd hexadecimal, a magnitude beyond 64 bits) is no
+vector, and the corpora measure that the checker refuses every literal the
+lowering would (none of the 358 explicit and 1,650 seeded runs is a refusal).
+
+The measured largest part of the certificate of `lowerValueAt` is 2,004,962
+bytes (part A; part B is 1,879,973 and part E 247,001), 47.8% of
+`max_file_bytes`. `BS-10` holds the root to the oracle on 358 explicit runs
+(every scalar literal at the ends of its range in each of five contexts, the
+composite literals, the literals of ADTs that hold themselves or each other,
+and the absent option of a function type), on the normative host the evaluator
+on those and on 150 seeded runs, the rendered package on 1,500 further seeded
+runs, ten planted defects in the source, and the production export (§24.7).
+
+The tenth component continues the lowering of terms (§17.16) with the terms
+themselves, `Lowering::expr` with its operands, conditionals, matches and
+arms, builds, calls, closures, applications, primitives, and projections, and
+the `fold` of `lower` (`BS-11`, the fifth slice of the lowering, step 4 of
+issue 92), the module `RustBodies` with three production roots for `rust-std`
+and one more of `CalculusCheck`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.CalculusCheck.useTrees` | a program and the tree of `siteTrees` | the types of the operands of each primitive and of the value each field is read from | `calculus::sites::uses` |
+| `LexLeanBoot.RustBodies.lowerFrame` | a program as in `BS-07` | what the analysis knows that the terms read: the numbered function types, the boxed fields, the inhabited types, the closures of the live functions | the analysis `rust::lower` runs |
+| `LexLeanBoot.RustBodies.lowerBodies` | the program, the two trees, the dead and the failing functions, the frame, and the counter the fresh names continue from | the body of each live function as `lower` holds it before its fold, a dead function's place being the empty chain, and the counter after them | the Function items of `rust::lower` before the fold |
+| `LexLeanBoot.RustBodies.foldBodies` | those bodies | the bodies folded | the Function items of `rust::lower` |
+
+`Lowering::expr` is private to the renderer, whose files the
+compiler-semantics digest frames, so it is held by composition and not exposed:
+the bodies the roots return, put in place of the bodies of the Function items
+of the crate and given to `applyMoves` of `BS-08`, give the items of the crate
+`rust::lower` returns to the byte. The fresh names the lowering takes are
+numbered by one counter that the roots thread through the terms in the order
+the renderer takes them. The claim is for the programs in which no function can
+overflow (`succeed`) and none loops (`tail::looped`, which takes names from
+the same counter), because the smallest row that holds anything to the oracle
+is the one that a vector reaches; both are the rows that follow. The
+terms are one recursion family (each kind of term lowers through the same
+operands, the same choice of a conditional or a match, and the same arms), so
+the row is not cut further: `lowerBodies` is the largest root of the project,
+and the measured largest part of its certificate is 5,328,431 bytes (part A;
+part B is 4,235,313 and part E 293,138), 84.7% of `max_file_bytes`, under the
+budget of 5,505,024 (87.5%) that the row states instead of the 82% of the rule
+of issue 92, the headroom being the 15% that remains, measured at every
+landing. The other parts are 3,145,029 for `useTrees`, 1,223,291 for
+`lowerFrame`, and 356,815 for `foldBodies`. `BS-11` holds the roots to the
+oracle on 158 vectors and, on the normative host, the evaluator on those and
+on 267 seeded mutants, the rendered packages under the pinned rustc on the
+vectors, thirteen planted defects in the source, and the production export
+(§24.7).
+
+The eleventh component continues the lowering of terms (§17.16) with the value
+a function that can overflow returns, `succeed` (`BS-12`, the sixth slice of the
+lowering, step 4 of issue 92), the module `RustSucceed` with one production
+root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.RustSucceed.succeedBodies` | the result types of the program, the functions that can overflow, and the bodies `lowerBodies` of `BS-11` returns | those bodies, with `Ok` pushed into every tail of each function that can overflow | the Function items of `rust::lower`, before the fold |
+
+`succeed` is private to the renderer, whose files the compiler-semantics digest
+frames, so it is held by composition and not exposed: the bodies of `BS-11`,
+`succeedBodies`, and the fold, put in place of the bodies of the Function items
+and given to `applyMoves` of `BS-08`, give the items of the crate `rust::lower`
+returns to the byte. `Ok` is pushed into the tail of a block, both branches of a
+conditional, and every arm of a match; a call or an application in tail
+position that propagates returns its result instead; a unit literal is wrapped
+as it stands; and any other value of a function that returns unit is bound to
+the unit pattern first, since Rust's lint gate refuses a computed unit as an
+argument. The oracle also pushes `Ok` into a block that is itself a tail, which
+no vector reaches (the lowering merges a block into the block around it), so the
+root does not carry that branch. The claim is for the programs in which some
+function can overflow and none loops; loops are the next row. The measured
+largest part of the certificate of `succeedBodies` is 648,077 bytes (part A;
+part B is 483,088 and part E 150,401), 10.3% of `max_file_bytes`.
+
+The twelfth component finishes the passes of a function body that the lowering
+of terms (§17.16) owes to the terms with the loop, `tail::looped` (`BS-13`, the
+seventh slice of the lowering, step 4 of issue 92), the module `RustLoops` with
+one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.RustLoops.loopFunction` | the position of a function, its parameters and result type as the lowering holds them, its body after the fold, and the counter of the fresh names | whether it loops, its parameters and body as the loop makes them, and the counter after | `tail::looped` in the crate `rust::lower` returns |
+
+In `lower` each function runs the terms, `succeed`, the fold, and `looped`, in
+this order and on one counter of fresh names, so the names of the next
+function's terms follow those `looped` took. The host therefore runs the roots
+of `BS-11` and `BS-12` and `loopFunction` function by function and passes the
+counter from one to the next; to make that possible `lowerBodies` of `BS-11`
+takes the counter its fresh names continue from and returns the counter after
+them, and with every other function marked dead it lowers one function. The host
+decides nothing else: the functions go in the oracle's order, the result of a
+function and the parameters it has before the loop (read back from the oracle's
+item, where the loop renamed the ones its state replaces) are given, and the
+case asserts that `loopFunction` finds a loop exactly where
+`calculus::rust::loops` does. The composition, put in place of the bodies and
+parameters of the Function items and given to `applyMoves` of `BS-08`, gives the
+items of the crate `rust::lower` returns to the byte. The oracle's checks that
+the condition of a conditional and the scrutinee of a match do not call the
+function, and its handling of a block that is itself a tail, are not carried:
+the lowering binds a condition and a scrutinee to a name before it uses them
+and merges a block into the block around it, so no program reaches them. The
+measured largest part of the certificate of `loopFunction` is 744,534 bytes
+(part A; part B is 623,883 and part E 160,793), 11.8% of `max_file_bytes`.
+
+The thirteenth component is the crate around the bodies, the last pass of the
+lowering of terms (§17.16) (`BS-14`, the eighth slice of the lowering, step 4 of
+issue 92), the module `RustAssemble` with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.RustAssemble.functionShells` | a program as calculus data, the failing functions, and the frame of `BS-11` | a Function item of each function, in order: its parameters, its result type, and, for a function with an uninhabited parameter, its body | the Function items of `rust::lower`, before the passes |
+| `LexLeanBoot.RustAssemble.assembleItems` | the items of `lowerTypes` (`BS-07`), those shells, what `loopFunction` returned for each live function, and the dead functions | the chain of all the items, the types' first | the items of the crate `rust::lower` returns, before the moves |
+
+What `Lowering::lower` does outside the passes of the earlier rows is the order
+of the items; the parameters of a function, each a name when the body mentions
+it and its type is not unit; its result type, wrapped when the function can
+overflow; and the body of a function with a parameter no value inhabits, the
+empty match on the first such parameter, written at the origin `type:<kind>`.
+The set of inhabited types that decides that is the one the lowering reaches
+after it has left the closures of the dead functions out, so the root computes
+it again from the frame. The host runs the roots of `BS-07` and `BS-11` to
+`BS-13` and these, and compares the chain `assembleItems` returns, given to
+`applyMoves` of `BS-08`, with the whole chain of items of the crate to the byte,
+the items of the types too. What the Rust host still does is to thread the
+counter of the fresh names from one live function to the next, to supply the
+profile, and to call `applyMoves`; the case plants three hosts that do more (a
+counter that starts again at each function, functions lowered last to first,
+the items of the first live function left out) and requires the comparison to
+see each. The checks `rust::lower` runs on the crate afterwards (`validate`,
+`correspond`) are the roots of `BS-05` and `BS-06` and are not composed here.
+The measured largest part of the certificate of `functionShells` is 1,195,444
+bytes (part A; part B is 960,728 and part E 279,092), 19.0% of `max_file_bytes`;
+of `assembleItems` 169,057 bytes (part E; part B is 109,542 and part A 107,569).
+
+The fourteenth component is the package renderer (§17.16) (`BS-15`, the first
+slice of the package, step 4 of issue 92), the module `RustPackage` with two
+production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.RustPackage.checkManifest` | a manifest's spec, crate name, version, profile, sources, and effects, and the registered effects | whether the profile is `rust-std`, or the refusal | the refusals `package::lower` gives before it reads the program |
+| `LexLeanBoot.RustPackage.renderPackage` | the scaffold record, the manifest's name, version, profile, sources, effects, and exports, the program's identity, the compiler-semantics identity, the core and std runtime texts, and the library | the `Cargo.toml` and the `provenance.json` | the two files of `package::package` |
+
+`package::lower` checks a manifest's own fields in a fixed order before it reads
+the program: the spec; the crate name, which is lowercase snake case of at most
+64 bytes, no Rust keyword, and no sysroot crate or `harness`; the version, three
+canonical decimals each at most `u64::MAX`; the profile; each source a lowercase
+κ-label, strictly ascending; and each effect registered, strictly
+ascending, with no `allocation` on `rust-core`. `checkManifest` makes the same
+checks in the same order and refuses with the same text. The case's oracle is
+`package::lower` itself, run on the manifest with its program and exports
+replaced by one function from `bool` to `bool` exported as `run`, which every
+later check accepts on either profile, so a refusal it gives is a refusal of the
+fields alone; that oracle agrees with every committed negative manifest whose
+refusal is one of the fields'. `renderPackage` prints `Cargo.toml` over the
+scaffold record (a lint's priority is a sign and a magnitude, as an `i64` is)
+and writes `provenance.json` in the canonical JSON of §21.7: its eleven keys in
+their byte order, every string escaped minimally, and one final LF. The runtime
+it digests is the core text, followed for `rust-std` by the std text. The
+scaffold record, the runtime texts, the registered effects, the
+compiler-semantics identity, and the program's identity are the host's inputs
+(decision 7 of issue 92), and the library is what `printCrate` (`BS-06`)
+prints. The program's identity, the checks of the program, the export wrappers,
+and the composition with the lowering are the next slices of the package.
+
+The front end after the primitive scanner begins with the fixed structural
+grammar (§15.1, §15.2) (`BS-21`, the first slice of issue 269), the module
+`StructuralGrammar` with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.StructuralGrammar.parseModule` | the path, the atoms `scanSource` returns, the name the path gives the module, and `max_scope_depth` | the module with its coverage rows, or the refusal's code, message, and span | `grammar::structural::parse_module` |
+
+The root imports `PrimitiveScan`, whose `Atom` and `Rejection` it reads and
+returns, so the host composes the two without a conversion. It admits no
+`recursion`: where the oracle descends, it keeps an explicit stack of frames
+under `iterate_until`, one step of which consumes at least one atom, and
+`max_scope_depth` bounds that stack as it bounds the oracle's. Its first refusal
+stands in its state, so a definition reads its parts in order and what follows
+a refusal has no effect. A recursive part of the module is a chain inside its
+own type (`Proof`, `Block`), as in `BS-04`; a step keeps ordinary lists and folds
+one into the chain when it pops a frame, so no definition recurses over a chain.
+What the module means (its notation, its IR, its islands and proof sentences)
+reads the lexicon's closure or the data forms and belongs to the later slices.
+
+The lexing of the authoring notation (§17.21) is the second component of the
+front end (`BS-22`, issue 269), the module `SurfaceLex` with two production
+roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.SurfaceLex.lexText` | a text | its tokens, each with its byte range, or the offset and message of the first lexical error | `surface::lex::lex` |
+| `LexLeanBoot.SurfaceLex.quoteText` | a text | the text between quotation marks, with the quotation mark, the backslash, and every control character escaped | `surface::lex::quote` |
+
+A token is a delimiter (`{ } [ ] ( ) , ; :`, with `:=` and `::` one token each),
+a quoted string with its escapes decoded, or a word, the longest run of scalars
+that are neither white space nor a delimiter nor a quotation mark. White space
+is the Unicode `White_Space` property, as `char::is_whitespace` has it, and the
+module takes its width at a position from `AxiomOutput.whiteLength` (`BS-01`),
+which holds the same list. The text is valid UTF-8, as a Rust `&str` is: the
+module reads bytes, and a continuation byte is never a delimiter, so it steps a
+byte at a time and takes a scalar's width only where the oracle's message names
+the scalar. A string is read by a loop over its pieces (a run of raw bytes or
+one escape), joined once at the end, so reading it costs its length and not its
+square. The lexical errors are an unterminated string, a `\u` escape without four
+hexadecimal digits (either case), a `\u` escape of a surrogate, an escape that is
+none, and a control character in a string; each is reported at the offset of the
+byte the oracle names, the first one standing.
+
+The layout algebra of the authoring notation (§17.21) is the third component of
+the front end (`BS-23`, issue 269), the module `SurfaceDoc` with one production
+root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.SurfaceDoc.renderDoc` | a document, a width, and the number of nodes of the document | the layout | `surface::doc::render` |
+
+A document is text, a concatenation, an indentation, a line (a space in a group
+laid out flat, a newline otherwise), a soft break (nothing, or a newline), or a
+group, which is laid out flat when it and what follows it up to the next break
+fit in the rest of the line. The oracle keeps a stack of items, each with its
+indent and its mode, and answers the width test by walking a work stack and then
+the stack below it. The module keeps the same two stacks as lists and pops one
+node at a time. A concatenation is a chain: `DSeq` holds a part and the rest of
+the concatenation, an empty one is `DNil`, and putting the parts of a
+concatenation on the stack is putting its first part and the rest of it on the
+stack, in the order the oracle pops them. So no definition recurses over a
+document, and the loops are bounded by the number of nodes, which the host counts
+as it builds the document. The width of a text is its number of scalars, taken as
+the bytes that are not continuation bytes. A break is a newline and the indent in
+spaces, written as a run of 264 spaces for each 264 of the indent and the
+remainder.
+
+The generic notation (§17.21) is the fourth component of the front end (`BS-24`,
+issue 269), the module `SurfaceGeneric`, over the standard library's `Json`
+(`SL-11`, `SL-13`), with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.SurfaceGeneric.parseGeneric` | a text | the value, or the offset and message of the first error | `surface::generic::parse` |
+| `LexLeanBoot.SurfaceGeneric.printGeneric` | a value | its text, laid out at a width of 100 | `surface::generic::print` |
+
+`parseGeneric` lexes the text with `lexText` (`BS-22`), so that a lexical error
+is reported before any error of the reading, as `Reader::new` reports it, and
+then reads the tokens as one value with an explicit stack of frames (one for an
+array, and one for an object with the members read so far and the key whose
+value is being read), so that it admits no `recursion`. A frame is pushed for
+each array and object, and the number of frames is the nesting `max_depth`
+bounds at 264. An object's members are kept in the order they were read and
+sorted by key when the object closes, so that the value is the object the
+oracle's `BTreeMap` holds, as the standard library's `Json` holds it: a chain of
+members in ascending order of key. An integer is read from its digits without
+the leading zeros, and one of more than 19 digits, or beyond the range of `i64`,
+is refused with the oracle's message; the minus sign of zero is dropped.
+
+`printGeneric` builds the document of the value (`SurfaceDoc`, `BS-23`) and lays
+it out. It walks the value by the structural recursion the standard library's
+writer uses (`SL-11`), one function for a value, one for the cells of an array,
+and one for the members of an object, so it admits `recursion` and owes a row in
+`tests/stack-bounds.json` (`PD-08`). A string is spelled bare when it is a name
+(a letter or an underscore, then letters, digits, and `_ . ' / -`, and neither
+`true` nor `false`) and quoted by `quoteText` (`BS-22`) otherwise. The members
+of an object print in the order of the twelve priority keys the oracle names and
+then by key; a `kind` member that is a name is the tag of the object and not a
+field.
+
+The bootstrap project's production export is the first project whose roots
+together approach `max_total_source_bytes` (§10.2): the limit counts the
+programs, the crates, and the certificates of every production root of the
+project, 67,815,299 bytes with this root against 67,108,864, so the bootstrap
+project configured `max_total_source_bytes = 134217728` (twice the default), the
+term-lowering passes needing about 100 MB in all. The surface tooling of `BS-27`
+took the export past that, to 135,273,215 bytes, so the project now configures
+`max_total_source_bytes = 536870912` (eight times the default), with room for the
+further components of the driver. With the driver's cases in `RuntimeValidate` (`RB-24`),
+Lean's extraction of the project writes more than the 33,554,432 bytes of output a child
+process may produce, so the project configures `max_child_output_bytes = 268435456`
+(the maintainer's decision), with room for the slices of the typed IR.
+
+`BS-16` holds `validateRequest` of `GnafValidate` to `gnaf::validate` (§17.15). The root takes the projection
+of a request that validation reads, as first-order data: the length of the domain, the machine (its capacity,
+its steps, and its operand size), the carrier's kind with each plan's preparations and the thresholds, the
+completeness evidence, the objective, the claim's class, and the scope. It checks the oracle's rules in the oracle's order
+(the domain, the completeness, the capacity, the operands, the distinct actions, the performed kinds, the declared
+kinds, the prepared artifacts, the plans, the claim, and the scope) and returns the first rejection as the oracle's
+`serde_json` bytes (the 21 rejections), or nothing; `universe_size` is the module's `n + |T| * n * n`. The module is 33
+`definition` blocks, 4 `structure` blocks, and 10 `inductive` blocks (the ten action kinds, the claim classes, and the
+sorts of the projection); the pinned Lean observes no axiom in any definition, which each declares as `axioms: []`.
+Its one production root is eligible for `rust-std` with the effects `allocation` and `overflow`. The corpus is 3,862
+requests: the 60 committed under `compiler/gnaf/` (and the requests the committed certificate fixtures name), 802 hand-built
+requests that reach each of the 21 rejections, and 3,000 seeded mutants of the committed requests, 3,522 of them refused,
+so that every one of the 21 rejections is reached and 43 pairs of a rule and an action kind. The outcome of a run is the
+acceptance or the rejection bytes, and one difference fails the case. On every host the rendered `rust-std` package,
+compiled by the pinned rustc, is run on all of them; on the normative host the calculus evaluator (§17.14) also runs on
+all 3,862 and twelve planted defects in the source (an empty domain, a constant charge of zero, a free preparation under
+the complete boundary, a prepared artifact matched against steps, a duplicate counted at one occurrence, the fallback
+kind not performed, the domain capacity compared with at-least, a universe size without the square, the legacy alias
+refused as unsupported, the scalar and vector claim checks swapped, a scope over Rust programs admitted, and the operand
+size checked before the capacity, each accepted or reordered) are each detected by the differential. Under the pinned Lean the
+production export certifies the root beside the others and its package is the committed one. Loading a request
+(`gnaf::load`), the universe identity, the answer, and certification are outside the claim, and are the later parts of the
+GNAF requests and certification (#281).
+
+`BS-20` holds the LaTeX backend of the tooling modules (§17.20) to its oracle, `backend::tooling::latex_text`
+(the text `render_latex` emits), with one production root for `rust-std`, `renderToolingLatex` of
+`LexLeanBoot.ToolingLatex`:
+
+| Root | Oracle |
+| --- | --- |
+| `renderToolingLatex (capacity : Nat) (reserved : List Bytes) (typings : List Typing) (declarations : List Decl) : Result Bytes Bytes` | `backend::tooling::latex_text` |
+
+`ToolingAst` is the closed schema of the tooling module as first-order data: the declarations (`type`,
+`call`, `plumbing`, `function`, `command`, `invoke`, `evaluate`), the signatures, the types, and the terms,
+each list of a recursive sort a chain of the sort's own `Nil` and `Cons` constructors (`#208`, `#278`), so
+that the data holds no nested inductive. `typings` is what the checker infers for each call and function
+(the type parameters in order, which the printer reads to decide where a type argument is written and
+which application is explicit), and `reserved` is the table of reserved tokens of the pinned toolchain
+(`LEAN_RESERVED_TOKENS`), which decides whether a segment of a name is written in guillemets; both are
+arguments, so that the module reads no table the host does not give it. The text is written line by line:
+each line is built in a `Buffer` of its own (§17.22) with the capacity of the output, trimmed as the oracle
+trims it (the lines of a function, a command, an invoke, and an evaluate lose their trailing white space,
+as Rust's `char::is_whitespace` defines it, and those of a function, a command, and an invoke have each
+newline made a space; the lines of a type, a call, and a plumbing are not trimmed), escaped by the escaper of the oracle (`tex_escape`: the ten LaTeX specials, and `<U+HHHH>` (`HHHH` the scalar's hexadecimal digits) in
+upper case at four hexadecimal digits at least for a scalar outside ASCII), and appended to the output. A line or an output
+that exceeds the capacity is `Result.error` of the refusal of the buffer, never a failure of the run. The
+checker, the decoder of the module, the source map of the emitted pieces, and the
+verification driver stay in the host; a module that the checker refuses has no typings and is outside the
+claim.
+
+`BS-20` holds the root to the oracle on the three committed tooling modules (`ToolingCommands`,
+`ToolingCore`, `ToolingTraversal`, whose committed `.tex` is equal to the oracle's text), on modules made
+from them by renaming a declaration, and a token of a command, to the strings that stress the quoting of
+a name, the literal of a string, the escaper, and the trimming of a line, on modules with a `Char` term at
+the scalars that stress its quoting, and on seeded mutants of the three; each at the exact capacity, one
+byte short, and with room to spare. On every host the rendered `rust-std` package, compiled by the pinned
+rustc, is run on the vectors; on the normative host the calculus evaluator (§17.14) also runs on them and on the seeded
+mutants, the rendered package on a larger seeded corpus, and seventeen planted defects in the source
+(an escape, the case and the width of the hexadecimal, the brackets of an implicit and an instance binder,
+the explicit application, the separator of a named argument, the indentation and the end of a function,
+the public marker and the visibility line, and the trimming of a line) are each detected. Under the
+pinned Lean the production export (§24.7) certifies the root beside the others and its package is the
+committed one.
+
+The reader and the canonical printer of LexLean Semantic Expressions (§13.8) are the first
+component of the lexicon (§13) as source (`BS-25`, issue 269), the module `LexiconLse`, with two
+production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.LexiconLse.parseLse` | a text and the depth bound | the expression, or the kind and message of the first error | `lexicon::lse::parse` |
+| `LexLeanBoot.LexiconLse.printLse` | an expression and whether to rename its binders | its canonical text | `Lse::print` |
+
+`parseLse` reads a text in the three phases of the oracle, each an iteration over an explicit
+state, so that it admits no `recursion`. The tokenizer splits the text at parentheses and at ASCII
+spaces and LF, and refuses any other ASCII control scalar. The reader keeps a stack of the open
+lists, refuses a `(` that would open a list beyond the depth bound with the depth error of
+`LLS8002` (kind 1), and every other fault as a syntax error (kind 0): an unbalanced `)`, a token
+after the expression, and the end of the text inside a list or before any expression. The
+conversion walks the tree with a work stack that visits a form's parts in the oracle's order (a
+function before its arguments, the headers of the binders of a `pi` or `lam` last to first, then
+their types first to last, then the body) and builds the form when its parts are on the value
+stack, so that the first error of a text is the oracle's first error, with its message to the
+byte. A list of a sort's own values is a chain in the sort (the arguments of an application, the
+binders of a `pi` or `lam`, the universes of a constant and of a `max`), as the tooling and the
+generic notation hold theirs, so the data holds no nested inductive. A qualified ID is split at its
+first `::` and each part checked by the grammar of §10.1 and §13.1; a decimal is canonical when it
+has no redundant leading zero and is within 64 bits, compared against `18446744073709551615` when
+it has twenty digits.
+
+`printLse` writes the canonical text by structural recursion over the expression, its chains, and
+its universes, so it admits `recursion` and owes a row in `tests/stack-bounds.json` (`PD-08`). With
+renaming, a binder's shown name is `x` and a counter that counts every binder in printing order,
+a local is shown by the innermost binder of its name in scope and by its own name when none is,
+a binder's type is printed before the binder enters the scope, and a `let` enters its name before
+its type, value, and body, as the oracle's work stack does. The scope check against the declared
+universes, the conservative checker of signatures and values, and the rendering expressions
+(§13.9) stay in the host.
+
+The reader of LexLean Rendering Expressions (§13.9) and the facts a render yields are the
+second component of the lexicon as source (`BS-26`, issue 269), the module `LexiconLre` over
+`LexiconLse`, with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.LexiconLre.parseLre` | a text and the depth bound | the render, or the kind and message of the first error | `lexicon::lre::parse` |
+| `LexLeanBoot.LexiconLre.renderFacts` | a render and its number of nodes | its slots, tokens, form and self-form references, operator names, first math-only construct, and first script-operand problem | the walkers of `Render` |
+
+`parseLre` tokenizes and reads the text with `BS-25`'s tokenizer and tree reader, so the lexical
+and structural errors are theirs, and converts the tree with a work stack that visits the
+operands of a form in the oracle's order (the first operand of a `sub`, `sup`, or `frac` before
+the second) and builds the form when they are on the value stack, so it admits no `recursion`.
+A slot index is a canonical decimal within 32 bits; a form ID and a renderer-token ID are
+`[a-z][a-z0-9-]*` and an operator name `[A-Za-z][A-Za-z0-9_]*`, each checked by a scan over the
+bytes. `renderFacts` walks the render once, pre-order over an explicit stack whose steps the
+host bounds by the number of nodes, and collects what the entry validator reads in one pass: the
+slot indices, renderer tokens, form references, self-form references, and operator names in
+occurrence order; the first `sub`, `sup`, `frac`, or `operator-name`, which the text channel
+cannot render; and the first operand of a `sub`, `sup`, or `frac` that renders nothing (a space,
+or a sequence of nothing but spaces, found by a bounded walk of its own) or that is a bare script
+under a `sub` or `sup`, with the oracle's message. The checks of those facts against the entry
+and the glossary stay in the host.
+
+Where the module of a source is (§17.21) is a component of the front end as source (`BS-28`,
+issue 269), the module `SurfaceModule`, with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.SurfaceModule.locateModule` | a text | the kind of its module, the byte range of the body, and the byte range of its data, or none | `surface::module::locate` |
+
+`locateModule` reads the text's control atoms as the scanner does (§12.2: a backslash and ASCII
+letters, or a backslash and one ASCII nonletter, so `\\` is one atom and a marker a string quotes is
+no marker) and finds the environment the structural parser opens (`AU-14`): the first `\begin` whose
+name is not `lexlean`, which is none unless it names a kind. The body runs from the end of that
+name to the first `\end` atom after it, and is none unless that atom closes the same kind. The
+data form is the control of the kind (`\semanticdata`, `\toolingdata`, `\coredata`) after white
+space at the start of the body, then white space and an opening brace, and the body's end after
+white space is a closing brace; what lies between the braces is the data. White space is what
+Rust's `char::is_whitespace` admits, scanned forward and backward by the scanners of `AxiomOutput`.
+The root admits no `recursion`. The readers and printers of each kind's notation stay in the host.
+
+The canonical diagnostic (§20.1) and the failure it makes (§24.5) are a component of the
+driver as source (`BS-29`, issue 277), the module `Diagnostics`, with three production roots for
+`rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.Diagnostics.diagnosticText` | a diagnostic | its canonical JSON text | `Diagnostic::to_json`, `to_canonical_string` |
+| `LexLeanBoot.Diagnostics.sortDiagnostics` | diagnostics | them in canonical order | `diagnostic::sort_canonical` |
+| `LexLeanBoot.Diagnostics.reportDiagnostics` | diagnostics, the cap, the phase | the exit code and the diagnostics reported | `LexLeanError::from_diagnostics`, `bounded` |
+
+`diagnosticText` writes the object's members in the order of their keys, each string by the
+standard library's `escapeString` and each count in decimal, so the text is the canonical JSON of
+§21.7. `sortDiagnostics` sorts by a byte key whose order is the order of the oracle's tuple: the
+path with each nul byte doubled and the path ended by two nul bytes, the byte start as eight bytes
+big-endian, the code, which is seven bytes, and the message, with the standard library's stable
+`sortByKey`. `reportDiagnostics` sorts, takes the most severe class of the codes as its exit code
+(the codes of the environment table, then the letter of the range), and, past the cap, keeps the
+first diagnostics up to the cap and appends the `LLS8002` diagnostic, whose class then counts.
+None of the three admits `recursion`. Rendering a diagnostic for a terminal stays in the host.
+
+The human diagnostic output and the argument pre-scans of the command line (§20.6, §23) are the
+second component of the driver as source (`BS-30`, issue 277), the module `CliOutput` over the
+canonical diagnostic of `BS-29`, with three production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.CliOutput.humanDiagnostics` | diagnostics and whether to color | the text written to stderr | `cli::human_diagnostics_text` |
+| `LexLeanBoot.CliOutput.wantsJson` | the arguments | whether they ask for the JSON mode | `cli::wants_json` |
+| `LexLeanBoot.CliOutput.namedCommand` | the arguments | the first command they name | `cli::named_command` |
+
+`humanDiagnostics` writes each diagnostic as `error[CODE]: message`, its primary location as
+`path:line:column` after an arrow, and its labels, notes, help, and causes one to a line, with the
+four SGR sequences of the palette around the parts the oracle colors, or none. `wantsJson` scans
+the arguments after the program for `--diagnostic-format=json`, or `--diagnostic-format` followed
+by `json`, before the arguments are parsed, so that a usage failure is reported in the JSON mode;
+`namedCommand` finds the first argument after the program that is one of the ten commands of
+§23.4. None of the three admits `recursion`. Parsing the arguments, choosing color for a terminal,
+and the JSON command result stay in the host. The oracle is the code of `cli.rs` behind three
+doc-hidden public functions, a change outside the compiler-semantics identity.
+
+The canonical text of the lock file (§11.2) is the first component of the project manager as
+source (`BS-31`, issue 277), the module `LockText`, with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.LockText.canonicalLock` | a lock | its canonical bytes | `lock::Lock::canonical_bytes` |
+| `LexLeanBoot.LockText.tomlString` | a text | its TOML basic string | `config::toml_string` |
+
+`canonicalLock` writes the five header keys, then one table for each workspace pin, package, and
+source package, then the PDF record and its resources; the rows of each kind are sorted with the
+stable merge sort of the standard library's `Order`, a package by an order-preserving key of its
+identifier and version. `tomlString` escapes the quote and the backslash with a backslash, and each
+control below 0x20 and 0x7F as `\u` and four upper-case hex digits. Neither admits `recursion`.
+Reading a lock, resolving its packages, and hashing its files stay in the host.
+
+The labeled hash recipes of content identity (§21.1 to §21.5) are the second component of the
+project manager as source (`BS-32`, issue 277), the module `ContentId`, with six production roots
+for `rust-std` over the standard library's `Blake3`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.ContentId.treeDigest` | path and content rows | the tree κ (§11.5) | `content_id::tree_kappa` |
+| `LexLeanBoot.ContentId.sourceId` | the manifest, the lock, and the sources | the source ID (§21.3) | `content_id::source_id` |
+| `LexLeanBoot.ContentId.semanticId` | the compiler-semantics κ-label, the language, the IR, and the closure | the semantic ID (§21.4) | `content_id::semantic_id_for` |
+| `LexLeanBoot.ContentId.buildId` | the source and semantic IDs | the build ID (§21.5) | `content_id::build_id` |
+| `LexLeanBoot.ContentId.attestationId` | the attestation body | the attestation ID (§22.9) | `content_id::attestation_id` |
+| `LexLeanBoot.ContentId.pdfRecipeId` | the PDF recipe's κ-labels and JSON | the PDF recipe ID (§19.8) | `content_id::pdf_recipe_id` |
+
+Each root writes its domain, a NUL, and its frames (§21.1), each frame the big-endian four-byte
+length of its label, the label, the big-endian eight-byte length of its payload, and the payload,
+and returns the 71 bytes of the message's κ-label. The semantic ID frames the pinned Lean toolchain.
+None of the six admits `recursion`. Choosing and normalizing the files a digest covers, and
+serializing the IR, the closure, and the attestation body, stay in the host.
+
+The canonical text of the project manifest (§10.1) and its digest are the next component of the
+project manager as source (`BS-33`, issue 277), the module `ProjectText` over `BS-31`'s
+`LockText`, with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.ProjectText.canonicalProject` | a configuration | its canonical TOML | `config::ProjectConfig::canonical_toml` |
+| `LexLeanBoot.ProjectText.configKappa` | a configuration | the κ-label of that TOML | `config::ProjectConfig::config_kappa` |
+
+`canonicalProject` writes the ten header keys, the lexicon sources sorted by package with the
+stable merge sort of the standard library's `Order` (or `lexicon_source = []` when there is none),
+the artifact sources and the source packages in their order, the `[limits]` table, and the PDF
+provider. Neither root admits `recursion`. Reading and validating a manifest stay in the host.
+
+The build manifest (§21.6) is a component of the build driver as source (`BS-34`, issue 277),
+the module `ManifestText`, with one production root for `rust-std` over the standard library's
+canonical JSON writer:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.ManifestText.buildManifest` | a build manifest | its canonical JSON file bytes | `artifact::manifest::BuildManifest::to_json` |
+
+`buildManifest` builds the manifest's JSON value and writes it with `Json`'s `writeJsonFile`, which
+orders the keys. The input and output rows are sorted with the stable merge sort of `Order` by an
+order-preserving key of their kind, path, big-endian length, and digest. The root admits `recursion`
+through the JSON writer. Gathering the rows of a build and hashing its files stay in the host.
+
+The authoring notation of a tooling module (§17.20, §17.21) is the fifth component of the
+front end (`BS-27`, issue 269), the module `SurfaceTooling` over the generic notation of
+`BS-24`, with three production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.SurfaceTooling.printToolingModule` | a module | its notation, or the error of a value that is no module | `surface::tooling::print_module` |
+| `LexLeanBoot.SurfaceTooling.parseToolingModule` | a text and the implied `spec` | the module, or the offset and message of the first error | `surface::tooling::parse_module` |
+| `LexLeanBoot.SurfaceTooling.declarationSpans` | a text | the byte range of each element of `declarations` | `surface::tooling::declaration_spans` |
+
+`printToolingModule` removes the `spec` member, prints the rest with `printGeneric`, and ends
+the text with a line feed; it walks the members by structural recursion and admits `recursion`.
+`parseToolingModule` reads the text with `parseGeneric`, refuses a value that is no object at
+its first scalar that is not white space and a written `spec` at the first occurrence of the
+word `spec` in the text, as the oracle does, and adds the implied `spec` among the members in
+order of key. `declarationSpans` lexes the text with `lexText` and walks the members of the
+module with a state machine over the tokens, reading each member value with the value reader of
+`BS-24` started at depth 1 and each element of `declarations` at depth 2, as the oracle's
+`generic::value` is called, so that the limit on nesting falls where the oracle's does; a
+span runs from the first token of the element to the end of its last. Neither of the last two
+admits `recursion`. The decoder of a tooling module and the checker stay in the host.
+
+The text channel and the simple proof sentences (§15.5, §16.2) are a component of the front end as
+source (`BS-35`, issue 269), the module `GrammarProof` over the atoms of `PrimitiveScan` (`BS-03`),
+with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.GrammarProof.textTokens` | the path, the atoms, and an atom range | the tokens of the range, or the refusal's code, message, and span | `grammar::chart::text_tokens` |
+| `LexLeanBoot.GrammarProof.parseProofSentence` | the path, the atoms, and the tokens of one sentence | the sentence with its keyword occurrences, or the refusal | `grammar::proof::parse_proof_sentence` |
+
+`textTokens` walks the range under `iterate_until`, one atom or one island a step: white space is
+dropped, a dollar sign is refused, an opening control is folded with the first closing control of its
+kind into one island token after a bounded scan of its own that stops at that close or at another
+opening control, and a closing control met outside an island is refused. `parseProofSentence`
+matches the seven registered sentences against the tokens by position, as the oracle's matcher
+consumes them, and builds the keyword occurrences of the sentence it accepts. A sentence it refuses
+is `LLF5005` at the first token that composes one of the 31 forbidden words of §16.12 with the
+byte-adjacent word, numeral, and symbol atoms after it, or that begins the sentence and holds an
+underscore, and otherwise at the sentence's first atom. Neither root admits `recursion`. The
+oracle's tests for the `<;>` combinator and the focusing dot `·` are kept as written though no
+scanned sentence reaches them: a semicolon ends a composed word, and `·` is a Unicode symbol. The
+glossary forms, the propositions, and the elaboration of a sentence stay in the host.
+The printer of the semantic notation (§17.21) is the sixth component of the front end as source
+(`BS-36`, issue 269), the module `SemanticPrint` over `SurfaceDoc` (`BS-23`), `SurfaceGeneric`
+(`BS-24`), and the standard library's `Json`, with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.SemanticPrint.printAt` | the schema, a value, and a position (declaration, term, type, or proof) | its notation at 100 columns | `surface::semantic::print_at` |
+| `LexLeanBoot.SemanticPrint.printSemanticModule` | the schema and a module | the notation of its declarations, or the error of a value that is no module | `surface::semantic::print_module` |
+
+The schema is the host's input, the value the oracle reads from the embedded tree, so that the
+module walks it as the oracle does: a reference is followed through `$defs` to the node it names,
+the references to `term`, `type`, `member`, and `parameter` are the positions with readable forms,
+and the alternative of a union is the one whose `kind` is the value's, by `const` or `enum`. The
+printer recurses structurally over the value (one function for a value, one for the items of an
+array, and one for the members of an object), so it admits `recursion` and owes a row in
+`tests/stack-bounds.json` (`PD-08`). Each object's printing is decided before its members are
+printed: a shallow test, which reads no deeper than the members of its members, says whether a
+readable form carries it exactly (the members it spells and nothing else, a name or literal the
+form can write), and that decision gives each member its position, so each member is printed once.
+A readable form's lists (the arguments, the type arguments, the parameters of a `fun`, the
+parameter types of `Fn`, the fields of a `record`, and the branches of a `match`) are positions of
+their own that join their items as the form writes them. Everything else is the generic notation of
+`BS-24` with the members at the positions the schema gives them. The reader of the notation and the
+decoding of a module stay in the host.
+The reader of the semantic notation (§17.21) is the seventh component of the front end as source
+(`BS-37`, issue 269), the module `SemanticRead` over `SurfaceLex` (`BS-22`), `SurfaceGeneric`
+(`BS-24`), and the standard library's `Json`, with three production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.SemanticRead.parseAt` | the schema, a text, and a position (declaration, term, type, or proof) | the one value the text is at that position, or the offset and message of the first error | `surface::semantic::parse_at` |
+| `LexLeanBoot.SemanticRead.parseSemanticModule` | the schema, a text, and a schema tag | the module of the declarations the text is, or the first error | `surface::semantic::parse_module` |
+| `LexLeanBoot.SemanticRead.semanticSpans` | the schema and a text | the byte range of each declaration, or the first error | `surface::semantic::declaration_spans` |
+
+The text is lexed with `lexText` (`BS-22`) first, so that a lexical error is reported before any
+error of the reading, as the oracle's `Reader::new` reports it. The tokens are then read by a
+machine with an explicit stack of frames under `iterate_until`, so that no root admits `recursion`:
+each construct the oracle reads by a recursive call (an array and the members of an object at a
+position, a parenthesised type or term, each readable form with the parts it reads one after the
+other, a parameter, a list of type arguments) is a frame that waits for the value it asked for,
+and a goal names what is read next (a value at a position, a tagged value, a type, a term, a
+parameter, a generic value, a list of types) with the depth the oracle passes to that call, so
+that the limit of 264 on nesting falls where the oracle's does. A value at a position with no
+readable form, and a member written as an object, are read by the generic reader of `BS-24`
+(`readFrom`) at the oracle's depth. Positions are found in the schema as `BS-36` finds them, and an
+object's members are kept in the order they were read and sorted by key when it closes, so that a
+member written twice is refused at its name after its value is read, as the oracle's `BTreeMap`
+refuses it. The printer of the notation and the decoding of a module stay in the host.
+The canonical JSON of a native core module (§17.10, §21.7) is a component of the front end as
+source (`BS-38`, issue 269), the module `CoreJson`, with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.CoreJson.coreJson` | a core module | its canonical JSON text | `surface::core::canonical_json` |
+
+The module takes a core module as first-order data: its schema tag, its imports, its node table,
+its proof nodes, and its declarations. A node, a universe level, a binder's visibility, and an
+annotation's value are inductives of the module that mirror the kernel terms of §17.10, and a
+declaration is the standard library's `Json` (`SL-11`, `SL-13`) of the value the host serializes
+it to, which the root writes with the standard library's writer, as the oracle writes the
+serialized value. Every other part is written by the root itself in the oracle's order: the
+members of a node and of a level in byte order of key, and every string escaped by `quoteText`
+(`BS-22`). A level is written by structural recursion over the level, and the writer of a
+declaration recurses over the value, so the root admits `recursion`. The module's types are the
+input of the printer of the core notation (`BS-39`).
+The printer of the core notation (§17.21.8) is a component of the front end as source (`BS-39`,
+issue 269), the module `CorePrint` over `CoreJson` (`BS-38`), whose module types it reads,
+`SurfaceDoc` (`BS-23`), and `SurfaceGeneric` (`BS-24`), with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.CorePrint.printCoreModule` | a core module | its notation, or the error of a module the notation does not carry | `surface::core::print_module` |
+
+The root refuses another schema, then a node pointing to itself or forward, then proof nodes that
+are not strictly increasing nodes, then a declaration root outside the module, as the oracle's
+`check` does, and writes the imports and the declarations. The statements come from one pass over
+the node table in its order. A stack holds the nodes still to be written inside another, and a node
+takes a child from the top of the stack when the child is used once (the uses are counted from a
+sorted list of every edge and root, so the pass reads them in order), is the top, and is less than
+48 deep, which is the oracle's rule that a child ends right before the children its user has taken.
+The same pass builds each node's term from the terms it takes and refuses a string literal that
+holds no Unicode scalar at its node, the first in the order of the nodes, which is the order the
+oracle meets them. A term holds its bound variables by index and its constants by name, and the
+binders it writes, so a node's term does not depend on where it is written; a structural walk of
+each statement then resolves them against the binders in scope, as the oracle's scope does. The
+walk and the levels admit `recursion`. The reader of the notation stays in the host.
+The reader of the core notation (§17.21.8) is a component of the front end as source (`BS-40`,
+issue 269), the module `CoreRead` over `CoreJson` (`BS-38`), `SurfaceLex` (`BS-22`), and
+`SurfaceGeneric` (`BS-24`), with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.CoreRead.readCoreModule` | a text | its imports, nodes, proof nodes, each declaration's members with its roots, and the byte range of each declaration, or the offset and message of the first error | `surface::core::read_module` |
+
+The oracle reads a module and then decodes each declaration's members into a declaration; the
+seam `read_module` returns what it reads before that decoding, and `parse_module` is that seam
+followed by the decoding, so the root is held to the reader and the decoding stays in the host.
+The root scans a token where the oracle peeks one, so that a lexical error stands where the
+oracle meets it. A term is read by a machine with an explicit stack of jobs (a term, a binder and
+its close, the arrow and body of a `fun` or a binder form, the parts of a `let`, an arrow after a
+head, a prefix form, an application's arguments, a parenthesis, a `proof`), with a stack of the
+parts a job holds and of the names in scope, and the universe levels by a second machine of the
+same kind, so the root admits no `recursion`; each node is numbered when it finishes, as the
+oracle pushes it. A declaration's members are read by `parseGeneric`, and its kind, name,
+universe parameters, and roots are added in order of key; a root that names a statement is
+resolved after every statement is read.
+The grammar of a mathematical island (§15.5) is a component of the front end as source (`BS-42`,
+issue 269), the module `GrammarMath` over the atoms of `PrimitiveScan` (`BS-03`), with one
+production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.GrammarMath.parseMath` | the path, the atoms, the island's range, the closure's projection, the limits, and the budget spent before | the covers of the range, or the refusal's code, message, and span | `grammar::math::parse_math` |
+
+The glossary closure belongs to the lexicon, so the root takes its projection: for each atom
+position, the math-channel edges the token lattice holds there (each with its end, and the frame,
+precedence, and associativity of its form), with the limits `max_token_lattice_edges`,
+`max_parse_states`, and `max_scope_depth` and the states the budget spent before. The root keeps
+the lattice's counter and its memo of positions, so an edge is counted once however many passes
+read its position, and every `LLS8002` falls where the oracle's does. The Pratt parser is a stack
+of frames under `iterate_until` (an expression, its operator loop, a pending infix, a primary, a
+grouping, a prefix operand, a call's arguments), one step a frame, so it admits no `recursion`;
+each value carries its atom range and an encoding of the node, so the start of a call's head and
+the equality of two covers are read without a walk. The worklist of segmentations is the oracle's:
+each pass takes the shortest extent at a branch point it has not chosen, records the branch
+points it met, and every other extent of each is one more choice to try, once. The token lattice
+and the elaboration of a cover stay in the host.
+The grammar keywords, the unknown-atom diagnosis, the binders, and the term phrases of the text
+channel (§15.3, §15.4, §12.2) are a component of the front end as source (`BS-43`, issue 269), the
+module `PropositionTerms` over the tokens of `GrammarProof` (`BS-35`) and the atoms of
+`PrimitiveScan` (`BS-03`), with four production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.PropositionTerms.keywordEntry` | a word | the core entry of the grammar keyword it spells, or none | `grammar::proposition::keyword_entry` |
+| `LexLeanBoot.PropositionTerms.unknownAtom` | a sentence's atoms and tokens, the closure's projection, and the budget | the unknown atom's refusal, or none, or the limit's refusal | `TextParser::unknown_atom_diagnostic` |
+| `LexLeanBoot.PropositionTerms.binderAlternatives` | the same, a token, and whether the slot requires an article | every binder there and the token after it | `TextParser::binder` |
+| `LexLeanBoot.PropositionTerms.termPhrase` | the same, a token, and a nesting depth | every term phrase there and the token after it | `TextParser::term_phrase` |
+
+As for `BS-42`, the root takes the closure's projection: the text-channel edges at each atom
+position, each with its form's category and whether the form is plural or sentence-case, the
+limits, and the states the budget spent before, and it keeps the lattice's counter and memo. A term
+phrase whose arguments are term phrases is a stack of frames under `iterate_until`: the start of a
+phrase, the noun forms after `the` still to try, the alternatives of a first argument still to
+extend, and the second arguments of a binary form, each frame holding the alternatives gathered so
+far, so every alternative comes out in the oracle's order and none of the roots admits `recursion`.
+The proposition grammar and the elaboration of a phrase stay in the host.
+
+The tables and predicates of the lexicon entry schema (§13.1 to §13.6) are the first
+component of the lexicon closure as source (`BS-50`, issue 269), the module `LexiconSchema`
+over the atoms of the primitive scanner (`BS-03`), with six production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.LexiconSchema.tokenIndex` | a table and a token | its position in the schema's order, or none | `Category::parse`, `Frame::parse`, `Channel::parse`, `Associativity::parse`, `entry::FEATURES` |
+| `LexLeanBoot.LexiconSchema.shapeFacts` | a category, a frame, and a surface arity | whether the frame is permitted, the arity it fixes, and the category's facts | `entry::frame_permitted`, `Frame::fixed_arity`, `Category::core_only`, `has_signature`, `required_channels`, `needs_some_canonical` |
+| `LexLeanBoot.LexiconSchema.surfaceSafety` | the atoms of a surface and a channel | nothing, or the message naming the first atom that is not renderer-safe | `entry::surface_safety` |
+| `LexLeanBoot.LexiconSchema.isLeanName` | a text | whether it is a conservative ASCII Lean name | `entry::is_lean_name` |
+| `LexLeanBoot.LexiconSchema.tomlCommentAt` | a TOML text | the offset of its first comment outside every string form | `package::toml_comment_at` |
+| `LexLeanBoot.LexiconSchema.entryPath` | a local entry ID | its file path under `entries/` | `package::entry_path` |
+
+`surfaceSafety` decodes each scalar of a Unicode atom from its UTF-8 bytes and tests the
+allow-list of `is_math_safe_scalar`; `tomlCommentAt` is the oracle's machine of five states over
+the bytes. None of the roots admits `recursion`. Reading an entry file and the diagnostics of
+the entry validator stay in the host.
+
+The scopes, the references, and the outer shape of a semantic expression (§13.8) are the
+second component of the lexicon closure as source (`BS-51`, issue 269), the module `LseScopes`
+over the expressions of `BS-25`, with three production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.LseScopes.checkScopes` | an expression, the declared universes, and the length of its text | nothing, or the message of the first local or universe out of scope | `lse::Lse::check_scopes` |
+| `LexLeanBoot.LseScopes.referencedConsts` | an expression and the length of its text | its qualified constants in occurrence order | `lse::Lse::referenced_consts` |
+| `LexLeanBoot.LseScopes.outerShape` | an expression and the length of its text | the explicit binders of its outermost `pi` and whether its result is a sort | `lse::Lse::outer_explicit_binders`, `lse::Lse::result` |
+
+Each root walks the expression with an explicit work stack in the oracle's order, a binder's
+type before its name and a scope truncated when its `pi`, `lam`, or `let` ends; the length of
+the text bounds the walk. None of the roots admits `recursion`. The conservative type checker
+of §13.7 stays in the host.
+
+The conservative checker of semantic expressions (§13.7, §14.4) is the third component of the
+lexicon closure as source (`BS-52`, issue 269), the module `LseTypes` over the expressions of
+`BS-25`, with two production roots for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.LseTypes.checkSignature` | a signature, the lookup's rows and fallback, and a bound on nesting | its zonked type and the type of each literal, or the first error | `lse::check_signature` |
+| `LexLeanBoot.LseTypes.checkValue` | a defined value, its signature if any, the lookup's rows and fallback, and a bound on nesting | its zonked type and the type of each literal, or the first error | `lse::check_value` |
+
+The checker threads the oracle's state, the solved metavariables, their counter, the literal
+metavariables, and the counter of capture-avoiding renames, through inference, unification, and
+substitution, each structural recursion over a chain of the bound the host passes; a root whose
+bound runs out says so, and the case passes a bound no committed or seeded expression reaches. A
+row of the table names a constant, whether it has a signature, the signature, and whether it is
+a defined value; the fallback is `Missing` for a closure and `Opaque` for the check of a package
+as it loads. Building the lookup from a package or a closure stays in the host.
+
+A reader for the TOML subset the compiler's own committed files use (§13.1, §13.2, §12.3) is the
+fourth component of the lexicon closure as source (`BS-53`, issue 269), the module `TomlRead`,
+with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.TomlRead.tomlParse` | a TOML text | its sections and rows, or none | the `toml` crate |
+
+The reader is a line-oriented scan over `LexLeanStd.Text::lines` with no recursion: each line
+extends the row it is building, a basic string decoding only the escapes `\\`, `\"`, `\n`, `\t`,
+`\r`, closes it at a `[table]` or `[[array of table]]` header or at the end of the text, and a
+repeated `[[name]]` header appends a further row to the one section it already opened; a
+multi-line array is read the same way across lines. Duplicate keys in one row and a redefined
+table are refused, as the `toml` crate refuses them; an unsupported escape, a literal or
+multi-line string, a float, a date, an inline table, and a dotted key are refused too, even
+though the `toml` crate accepts them. The root admits no `recursion`. Interpreting a section's
+rows into a typed record stays in the host.
+
+A `package@version` reference (§13.1, §12.2) is the fifth component of the lexicon closure as
+source (`BS-54`, issue 269), the module `PackageRef`, over the package IDs of `BS-25`, with one
+production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.PackageRef.parsePackageRef` | a text | the package and the exact version, or none | `package::PackageRef::parse` |
+
+The package is held to `LexiconLse::isPackageId`; the version is held to the full SemVer 2.0.0
+grammar: major, minor, and patch each a canonical decimal, an optional pre-release and an
+optional build metadata each a dot-separated run of identifiers, a pre-release identifier of
+only digits held to the same canonical-decimal rule and one of any other allowed byte with no
+such rule, and a build identifier with no rule at all. The root admits no `recursion`.
+
+A lexicon entry (§13.1 to §13.6) is the sixth component of the lexicon closure as source
+(`BS-55`, issue 269), the module `LexiconEntry` over the TOML reader of `BS-53`, the schema of
+`BS-50`, the semantic-expression grammar of `BS-25`, the rendering grammar of `BS-26`, and the
+scopes of `BS-51`, with one production root for `rust-std`:
+
+| Root | Takes | Returns | Oracle |
+| --- | --- | --- | --- |
+| `LexLeanBoot.LexiconEntry.parseEntry` | a TOML text, whether the entry is core, the forbidden control atoms, and a bound on scope depth | the entry, or every diagnostic the oracle raises, in the oracle's order | `lexicon::entry::parse_entry` |
+
+Past its four hard gates — a malformed TOML document, an unrecognized `category` or `frame`
+tag, and a tag the schema does not permit, each of which the root stops at — it keeps
+validating every remaining section (header, signature, denotation, forms, render, calculation,
+eliminator) and returns every diagnostic the oracle raises, in the oracle's own order, never
+only the first. Six named vectors of the case compare the message by its fixed prefix only, not
+to the byte: the two causes `toml::from_str` collapses to its one message at the first hard gate
+(a document that is not TOML, or TOML that does not have the entry's shape), where the message
+the root's own `TomlRead` carries no further detail for, since it has none to give. For these
+six, the code and the refusal are exact and the message is exact up to the fixed prefix the
+host's own TOML reader carries; every other diagnostic of the root, on every other vector, is
+exact to the byte. The root admits `recursion`, reached through `LexiconLse::printLse`.
+`parseEntry`'s own certificate B is 9,393,382 bytes against the bootstrap project's existing
+`max_file_bytes` of 6,291,456 (6 MiB, set at `BS-09`), because its certificate restates, once
+per function, the whole of its reachable closure — `TomlRead`, `LexiconLse`, `LexiconLre`,
+`LexiconSchema`, `LseScopes`, and `PrimitiveScan` — and not only its own; by the maintainer's
+decision the project now configures `max_file_bytes = 16777216` (16 MiB).
 
 ## 18. Lean backend
 
@@ -7908,9 +10124,9 @@ PDF output is optional and has no proof authority.
 
 When configured, `lexlean verify`:
 
-1. verifies the provider executable SHA-256;
+1. verifies the provider executable κ-label;
 2. invokes `version_argv` with no shell;
-3. normalizes stdout and verifies `version_stdout_sha256`;
+3. normalizes stdout and verifies `version_stdout_kappa`;
 4. creates an isolated temporary working directory;
 5. copies only the canonical `.tex` and declared regular resource files into it;
 6. expands only the whole-argument placeholders:
@@ -7933,17 +10149,17 @@ A placeholder embedded in a larger argument is forbidden. Each required placehol
 The PDF recipe ID is:
 
 ```text
-SHA256(
-  "lexlean-pdf-recipe-v1\0"
-  || frame("tex", canonical_tex_sha256_bytes)
-  || frame("program", program_sha256_bytes)
-  || frame("version-output", version_stdout_sha256_bytes)
+KAPPA(
+  "lexlean-pdf-recipe-v2\0"
+  || frame("tex", tex_label)
+  || frame("program", program_label)
+  || frame("version-output", version_output_label)
   || frame("argv", canonical_json(compile_argv))
   || frame("resources", canonical_json(sorted resource path/hash rows))
 )
 ```
 
-The actual PDF SHA-256 is recorded separately. The recipe and PDF are platform-bound evidence and do not affect `semantic_id`.
+The actual PDF κ-label is recorded separately. The recipe and PDF are platform-bound evidence and do not affect `semantic_id`.
 
 ---
 
@@ -7984,7 +10200,7 @@ Offsets are zero-based half-open UTF-8 byte offsets. Lines and columns are one-b
 | `LLC0001` | the command line is not valid, an `explain` code is not registered, `init` is refused, or a request file cannot be read |
 | `LLC0101` | no project configuration is found, or the named one cannot be read |
 | `LLC0108` | a project that declares a source package is outside the workspace rule, before any project is loaded |
-| `LLC0201` | a production request is not a closed `lexlean/production-request/1` document |
+| `LLC0201` | a production request is not a closed `lexlean/production-request/2` document |
 | `LLS8001` | a path of the project or of a bundle is confined away, or `clean` meets a symlink |
 | `LLV7008` | a host path is not UTF-8 |
 | `LLV7010` | a host filesystem operation fails outside any project file |
@@ -8010,7 +10226,7 @@ Each module map contains:
 
 ```json
 {
-  "spec": "lexlean/source-map/1",
+  "spec": "lexlean/source-map/2",
   "source_id": "...",
   "semantic_id": "...",
   "module": "Main",
@@ -8090,7 +10306,15 @@ Absent IDs are omitted rather than encoded as JSON `null`. Module and artifact r
 
 ### 21.1 Hash framing
 
-All compound SHA-256 inputs use:
+Every identity LexLean computes, names, or pins is a UOR κ-label on the BLAKE3
+σ-axis, `kappa(bytes) = "blake3:" || lowercase_hex(BLAKE3-256(bytes))`: 71 ASCII
+bytes, `blake3:` and the 64 lowercase hexadecimal digits of the 32-byte BLAKE3
+hash of the bytes (the BLAKE3 specification's default hash mode, no key, no
+context). It is exactly the κ-label `uor-addr` writes on its `blake3` σ-axis and
+the address Hologram's content store re-derives for the same bytes, so a store
+that holds a carrier agrees with LexLean on its identity without knowing
+anything about LexLean. `KAPPA(m)` below is `kappa(m)`, and a compound
+identity's carrier `m` uses:
 
 ```text
 frame(label, bytes) =
@@ -8100,12 +10324,26 @@ frame(label, bytes) =
   || bytes
 ```
 
-Labels are ASCII and unique within each hash recipe.
+Labels are ASCII and unique within each hash recipe. A carrier begins with its
+recipe's domain and a NUL, and a domain contains no NUL, so two recipes never
+share a carrier. An identity framed into another is framed as its 71 label
+bytes, never as the bare digest, so the σ-axis is part of what the outer
+identity covers. A recipe whose inputs change raises its domain's version; the
+recipes of this chapter are the `-v2` ones, the first on BLAKE3.
 
-Every SHA-256 in these recipes is the standard library's `Sha256` package
-(§17.22). The package digests one message, so a recipe holds its frames until
-it finishes. FIPS 180-4 defines SHA-256 for messages of fewer than 2^64 bits,
-that is fewer than 2^61 bytes; no host allocates a larger one.
+Every κ-label is computed by the standard library's certified `Blake3` package
+(§17.22) and by nothing else. The package hashes one message, so a recipe holds
+its frames until it finishes. A directory or a Lean module named by an identity
+(§21.5, §22.8, §18.8) uses the 64 hexadecimal digits without `blake3:`, since a
+colon is not a portable path character.
+
+SHA-256 appears in LexLean only where a format LexLean does not own requires
+it: the release's `checksums.txt` and `MANIFEST.sha256` (`sha256sum` and
+crates.io, §30.3), the digest the Lean release's publisher states for its bytes
+(`model/authorities.toml`), the differential oracle's pin of an external
+checkout (§17.19), and the standard library's `Sha256` module, which is a
+function LexLean offers and never an identity it computes. `audit-hashes`
+refuses any other (`AR-15`).
 
 ### 21.2 Compiler-semantics ID
 
@@ -8114,14 +10352,14 @@ that is fewer than 2^61 bytes; no host allocates a larger one.
 ```toml
 spec = "lexlean/compiler-semantics/1"
 language = "1.0"
-project_schema = "lexlean/project/1"
-lock_schema = "lexlean/lock/1"
+project_schema = "lexlean/project/2"
+lock_schema = "lexlean/lock/3"
 lexicon_schema = "lexlean/lexicon/1"
 entry_schema = "lexlean/entry/1"
 lean_backend = "3"
 latex_backend = "2"
 proof_lowering = "1"
-axiom_parser = "lean-4.32.1/2"
+axiom_parser = "lean-4.32.2/2"
 canonical_json = "1"
 ```
 
@@ -8184,7 +10422,7 @@ the form a normative source is written in is not part of what the compiler
 means: moving a source of the tree to the notation, or back, changes no
 compiler-semantics ID, and changing the module it holds changes the ID in
 either form (`AU-06`). The identity a preservation record states for the native
-library (`library.registry_sha256`, §17.17) is taken the same way, over the
+library (`library.registry_kappa`, §17.17) is taken the same way, over the
 module list and each native source as its data form, so moving a library module
 to the notation changes no verification record (`AU-06`).
 
@@ -8192,14 +10430,19 @@ The released binary embeds all three closed language IDs. Repository tests
 recompute the complete current input tree and, from the exclusion lists of
 this section, the compatibility-filtered trees independently, compare each with
 the embedded ID, and pin the 1.0 and 1.1 IDs to the committed example locks.
+A build without the `production-data` feature (§8.4) lacks part of the full
+tree, so it reports the language-1.2 ID from the checked-in constant
+`LANGUAGE_1_2_SEMANTICS_ID`; the same tests require that constant to equal the
+recomputed ID, because a wrong one would lock and check consistently with
+itself. Its 1.0 and 1.1 IDs are computed, since no file they cover is left out.
 
 ### 21.3 Source ID
 
 The source ID is:
 
 ```text
-SHA256(
-  "lexlean-source-v1\0"
+KAPPA(
+  "lexlean-source-v2\0"
   || frame("project", canonical_project_toml_bytes)
   || frame("lock", canonical_lock_bytes)
   || for each selected module/import-closure source in sorted path order:
@@ -8215,11 +10458,11 @@ SHA256(
 The semantic ID is:
 
 ```text
-SHA256(
-  "lexlean-semantic-v1\0"
-  || frame("compiler-semantics", compiler_semantics_digest_bytes)
+KAPPA(
+  "lexlean-semantic-v2\0"
+  || frame("compiler-semantics", compiler_semantics_label)
   || frame("language", "1.0")
-  || frame("toolchain", "leanprover/lean4:v4.32.1")
+  || frame("toolchain", "leanprover/lean4:v4.32.2")
   || frame("linked-ir", canonical_linked_ir_json)
   || frame("lexicon-closure", canonical_linked_lexicon_json)
 )
@@ -8232,10 +10475,10 @@ It is platform-independent. Display spellings, title/heading phrase IR, and proo
 The build ID distinguishes different source/configuration identities that link to the same semantic object:
 
 ```text
-SHA256(
-  "lexlean-build-v1\0"
-  || frame("source-id", source_id_bytes)
-  || frame("semantic-id", semantic_id_bytes)
+KAPPA(
+  "lexlean-build-v2\0"
+  || frame("source-id", source_id_label)
+  || frame("semantic-id", semantic_id_label)
 )
 ```
 
@@ -8260,13 +10503,19 @@ production/<full-module-path>.eligibility.json
 The `production/` report exists only for a language-1.2 module that declares a
 production root (§17.13). Paths in manifests use `/` regardless of host OS.
 
+The language-1.2 runtime imported by generated modules is not included in
+this build layout. A Lake consumer supplies runtime sources generated from a
+compiler checkout with the same language-1.2 compiler-semantics ID; see
+[Use generated Lean from Lake](docs/LEAN-CONSUMER.md) for the current workflow
+and its distinction from the verification evidence of §22.
+
 ### 21.6 Build manifest
 
 `manifest.json` has:
 
 ```json
 {
-  "spec": "lexlean/build-manifest/1",
+  "spec": "lexlean/build-manifest/2",
   "compiler": {
     "version": "1.0.0",
     "semantics_id": "..."
@@ -8276,7 +10525,7 @@ production root (§17.13). Paths in manifests use `/` regardless of host OS.
   "source_id": "...",
   "semantic_id": "...",
   "build_id": "...",
-  "lean_toolchain": "leanprover/lean4:v4.32.1",
+  "lean_toolchain": "leanprover/lean4:v4.32.2",
   "selection": [],
   "modules": [],
   "inputs": [],
@@ -8284,11 +10533,11 @@ production root (§17.13). Paths in manifests use `/` regardless of host OS.
 }
 ```
 
-Each output row contains kind, project/build-relative path, byte length, and SHA-256. Rows sort by `(kind, path)`.
+Each output row contains kind, project/build-relative path, byte length, and κ-label. Rows sort by `(kind, path)`.
 
 In language 1.2, every configured model artifact (§10.1, §17.12) is an
 `inputs` row of kind `model-artifact` with its project-relative path, byte
-length, and SHA-256, so the bytes a build's typed artifact values were
+length, and κ-label, so the bytes a build's typed artifact values were
 decoded from are named by the manifest.
 
 The manifest does not contain its own hash. A verification attestation records the exact manifest-file hash.
@@ -8324,6 +10573,94 @@ The lock file itself is regular and contains no semantic data.
 Artifacts are written to a same-filesystem staging directory, fsynced where supported, and renamed only after all required files and hashes are complete. Existing content-addressed directories are reused only after every file validates against the new manifest; otherwise the command fails rather than overwriting unexplained bytes.
 
 A failed command removes its staging tree and leaves no verified artifact.
+
+### 21.9 Declaration IDs
+
+A language-1.2 build gives every declaration of a semantic module (§17.12) a
+declaration ID, so that a tool can name one definition, structure, or theorem
+by its content, and reuse what was established about it, without re-deriving
+a key of its own. The semantic ID (§21.4) names the whole project and changes
+with any declaration; a declaration ID changes only with what the declaration
+depends on.
+
+The *references* of a declaration are the member references in its canonical
+JSON, an object whose keys are exactly `name`, or `module` and `name`, that
+name a declaration of a semantic module of the linked project, or a member the
+compiler generates for one, such as the constructor `Shape.empty` of `Shape`
+or a field of a structure: a generated member `Owner.member` is a reference to
+its owner, whose declaration it takes its meaning from. A reference
+into the declaration's own module is written without `module` before it is
+hashed, so a declaration ID does not depend on the name of the module that
+holds it. A reference that names no declaration of the linked project, such as
+one into the standard library the compiler embeds, is hashed as written: its
+meaning is fixed by the compiler-semantics ID.
+
+The declarations of the project form a graph by reference. Its strongly
+connected components are the *groups*: a declaration in no cycle is a group of
+its own, and declarations that reference one another, such as a mutual group,
+share one. Groups are hashed so that every group a group references is hashed
+first:
+
+```text
+group_digest(G) = KAPPA(
+  "lexlean-declaration-group-v2 "
+  || frame("compiler-semantics", compiler_semantics_label)
+  || frame("language", "1.2")
+  || frame("toolchain", "leanprover/lean4:v4.32.2")
+  || for each member of G in (module, name) order:
+       frame("declaration", canonical_declaration_json)
+  || for each reference from a member of G to a declaration outside G,
+     once each, in (module, name) order:
+       [frame("reference-module", module_utf8), when it is another module's]
+       || frame("reference", name_utf8)
+       || frame("reference-id", declaration_id_label)
+)
+
+declaration_id(D in G) = KAPPA(
+  "lexlean-declaration-v2 "
+  || frame("group", group_digest(G))
+  || frame("name", name_utf8)
+)
+```
+
+A theorem also has a statement ID, the identity of what it states without how
+it is proved, so that two proofs of one statement name one obligation:
+
+```text
+statement_id(T) = KAPPA(
+  "lexlean-statement-v2 "
+  || frame("compiler-semantics", compiler_semantics_label)
+  || frame("language", "1.2")
+  || frame("toolchain", "leanprover/lean4:v4.32.2")
+  || frame("statement", canonical_declaration_json_without_proof)
+  || for each reference of that JSON, other than T itself, in (module, name)
+     order, framed as for a group
+)
+```
+
+The build publishes the IDs of each semantic module at
+`declarations/<full-module-path>.json`, a manifest output of kind
+`declarations` (§21.6):
+
+```json
+{
+  "spec": "lexlean/declarations/2",
+  "module": "Main",
+  "declarations": [
+    {"name": "judge", "kind": "definition", "id": "...", "references": [{"name": "small"}]},
+    {"name": "judge_five", "kind": "theorem", "id": "...", "statement_id": "...", "references": [{"name": "judge"}]}
+  ]
+}
+```
+
+Declarations are listed in source order; each row's `references` are its
+references to project declarations in `(module, name)` order, with `module`
+only for another module's. The schema is
+`api/schemas/declarations.schema.json`. It lies outside `schemas/` and so
+outside the compiler-semantics ID, like the schemas of §24.7, and its κ-label
+is recorded under its spec in `api/schemas/versions.toml`: the IDs are derived
+from what the compiler computes and change nothing it computes. A language-1.0
+or 1.1 build publishes no declarations file, so their output is unchanged.
 
 ---
 
@@ -8391,7 +10728,7 @@ This replay checks the newly loaded environment through Lean's kernel and is int
 
 ### 22.5 Axiom output
 
-With Lean 4.32.1, the accepted normalized payloads for one declaration are exactly:
+With Lean 4.32.2, the accepted normalized payloads for one declaration are exactly:
 
 ```text
 '<name>' does not depend on any axioms
@@ -8471,6 +10808,7 @@ modules/*.tex
 maps/*.map.json
 coverage/*.coverage.json
 lexicons/*.closure.json
+declarations/*.json                       # language 1.2 (§21.9)
 oleans/*.olean
 probe/<probe-module>.lean
 probe/process.json
@@ -8501,15 +10839,15 @@ The artifact set is fixed. `verify` has no output-directory option and no option
 The attestation object contains `attestation_id`, but the ID is computed over the canonical object with that field removed:
 
 ```text
-SHA256(
-  "lexlean-attestation-v1\0"
+KAPPA(
+  "lexlean-attestation-v2\0"
   || frame("attestation-body", canonical_json(body_without_attestation_id))
 )
 ```
 
 The body records:
 
-- build manifest bytes and SHA-256;
+- build manifest bytes and κ-label;
 - semantic ID;
 - host OS and architecture;
 - LexLean version and executable hash;
@@ -8518,14 +10856,14 @@ The body records:
 - every process record;
 - generated `.olean` hashes;
 - axiom policies and observed sets;
-- the canonical compiler input's byte length and SHA-256, when a production root exists;
-- `preservation.json`'s byte length and SHA-256, when a production root exists;
+- the canonical compiler input's byte length and κ-label, when a production root exists;
+- `preservation.json`'s byte length and κ-label, when a production root exists;
 - optional PDF process and bytes;
 - overall status exactly `verified`.
 
-A language-1.0 or 1.1 project's attestation is `lexlean/attestation/1`
+A language-1.0 or 1.1 project's attestation is `lexlean/attestation/3`
 (`schemas/attestation.schema.json`). A language-1.2 project's is
-`lexlean/attestation/2` (`schemas/attestation-v2.schema.json`, in the 1.2-only
+`lexlean/attestation/4` (`schemas/attestation-v2.schema.json`, in the 1.2-only
 partition): the same body plus `compiler_input` and `preservation`, each
 present exactly when a production root exists. Routing is fixed by the project language.
 
@@ -8535,7 +10873,7 @@ There is no timestamp in the hashed attestation. Digital signing is outside lang
 
 A LexLean-authored compiler consumes verified generated Lean only through
 Lean's own compiler front end, at one explicit authority boundary. Lean's
-behavior there is an external authority (`LEAN-LCNF-4-32-1`), cited and pinned,
+behavior there is an external authority (`LEAN-LCNF-4-32-2`), cited and pinned,
 never a LexLean-proved fact.
 
 **Authority interface.** The adapter is a *tooling module* (§17.20): the one
@@ -8544,9 +10882,9 @@ the closed interface of every constant the adapter's own definitions use. Each
 is exactly one row, in one class:
 
 - a *call* (a definition of Lean's `Lean` namespace other than a projection,
-  recursor, instance, or matcher) names its exact signature at Lean 4.32.1
-  (`f054605aea4b840552cca2e725580bffd1e1b704`), the defining source file at
-  that revision with its SHA-256, and its role;
+  recursor, instance, or matcher) names its exact signature at Lean 4.32.2
+  (`f3b06c705e6c85f5314019d5d3baab0fec5b580c`), the defining source file at
+  that revision with its κ-label, and its role;
 - a *type* names its complete constructor list in Lean's order with every
   field typed, or is *opaque* when no definition of the adapter matches,
   constructs, or projects it, and then pins no constructors;
@@ -8712,9 +11050,9 @@ proofs, every closure definition with its recursion, universe parameters,
 type, parameters, and LCNF code, the project inductives, the externals, and
 the erased proofs. Every LCNF variable is renamed `v<n>` in binding order
 within its declaration and every list is sorted, so the bytes and their
-SHA-256 (the compiler-input ID) depend on neither Lean's unique-name counter,
+κ-label (the compiler-input ID) depend on neither Lean's unique-name counter,
 the source path, nor the host. The attestation records the byte length and
-SHA-256, and the normalized verification records include the input, the
+κ-label, and the normalized verification records include the input, the
 driver, and its process record.
 
 ### 22.11 Verification resource profile
@@ -8737,13 +11075,23 @@ The profile changes how processes are scheduled and nothing else:
 
 For every project, the directory published at any profile equals, byte for byte, the directory published at width 1 without hints and without a budget, on the same host and toolchain; in particular the attestation ID, the observed axiom sets, the policy rows, the canonical compiler input, and every normalized verification record (§29.5) are identical.
 
-A verification may also run as the parts of one run (§9.4): each part runs the processes of its plan at the profile of its own host, a part reads from another only the `.olean` files and process records that part's processes produced, and the join judges every record it reads as the stage that produced it judges its own, after requiring it to name the join's own digest of the executable that stage runs. The directory the join publishes equals, byte for byte, the one the whole verification publishes, attestation ID included (`VR-23`); a part is defined for a project without production roots and without PDF rendering.
+A verification may also run as the parts of one run (§9.4): each part runs the processes of its plan at the profile of its own host, a part reads from another only the `.olean` files and process records that part's processes produced, and the join judges every record it reads as the stage that produced it judges its own, after requiring it to name the join's own digest of the executable that stage runs. Every part writes beside its output `toolchain.json` (`lexlean/verify-toolchain/1`): the κ-label of the `lean`, `lake`, and `leanchecker` its preflight hashed, of the running `lexlean`, and the address of the `rustc` that compiled that `lexlean`, which is the κ-label of one line `<κ-label of the file>  <sysroot-relative path>` per file of the compiler's `rustc` executable and `rustc_driver` library under `bin/` and `lib/`, in path order, as the build of `lexlean` found them. A part that reads another part requires its `toolchain.json` to name its own five addresses, and refuses the part otherwise, before it reads any record (`LLI9001`): a record names only the executable it ran, so a part that ran another `lake`, `lexlean`, or `rustc` is seen only there. The directory the join publishes equals, byte for byte, the one the whole verification publishes, attestation ID included (`VR-23`); a part is defined for a project without production roots and without PDF rendering.
 
 ### 22.12 Performance telemetry
 
 Wall time, resident-set and swap measurements, scheduling and completion order, and the host's memory and processor count depend on the host. `lexlean verify` records them only when the environment variable `LEXLEAN_CI_TELEMETRY` names a directory, as JSON lines appended to `verify-telemetry.jsonl` in it: one line for the start of a verification, one for each stage, each frontier of module elaboration, and each process (with the peak resident set and swap of the process and what it started, where the host exposes them), and one for the end. `cargo xtask verify-examples` appends one line per example to `examples-telemetry.jsonl` of the same directory, and the conformance runner one line per case, with its wall time, to `cases-telemetry.jsonl`. The directory is CI evidence, `ci-evidence/` in CI (§9.4).
 
 Telemetry is write-only: no stage reads it, no ID or verified artifact contains any of it, and a failure to write it changes no result. Every key it uses is in a closed vocabulary (`wall_ms`, `started_unix_ms`, `peak_rss_kib`, `peak_swap_kib`, `mem_total_kib`, `mem_available_kib`, `swap_total_kib`, `swap_used_kib`, `host_cpus`, `process_width`, `completion_seq`), and a JSON key of that vocabulary anywhere in a verified directory fails the gate: `cargo xtask verify-examples` checks every example's verified directory for one.
+
+### 22.13 Process store
+
+A verification process is a function of what it reads, so the verifier may take a process another run on the same host already established instead of running it again. The store is selected only by the environment variable `LEXLEAN_VERIFY_STORE`, the path of a directory; an unset or empty variable selects none. Like the resource profile (§22.11) it is operational: it is no field of `lexlean.toml`, the lock, a request, or the command line, no artifact records it, it enters no ID, and the directory a verification publishes with a store equals, byte for byte, the one it publishes without.
+
+The content identity of a staged Lean module is the κ-label of the domain `lexlean/verify-store/2`, its name, the digest of its staged text, and, for each module its import header names (the `import` commands before its first other command, with their `public`, `private`, `meta` and `all` modifiers), that module's name and content identity. A module the stage does not hold is bound only when the pinned toolchain's library holds its `.olean`; it is then identified by its name, and its bytes by the toolchain digest below. A module neither holds is unbound, and so is every module whose imports reach it: a process about an unbound module is not answered by the store and is not stored.
+
+The context of one process is the κ-label of the domain, the digest of the program it starts, the toolchain digest, its normalized toolchain `bin` directory and working directory (§22.7), the digest of each of `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and `lean-toolchain` in its working directory (or that it is absent), the tree digest of the working directory's `.lake` (or that it is absent), and its environment rows with normalized values. The toolchain digest is the tree digest of the toolchain directory, and a tree digest is the κ-label of the domain and, in path order, the relative path and digest of every file under it a `lean`, `lake` or `leanchecker` process loads: the executables under `bin`, the shared libraries, and every `.olean`, `.olean.server`, `.olean.private` and `.ir`. The traversal follows symbolic links, as the processes reading the tree do; a link that does not resolve, or a directory reached a second time, makes the tree unreadable. A process whose context cannot be read whole, or that does not run under the toolchain's home, is not answered by the store. The key of one process is the κ-label of the domain, its tool, the digest of its executable, the digest of the content identity of the module (or, for an audit member, the extraction driver and the interface probe, of its source) it is about together with its context, and its normalized argument vector (§22.7). The elaborations (§22.3), the replays (§22.4), the audit members (§22.5), the interface probe (§18.8), the named-root extraction (§22.10), and the compilations and replays of the preservation environment and the certificates (§17.17) go through the store.
+
+Only a process that exited 0 is stored, with its normalized record and every file it wrote beside its `.olean` (the companions of that file's stem). A stored process is used only when its record names this run's digest of the executable and every stored file has the digest it was stored with; its files are restored to where the process writes them and its record is judged as the stage judges its own (§22.3 to §22.6), so a stored process that a stage would refuse is refused. Anything else, an unreadable or partial entry included, is a miss and the process runs. A failure to store is dropped, since the store never decides a result. Telemetry (§22.12) reports a stored process as a `reused` event of its stage.
 
 ---
 
@@ -8765,7 +11113,7 @@ Global options:
 --help
 ```
 
-No environment variable changes semantic configuration. Four operational variables exist and change no output: `LEXLEAN_VERIFY_WIDTH` selects the verification process width, `LEXLEAN_VERIFY_HINTS` names the scheduling-hints file and `LEXLEAN_VERIFY_MEMORY_KIB` the process memory budget (§22.11), and `LEXLEAN_CI_TELEMETRY` names the directory that receives performance telemetry (§22.12).
+No environment variable changes semantic configuration. Five operational variables exist and change no output: `LEXLEAN_VERIFY_WIDTH` selects the verification process width, `LEXLEAN_VERIFY_HINTS` names the scheduling-hints file and `LEXLEAN_VERIFY_MEMORY_KIB` the process memory budget (§22.11), `LEXLEAN_CI_TELEMETRY` names the directory that receives performance telemetry (§22.12), and `LEXLEAN_VERIFY_STORE` names the process store (§22.13).
 
 ### 23.2 Project discovery
 
@@ -8818,6 +11166,22 @@ lexlean check [--all | INPUT...]
 
 Runs through linked IR and emits no build artifacts.
 
+#### `snapshot`
+
+```text
+lexlean snapshot [--all | INPUT...]
+```
+
+Runs the `check` pipeline and takes no lock. In human mode a project that checks writes to stdout exactly the canonical file bytes of its semantic snapshot (§24.1), whose κ-label is the snapshot ID, and nothing else; in JSON mode it writes the command result `check` writes, with `command` set to `snapshot`. A project `check` refuses exits and reports as `check` does, and writes no snapshot. It emits no build artifact.
+
+#### `lean-modules`
+
+```text
+lexlean lean-modules [--all | INPUT...]
+```
+
+Runs the `check` pipeline and renders the build of the selection as `build` does (§21.5), then publishes nothing: it takes no lock and writes nothing, so it runs where `build` is refused (§8.3). In human mode a project that checks writes to stdout exactly one canonical JSON document and nothing else, `lexlean/lean-modules/1`, with the members `spec`; `compiler` (`version` and `semantics_id`) and `language`, `lean_toolchain`, `source_id`, `semantic_id`, and `build_id`, each the value the build manifest of that build records; and `modules`, every Lean module verification elaborates for the selection, in the order it elaborates them (§22.3): first the text-laws library modules when a generated module imports them, then the runtime modules the generated modules import, closed under their own imports and in their dependency order (a runtime module the project generates itself is the project's), then the project's modules in topological frontiers of the import graph, each frontier in module order. Each entry has `kind` (`text-laws`, `runtime`, or `project`), `lean_module`, `text`, the module's exact Lean text, and `kappa`, the κ-label of that text's UTF-8 bytes; a `project` entry also has `module`, its source module name, and its `text` is the bytes `build` writes at `modules/<lean module path>.lean` under `build_id`, so its `kappa` is that file's manifest row. The runtime and text-laws modules are the compiler's own, generated from the sources the compiler-semantics ID covers, so `compiler.semantics_id` pins them. Each entry also has `axiom_policies`, the rows of the axiom-policy table that verification's policy stage evaluates for that module (§22.6), in the order the stage reads them (the stage reads the project's modules in module order, then the runtime modules), and nothing else decides that stage's verdict: `declaration`, the full Lean name; `kind` (`none`, `allow`, or `exact`) and `axioms`, the declared policy; and `rule`. A `document` row's policy must permit the observed set (`none`: empty; `allow`: a subset; `exact`: equal once sorted without repeats), and a name the audit does not report is observed empty. A `core` row is the same, except that a name the audit does not report is not checked. A `semantic` row's observed set must equal `axioms`. A `model` row (§17.12) has `members`, the full names of the Lean declarations the model generates; each must observe a subset of `axioms`, their observed sets together must be exactly `axioms`, and the row itself is not audited. A `runtime` row is `exact` and its observed set must equal `axioms`. A name of a `semantic`, `model`, or `runtime` row the audit does not report fails the verification. A text-laws entry has none (`CL-28`). The modules certificates of a production root import, the probe, and the audit modules are verification's and are not listed, nor are the policies of a production root's certificates. In JSON mode it writes the command result `check` writes, with `command` set to `lean-modules` and `build_id` set, and names no artifact. A project `check` refuses exits and reports as `check` does and writes no document.
+
 #### `build`
 
 ```text
@@ -8841,6 +11205,29 @@ lexlean fmt [--check] [--all | INPUT...]
 ```
 
 Parses and uniquely resolves source, rewrites canonical source, or exact-byte compares under `--check`.
+
+#### `migrate`
+
+```text
+lexlean migrate --to 1.2 [--check]
+```
+
+Migrates a language-1.1 project to language 1.2 (§17.12): it rewrites every
+data-form module to the authoring notation, moves the builtin glossary
+references of the sources and the path lexicon packages to `1.2.0`, rewrites
+the `language` row, and regenerates the lock as `lexlean/lock/4`. `--to` takes
+`1.2` and nothing else. The result is proven in a scratch copy (locked and
+checked as language 1.2) before any file is written, the files are then
+replaced together (a file that changed between the proof and the replacement
+refuses the migration with `LLV7010` and nothing is written, and a replacement
+that fails restores every file already replaced, reporting every restore that
+failed), and a refusal writes nothing and creates no build root:
+`LLC0103` for a project that is not language 1.1, `LLP2003` for a module that is
+not a language-1.1 data-form semantic module (a data form that is not canonical
+JSON included, as language 1.1 `check` refuses it) or whose notation does not
+read back to it, and the diagnostics of the scratch check for a project that does not
+check as language 1.2. With `--check` the same proof runs and nothing is
+written. The command result names the migrated modules.
 
 #### `clean`
 
@@ -8866,7 +11253,7 @@ lexlean production build --request <REQUEST>
 lexlean production verify-artifact <BUNDLE>
 ```
 
-The production export contract of §24.7. `targets` prints the canonical `lexlean/target-descriptors/1` document in either output mode; like `--version` it is not a project command and emits no command-result object. `build` reads a `lexlean/production-request/1` file, verifies the project by §22, and publishes the bundle; its command result names the bundle directory and the source, semantic, build, and attestation IDs. `verify-artifact` replays a bundle and needs no project. Both report failures through the command result with the exit code of their registered class.
+The production export contract of §24.7. `targets` prints the canonical `lexlean/target-descriptors/2` document in either output mode; like `--version` it is not a project command and emits no command-result object. `build` reads a `lexlean/production-request/2` file, verifies the project by §22, and publishes the bundle; its command result names the bundle directory and the source, semantic, build, and attestation IDs. `verify-artifact` replays a bundle and needs no project. Both report failures through the command result with the exit code of their registered class.
 
 ### 23.5 Formatting
 
@@ -8944,10 +11331,10 @@ impl Engine {
 elaboration, linking, resource-limit, and diagnostic pipeline as `check`. It
 does not invoke either backend, start a child process, or write a project
 artifact. Its owned, read-only DTO is serialized as
-`lexlean/semantic-snapshot/1`, or `lexlean/semantic-snapshot/2` for a
+`lexlean/semantic-snapshot/3`, or `lexlean/semantic-snapshot/4` for a
 language-1.2 project (§17.12); object keys use canonical ASCII order, arrays
 use their specified semantic order, and the file spelling has exactly one
-final LF. The snapshot ID is SHA-256 of those exact canonical bytes.
+final LF. The snapshot ID is the κ-label of those exact canonical bytes.
 
 The envelope records source, semantic, compiler-semantics, and selected
 language identities; normalized relative source identities; sorted module,
@@ -9003,9 +11390,9 @@ Build and verify requests cannot alter artifact selection, backend, axiom audit,
 
 ```rust
 pub struct ProjectResultSet<U> {
-    pub source_id: Sha256Digest,
-    pub semantic_id: Sha256Digest,
-    pub build_id: Option<Sha256Digest>,
+    pub source_id: Kappa,
+    pub semantic_id: Kappa,
+    pub build_id: Option<Kappa>,
     pub units: BTreeMap<ModuleName, U>,
 }
 
@@ -9020,10 +11407,10 @@ pub struct BuiltUnit {
 }
 
 pub struct VerifiedProject {
-    pub source_id: Sha256Digest,
-    pub semantic_id: Sha256Digest,
-    pub build_id: Sha256Digest,
-    pub attestation_id: Sha256Digest,
+    pub source_id: Kappa,
+    pub semantic_id: Kappa,
+    pub build_id: Kappa,
+    pub attestation_id: Kappa,
     pub root: Utf8PathBuf,
     pub units: BTreeMap<ModuleName, VerifiedUnit>,
 }
@@ -9132,19 +11519,19 @@ pub fn verify_artifact(bundle: &Utf8Path) -> Result<ReplayReport, LexLeanError>;
 
 **Setup, then offline.** Setup is explicit and is the only step that may use the network: `Engine::lock` with `allow_network` acquires packages, the Lake workspace is provisioned, and `targets` gives the descriptor digests a consumer pins. `build` takes no network option: a stale lock is `LLC0102`, a missing Lake dependency `LLV7007`, and an acquisition `LLS8003` (§25.3).
 
-**Target descriptors.** `lexlean/target-descriptor/1` states one registered target (`language/production-1.2.toml`): its ID, statement, allocation, natural and integer widths, the SHA-256 of the runtime its profile carries, and the renderer digest (`language/semantics-1.2.toml`). Its `digest` is SHA-256 over `"lexlean-target-descriptor-v1"` and `frame("descriptor", canonical_json(descriptor without digest))`.
+**Target descriptors.** `lexlean/target-descriptor/2` states one registered target (`language/production-1.2.toml`): its ID, statement, allocation, natural and integer widths, the κ-label of the runtime its profile carries, and the renderer digest (`language/semantics-1.2.toml`). Its `digest` is κ-label over `"lexlean-target-descriptor-v1"` and `frame("descriptor", canonical_json(descriptor without digest))`.
 
-**Request.** `lexlean/production-request/1` is closed: `roots`, non-empty and strictly ascending by name, each a fully qualified production root of the project's entrypoint closure with a crate `name` and `version` of the §17.16 package forms and `targets` strictly ascending by ID, each a registered ID with its descriptor digest; an optional `expect` pinning the source ID, the semantic ID, and the SHA-256 of the lock file; and optional `evidence`, strictly ascending by root, each a requested root, the kind `gnaf`, project-relative paths of a `lexlean/gnaf-request/1` and a `lexlean/gnaf-certificate/1` document, and the certificate identity the caller means. No field states a certification, an optimality claim, a preservation result, a certificate verdict, Lean, LCNF, a program, or Rust, and an unknown field does not deserialize. A root name is looked up, never interpreted, and one that cannot be a Lean name is refused by form.
+**Request.** `lexlean/production-request/2` is closed: `roots`, non-empty and strictly ascending by name, each a fully qualified production root of the project's entrypoint closure with a crate `name` and `version` of the §17.16 package forms and `targets` strictly ascending by ID, each a registered ID with its descriptor digest; an optional `expect` pinning the source ID, the semantic ID, and the κ-label of the lock file; and optional `evidence`, strictly ascending by root, each a requested root, the kind `gnaf`, project-relative paths of a `lexlean/gnaf-request/2` and a `lexlean/gnaf-certificate/2` document, and the certificate identity the caller means. No field states a certification, an optimality claim, a preservation result, a certificate verdict, Lean, LCNF, a program, or Rust, and an unknown field does not deserialize. A root name is looked up, never interpreted, and one that cannot be a Lean name is refused by form.
 
-**Run.** `build` refuses, before any Lean process runs and before anything is published: a malformed request (`LLC0201`); a root that is not a production root (`LLC0202`); an unregistered or undeclared target or another digest (`LLC0203`); a pin the project no longer matches (`LLC0204`); an evidence path that escapes the project or a symlinked bundle area (`LLS8001`); malformed evidence (`LLB6006`, `LLB6007`); evidence whose certificate is not the pinned one, earns a `refused` verdict, or is for a request whose reference program is not the root's lowered program (`LLV7101`); and a package the renderer refuses (`LLB6005`). Every check and eligibility failure of the project fails as it does for `check`. The project is then verified by the unchanged §22 pipeline over the entrypoint selection, so every production root of the project is certified; a project edited during the run is `LLC0204`. For each requested root and target, `build` renders the exporting package `verify` does not assemble (§17.17): the renderer of §17.16 over the verified lowered program, exporting the recorded entry alone as `run` with every parameter owned, with `sources` the semantic ID; its `src/lib.rs` begins with the certified crate's bytes. The bundle is published atomically, content-addressed, at `<build_root>/production/<result-id>/`; there is no output-directory option.
+**Run.** `build` refuses, before any Lean process runs and before anything is published: a malformed request (`LLC0201`); a root that is not a production root (`LLC0202`); an unregistered or undeclared target or another digest (`LLC0203`); a pin the project no longer matches (`LLC0204`); a compiler built without the production data (`LLC0205`, §8.4); an evidence path that escapes the project or a symlinked bundle area (`LLS8001`); malformed evidence (`LLB6006`, `LLB6007`); evidence whose certificate is not the pinned one, earns a `refused` verdict, or is for a request whose reference program is not the root's lowered program (`LLV7101`); and a package the renderer refuses (`LLB6005`). Every check and eligibility failure of the project fails as it does for `check`. The project is then verified by the unchanged §22 pipeline over the entrypoint selection, so every production root of the project is certified; a project edited during the run is `LLC0204`. For each requested root and target, `build` renders the exporting package `verify` does not assemble (§17.17): the renderer of §17.16 over the verified lowered program, exporting the recorded entry alone as `run` with every parameter owned, with `sources` the semantic ID; its `src/lib.rs` begins with the certified crate's bytes. The bundle is published atomically, content-addressed, at `<build_root>/production/<result-id>/`; there is no output-directory option.
 
-**Bundle.** `result.json`; `packages/<target>/<name>/` with `Cargo.toml`, `src/lib.rs`, `provenance.json` (`lexlean/rust-provenance/1`), and `package.json` (the `lexlean/rust-package/1` manifest); and `evidence/`: `attestation.json`, `compiler-input.json`, `preservation.json`, `program/R<i>.json`, `crate/R<i>.<target>.rs`, `certificates/<module path>.lex.tex` for certificates A, B, and E (their kernel data in the authoring notation, §17.17), and `gnaf/R<i>/request.json` and `certificate.json` where evidence was offered.
+**Bundle.** `result.json`; `packages/<target>/<name>/` with `Cargo.toml`, `src/lib.rs`, `provenance.json` (`lexlean/rust-provenance/2`), and `package.json` (the `lexlean/rust-package/2` manifest); and `evidence/`: `attestation.json`, `compiler-input.json`, `preservation.json`, `program/R<i>.json`, `crate/R<i>.<target>.rs`, `certificates/<module path>.lex.tex` for certificates A, B, and E (their kernel data in the authoring notation, §17.17), and `gnaf/R<i>/request.json` and `certificate.json` where evidence was offered.
 
-**Result.** `lexlean/production-result/2` binds the compiler (its version, the language-1.2 compiler-semantics ID of §21.2, read as an opaque digest, and the Lean toolchain); the source, semantic, and lock identities; the build and attestation IDs and the attestation, compiler input (whose SHA-256 is the compiler-input ID, §22.10), and preservation record; and per root its index `R<i>`, program, and optimality, and per target the target ID and digest, the package's name, version, directory, export, and files, the crate, the entry, the certification, and the effects the output's realization can exhibit on its target, ascending and exactly those that eligibility requires of the root there (§17.13); an output with `recursion` recurses to a depth bounded only by its input, so the host must give the call a stack that depth fits, and exhausting it aborts the process. `lexlean production build` reports how many outputs need such a stack. Every file is stated by bundle-relative path, byte length, and SHA-256. The certification status is the closed `kernel-checked`: certificates A, B, and E compiled silently under the pinned Lean, replayed through `leanchecker`, and their root theorems depend on exactly the stated axioms (§17.17). It is preservation, at level `build`, and never optimality. Optimality is `not-claimed`, or `gnaf` with the certificate identity, the universe identity, the two documents, and the verdict the host checker of §17.18 recomputes, `certified` or `incomplete`; a `refused` verdict is never recorded. `result_id` is SHA-256 over `"lexlean-production-result-v1"` and `frame("result-body", canonical_json(result without result_id))`. The result holds no absolute path, environment value, or time; because it binds the attestation, which records the host and executable hashes (§22.9), it is identical across project locations and working directories on one host and toolchain, not across hosts.
+**Result.** `lexlean/production-result/3` binds the compiler (its version, the language-1.2 compiler-semantics ID of §21.2, read as an opaque digest, and the Lean toolchain); the source, semantic, and lock identities; the build and attestation IDs and the attestation, compiler input (whose κ-label is the compiler-input ID, §22.10), and preservation record; and per root its index `R<i>`, program, and optimality, and per target the target ID and digest, the package's name, version, directory, export, and files, the crate, the entry, the certification, and the effects the output's realization can exhibit on its target, ascending and exactly those that eligibility requires of the root there (§17.13); an output with `recursion` recurses to a depth bounded only by its input, so the host must give the call a stack that depth fits, and exhausting it aborts the process. `lexlean production build` reports how many outputs need such a stack. Every file is stated by bundle-relative path, byte length, and κ-label. The certification status is the closed `kernel-checked`: certificates A, B, and E compiled silently under the pinned Lean, replayed through `leanchecker`, and their root theorems depend on exactly the stated axioms (§17.17). It is preservation, at level `build`, and never optimality. Optimality is `not-claimed`, or `gnaf` with the certificate identity, the universe identity, the two documents, and the verdict the host checker of §17.18 recomputes, `certified` or `incomplete`; a `refused` verdict is never recorded. `result_id` is κ-label over `"lexlean-production-result-v1"` and `frame("result-body", canonical_json(result without result_id))`. The result holds no absolute path, environment value, or time; because it binds the attestation, which records the host and executable hashes (§22.9), it is identical across project locations and working directories on one host and toolchain, not across hosts.
 
-**Replay.** `verify_artifact` reads a bundle without the source, Lean, or the network. A symlink or special file in it is `LLS8001`. It recomputes the result identity and requires the canonical bytes, every stated file and no other, the producing compiler's semantics and toolchain, the attestation identity recomputed from its body, the attestation's source, semantic, and build IDs and its compiler-input and preservation digests, the preservation record's program, crate, entry, and certificate rows for every output, the registered target digests, each package re-rendered from its manifest byte for byte with the manifest the façade would write, its library beginning with the bound crate, and each GNAF verdict recomputed; any disagreement is `LLV7102`. It reports `lexlean/production-replay/1` with status `bindings-verified` and the stages it does not re-run: Lean elaboration, the `leanchecker` replay, the axiom audit, and named-root extraction, which need the generated modules and the pinned toolchain; the attestation is the record that they ran. Replay detects any disagreement between the bundle's parts; a bundle whose attestation, preservation record, and certificates are forged consistently together is detected only by verifying the source again or by a signature, which §22.9 leaves to release automation.
+**Replay.** `verify_artifact` reads a bundle without the source, Lean, or the network. A symlink or special file in it is `LLS8001`. It recomputes the result identity and requires the canonical bytes, every stated file and no other, the producing compiler's semantics and toolchain, the attestation identity recomputed from its body, the attestation's source, semantic, and build IDs and its compiler-input and preservation digests, the preservation record's program, crate, entry, and certificate rows for every output, the registered target digests, each package re-rendered from its manifest byte for byte with the manifest the façade would write, its library beginning with the bound crate, and each GNAF verdict recomputed; any disagreement is `LLV7102`. It reports `lexlean/production-replay/2` with status `bindings-verified` and the stages it does not re-run: Lean elaboration, the `leanchecker` replay, the axiom audit, and named-root extraction, which need the generated modules and the pinned toolchain; the attestation is the record that they ran. Replay detects any disagreement between the bundle's parts; a bundle whose attestation, preservation record, and certificates are forged consistently together is detected only by verifying the source again or by a signature, which §22.9 leaves to release automation.
 
-**Schemas and versions.** The five schemas are `api/schemas/production-request`, `production-result`, `target-descriptor`, `target-descriptors`, and `production-replay`. They are outside `schemas/` and outside the compiler-semantics ID (§21.2): the envelope changes nothing the compiler computes from a source. `api/schemas/versions.toml` records each schema's SHA-256 under its exact spec; a released row is never edited, and a changed schema raises its spec version and adds a row.
+**Schemas and versions.** The five schemas are `api/schemas/production-request`, `production-result`, `target-descriptor`, `target-descriptors`, and `production-replay`. They are outside `schemas/` and outside the compiler-semantics ID (§21.2): the envelope changes nothing the compiler computes from a source. `api/schemas/versions.toml` records each schema's κ-label under its exact spec; a released row is never edited, and a changed schema raises its spec version and adds a row.
 
 **Boundary.** No application semantics of a consumer enter the compiler: the consumer's own record of which roots it ships, under which names, is its own.
 
@@ -9312,8 +11699,8 @@ The registry holds exactly these codes and meanings. The table is generated from
 | `LLB6003` | Artifact hash, schema, or atomic publication failure. |
 | `LLB6004` | PDF-provider protocol failure. |
 | `LLB6005` | A production-realization target program is malformed, violates the calculus's static rules, or cannot be rendered faithfully to the Rust profile, or a Rust package manifest is malformed or misstates its crate name, version, sources, exports, or the interface of the program it packages. |
-| `LLB6006` | A GNAF request is not a closed `lexlean/gnaf-request/1` document, its reference program or a system its universe realizes is not a valid target program, its reference returns no value on a domain argument, its grammar repeats a threshold or misdeclares a plan's preparation, or its stated universe identity is not the one its components determine. |
-| `LLB6007` | A GNAF certificate is not a closed `lexlean/gnaf-certificate/1` document, or a certificate fixture states an identity other than its certificate's. |
+| `LLB6006` | A GNAF request is not a closed `lexlean/gnaf-request/2` document, its reference program or a system its universe realizes is not a valid target program, its reference returns no value on a domain argument, its grammar repeats a threshold or misdeclares a plan's preparation, or its stated universe identity is not the one its components determine. |
+| `LLB6007` | A GNAF certificate is not a closed `lexlean/gnaf-certificate/2` document, or a certificate fixture states an identity other than its certificate's. |
 | `LLC0001` | Invalid command-line usage. |
 | `LLC0002` | Mutually exclusive or empty selection. |
 | `LLC0101` | Invalid or unknown project configuration field. |
@@ -9324,10 +11711,11 @@ The registry holds exactly these codes and meanings. The table is generated from
 | `LLC0106` | The lock pins a source package the project does not declare, or one identifier names two sources in the closure. |
 | `LLC0107` | A module prefix is claimed by the project and a source package, or by two source packages, equal or one beneath the other, or an import names a module both the project and a package provide. |
 | `LLC0108` | A project that declares a source package is outside any workspace or is not a member of it, a package is not a member of the workspace, or the workspace file or a package is malformed. |
-| `LLC0201` | A production request is not a closed `lexlean/production-request/1` document: an unknown or missing field, another spec, roots, targets, or evidence that are empty, unsorted, or repeated, a root, package, or path that is not of its form, or a package name used twice for one target. |
+| `LLC0201` | A production request is not a closed `lexlean/production-request/2` document: an unknown or missing field, another spec, roots, targets, or evidence that are empty, unsorted, or repeated, a root, package, or path that is not of its form, or a package name used twice for one target. |
 | `LLC0202` | A production request names a root that is not a linked production root of the project's entrypoint closure. |
 | `LLC0203` | A production request names a target that is not registered, that its root does not declare, or whose descriptor digest is not the registered target's. |
 | `LLC0204` | The source ID, semantic ID, or lock digest a production request pins differs from the project's, or the project changed while it was being exported. |
+| `LLC0205` | The compiler was built without the production data, which production export and the certification of a production root read. |
 | `LLF5001` | Invalid definition form, self head, or recursion. |
 | `LLF5002` | Invalid proof step for the current goal. |
 | `LLF5003` | Missing, duplicate, or malformed proof branch. |
@@ -9369,7 +11757,7 @@ The registry holds exactly these codes and meanings. The table is generated from
 | `LLT4010` | Reasoning interface or obligation mismatch. |
 | `LLT4011` | Unbounded reasoning or missing termination evidence. |
 | `LLT4012` | Unvalidated reasoning runtime boundary. |
-| `LLT4013` | A tooling module is not canonical JSON of the closed schema lexlean/tooling-module/1, has a member the schema does not close, nests deeper than the decoder allows, or is not in a language-1.2 project the compiler embeds. |
+| `LLT4013` | A tooling module is not canonical JSON of the closed schema lexlean/tooling-module/2, has a member the schema does not close, nests deeper than the decoder allows, or is not in a language-1.2 project the compiler embeds. |
 | `LLT4014` | A tooling module pins an authority other than the compiler's Lean release, or its registry of types, calls, and plumbing is not closed: a name declared twice, a signature or field naming an unregistered constant or an unbound variable, a type whose parameters, constructors, index requirements, or abbreviation are inconsistent, a plumbing row that is empty, unsorted, or repeats a constant, or a source pin that is not a toolchain path with a SHA-256. |
 | `LLT4015` | A tooling term is not well typed: a call with the wrong type arguments or arguments, a match that is not exhaustive at its scrutinee's index, or a binder that shadows another; a function recurses without a licence (partial, or its contiguous mutual group); a command, invocation, or evaluation does not match its grammar; or a traversal does not recurse into every field of its recursive family. |
 | `LLT4016` | A text declaration does not state the bound it must: a context window with capacity 0, or a text generator with max_tokens 0. |
@@ -9417,7 +11805,7 @@ A user's mathematical declarations never become repository conformance IDs merel
 | R1 | `model/*.toml` is the single source of every repository conformance claim and public diagnostic code; generated claim/error documentation must match. |
 | R2 | Honesty levels are load-bearing: `some-true`, `build`, and `open` are never blurred. |
 | R3 | A capability begins with a register row, then one scenario, then one failing named test, then implementation. |
-| R4 | Nothing is deferred: no deferral marker, stub, placeholder component, empty branch, or feature switch that disables a normative capability. |
+| R4 | Nothing is deferred: no deferral marker, stub, placeholder component, empty branch, or unsanctioned feature switch that disables a normative capability; §8.4 names the one sanctioned feature and what a build without it must do. |
 | R5 | Every public failure is registered and emitted through the closed error model; user input never panics. |
 | R6 | Shipped dependency boundaries, versions, licenses, and sources are explicit and audited. |
 | R7 | Every accepted LexLean source and canonical output satisfies complete lexical and symbolic closure. |
@@ -9443,11 +11831,12 @@ The authority register (`model/authorities.toml`, generated from the authority m
 
 | Authority ID | Subject |
 |---|---|
-| `LEAN-REL-4-32-1` | Lean 4.32.1 release/tag and source commit |
-| `LAKE-4-32-1` | Lake distributed with Lean 4.32.1 |
-| `LEANCHECKER-4-32-1` | `leanchecker` replay behavior and its stated non-independent status |
-| `PRINT-AXIOMS-4-32-1` | Lean 4.32.1 `#print axioms` output behavior |
-| `LEAN-LCNF-4-32-1` | Lean 4.32.1 compiler front end (LCNF): the translation of a definition and the run-time dependencies it names |
+| `LEAN-REL-4-32-2` | Lean 4.32.2 release/tag and source commit |
+| `LAKE-4-32-2` | Lake distributed with Lean 4.32.2 |
+| `LEANCHECKER-4-32-2` | `leanchecker` replay behavior and its stated non-independent status |
+| `PRINT-AXIOMS-4-32-2` | Lean 4.32.2 `#print axioms` output behavior |
+| `LEAN-LCNF-4-32-2` | Lean 4.32.2 compiler front end (LCNF): the translation of a definition and the run-time dependencies it names |
+| `LEAN-ARRAY-4-32-2` | Lean 4.32.2 runtime representation of `Array`: constant-time reads and the in-place `Array.set` of an exclusive array |
 | `UOR-GNAF-1-DRAFT-2` | UOR-GNAF v1 normative draft 0.2: what an optimality claim fixes before optimization |
 | `RUSTC-1-97-1` | Rust 1.97.1 compiler (`rustc`): the semantics of a safe Rust 2021 crate |
 | `NIST-FIPS-180-4` | FIPS PUB 180-4: the definition of SHA-256 |
@@ -9455,14 +11844,15 @@ The authority register (`model/authorities.toml`, generated from the authority m
 | `NIST-FIPS-180-2` | FIPS PUB 180-2, appendix B.3: the SHA-256 digest of one million `a` |
 | `NIST-CAVP-SHA256-SHORTMSG` | NIST CAVP SHA-256 byte-oriented short-message vectors |
 | `NIST-CAVP-SHA256-LONGMSG` | NIST CAVP SHA-256 byte-oriented long-message vectors |
+| `BLAKE3-TEST-VECTORS` | BLAKE3 reference hash-mode test vectors |
 
 Corresponding ledger claims are `some-true`. LexLean tests realize compatibility with those authorities but do not re-register Lean's guarantees as LexLean proofs.
 
 The production profile adds `UOR-GNAF-1-DRAFT-2`, the UOR-GNAF normative draft
 `uor-gnaf/1-draft.2` that §17.15 models, identified by its source revision and
-the SHA-256 of the document; a copy is vendored at
+the κ-label of the document; a copy is vendored at
 `model/authorities/UOR-GNAF-v1-draft.2.md`, and an authority row that vendors
-its source names the copy in `vendored` with `checksum = "sha256:<hex>"`,
+its source names the copy in `vendored` with `checksum = "blake3:<hex>"`,
 which `cargo xtask validate-model` recomputes from the copy's bytes. Its ledger
 claim is `some-true`, and the GN conformance IDs are `build` evidence that
 LexLean realizes it.
@@ -9506,7 +11896,10 @@ writes back as `%`.
 9. run repository-specific audits.
 
 `model-write` is the only normal path that rewrites the model files, SPEC.md and
-the generated documentation.
+the generated documentation. The chapter modules are edited by item with
+`cargo xtask spec` (`replace-block`, `insert-after`, `port`; `NS-07`), which
+writes a module only when the regenerated SPEC.md is the intended text outside
+the derived regions.
 
 *What is and is not established (C9).* The projector is a Rust program, not
 LexLean: it can falsify a projection and never establishes one. What
@@ -9693,7 +12086,7 @@ Tests MUST establish that LexLean rejects, at minimum:
 - a PDF executable hash mismatch;
 - a language-1.2 construct under language 1.1;
 - a `lexlean/semantic-module/1` module under language 1.2;
-- a `lexlean/semantic-module/2` module under language 1.1;
+- a `lexlean/semantic-module/3` module under language 1.1;
 - an unsupported language version;
 - a malformed language version;
 - a language-1.1 lock with the language-1.2 lock schema, and a language-1.2
@@ -9864,6 +12257,14 @@ Tests MUST establish that LexLean rejects, at minimum:
 
 Every directory under `examples/` is discovered rather than listed. Each example MUST include its lock and expected platform-independent build outputs. `cargo xtask verify-examples` runs `fmt --check`, `lock --check`, `check`, `build`, and `verify`. The `compiler/` project (§17.14, §17.15) and the `stdlib/` project (§17.22) pass the same gates as an example.
 
+### 28.7 The performance corpus
+
+The performance corpus is the language-1.2 project `examples/performance-corpus` with its manifest `corpus.toml` (`lexlean/performance-corpus/1`). It is the one object over which every acceptance criterion about the performance of compiled programs quantifies: a criterion names the corpus as `performance-corpus`, a kind, or a member by its identifier, and never a program outside it. The corpus is general: no member names or depends on a consumer of LexLean, and a consumer is cited as evidence, never admitted as a member.
+
+The manifest fixes the closed kinds `integer-kernels`, `byte-parsing`, `long-folds`, `maps-and-sets`, `recursion`, and `compiler`, and one `[[member]]` row per member: its identifier `<kind>/<name>`, its kind, its production root (§17.13), the targets and effects the root declares, and its contract, one sentence stating the function the root computes over the inputs it admits. Every member is exactly one production root of the project, and every root is the root of at most one member. The kind `compiler` states its precondition, that the compiler is itself a production root (§17.23), and has no member while that precondition does not hold; every other kind has at least one member.
+
+Membership is checked by machine (`PC-01`, `PC-02`): a manifest with an unknown field, an unregistered kind, a member whose root is not a production root of the project or is declared with other targets or effects than its row states, a kind without a precondition and without a member, or a kind with both, fails the check naming the defect. A member is specific to a consumer, and refused, when the project declares a source package or a lexicon source that is neither builtin nor a path inside the project, or when any file of the corpus holds a network address or names a repository. Every member exports through `lexlean::api::production` (§24.7) in every target it declares with status `kernel-checked`, one output per member and target, and the published bundle replays with status `bindings-verified`.
+
 ---
 
 ## 29. Literal minimal example
@@ -9887,7 +12288,7 @@ It MUST include the Nat cases/induction descriptor.
 `examples/nat-add-zero/lexlean.toml`:
 
 ```toml
-spec = "lexlean/project/1"
+spec = "lexlean/project/2"
 name = "nat-add-zero"
 language = "1.0"
 module_prefix = "LexLeanExample"
@@ -9896,7 +12297,7 @@ entrypoints = ["src/Main.lex.tex"]
 build_root = ".lexlean"
 lockfile = "lexlean.lock"
 lean_workspace = "."
-lean_toolchain = "leanprover/lean4:v4.32.1"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[lexicon_source]]
 package = "lexlean.std.nat"
@@ -9919,7 +12320,7 @@ child_timeout_ms = 300000
 `examples/nat-add-zero/lean-toolchain`:
 
 ```text
-leanprover/lean4:v4.32.1
+leanprover/lean4:v4.32.2
 ```
 
 `examples/nat-add-zero/lakefile.toml`:
@@ -10038,13 +12439,15 @@ The example suite MUST mechanically demonstrate:
 LexLean has separate versions for:
 
 - compiler crate/binary SemVer;
-- language identifier `1.0`;
+- language identifier, one of `1.0`, `1.1`, and `1.2`, each of which a release supports;
 - project schema;
 - lock schema;
 - lexicon schema;
 - entry schema;
 - artifact schemas;
-- compiler-semantics ID.
+- compiler-semantics ID, one for each language identifier (§21.2).
+
+A release is identified by its compiler version together with, for every language it supports, the language identifier and that language's compiler-semantics ID; §30.3 states how its binaries report them.
 
 A compiler patch release may retain the semantics ID only when canonical accepted language, IR, diagnostics required for success/failure, and generated artifacts are unchanged.
 
@@ -10056,32 +12459,40 @@ No automatic in-place migration command is part of 1.0. Unsupported input fails 
 
 ### 30.3 Release artifacts
 
-A `1.0.0` release MUST publish:
+The completion release (§2.3) MUST publish:
 
 - source tag;
 - checksums;
 - supported-host binaries;
 - crate package;
-- compiler-semantics ID;
+- the compiler-semantics ID of every supported language;
 - generated `CONFORMANCE.md`;
 - generated `ERRORS.md`;
 - `SPEC.md`;
 - license files;
 - a software-bill-of-materials artifact;
-- CI evidence that `just vv` passed on the tagged commit.
+- CI evidence that `just vv` passed on the tagged commit: the `ci.yml` run that was the whole gate on that commit's tree, with its jobs and the transcripts of its legs (§9.4).
 
-Release binaries MUST report:
+Release binaries MUST report, where `<version>` is the release version and each `<digest>` is the compiler-semantics ID of the language on the line before it:
 
 ```text
-lexlean 1.0.0
+lexlean <version>
 language 1.0
 compiler-semantics <digest>
-lean-toolchain leanprover/lean4:v4.32.1
+language 1.1
+compiler-semantics <digest>
+language 1.2
+compiler-semantics <digest>
+lean-toolchain leanprover/lean4:v4.32.2
 ```
+
+A build without the `production-data` feature (§8.4) is never a release binary. It reports these four lines followed by `variant check-only`.
+
+The crate package MUST be the crate `cargo publish` would upload: the release workflow packages the crate twice to the same bytes, runs `cargo publish --dry-run`, and refuses a package whose SHA-256 differs from the one `checksums.txt` lists for the crate, from the dry-run package, or from what crates.io requires of an archive (a description, a license, a repository, the readme it names, and at most 10 MiB). It uploads to crates.io only when a `CARGO_REGISTRY_TOKEN` secret or trusted publishing authorises it, and otherwise creates the release without the upload and says so. A release tag also publishes the assets a browser prover loads (`RP-20`). `lexlean-<version>-lean-wasm.tar.gz` holds `runtime/`, the `.olean`, `.olean.server`, `.olean.private`, `.ir`, and `.ilean` files of every runtime module (§17.12), which `cargo xtask runtime-package` writes as a Lake package of the compiler's own runtime Lean and the pinned Lean builds, and `driver/`, the four committed files of `lean/wasm-prover/driver/`. `lexlean-<version>.wasm.gz` is the executable for `wasm32-wasip1` without `production-data` (§8.3, §8.4), compressed by `gzip -9 -n`. Each is built twice, in two directories or from two clean target directories, and refused unless the two agree byte for byte. `lean-wasm.json` (`lexlean/lean-wasm-assets/1`) names the commit, the pinned toolchain, and `lean --version`, and labels each asset and each file in it by the BLAKE3 κ of its raw bytes (`blake3:<hex>`), with its SHA-256 beside it; `checksums.txt` lists the three like every other asset. A commit of a release line `release/vX.Y` is published as the pre-release `X.Y.0-dev.N`, `N` being the number of first-parent commits of the line at that commit, so that a release `X.Y.0` supersedes every one of them; `RP-18` reads the workflows and runs the script that decides each of these.
 
 ### 30.4 Completion criterion
 
-The project is complete for LexLean 1.0 only when:
+The project is complete, and a release is the completion release of §2.3, only when:
 
 - every §31 ID is implemented at level `build`;
 - no ID is represented by a stub or ignored test;
@@ -10132,9 +12543,13 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `RP-11` | `repository` | Every public README capability claim is tied to a registered model ID and honesty level. | §27 |
 | `RP-12` | `repository` | A release is refused unless the complete release criterion and all required artifacts are satisfied. | §30 |
 | `RP-13` | `repository` | The ordinary workspace test phase excludes repo-conformance, the bdd phase alone runs its complete suite, and a test inventory proves that the two phases together equal the whole workspace test set with no test lost and none run twice, and that the parts of the committed bdd plan together equal the bdd phase with every test in exactly one part. | §9.2 |
-| `RP-14` | `repository` | The normative CI job runs every recipe of just vv in parallel legs that each start from a clean checkout on the standard ubuntu-24.04 runner, each recipe exactly once but bdd, which runs once per part of its committed plan on the row that names the part, the examples leg at the verification resource profile its matrix row names and without UOR Atlas, which the Atlas jobs of the same run verify as the shards of the committed plan and a join at that profile, every process once and nothing across runs, and the other legs at the default, with no cache, path filter, or skipped recipe, and each job uploads its CI evidence; a plan job decides what a run is from the event alone: a draft pull request runs the rest leg and no other job, a ready pull request, a request, and a push to main or to a release line run every job, and a push to main or to a release line that merges a head whose tree it equals runs none when the whole gate passed on that head, and runs the whole gate when any job of that run did not pass, was skipped, or is missing. | §9.4 |
+| `RP-14` | `repository` | The normative CI job runs every recipe of just vv in parallel legs that each start from a clean checkout on the standard ubuntu-24.04 runner, each recipe exactly once but bdd, which runs once per part of its committed plan on the row that names the part, the examples leg at the verification resource profile its matrix row names and without UOR Atlas, which the Atlas jobs of the same run verify as the shards of the committed plan and a join at that profile, every process once and nothing across runs, and the other legs at the default, with no cache, path filter, or skipped recipe, and each job uploads its CI evidence; a plan job decides what a run is from the event alone: a draft pull request, and a ready pull request whose base is neither main nor a release line, run honesty then the rest leg and no other gate job, a ready pull request into main or a release line, a request, and a push to main or to a release line run every job, and a push to main or to a release line that merges a head whose tree it equals runs none when the whole gate passed on that head, and runs the whole gate when any job of that run did not pass, was skipped, or is missing. | §9.4 |
 | `RP-15` | `repository` | Every match over a closed semantic enum (the IR, the production realization calculus, and its Rust AST) that names at least five of the enum's variants names all of them, with no wildcard or binding catch-all arm, so that a variant added to the enum is a compile error in each Lean, LaTeX, validation, charge, and calculus consumer and never a silent fallback; the audit rejects a catch-all planted in each consumer group and fails when a consumer it must read has no such match left. | §27.2 |
 | `RP-16` | `repository` | The development container installs, at image build, exactly the Rust toolchain that rust-toolchain.toml pins and exactly the Lean toolchain that lean-toolchain pins and selects no other default, so that nothing is fetched when a session starts, and a Dockerfile that names another version of either, installs a second toolchain, or selects an unpinned default is refused. | §9.3 |
+| `RP-17` | `repository` | `cargo xtask release-check` reads the completion release from §2.3 and the version report from §30.3 as the chapter modules of the specification project state them, and refuses a workspace version §2.3 does not name, a version report or semantics-ID list that is not the §30.3 report for the release version and each language's ID, and a §30.3 report whose languages are not the languages the compiler supports, a plant in either chapter item changing what it refuses. | §2.3, §30.3 |
+| `RP-18` | `repository` | The release workflow packages the lexlean crate twice to the same bytes, runs cargo publish --dry-run, and refuses a crate whose SHA-256 differs from the one release/checksums.txt lists for it or from the bytes cargo would upload, or whose archive lacks the metadata and size crates.io requires, and uploads to crates.io only when a CARGO_REGISTRY_TOKEN secret or trusted publishing authorises it; a commit of a release line release/vX.Y is published as the pre-release X.Y.0-dev.N, N being its number of first-parent commits, and a plant in each of these checks is refused. | §30.3 |
+| `RP-19` | `repository` | A build of the lexlean crate without its default production-data feature embeds no file of language/preservation-1.2/library/, reports the compiler-semantics IDs of a default build and its version report with a fifth line naming the check-only variant, gives check and lock the same exit code, diagnostics, and lock bytes as a default build, and refuses production build and the verify of a project with a production root with LLC0205 before any build, verification, or export is published. | §8.4, §21.2 |
+| `RP-20` | `repository` | cargo xtask runtime-package writes the runtime modules this compiler generates, byte for byte, as a Lake package on the pinned Lean, which builds to the same .olean, .olean.server, .olean.private, .ir, and .ilean bytes from two directories; the WASM prover's driver under lean/wasm-prover/driver builds its elab and symlist executables with the pinned Lean; and a release tag builds both, with the wasm32-wasip1 executable without production-data from two clean builds, and attaches them with lean-wasm.json, which labels every file by the BLAKE3 κ of its raw bytes with the commit and Lean version. | §7, §30.3 |
 | `CF-01` | `configuration-lock` | Project configuration accepts exactly the project/1 schema and rejects unknown or missing fields. | §10.1 |
 | `CF-02` | `configuration-lock` | Every operational limit is explicit, positive, parsed with checked arithmetic, and has no hidden default. | §10.2 |
 | `CF-03` | `configuration-lock` | Configured paths resolve within the project under the specified UTF-8 and nonsymlink rules. | §10.1, §25.1 |
@@ -10148,7 +12563,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `CF-11` | `configuration-lock` | Check, build, format, and verify resolve only locked locally available dependencies. | §11.4 |
 | `CF-12` | `configuration-lock` | Network package acquisition occurs only through lock --allow-network and only for an exact configured commit. | §11.4, §25.3 |
 | `CF-13` | `configuration-lock` | The Lake workspace contains exactly one supported Lake configuration and the recorded workspace files match. | §10.4 |
-| `CF-14` | `configuration-lock` | Language 1.0 accepts only leanprover/lean4:v4.32.1 for verification. | §8.2, §10.1 |
+| `CF-14` | `configuration-lock` | Language 1.0 accepts only leanprover/lean4:v4.32.2 for verification. | §8.2, §10.1 |
 | `CF-15` | `configuration-lock` | Duplicate logical modules and case-folded path or module collisions are rejected. | §23.3 |
 | `CF-16` | `configuration-lock` | Language 1.1 has a parallel exact builtin closure and rejects a language-1.0 lock or package without altering language-1.0 identities. | §10.1 |
 | `CF-17` | `configuration-lock` | Language 1.2 declaration support accepts language 1.2 and rejects unsupported or malformed language versions. | §10.1 |
@@ -10212,14 +12627,14 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `SM-09` | `semantic-ir` | Linked IR has stable schema-tagged canonical JSON with alpha-safe binder serialization. | §17.9 |
 | `SM-10` | `semantic-ir` | Source ID and semantic ID use exactly the specified framed hash inputs. | §21.3, §21.4 |
 | `SM-11` | `semantic-ir` | Linked project result sets contain every selected module and imported module exactly once in stable order. | §17.5, §23.3 |
-| `SM-12` | `semantic-ir` | No semantic IR node can contain opaque prose, raw backend text, or an unknown extension. | §6 I4, §17 |
+| `SM-12` | `semantic-ir` | No semantic IR node can contain opaque prose, raw backend text, or an unknown extension. A semantic module nests as deeply as the project's max_scope_depth allows, in its notation and in its data: a list of 1000 elements checks and builds, and its snapshot is written, and the authoring API reads and writes it, on a caller's default stack without a panic, while a list nested past the bound is refused, with LLP2001 in the notation and LLT4001 in the data, naming max_scope_depth. | §6 I4, §17 |
 | `SM-13` | `semantic-ir` | Inherited section parameters are represented explicitly and emitted only on declarations that use them. | §17.5, §18.3 |
 | `SM-14` | `semantic-ir` | A numeral without a unique expected type is rejected rather than defaulted. | §15.5 |
 | `SM-15` | `semantic-ir` | A native core module is closed typed DAG data shared by both backends, carries explicit declaration policies, and accepts no backend source text. | §17.10 |
 | `SM-16` | `semantic-ir` | The language-1.1 semantic snapshot contains every closed declaration, term, recursion, match, instance, proof variant, and exact theorem axiom policy without paths or backend text. | §17.11 |
 | `SM-17` | `semantic-ir` | Language 1.1 has distinct mathematical Int, fixed-width signed and unsigned integer, UTF-8 string, byte-sequence, Option, and Result semantic types with canonical literals. | §17.11 |
 | `SM-18` | `semantic-ir` | Portable arithmetic, conversion, bitwise, bounded-shift, collection, UTF-8, byte-order, split/join, and decimal operations form one closed typed primitive vocabulary. | §17.11 |
-| `SM-19` | `semantic-ir` | Portable semantic operations generate deterministic Lean 4.32.1 definitions that elaborate and replay with exact declared computational axiom policies. | §17.11, §18, §22.6 |
+| `SM-19` | `semantic-ir` | Portable semantic operations generate deterministic Lean 4.32.2 definitions that elaborate and replay with exact declared computational axiom policies. | §17.11, §18, §22.6 |
 | `SM-20` | `semantic-ir` | Noncanonical, out-of-range, invalid-byte, ill-typed, and unbounded fixed-width values fail before either backend runs. | §17.11 |
 | `SM-21` | `semantic-ir` | Structural recursion admits byte/list values and closed Option and Result inductives while preserving termination and exhaustiveness checks. | §17.11 |
 | `SM-22` | `semantic-ir` | The public owned snapshot DTO and schemas cover every portable type, literal, primitive, and explicit definition axiom policy without backend text. | §17.11, §21 |
@@ -10235,6 +12650,13 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `SM-32` | `semantic-ir` | Language 1.2 widening conversions, to_int from every fixed-width integer type to Int and to_nat from every unsigned fixed-width type to Nat, are total, are rejected under language 1.1, and elaborate in linking to ordinary terms over bit_and, equal, conditionals, and exact integer and natural sums, so that a production root decodes a byte string to integers with no decimal text in its lowered program and is certified like any other root. | §17.12 |
 | `SM-33` | `semantic-ir` | A version 2 core-module row that states its type and value and whose name the pinned Lean reserves is not submitted as data: the decoder runs the pinned Lean's own action for the name and refuses the module when the action does not make the name or makes a constant whose kind, levels, type, or value differ from the row's. | §17.10 |
 | `SM-34` | `semantic-ir` | A version 2 core-module row may be derived, stating its name, kind, and extension state, and for a sparse casesOn its recipe, and no universe parameters, type, or value: the decoder makes the constant with the pinned Lean's own construction at the row's place in the order, and refuses the module when the name is not one the pinned Lean reserves and the row states no sparse casesOn recipe, when the construction does not make the name, or when the constant it makes is not a theorem, definition, or abbreviation as the row says; the notation writes a derived row without a type, the schema and the linker refuse a derived row that states what the construction decides, a stored row is still checked against the construction, the decoder checks that the constructors a recipe names are constructors of the type and are named once, that the module states every sparse casesOn its construction makes, and that every derived sparse casesOn is referred to by the type or value of a row, and the content of a derived row is checked by its uses alone, so that a recipe naming other valid constructors of the type is not distinguished where the use accepts it; and the shipped preservation library states every row that carries a sparse casesOn record or is named like an equation, an unfolding equation, a splitter, or an else equation as a derived row. | §17.10 |
+| `SM-35` | `semantic-ir` | A language-1.2 theorem may be proved by `term_cases`, a split on the value of a document term: the proof names a term and a nonempty, strictly sorted, duplicate-free list of prior document definitions, the term's type is an inductive type of the document, and the backend lowers the proof to a split of the goal on every constructor of that type with the hypothesis that equates the term to the constructor, then `simp only` over the named definitions, that hypothesis, the reduction of a conditional on a decided condition, the refutation of an equation between two different constructors, the injectivity equation of every constructor with a field of `Option`, `Result`, `List`, and each inductive type the module declares, and the fixed rules that close an implication from `False` or of a proposition by itself and drop `True` from a conjunction, with closed propositions decided, which uses exactly the axioms the theorem's policy states, so a theorem whose cases need constructor disjointness or injectivity verifies and a false one is rejected by Lean; the schema, the linker, the notation, the Lean backend, the canonical LaTeX, and the formatter accept it, and a use in language 1.1, a term whose type is not an inductive type of the document, an empty list, an unsorted or repeated name, a name that is not a prior definition, and a theorem parameter that takes the hypothesis's name are each refused. | §17.10 |
+| `SM-36` | `semantic-ir` | A language-1.2 `cases` proof may split a local of type `Bool` into its two constructors: the proof names the local and gives a branch for `false` and one for `true`, each with no binders, the backend lowers it to `cases` on the local with those two alternatives, the theorem verifies with exactly the axioms its policy states, and the schema, the linker, the notation, the formatter, and the canonical LaTeX accept it; a use in language 1.1, a missing branch, a repeated branch, a branch with a binder, and an `induction` on a Boolean are each refused. | §17.10 |
+| `SM-37` | `semantic-ir` | A language-1.2 theorem may be proved by `nested_induction`, an induction over a nested inductive type of the document, one that holds a member of itself under `List`, `Option`, `Result`, or a product and is in no mutual group: the proof names a parameter of the theorem, states one proposition for each auxiliary member of the type's recursive family in the order the pinned Lean's recursor takes them, and gives a branch for every constructor of the type and of each auxiliary member, each binding the constructor's fields followed by one hypothesis for each field that is a member of the family, in field order; the backend lowers it to `induction` over the recursor the pinned Lean generates for the type, with the propositions as its auxiliary motives and the goals taken in the order of its minor premises, so that a theorem over every value of a type with a constructor that holds a `List` of the type verifies under the pinned Lean 4.32.2 with exactly the axioms `propext` and `Quot.sound`, the set its build observes; the schema, the linker, the notation, the formatter, and the canonical LaTeX accept it, and a use in language 1.1, a local whose type is not a nested inductive of the document or lies in a mutual group, an auxiliary member that is missing, repeated, or out of order, a missing or repeated branch, a branch with the wrong number of binders, a proposition that is not well typed, and an `induction` proof on a nested type are each refused as LLT4001. | §16.9, §17.10, §17.12 |
+| `SM-38` | `semantic-ir` | A language-1.2 build publishes, for every semantic module, a declaration ID for each declaration and a statement ID for each theorem: the declaration ID is a framed κ-label of the declaration's canonical JSON and of the declaration IDs of the project declarations it references, with declarations that reference one another hashed as one group, and the statement ID omits the theorem's proof; changing one literal of one definition changes the declaration IDs of exactly that definition and of the declarations that reach it by reference, changing a theorem's proof alone leaves its statement ID unchanged, adding or reordering independent declarations changes no ID, the IDs equal their recomputation from the specified framed inputs, the file validates against `api/schemas/declarations.schema.json`, and a language-1.0 or 1.1 build publishes none. | §21.9 |
+| `SM-39` | `semantic-ir` | Language 1.2 has arrays of one fixed-width integer type: the type lowers to the pinned Lean's `Array`, `length` and `index` apply to an array, and the primitives `array_from_list`, `array_to_list`, and `array_set` convert a list to an array, an array to the list of its elements, and replace one element, leaving the array as it is when the offset is at or past its length; the runtime module `LexLeanRuntime.Arrays` states the two instances, the three primitives, and the laws that relate an array to its list as LexLean source, every row within `propext`, and a `law` proof applies a registered array law and imports the module that states it; the committed arrays example proves, for all arrays, that an int8 dot product computed by index equals its list definition and that an in-place rectification keeps the length, and verifies with exactly the axioms its policies state; a use in language 1.1, an element type that is not a fixed-width integer, an ill-typed primitive, and a pattern match on an array are each refused as LLT4001, a production root whose closure reaches an array is refused as LLT4005, and Lean refuses a loop that skips an element with LLV7002. | §17.12, §17.13 |
+| `SM-42` | `semantic-ir` | A language-1.2 definition may apply bit_and, bit_or and bit_xor to two Nat operands and shift_left and shift_right to a Nat operand and a Nat amount, each with result Nat and no Option, and the backend lowers them to Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft and Nat.shiftRight, so that reflexivity evaluates them inside a verified module; the registered laws nat_bit_and, nat_bit_or, nat_bit_xor, nat_bit_shift_left, nat_bit_shift_right, nat_or_xor_and, nat_witt_step and nat_bit_ext state the bit read of each under an exact axiom policy, and a theorem that applies one verifies while a false bit equation is rejected; a use in language 1.1, bit_not of a Nat, a Nat operand mixed with an integer of another type, and a production root over a Nat form are each refused. | §17.11, §17.12 |
+| `SM-44` | `semantic-ir` | A language-1.2 theorem may be proved by `evaluation`, an equality checked by the kernel alone: the proof carries no argument, the backend lowers it to `MVarId.refl` with `check := false` run as a finishing tactic, so the elaborator's unifier never compares the two sides, and the module imports as `meta` exactly the two Lean modules that tactic needs; a true equation verifies with exactly the axioms its policy states, a false one and a policy that states more axioms are refused at verification by the pinned Lean, the schema, the linker, the notation, the Lean backend, and the formatter accept it, and a use in language 1.1 is refused. | §17.10 |
 | `DF-01` | `declarations` | A valid type-definition sentence emits one nonrecursive sort-valued Lean def linked to its document entry. | §15.7, §18.6 |
 | `DF-02` | `declarations` | A valid term-definition sentence emits one nonrecursive explicitly typed Lean def. | §15.7, §18.6 |
 | `DF-03` | `declarations` | A valid predicate-definition sentence emits one nonrecursive Prop-valued Lean def. | §15.7, §18.6 |
@@ -10253,6 +12675,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `DF-16` | `declarations` | Language 1.2 mutual definition groups recurse structurally over one recursive family, including nested and mutual inductives, and every call between members passes a structurally smaller family binder. | §17.12 |
 | `DF-17` | `declarations` | Language 1.2 well-founded definitions carry a binder-free natural-number measure and, per recursive call site, a prior theorem stating exactly that call's decrease obligation; linking checks the statements and Lean checks the proofs. | §17.12 |
 | `DF-18` | `declarations` | Language 1.2 state threading is explicit: ordered folds and bounded iteration pass the state through a direct closure, executable definitions may use them, and every iteration carries a natural-number bound. | §17.12 |
+| `DF-19` | `declarations` | Language 1.2 mutual definition groups recurse structurally over the whole recursive family of a nested inductive, the types the pinned Lean takes as the motives of its recursor: the type itself, then each distinct application of `List`, `Option`, `Result`, or a product that holds the type in a constructor field of an earlier member, in the order of discovery, so that a group may decrease on the type, on a list of its values, on a list of pairs whose second component is one, and on such a pair, and in a member's top-level match every pattern binder whose type is a member of the family is structurally smaller; a group that decreases on a type outside the family and a call that passes anything but a smaller binder of the family are each refused as LLT4001, and each group lowers to one Lean mutual block of structural definitions that the pinned Lean accepts. | §17.12 |
 | `PF-01` | `proofs` | Assume and exact-style simple proof sentences create scoped introductions and exact proof nodes. | §16.2 |
 | `PF-02` | `proofs` | Simple Apply is accepted only when its declared signature yields exactly one residual premise. | §16.2 |
 | `PF-03` | `proofs` | Structured apply requires every numbered residual premise exactly once and in signature order. | §16.6 |
@@ -10276,6 +12699,10 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `PF-21` | `proofs` | The language-1.2 linear_arithmetic proof form reads the runtime: it rewrites less_than, equal, negate, quotient, remainder, and fixed-width order and equality into linear arithmetic over mathematical values, splits every if and match left in the goal, proves integer kernels for all inputs, and is refused by Lean on a false one. | §17.12, §16 |
 | `PF-22` | `proofs` | The runtime module LexLeanRuntime.Laws states the fold laws as LexLean source with every row's axioms pinned, and linear_arithmetic rewrites additive list, set, and map folds into sums that are linear and invariant under append and reverse, so fold equalities verify for all inputs with decide only on closed instances. | §17.12, §22.6 |
 | `PF-23` | `proofs` | The language-1.2 law proof form applies one registered fold law (fusion, the fold of a pair, or the fold of an append) to checked type arguments, arguments, and prior theorems discharging its premises, and is refused in linking for an unregistered law, a wrong argument count or type, or a missing premise, and by Lean for a statement the law does not prove. | §17.12, §16 |
+| `PF-24` | `proofs` | The runtime module LexLeanRuntime.Regions states the decision-region checker and its soundness theorem as LexLean source with every row's axioms within propext and Quot.sound, and the language-1.2 region_check proof form lowers a property of a first-match decision fragment to that checker's data, closes it with one kernel-decided obligation, is refused in linking outside the fragment or as a branch, and by Lean for a defective rule. | §17.12, §16, §22.6 |
+| `PF-26` | `proofs` | The language-1.2 linear_arithmetic proof form decides a first-match chain of many conditions: when the fixed script leaves a goal open, a second attempt adds the law LexLeanLaws.ite_eq_iff, which reads an if equal to a value as the disjunction of its branches, each with its condition, and the propositional simplifications that drop every branch whose condition is decided, so a chain of fourteen conditions verifies for all inputs, a proof the fixed script closes keeps its axioms, and a false bound on the chain is refused by Lean. | §17.12, §16 |
+| `PF-27` | `proofs` | The runtime module LexLeanRuntime.Laws states three bounds of the runtime as registered laws a language-1.2 law proof cites: split_exact_fits (split_exact of a string whose UTF-8 byte length is at most n, on a separator that is not empty, under a maximum above n, is some, since a split has at most its byte length plus one pieces), utf8_decode_length (a string utf8_decode reads from bytes of length at most n has a UTF-8 byte length of at most n), and checked_add_fits (UInt32 checked_add of a value at most n and b is some when n plus b is below 2^32); each row pins its exact axioms, the request guards of the fold-laws example prove their too-many-lines, line-overflow, and response too-large branches unreachable by citing them, a guard that claims one more than its law gives fails verification with LLV7002, and a law the registry does not name is refused with LLT4001. | §16, §17.12 |
+| `PF-28` | `proofs` | The runtime module LexLeanRuntime.Laws states natural-number laws over the runtime's multiply, quotient, remainder, and subtract (commutativity, associativity, distributivity over addition and truncated subtraction, the unit and zero, the successor, monotonicity and cancellation of order, and the quotient and remainder identities by a positive divisor for every zero case), each row's axioms within propext; the language-1.2 law proof form applies each by name, and simplify accepts each by its Lean name as a rewrite, so every law verifies both ways, a language-1.2 simplify also accepts Nat.ble_eq and Nat.le_refl, a language-1.1 simplify naming a law is refused in linking, and a misstated instance is refused by Lean. | §17.12, §16 |
 | `LN-01` | `lean-backend` | Each generated Lean file has the exact module, import, option, namespace, declaration, and end structure. | §18.1 |
 | `LN-02` | `lean-backend` | Imports are explicit, deduplicated, sorted, and every external global is fully qualified. | §18.3 |
 | `LN-03` | `lean-backend` | Generated Lean contains no comments, documentation, prose-bearing strings, or copied source prose. | §18.2 |
@@ -10314,6 +12741,8 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `AR-12` | `artifacts` | Concurrent and failed builds preserve atomic content-addressed artifacts and never overwrite unexplained bytes. | §21.8 |
 | `AR-13` | `artifacts` | Two clean builds in different absolute directories produce byte-identical platform-independent artifacts. | §28.4 |
 | `AR-14` | `artifacts` | Platform-independent build evidence is distinguished from platform-bound oleans, process records, PDF bytes, and attestations. | §21, §22 |
+| `AR-15` | `artifacts` | Every identity LexLean computes, names, or pins is a BLAKE3 κ-label: `cargo xtask validate-model` runs `audit-hashes`, which reads the shipped crate, the repository's tooling, the language data, every schema, and the model files, and refuses a line that names the SHA-256 digest in any spelling, or a schema pattern that admits a bare 64-digit digest, unless a row of its allow-list names the file and the outside format that requires it (the release checksums crates.io and `sha256sum` read, the digest an upstream publisher states for its release, and the authorities of the standard library's `Sha256` function); a `Sha256` digest planted in a copy of the compiler's content identity, a `sha256` field planted in a copy of a lock schema, a bare 64-digit pattern planted in a copy of a snapshot schema, and the SHA-256 crate used in a copy of the release tooling outside its sanctioned lines are each refused, and a scan that reads no source of the shipped crate is refused. | §21.1 |
+| `AR-16` | `artifacts` | The κ-labels are canonical and reproducible by another implementation: `tests/kappa/vectors.json` states, for a raw-bytes leaf, a tree, a source ID, a semantic ID, a declaration ID, and a lexicon entry signature, the inputs, the exact carrier bytes, and the κ-label; the compiler's recipes give every carrier and label, the reference `blake3` crate and uor-addr's `blake3` σ-axis give every label from its carrier, and the label of raw bytes is the address Hologram's store re-derives; and a recipe that leaves out a field it must cover, two different modules whose frames would coincide if written without their length prefixes, and a lexicon entry whose signature changes while its κ-label does not are each refused. | §21.1, §21.3, §21.4, §21.9, §11.5, §13.7 |
 | `VR-01` | `verification` | Verification runs every specified stage in order and exposes no stage-suppression option. | §22.1 |
 | `VR-02` | `verification` | Lean, Lake, and leanchecker versions and executable hashes are checked and recorded before use. | §22.2 |
 | `VR-03` | `verification` | Lean execution uses the pinned Lake environment and never updates or fetches workspace dependencies. | §22.2 |
@@ -10336,7 +12765,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `VR-20` | `verification` | The verifier process width is an operational resource profile selected only by the environment, defaulting to 1 and refusing any malformed value with LLV7017, and it enters no lock, identity, or verified artifact. | §22.11, §23.1 |
 | `VR-21` | `verification` | A multi-module project whose imports form nontrivial frontiers verifies at width 1 and at a larger width to byte-identical verified directories and the same attestation identity, observed axiom sets, and policy rows, and no completion order orders a record or changes which failure is reported. | §22.3, §22.4, §22.11 |
 | `VR-22` | `verification` | Performance telemetry is written only to the CI evidence directory the environment names, a verification with telemetry on publishes byte-identical artifacts to one without, and telemetry planted in a verified artifact fails the gate. | §22.12 |
-| `VR-23` | `verification` | A project verified as the parts of one run, each shard running the processes its plan names with the oleans of the shards it needs and the join reading every shard's records, publishes a verified directory byte-identical to the whole verification's with the same attestation identity, and a shard whose plan leaves a module without its imports, a join missing a record, or a join reading a record of an executable other than its own, is refused. | §9.4, §22.11 |
+| `VR-23` | `verification` | A project verified as the parts of one run, each shard running the processes its plan names with the oleans of the shards it needs and the join reading every shard's records, publishes a verified directory byte-identical to the whole verification's with the same attestation identity, and a shard whose plan leaves a module without its imports, a join missing a record, a join reading a record of an executable other than its own, or a part that ran a toolchain other than its own, is refused. | §9.4, §22.11 |
 | `CL-01` | `cli-api` | Global options and upward project discovery obey the exact CLI contract. | §23.1, §23.2 |
 | `CL-02` | `cli-api` | Init creates the complete canonical skeleton only in an absent or empty destination and never overwrites. | §23.4 |
 | `CL-03` | `cli-api` | Lock check, local update, and explicit network acquisition obey their exact mutually exclusive behavior. | §23.4 |
@@ -10354,12 +12783,17 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `CL-15` | `cli-api` | Public requests cannot override backends, toolchain, verification stages, limits, policies, or fixed artifact sets. | §24.3 |
 | `CL-16` | `cli-api` | Every public failure is a LexLeanError and malformed user input cannot panic. | §24.5 |
 | `CL-17` | `cli-api` | Environment variables cannot alter semantic project configuration. | §23.1, §25.4 |
-| `CL-18` | `cli-api` | Version output reports compiler, language, semantics ID, and Lean toolchain exactly. | §30.3 |
+| `CL-18` | `cli-api` | Version output reports the compiler version, every supported language in ascending order each followed by its compiler-semantics ID, and the Lean toolchain exactly. | §30.3 |
 | `CL-19` | `cli-api` | Snapshot returns a stable owned canonical semantic envelope without writing artifacts or invoking a backend. | §24.1 |
 | `CL-20` | `cli-api` | Language-1.1 init creates and verifies a declarative Lake workspace containing no source Lean module. | §23.4 |
 | `CL-21` | `cli-api` | Native diagnostics distinguish package-import cycles and unqualified cross-package term ambiguities without changing diagnostic wire bytes. | §24.5 |
 | `CL-22` | `cli-api` | A host that embeds the library ends every child process group the library started and has not seen exit through the public function `lexlean::verify::end_live_children`, which installs no signal handler, alters no signal disposition, never signals the host's own process or group, reports each group as ended, already gone, or failing with the OS error, and refuses a later child start with LLV7018 until the host re-enables it, and the `lexlean` executable ends its interrupted children through the same function. | §17.17, §24.6 |
 | `CL-23` | `cli-api` | lexlean production targets prints the canonical target-descriptor document in either output mode, production build --request publishes the bundle its request names and reports the bundle and the project's source, semantic, build, and attestation IDs in its command result, production verify-artifact replays a bundle with no project, and each maps a malformed request, a refused request, and a rejected replay to the exact exit code of its registered class. | §24.7 |
+| `CL-24` | `cli-api` | lexlean migrate --to 1.2 migrates a language-1.1 data-form project to language 1.2 in one command: it rewrites every module to the authoring notation through lexlean::sdk::to_notation with the same declarations, names, statements, and axiom policies, moves the builtin glossary references of every source and the imports of every path lexicon package to 1.2.0, rewrites the language row, and regenerates the lock as lexlean/lock/4, so the result checks, has a current lock, and is canonical; --check proves the migration and writes nothing; and a project that is not language 1.1 is refused with LLC0103 and a module that is not a language-1.1 data-form semantic module, a data form that is not canonical JSON included, with LLP2003, each leaving every file of the project unchanged. | §17.12, §23.4 |
+| `CL-25` | `cli-api` | The lexlean executable builds for wasm32-wasip1 with the pinned toolchain and, run by a WASI host, gives the native executable's exit code and JSON output for check on every single-step check fixture and every example; there a module with two names of one file is refused with LLC0104, nesting beyond the depth its linked stack hosts is refused with LLS8002, and a command that changes the project is refused with LLV7010 and leaves the project unchanged. | §8.3, §21.8, §25.1 |
+| `CL-26` | `cli-api` | lexlean snapshot writes the semantic snapshot of a selection: in human mode its stdout is exactly the snapshot's canonical file bytes, the bytes Engine::snapshot serializes, whose κ-label is the snapshot ID, with the source and semantic IDs check reports; in json mode it prints one command result as check does, named snapshot; a project check refuses gives the same exit code and diagnostics and no snapshot; it writes nothing; and the executable built for wasm32-wasip1 and run by a WASI host prints the same bytes on every example that checks. | §8.3, §23.4, §24.1 |
+| `CL-27` | `cli-api` | lexlean lean-modules prints the Lean modules a build of a selection elaborates and takes no lock and writes nothing: in human mode its stdout is the canonical lexlean/lean-modules/1 document, whose project modules are exactly the Lean files lexlean build publishes under the same build ID, byte for byte, after the shipped text-laws and runtime modules they import, each module after every module it imports, with the compiler semantics ID and pinned Lean toolchain of the build manifest; in json mode it prints one command result named lean-modules with check's IDs and that build ID; a project check refuses gives the same exit code and diagnostics and no document; and the executable built for wasm32-wasip1 and run by a WASI host, where build is refused, prints the same bytes on every example that checks. | §8.3, §21.5, §23.4 |
+| `CL-28` | `cli-api` | lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table. | §17.12, §22.6, §23.4 |
 | `SE-01` | `security` | Source, package, workspace, resource, and output paths are confined and symlinks are rejected. | §25.1 |
 | `SE-02` | `security` | Special files, duplicate filesystem identities, and case-fold collisions are rejected before processing. | §25.1 |
 | `SE-03` | `security` | All child processes use direct executable and argv invocation with no shell. | §25.2 |
@@ -10380,6 +12814,9 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `EX-06` | `examples` | Two clean example builds in distinct paths have byte-identical platform-independent artifacts. | §29.6 |
 | `EX-07` | `examples` | The negative fixture suite covers every required rejection class and prescribed diagnostic family. | §28.5 |
 | `EX-08` | `examples` | Every example directory is discovered automatically and must satisfy the full example gate. | §28.6 |
+| `EX-09` | `examples` | The `helpdesk` example is a text application written entirely from language-1.2 source and the three source packages `std`, `std-models`, and `std-reasoning` that its lock pins: its production roots `classify`, `plan`, and `dispatch : Bytes -> Bytes` use the model alone, the reasoner alone, and both together, `dispatch` trimming the request with `LexLeanStd.Text`, scoring it with an integer feed-forward model whose weights are content-addressed artifacts and which is applied through its required precondition check, abstaining with `decideOr`, committing through the generic `GateModel` of `std-models`, and planning the reply with the `Drain` reasoner of `std-reasoning`; the example holds no handwritten Lean or Rust, verifies under the pinned Lean, its roots export through `lexlean production build` with the packages committed under `tests/production-export/helpdesk/`, and a changed byte or version of a package is `LLC0105`, an import of a module of an undeclared package `LLR3009`, a tampered artifact `LLR3007`, and a model applied without its required check `LLT4008`. | §10.5, §17.22, §24.7, §28.6 |
+| `PC-01` | `performance-corpus` | The performance corpus is the language-1.2 project examples/performance-corpus whose manifest corpus.toml (lexlean/performance-corpus/1) fixes the closed kinds integer-kernels, byte-parsing, long-folds, maps-and-sets, recursion, and compiler and one row per member with its identifier <kind>/<name>, its production root, the targets and effects the root declares, and its contract; every member is exactly one production root of the project declared as its row states, every kind but compiler has a member, and compiler states its precondition, that the compiler is itself a production root, and has no member while it does not hold; a manifest with an unknown field, an unregistered kind, a member that is not such a root or is declared otherwise, a kind without a precondition and without a member, or a kind with both fails the check naming the defect. | §28.7 |
+| `PC-02` | `performance-corpus` | No member of the performance corpus is specific to a consumer: the project declares no source package and no lexicon source that is not builtin or a path inside the project, no file of the corpus holds a network address or names a repository, and a planted package, lexicon source, address, or repository name fails the check; and every member exports through lexlean::api::production in every target it declares with status kernel-checked, one output per member and target, and the published bundle replays with status bindings-verified. | §28.7 |
 | `PD-01` | `production` | The closed production registry fixes the language-1.2 targets, effects, and the disposition of every semantic construct kind, and every construct the eligibility analysis can classify has exactly one registry row. | §17.13 |
 | `PD-02` | `production` | Formal-only theorems, propositions, and non-executable definitions coexist with eligible executable production roots, and a module that declares no production root is never analysed for production. | §17.13 |
 | `PD-03` | `production` | A production root's runtime closure contains exactly its transitive computational dependencies across modules at their type instantiations, and its termination evidence is recorded as erased and never realized. | §17.13 |
@@ -10388,15 +12825,16 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `PD-06` | `production` | Every production root's eligibility report is a deterministic, schema-valid build artifact recording its runtime closure, realized types, erased dependencies, constructs, and per-target effects with their sources. | §17.13, §21.5 |
 | `PD-07` | `production` | The eligibility analysis classifies every semantic construct by an explicit exhaustive match, and the exhaustiveness audit rejects a planted wildcard arm, rest pattern, implicit-default binding form, or unnamed IR variant. | §17.13, §27.10 |
 | `PD-08` | `production` | Every root that a conformance harness runs on a corpus and that admits `recursion` has a measured stack bound in `tests/stack-bounds.json`, whose rows are exactly the recursive packages of the committed `bootstrap` and `stdlib` exports, and the stack of the harness thread (`rust_harness::HARNESS_STACK`) and of the evaluator thread is at least the largest recorded bound times the stated headroom of 4, so that a harness stack below that bound is refused and a harness binary run on a quarter of its bound aborts instead of finishing; the bounds are measurements of the cases' own inputs on one host, evidence and not a guarantee for another host or input. | §17.13, §17.23 |
+| `PD-10` | `production` | The registry holds the effects `files` and `process` and one row per constructor of `LexLeanStd.Host::Request` naming the effect it realizes, so a production root whose closure builds a request admits that request's effect, and a root that does not, or that is declared for a target without allocation, fails with `LLT4005`. | §17.13, §17.22 |
 | `NE-01` | `extraction` | Verifying a project with production roots extracts every root through Lean's compiler front end into one canonical compiler input whose bytes and ID are schema-valid, recorded in the attestation, and identical from distinct project directories, and a project without a production root publishes none. | §22.10, §26.3 |
 | `NE-02` | `extraction` | Each root's extracted closure is exactly its computational dependencies, equals its production-eligibility closure, carries its runtime members and monomorphization instances, names every constant its code uses, marks recursion from the use graph, and records proof-only dependencies as erased and never as runtime members. | §22.10, §26.3 |
 | `NE-03` | `extraction` | An unknown root, an opaque, axiomatic, unsafe, partial, or noncomputable dependency, an external implementation, an unresolved external, an unsupported compiler form, a kind that differs from the declared kind, and a malformed, noisy, or foreign extraction record fail closed with LLV7011, while a core definition its module exports as an axiom is admitted as that definition exactly when it is computable and Lean's compiler holds its code, and a borrowed type annotation canonicalizes to the type it annotates. | §22.10, §26.3 |
 | `NE-04` | `extraction` | The extraction adapter is a closed tooling module of the embedded project `language/lcnf-1.2/tooling/`, rendered to Lean by the compiler, and every constant it uses is registered exactly once, as a call with its exact signature and pinned source identity, a type with its exact constructors, or plumbing, in a registry that is the pinned Lean's own answer; each extraction compares every signature structurally and the adapter's constants with the registry under pinned Lean, the adapter runs no LCNF pass, its record equals that of the handwritten oracle `tests/lcnf/oracle/extract.lean` and does not depend on what Lean elaborated before it, and drift of a signature, a constructor list, the adapter's constants, its output, or the Lean identity fails with LLV7012. | §22.10, §26.3 |
 | `NE-05` | `extraction` | A dependency dropped from Lean's extracted facts or from the production-eligibility closure fails extraction with LLV7011 before any compiler input is published. | §22.10, §26.3 |
 | `NE-06` | `extraction` | A proof-only dependency presented as a runtime closure member fails extraction with LLV7011 before any compiler input is published. | §22.10, §26.3 |
-| `TC-01` | `calculus` | Hand-constructed target programs have canonical bytes and a SHA-256 content identity, alpha-equivalent programs canonicalize to identical bytes and identity, an ill-typed program has neither, and every committed fixture validates against the target schemas. | §17.14, §21.7 |
+| `TC-01` | `calculus` | Hand-constructed target programs have canonical bytes and a κ-label content identity, alpha-equivalent programs canonicalize to identical bytes and identity, an ill-typed program has neither, and every committed fixture validates against the target schemas. | §17.14, §21.7 |
 | `TC-02` | `calculus` | Every malformed target program or violated static rule fails closed with LLB6005, and an invalid program has neither a canonical form nor a rendering. | §17.14, §26.3 |
-| `TC-03` | `calculus` | The calculus denotation is a kernel-checked LexLean definition that charges every evaluator operation, Lean's kernel reduces every kernel-reducible fixture to its expected outcome with its exact step count, no fixture program is stuck on its stated arguments or on seeded random well-typed arguments at any sampled fuel, and a wrong expected outcome is rejected by Lean. | §17.14 |
+| `TC-03` | `calculus` | The calculus denotation is a kernel-checked LexLean definition that charges every evaluator operation, Lean's kernel reduces every kernel-reducible fixture to its expected outcome with its exact step count, no fixture program is stuck on its stated arguments or, on the normative Linux x86-64 host, on seeded random well-typed arguments at any sampled fuel, and a wrong expected outcome is rejected by Lean. | §17.14 |
 | `TC-04` | `calculus` | Lean's evaluator, running the published calculus sources compiled again by pinned Lean, reproduces every fixture's expected outcome and step count, including fixtures a reflexivity proof cannot decide, and the comparison refuses a fixture stated one step off. | §17.14 |
 | `TC-05` | `calculus` | Every realization library template has a fixture whose outcome the kernel proves equal to the value LexLean's own collection primitive computes, committed instances equal their templates, and a mutated template is rejected by Lean. | §17.12, §17.14 |
 | `TC-06` | `calculus` | Every runtime construct of the production registry has exactly one realization row naming existing calculus elements and requires allocation and implies recursion exactly when its realization does, and the fixtures exercise every calculus type, literal, expression, shape, primitive, and template, and every fixed-width primitive at every width it admits. | §17.13, §17.14 |
@@ -10408,24 +12846,33 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `RB-04` | `rust-backend` | A package whose boundary holds a function value at any depth, whose program computes a value of a type no value inhabits, or whose rust-core program needs the heap fails with LLB6005, and a rust-core crate naming any heap type, runtime function, or construct is refused. | §17.13, §17.16 |
 | `RB-05` | `rust-backend` | A function that can overflow returns R<T> and every call to it propagates, any other returns its value, an export whose declared errors differ from its function's fails with LLB6005, and a crate that drops, invents, or misreturns a failure is refused. | §17.16 |
 | `RB-06` | `rust-backend` | Every committed package builds offline under its declared gates, rustc warnings and Clippy's default lints denied with ten documented exceptions, the export of each one with an observable outcome, called from a separate crate, prints exactly the denotation's observable outcome, and so does every primitive instance on its boundary and seeded inputs; a planted lint and a planted semantic mutation are detected. | §17.16 |
-| `RB-07` | `rust-backend` | Packages are deterministic and content-addressed: renderings by two separate processes under different roots and environments are byte-identical to each other and to the committed package, every manifest and provenance validates against its schema, the provenance binds the SHA-256 of each file, the program identity, the runtime LexLean's semantics records, the sources, and the language-1.2 compiler-semantics ID, and every committed package's sources are the semantic ID of the verified build stating its program. | §17.16, §21.7 |
+| `RB-07` | `rust-backend` | Packages are deterministic and content-addressed: renderings by two separate processes under different roots and environments are byte-identical to each other and to the committed package, every manifest and provenance validates against its schema, the provenance binds the κ-label of each file, the program identity, the runtime LexLean's semantics records, the sources, and the language-1.2 compiler-semantics ID, and every committed package's sources are the semantic ID of the verified build stating its program. | §17.16, §21.7 |
 | `RB-08` | `rust-backend` | A read of a binding that nothing after it reads is a move and a projection of a pair component that nothing after it reads moves the component out of the pair, every other read clones, and every clone a rendering keeps is one the ownership check requires; a list is a run of contiguous cells, and building or taking apart a cell is constant work on any list; a crate that reads or moves a binding after a component was moved out of it, or moves a component twice, is refused. | §17.16 |
 | `RB-09` | `rust-backend` | Every name the Rust runtime takes from Rust's library is a row of its library table, each a machine primitive with a stated meaning, stated in the closed AST over primitives, or a construct of the closed AST, and every primitive is cited by a row; a runtime that names anything else, a row it does not use, a row citing a name that is not a primitive, and a primitive no row cites are refused. | §17.16 |
-| `RB-10` | `rust-backend` | The scaffolding of a Rust package is data and not renderer text: the edition, whether the crate is published, the lint gates, and every allowed lint with its Clippy group and reason are read from the language-1.2 semantic module `RustPackage`, `#![no_std]` is the production target row's `allocation = false`, and `#![forbid(lint)]` restates each gate on rustc's lints at `forbid`; a renderer source holding a string of the module, a module that is not the shape the reader accepts, and a `Cargo.toml` or crate header that differs from the module are refused. | §17.16 |
+| `RB-10` | `rust-backend` | The scaffolding of a Rust package is data and not renderer text: the edition, whether the crate is published, the lint gates, and every allowed lint with its Clippy group and reason are read from the language-1.2 semantic module `RustPackage`, `#![no_std]` is the production target row's `allocation = false`, and `#![forbid(lint)]` restates each gate on rustc's lints at `forbid`, and the path of the library file is its `library` field; no file under `calculus/rust/` that prints Rust (the renderer's and the runtime's printer, decoder, and validator among them) may hold a string of the module, which a constant planted in any of them is refused for; a renderer source holding a string of the module, a module that is not the shape the reader accepts, and a `Cargo.toml` or crate header that differs from the module are refused. | §17.16 |
 | `RB-11` | `rust-backend` | Every lint a package allows states its Clippy group, none is in the `correctness` group, the module states the same as a theorem over the same list, which the reader checks by its shape and the module's project type-checks (`verify` replays its proof, this row does not), and the table of SPEC.md §17.16 equals the module's rows; an allowed lint in `correctness`, a specified row the module lacks, a module row the specification lacks, and a module without the theorem are refused. | §17.16 |
 | `RB-12` | `rust-backend` | The language-1.2 compiler-semantics ID covers the package scaffold: changing a lint row, the edition, or a gate of a copy of the embedded tree changes it, writing the module in its data form or reformatting its notation does not, and the module is outside the identities of languages 1.0 and 1.1. | §17.16, §21.2 |
 | `RB-13` | `rust-backend` | A package states the effects of its realization: `package.json` and `provenance.json` record them, ascending and registered, the production registry says that exhausting the stack aborts the process, and an unregistered or unordered list, or one that states allocation on `rust-core`, is refused. | §17.13, §17.16 |
 | `RB-14` | `rust-backend` | A library template whose self calls are all tail calls is rendered as a loop over its accumulator that breaks with its result, so that the production rows of the primitives it realizes carry no `recursion`, while a template with a call that is not a tail call is rendered as a call and keeps the effect; a rendering that states a self call where a loop is possible, and a row whose `recursion` differs from its rendering, are refused. | §17.13, §17.14, §17.16 |
+| `RB-15` | `rust-backend` | The Rust AST mirrors the machine callee and the overflow literal of RustSyntax: a crate whose functions call each machine primitive at each width is checked, printed, and compiled by the pinned rustc with warnings denied, each call prints as the Rust operation its primitive names, and each function computes on the boundary values of its width exactly what an independent computation over a wider integer states; a machine call with another number of operands than its primitive takes, and an overflow value outside the payload of an `Err`, are refused as LLB6005, and a lowered crate that holds a machine call is refused by the correspondence between a rendering and its program as a construct with no row, because machine calls appear only in the runtime profile. | §17.14, §17.16 |
+| `RB-16` | `rust-backend` | The core runtime every Rust package carries is the text of a base and of the functions the language-1.2 module `RustRuntime` defines: the compiler project's module, shipped byte for byte at `language/rust-runtime-1.2/RustRuntime.lex.tex`, defines `coreCrate`, a crate of `RustSyntax` that the Rust crate decodes, never evaluates, and prints where the handwritten function stood, and each printed function has, on the boundary and seeded values of its parameters, the result and the counted work that the handwritten function had (the `core` section of the golden transcript `tests/rust-runtime-golden/transcript.txt`, recorded from the handwritten runtime when both were compiled together by the pinned rustc with warnings denied and agreed), when it is compiled by the pinned rustc with warnings denied, and the decoded crate is checked by the validator that checks every rendering (`validate` and the normative `validateCrate`), with the runtime's reading of its arithmetic rule, so that a function of the core runtime fails only with an `Err` of the overflow value whose error type is the node `RustType.overflow` and allocates nothing; a module that names a constructor `RustSyntax` does not declare, gives a constructor a wrong number of arguments, refers to a definition it lacks, defines a datum with parameters, or lacks `coreCrate`, a function that returns an `Err` of another value or another error type, a heap type in the core runtime, a shipped copy that differs from the compiler project's module, a defined function that no differential covers, and a function whose body is changed to compute another result are each refused. | §17.16 |
+| `RB-17` | `rust-backend` | The core runtime's support items are the definitions of a second closed module: the language-1.2 module `RuntimeSupport` of the compiler project, shipped byte for byte at `language/rust-runtime-1.2/RuntimeSupport.lex.tex`, defines `supportCrate`, a crate of `RuntimeSyntax`, whose items are of a closed set (a `use`, a unit struct with derives, a type alias with parameters, a static atomic counter, a trait of method signatures, an impl of a trait or of a type with bounded parameters, a generic function with bounded parameters), whose expressions are of a closed set (a variable, a literal, a path, a call of a path, a method call, a field of a pair, a borrow, an equality, a match), and whose types, paths, and methods name a declared item or one entry of a closed table of the standard library; the Rust crate decodes it, never evaluates it, checks it with a validator of its own, and prints it where the handwritten text stood, so that the core runtime holds no handwritten Rust text, and `equal`, `compare`, `tick`, and `work` have the result and the counted work of the handwritten ones (the `support` section of the golden transcript `tests/rust-runtime-golden/transcript.txt`) on the boundary and seeded values of the core profile, and `compare` on seeded keys that nest pairs to depth two and three, when they are compiled by the pinned rustc with warnings denied; an item or expression outside the set, a name that is neither declared nor in the table, an impl that lacks a method of its trait or states another signature, a bound on a trait that is not declared, a heap type in the core runtime, a shipped copy that differs from the compiler project's module, and a changed body are each refused. | §17.16 |
 | `RB-18` | `rust-backend` | A function of no parameters that cannot fail and whose body is a closed literal of a list, string, or byte string is a constant of the Rust machine, an `ItemDef.constant` of `RustSyntax` whose value in `RustSemantics` is its body's, rendered in rust-std as a thread-local cell evaluated once per thread whose every call returns a clone of the value, so that a read allocates nothing and a decoded constant is not rebuilt on each call; certificate B encodes the item as itself, rust-core has no rendering of it, a literal whose type is a declared algebraic type is not a constant, and the rule that a constant cannot fail and that its body is a closed literal is stated by `validate` and by the bootstrap `RustValidate`, whose differential is held to it by committed crates that break it, while a rendering that rebuilds the literal at each read is detected by counting its allocations. | §17.16 |
+| `RB-19` | `rust-backend` | The closed module `RuntimeSyntax` carries the constructs the `rust-std` runtime is written in, and no others: items (a tuple struct, a record struct, and an enum with unit, tuple, and record variants, each generic and with derives, beside those of `RB-17`; a `pub mod` of functions and of definitions that the crate's `RustSyntax` module gives, named by path; and the inner attributes of the crate header, `no_std` and `forbid` of named lints), types (a 128-bit width, `usize`, `char`, `str`, a slice, and a mutable reference), literals (a character and a string), patterns (a mutable binding, a tuple, a tuple struct, a struct, and a literal), and expressions (a `let` with an optional type, an assignment, an `if` with an `else`, a `while`, a `while let`, a `loop`, a `for`, a `break`, a `return`, a tuple, a struct literal, a binary operation over twelve operators, a negation, a cast, an index, a range slice, a dereference, a mutable borrow, a method call with type arguments, a block, and a `match` arm with a guard); the Rust crate decodes, validates, and prints a crate of them, the language-1.2 module `RuntimeProbe` of the compiler project, which holds one use of each construct and is shipped byte for byte, so that its functions, compiled by the pinned rustc with warnings denied and run on seeded values, return what an independent computation states; the validator names its rule for each refusal (a name that is neither declared nor in the closed table of the standard library, a call or method with another number of arguments, an associated function of a declared type that its impl does not state or that is called with another number of arguments, a variable not in scope, a `break` outside a loop, a struct literal that names a field the struct lacks, a tuple of one, a pattern that binds a name twice, an assignment to a name that is not mutable, an inner attribute after an item or outside the closed set (`no_std`, `forbid`) or with arguments that do not fit it, a module that holds anything but a function or a definition, a definition named by an empty path or by a path with a segment, split at `::`, that is not an identifier, and an inner attribute that forbids a lint whose name is not an identifier) and refuses in the core profile every type, path, and method of the table (121 names, which SPEC.md §17.16 lists and the case compares with the validator's) that allocates, as the hidden allocation the validator refuses in every `rust-core` crate; a constructor `RuntimeSyntax` lacks, a shipped copy that differs from the compiler project's module, and each refusal above are refused. | §17.16 |
+| `RB-20` | `rust-backend` | The std runtime every `rust-std` package carries is the text of the language-1.2 module `RuntimeStd` and of the functions the language-1.2 module `RustStd` defines: the compiler project's module `RuntimeStd`, shipped byte for byte at `language/rust-runtime-1.2/RuntimeStd.lex.tex`, defines `stdSupportCrate`, a `std` crate of `RuntimeSyntax` that holds the types `Str`, `Bytes`, `Node`, `Repr`, and `List` with their impls and the walks over them, the character count `chars`, the `Same` and `Key` impls of texts and byte strings, and the number text (`canonical_decimal` and the methods `Str::parse_int`, `Str::format_<width>`, and `Str::parse_<width>` of the eight fixed widths), and that the Rust crate decodes, never evaluates, checks with the validator of `RuntimeSyntax` together with the support items it stands on, and prints where the handwritten text stood; the compiler project's module `RustStd`, shipped byte for byte at `language/rust-runtime-1.2/RustStd.lex.tex`, defines `stdCrate`, a crate of `RustSyntax` with the std profile that the Rust crate decodes, never evaluates, checks with the validator that checks every rendering, and prints where the handwritten function stood, and each printed function, type, impl, and helper has the result and the counted work of the handwritten one (the `std` section of the golden transcript `tests/rust-runtime-golden/transcript.txt`, recorded from the handwritten runtime when both were compiled together and agreed) on lists of every length from 0 to 70 and of 1,000, 4,096 and 200,000 cells, and on byte strings and texts of the empty, the single, the multi-byte, the invalid, and the long, and on lists of texts of every shape, built fresh, after an uncons has made a unique buffer longer than its run, shared by a clone, and with cells in front, on the numerals of the number text, canonical and not, at the bounds of the eight widths, when it is compiled by the pinned rustc with warnings denied, where `format_int`, the function of the integers' decimal text that the handwritten runtime called as `format_i64`, has on the values of `format_i64` the digest the transcript records for `format_i64`; the changes this makes to the shipped crate are named and each has its plant: a type parameter of a signature (`RustType.param`, printed as the generic list `<T: Clone>`, a call of a function without it fails to compile), the machine primitives `Machine.listAppend`, `listLength`, `listIndex`, `listSlice`, `bytesAppend`, `bytesLength`, `stringLength`, `bytesIndex`, `bytesSlice`, `utf8Encode`, `utf8Decode`, `bytesCompare`, `stringSplit`, `stringJoin`, `formatDecimal`, `parseDecimal`, `parseDecimalInt`, and `formatDecimalInt` (families 26 to 43, printed as calls of the methods of `List`, `Bytes`, and `Str` that hold the walks and the number text, for example `List::length(&a)`, `Bytes::slice(&a, start, count)`, `Str::format_u8(a)`, `Str::parse_int(&t)`, and `Str::format_i64(a)` for the integers, which the printed runtime holds as `i64`; a call with two operands of the one-operand length is refused by the validator), the decoder of the std crate (`stdCrate` of the std profile, a module without it or with another profile is refused), and the methods of `List`, `Bytes`, and `Str` that hold the walks, which `RuntimeStd` defines and whose miscount or extra tick the transcript finds; a `RuntimeStd` that writes through a shared holder (`Rc::make_mut`) or names interior mutability (`RefCell`, `Cell`), which the closed table refuses by name, a defined function that the harness does not call, a function of the module that the generated runtime lacks, a shipped copy that differs from the compiler project's module, a `RuntimeStd` module that defines no `stdSupportCrate` or whose crate is not of the std profile or not valid, a function whose body is changed, and a `format_int` that formats another value are each refused. | §17.16 |
+| `RB-21` | `rust-backend` | The text of the Rust runtime is printed from the language-1.2 modules and never held as a string: no string literal in the sources of the `lexlean` crate holds the head of a runtime item as the printer writes it (a `fn`, `struct`, `enum`, `trait`, `impl`, `macro_rules!`, `use` of a path, `static`, `const`, `type`, or `mod` with a name), so that the core and std runtimes are the printed `RuntimeSupport`, `RustRuntime`, `RuntimeStd`, and `RustStd` and nothing beside them; the handwritten runtime that was kept at `tests/rust-runtime-oracle/` is removed, and what holds the printed runtime's behavior is one golden transcript, `tests/rust-runtime-golden/transcript.txt` (a section, a label, and the 64-bit digest of the results and counted work of the calls under the label, in three sections for `RB-16`, `RB-17`, and `RB-20`; its header names the κ-label of its lines, so it is content-addressed, and it is written by `cargo xtask check-golden --write` and never edited), recorded from the handwritten runtime at the last pass of the differential of the three cases, so that the comparison is against a recorded transcript of the removed oracle and not against the oracle; the scan must read the sources that print the runtime and more than a thousand literals; a constant that holds a function, a raw string that holds an impl, a macro definition held as a constant, a type held in a longer text, and a generic function on a line of a longer text, each planted in a copy of `runtime.rs`, are each found in it and only there, a whole item in a format string with a literal name, a `use`, a `static`, a type alias, and a module each held as a constant are found too, a printer's template (a head with a substitution in the format argument of a formatting macro) is not found, and the oracle directory present, a golden file whose digest, label, or header is changed, dropped, or added, and a scan that reads no source are each refused. | §17.17 |
+| `RB-22` | `rust-backend` | A fallible function rendered as a loop that is its value returns the operand of each `Err` that ends the loop, so a call of another fallible function there, looped or not, is in tail position and returns the callee's result without `?`: the module of issue 279 and a variant whose callee is itself a loop render in `rust-std`, export, and replay, their packages realize the programs the case lowers and agree with the calculus evaluator on every input of the case, an overflow included, and the same call bound before the loop's end without propagating, or left as the loop body's value with the end dropped, is refused because the fallible call does not propagate its overflow. | §17.13, §17.16 |
+| `RB-24` | `rust-backend` | The package of a command root, a `rust-std` root whose type is `Option S -> LexLeanStd.Host::Event -> S * LexLeanStd.Host::Request`, carries `src/main.rs`, a driver that calls the step in a loop and carries out each request it returns: the language-1.2 module `RuntimeHost` of the compiler project, shipped byte for byte at `language/rust-runtime-1.2/RuntimeHost.lex.tex`, defines seven crates of `RuntimeSyntax` (`hostBase`, `stepFallible`, `stepPlain`, `filesOn`, `filesOff`, `processOn`, and `processOff`) that the Rust crate decodes, never evaluates, checks with the validator of `RuntimeSyntax`, and prints, after the imports of the module are rewritten to the names of the package's own crate; the manifest's `entry` names the export that is the step, the program types of the host module are found by walking its signature against the shape the module states, and the provenance records `entry` and the digest of `src/main.rs`; a group of requests whose effect the root does not admit is printed as refusals that name nothing of the host, and the validator refuses a name of the host table whose effect the root lacks as `hidden-effect`; on every host the driver of the committed fixture `tests/fixtures/command-driver`, built by the pinned rustc with warnings denied and run in an empty directory, makes and lists a directory, writes, reads, stats, canonicalizes, renames, and removes files, takes a lock, starts itself as a child and waits for it, stops a child that does not end, and exits with the child's status (3) and the output and errors the child wrote (`out` and `err`); an entry that is not an export or takes its parameters by borrow, a step whose result is not a session and a request, a host type with another number of constructors or another field type, a `rust-core` command, a `process` or `files` name in a crate whose root lacks the effect, a `cfg` function without its twin, output and errors swapped, a child's status dropped, the state of the previous step lost, a listing in the reverse of byte order, and a shipped copy that differs from the compiler project's module are each refused or change the result of the run. | §17.17 |
 | `GN-01` | `gnaf` | Every committed GNAF request and fixture is canonical, validates against the GNAF schemas whose calculus definitions are the target program schema's, and states its components' universe identity; a malformed request, an invalid reference, plan, or realized program, a reference without a value on a domain argument, or a wrong universe identity fails closed with LLB6006, and a machine or request beyond the host's capacity fails closed with LLS8002. | §17.15, §26.3 |
 | `GN-02` | `gnaf` | The GNAF model is a kernel-checked LexLean definition, Lean's kernel reduces the universe, the system statuses, and the answer of every committed request to what the host transcription computes, and a wrong answer, an answer computed from a universe with a system omitted, a tie with a member dropped, and a universe with a system omitted are rejected by Lean. | §17.15 |
 | `GN-03` | `gnaf` | Candidate membership is the grammar's expansion, which a kernel-checked theorem proves equal to the grammar's well-formed selectors for every grammar, independent of evaluation and fixed by a universe identity before any optimizer, and optimizer-defined, discovered, cached, and internal-plan universes and missing, self-referential, or optimizer-citing completeness evidence are rejected. | §17.15 |
 | `GN-04` | `gnaf` | Every action a system performs is charged by steps, every admitted preparation action by a positive constant for each plan that needs it or by a prepared artifact bound in the common initial state, operands are charged by weight, and a request fits the capacity its machine binds; hidden zero-cost, free, undeclared, duplicated, unaccounted, unbound, stray, unit-cost, over-capacity, and unrealizable actions are rejected, and a plan's preparation enters exactly the cost of the systems that can run it. | §17.15 |
 | `GN-05` | `gnaf` | Scalar claims require the total step order and Pareto claims the componentwise steps-and-size order, a scalar claim over the partial order, a vector claim over the total order, the restricted-universe alias, an undecided claim class, and a scope beyond the grammar universe are rejected, equal-cost systems are all kept, a frontier answer has incomparable members, and GNAF-VEC-02 posed over the calculus has a frontier of exactly three of four systems for which no omission is certified and whose componentwise minima no system attains. | §17.15 |
 | `GN-06` | `gnaf` | Complete-system cost includes selection and counts only the code a system can run, the system argmin differs from the best internal plan and from the per-input plan envelope that no system attains, an inadmissible system is excluded, and an unresolved system makes the answer incomplete rather than being removed. | §17.15 |
-| `GN-07` | `gnaf` | The authority's GNAF-VEC-01, GNAF-VEC-02, GNAF-VEC-04, GNAF-VEC-17, GNAF-REJ-14, and GNAF-REJ-29 vectors are kernel-checked theorems over the argmin and frontier the answers are computed by, stated with the authority's numbers, and the authority is vendored with a recomputed SHA-256, cited by revision, and claimed some-true. | §17.15, §27.4 |
-| `GN-08` | `gnaf` | The GNAF dependency manifest names the authority's revision and SHA-256, every kind, operation, machine, cost, proof, interchange, and address profile with its role, every restriction of the admitted universe, and exactly the claim classes the model answers, and equals its generator. | §17.15, §27.4 |
-| `GC-01` | `gnaf-certification` | Every committed GNAF certificate and certificate fixture is canonical, validates against the certificate schemas, states the framed SHA-256 identity of its certificate and the universe identity of the request it names, and is read back with its committed verdict; a malformed certificate or a certificate fixture stating another identity fails closed with LLB6007, and a certificate beyond the host's capacity fails closed with LLS8002. | §17.18, §26.3 |
+| `GN-07` | `gnaf` | The authority's GNAF-VEC-01, GNAF-VEC-02, GNAF-VEC-04, GNAF-VEC-17, GNAF-REJ-14, and GNAF-REJ-29 vectors are kernel-checked theorems over the argmin and frontier the answers are computed by, stated with the authority's numbers, and the authority is vendored with a recomputed κ-label, cited by revision, and claimed some-true. | §17.15, §27.4 |
+| `GN-08` | `gnaf` | The GNAF dependency manifest names the authority's revision and κ-label, every kind, operation, machine, cost, proof, interchange, and address profile with its role, every restriction of the admitted universe, and exactly the claim classes the model answers, and equals its generator. | §17.15, §27.4 |
+| `GN-09` | `gnaf` | The standard library's `Target` module is language-1.2 source stating the machine contract of the production targets decided in D4 (`x86_64-unknown-linux-gnu` with `avx2`, `aarch64-unknown-linux-gnu` with `neon`, `wasm32-unknown-unknown` with `simd128`; `thumbv7em-none-eabihf` with `dsp` is not modeled): three integer SIMD instructions per target over `List Int` lanes, each with its exact semantics including lane widths, widening, wrapping and signed saturation (`_mm256_maddubs_epi16`, `_mm256_madd_epi16`, `_mm256_adds_epi16`; `vmull_s8`, `vpaddlq_s16`, `vqaddq_s16`; `i16x8_extmul_low_i8x16`, `i32x4_dot_i16x8`, `i16x8_add_sat`), and for each a cost as a step vector of operations `c` and bytes read `b`, so that a kernel over a declared domain of lane counts is priced by the worst case of `b`, which kernel-checked theorems bound by `c` times the bytes one instruction reads; the nine instruction roots are production roots eligible for `rust-std` with exactly their declared effects, and each root's lowered program under the calculus evaluator agrees, on a seeded corpus that includes the saturation and wrap edges, with the instruction itself run by the pinned rustc under `#[target_feature]` in safe Rust: in process for AVX2 on an x86-64 host that has it, as a WebAssembly module under Node.js for SIMD128, in process for NEON on an aarch64 host, and otherwise built for the target and reported as not executed; a planted wrong saturation bound is detected by the differential, and a planted false theorem is refused by the kernel with LLV7002. | §17.15, §17.22 |
+| `GC-01` | `gnaf-certification` | Every committed GNAF certificate and certificate fixture is canonical, validates against the certificate schemas, states the framed κ-label identity of its certificate and the universe identity of the request it names, and is read back with its committed verdict; a malformed certificate or a certificate fixture stating another identity fails closed with LLB6007, and a certificate beyond the host's capacity fails closed with LLS8002. | §17.18, §26.3 |
 | `GC-02` | `gnaf-certification` | The certification checker is a kernel-checked LexLean definition, Lean's kernel reduces the verdict of every committed certificate and its request to what the host transcription computes, and a copy stating a certified verdict for a certificate that omits one competitor's premise, for a lower bound its attainer does not meet, or for a locally normal system is rejected by Lean. | §17.18 |
 | `GC-03` | `gnaf-certification` | A universal lower-bound certificate proves a nontrivial global optimum or argmin from a premise for every system of the universe: the attainers meet the bound, and every other system is excluded, reduced, or shown to pay at least the bound from a prefix of the domain, so a system whose cost is unknown at the request's fuel is bounded without being evaluated in full; ties are all attainers, and an undercut, unattained, non-strict, omitted, weakened, extra, diverging, or inadmissible-attainer certificate leaves an honest non-global status naming the first open obligation. | §17.18 |
 | `GC-04` | `gnaf-certification` | A frontier certificate proves a complete Pareto frontier: its members are admitted and none dominates another, and every other system is excluded, reduced, or strictly dominated by a member from the least evidence; a member omitted, a tie dropped, a dominated member, and a weakened premise are refused by naming the first obligation left open. | §17.18 |
@@ -10437,7 +12884,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `GC-10` | `gnaf-certification` | The certification model, certificate fixtures, certificate module, and schemas are generated, deterministic, and content-addressed: they equal their generators, the compiler project reaches them from its entrypoint, certificate identities are recomputed from content, and a planted change to a premise, a bound, or a route changes the verdict or the identity. | §17.18 |
 | `GC-11` | `gnaf-certification` | The certification library is LexLean source: every module of its registry is one language-1.2 native core module of the library's own project, which holds no file of Lean source, no Lean file anywhere in the release tree declares the library's namespace or lies under its module root, and the registry lists only the modules; the declarations and their exact axiom policies are read from the native data, a module that imports anything but `Init`, an earlier module, the preservation core, or the generated and calculus modules it is stated against, or that does not pin its axioms exactly, is refused, and the Lean the compiler generates from the sources is, byte for byte, the Lean the certification library's kernel check compiles, so that neither a stale nor an edited generated module can stand in for the source and a planted drift of the source is visible in what is generated. The one Lean text a generated library module carries beside its data is the decoder of core module 2, which loads native modules. | §17.18 |
 | `SP-01` | `preservation` | Every production root of the committed examples lowers to a valid realization program in first-binding order, byte-identical across two lowerings, with an origin for every function and document type and exactly the root's eligibility closure; the lowering and certificate sources match no construct by default; a planted closure disagreement fails with LLI9001 and a planted default arm is refused. | §17.17 |
-| `SP-02` | `preservation` | Every production root of examples/production, examples/production-coverage, examples/models, and examples/reasoning has a certificate whose root theorem, that the lowered program converges on the encoded arguments to the encoded source value or to overflow exactly where the width predicate fails, compiles under the pinned Lean, replays through leanchecker, and depends on exactly Classical.choice, Quot.sound, and propext; a certificate generated against a program with a planted branch, arithmetic, constructor, recursion, or literal mutation is rejected, and each such rejection lies in the declaration of the function mutated; and a root whose lowered program or certificates would exceed max_ir_nodes or max_file_bytes is refused with LLS8002 before the toolchain is touched: early, by a lower bound on each certificate from what the program states, the greatest of which is compared with the limit and none of which is above its certificate on the corpora, on families of programs that grow one dimension at a time, and on programs that grow several at once, so that a program whose certificates fit, a match on 240 constructors, a string of 450 000 characters, or both a wide match and a long string, is not refused by it (and a mixed shape that fits at its full scale of 256 is checked to fit and not edge-checked), and by a floor on certificate B from the entries its field reads print, which the lowering refuses before the Rust crate is built; during certificate B's derivation at 12 bytes a kernel node; and for every certificate by weighing the finished module in the authoring notation it is recorded in against max_file_bytes before any file is staged; the programs, crates, and certificates of all the roots of a project count together toward max_total_source_bytes, which a chain of roots calling one another passes before memory is exhausted; and a match on 180 constructors verifies through the whole pipeline. | §17.17 |
+| `SP-02` | `preservation` | Every production root of examples/production, examples/production-coverage, examples/models, and examples/reasoning has a certificate whose root theorem, that the lowered program converges on the encoded arguments to the encoded source value or to overflow exactly where the width predicate fails, compiles under the pinned Lean, replays through leanchecker, and depends on exactly Classical.choice, Quot.sound, and propext; a certificate generated against a program with a planted branch, arithmetic, constructor, recursion, or literal mutation is rejected, and each such rejection lies in the declaration of the function mutated; and a root whose lowered program or certificates would exceed max_ir_nodes or max_file_bytes is refused with LLS8002 before the toolchain is touched: early, by a lower bound on each certificate from what the program states, the greatest of which is compared with the limit and none of which is above its certificate on the corpora, on families of programs that grow one dimension at a time, and on programs that grow several at once, so that a program whose certificates fit, a match on 240 constructors, a string of 450 000 characters, or both a wide match and a long string, is not refused by it (and a mixed shape that fits at its full scale of 256 is checked to fit and not edge-checked), and by a floor on certificate B from the entries its field reads print, which the lowering refuses before the Rust crate is built; during certificate B's derivation at 12 bytes a kernel node; and for every certificate by weighing the finished module in the authoring notation it is recorded in against max_file_bytes before any file is staged; the programs, crates, and certificates of all the roots of a project count together toward max_total_source_bytes, which a chain of roots calling one another passes before memory is exhausted; and a match on 180 constructors verifies through the whole pipeline; every supported host checks the certificate bounds on the committed corpora and fixed small vectors, and the complete scaling and seeded stress families run on the normative Linux x86-64 host. | §17.17 |
 | `SP-03` | `preservation` | On seeded inputs to every production root of examples/production, examples/production-coverage, examples/models, and examples/reasoning, the calculus interpreter's outcome on the lowered program equals the certificate's observation evaluated by Lean, and a planted disagreement is detected. | §17.17 |
 | `SP-04` | `preservation` | Every declaration of the preservation library is a row of a native module that pins its axioms exactly and depends on exactly them under the pinned Lean, the statement vocabulary SPEC.md quotes equals what the pinned Lean prints of the generated library, the shipped calculus modules are byte-equal to the compiler project's golden modules, and a library module or certificate with a forbidden token, a disallowed option, or a foreign import is refused. | §17.17 |
 | `SP-05` | `preservation` | Verification checks certificate A for every production root after named-root extraction and publishes each certificate, its audit output and process records, and a preservation.json valid against its schema whose digest the attestation binds; the lowered program and each target's crate the certificates are about are published and bound by that record, which also states the function each crate is invoked through and agrees with certificate E and the crate; a certificate the pinned Lean rejects fails with LLV7013 and a drifted preservation environment with LLV7014, before publication; and a pinned Lean that gives up on a certificate by heartbeats or recursion depth is reported as that rejection unless the module is at least a quarter of max_file_bytes, in which case, as when it is killed or out of memory, it is an exhausted resource, LLS8002. | §17.17, §22.8, §22.9 |
@@ -10452,13 +12899,25 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `SP-14` | `preservation` | Certificate E of every production root is kernel-term data: a native core module of schema lexlean/core-module/2 that the compiler builds from the lowered program, the layout, and the recorded types of the preservation library's lemmas, every argument and universe level explicit, which the one core backend renders to the Lean that verification compiles and whose record is the authoring notation, reading back to the data byte for byte; its theorems state what §17.17 states for the composition, each row pins its axioms exactly and the audit module prints and checks them, a certificate held as data is audited row by row and never as text (no axiom row, no forbidden constant, imports within the environment), and a planted wrong lemma, a changed statement, a forged crate reference, or an added axiom is refused. | §17.17 |
 | `SP-15` | `preservation` | Certificate A of every production root is kernel-term data: a native core module of schema lexlean/core-module/2 that the compiler builds from the lowered program, the layout, the semantic source of the root's closure, and the recorded types of the preservation library's lemmas, every argument and universe level explicit, so that no Lean text template for certificate A remains in the production compiler; its program literal, encoders, width predicates, relation theorems, validators, and entry are rows of that module, which the one core backend renders to the Lean that verification compiles and whose record is the authoring notation, reading back to the data byte for byte; each theorem states, up to elaboration, the statement the text certificate stated, which an oracle over the committed corpora records, every row pins its axioms exactly, and a wrong lemma application, a changed statement, a forged program literal, or an added axiom is refused. | §17.17 |
 | `SP-16` | `preservation` | Certificate B of every production root is kernel-term data: a native core module of schema lexlean/core-module/2 that the compiler builds from the lowered program, the rendered crate, and the recorded types of the preservation library's correspondence rules, every argument and universe level explicit, so that no Lean text template for certificate B remains in the production compiler; its program and crate literals, flags, per-function derivations, and assembly are rows of that module, which the one core backend renders to the Lean that verification compiles and whose record is the authoring notation, reading back to the data byte for byte; each theorem states, up to elaboration, the statement the text certificate stated, which an oracle over the committed corpora records, every row pins its axioms exactly and the audit module prints and checks them, and a wrong lemma application, a changed statement, a forged program literal, an added axiom, or a row whose policy lies is refused. | §17.17 |
-| `SP-17` | `preservation` | No Lean source text template remains in the production compiler: a lexer-level scan of the Rust sources under crates/lexlean/src/production/ and of the probe and audit-module part of crates/lexlean/src/backend/lean.rs reads every string literal outside test code and finds none that is Lean syntax, which is a literal holding a Lean symbol (`:=`, `=>`, `→`, `∀`, `∃`, `⟨`, `⟩`, `(.`, `«`, `#print`, `#check`, `#eval`, `@[`, a `fun` binder), a Lean command line (`import`, `namespace`, `set_option`, `universe`, `open`), or a declaration (`theorem`, `def`, `example`, `instance`, `structure`, `inductive`, `abbrev`) with a type or a body, apart from a short allow-list of the printouts of kernel terms that developers read and the closed commands of the auxiliary module renderer; the staged audit module is an auxiliary module of typed commands that the backend renders; and a planted template in a production source, in the auxiliary module part of the backend, and in a module the scan sees as test code is each reported, the last not. | §17.17, §22.2 |
-| `SP-18` | `preservation` | The declared Rust machine states a machine primitive as a callee and the overflow value as a literal: RustSyntax declares eight machine primitives (checked add, subtract, multiply, quotient, negation, shift left, and shift right of a width, and try-from to a width), the callee that names one, and the literal Overflow, and RustSemantics evaluates a call of a machine callee as the calculus primitive of the same name, with the Option value the calculus states, stuck on an operand of another width (the amount of a shift excepted), and the literal Overflow as the unit value that an Err(Overflow) carries, which the pinned Lean evaluates on the boundary values of the widths and refuses to evaluate to a wrong value. | §17.14, §17.16 |
+| `SP-17` | `preservation` | No Lean source text template remains in the production compiler: a lexer-level scan of the Rust sources under crates/lexlean/src/production/ and of the whole of crates/lexlean/src/backend/lean.rs reads every string literal outside test code, decodes its escapes, reads the literals of one expression (`concat!`, `+`, an array of lines, the arguments of `format!`) alone, joined, and joined with a line break as RT-04 does, and finds none that is Lean syntax, which is a text holding a Lean symbol (`:=`, `=>`, `→`, `∀`, `∃`, `⟨`, `⟩`, `(.`, `«`, `@[`, a `fun` binder, a tactic block such as `by decide` or `by simp [..]`), a Lean command line (`import`, `namespace`, `set_option`, `universe`, `open`, `#print`, `#check`, `#eval`, `#reduce`, `end` and a name), or a declaration (`theorem`, `def`, `example`, `instance`, `structure`, `inductive`, `abbrev`, `class`, after any `private`, `protected`, `public`, `noncomputable`, `partial` or `unsafe`) with a type, a body, or `where`, apart from a short allow-list that matches whole texts and never a prefix, of the printouts of kernel terms that developers read, the tokens the term renderer writes from typed data, and the closed commands of the auxiliary module renderer; the staged audit module is an auxiliary module of typed commands that the backend renders; and a template planted in a production source and in the backend, split with `concat!` or `+`, written with escapes, or of each of the shapes `private theorem`, `inductive .. where`, `end`, `#reduce` and `by simp [..]`, and a text that only begins with an allowed one, is each reported, and one in a module the scan sees as test code is not; what the scan does not read is named in VERIFICATION.md. | §17.17, §22.2 |
+| `SP-18` | `preservation` | The declared Rust machine states a machine primitive as a callee and the overflow value as a literal: RustSyntax declares machine primitives (checked add, subtract, multiply, quotient, negation, shift left, and shift right of a width, and try-from to a width), the callee that names one, and the literal Overflow, and RustSemantics evaluates a call of a machine callee as the calculus primitive of the same name, with the Option value the calculus states, stuck on an operand of another width (the amount of a shift excepted), and the literal Overflow as the unit value that an Err(Overflow) carries, which the pinned Lean evaluates on the boundary values of the widths and refuses to evaluate to a wrong value. | §17.14, §17.16 |
 | `SP-19` | `preservation` | The declared Rust machine states a loop over a state with a break value: RustSyntax declares the expression Loop of a state binding and a body block, and RustSemantics evaluates it by running the body in the environment of the state, rebinding the state to the payload of an Ok result and running the loop again, ending with the payload of an Err result as the value of the loop, stuck on a body whose value is neither, and exhausted rather than wrong when the fuel runs out, which the pinned Lean evaluates on a countdown and refuses to evaluate to a wrong value. | §17.14, §17.16 |
 | `SP-20` | `preservation` | Certificate B certifies a function the renderer writes as a loop: the library's FunOK states a function either by the correspondence for the body the crate holds or by FunLoop, that the crate's body is the loop form of an ordinary recursive body (the library's loopOf, with its Boolean checks of the renamed parameters, the kept parameters, and the freshness of the renamed names decided by evaluation) together with the correspondence for that recursive body, which funSem_of turns into the simulation through funSem_loop with the correspondence, its recursor, and the soundness theorem unchanged, and the aligner recovers the recursive body by inverting the rendering of loops (the renamed parameters, the destructuring of the state, and the Ok and Err wraps), so that for every loop of every renderer fixture in each profile and of every production root of the committed examples in each of its targets the loop form of the recovered body, computed by the library's form transliterated, is the crate's function, certificate B of the fixtures rendered as loops compiles under the pinned Lean with exactly the axioms Classical.choice, Quot.sound, and propext, and a loop that is not the loop form of any recursive body is refused, whether its state has another type, its body does not take the state apart, an end is not an Err, a renamed parameter is read by the body, a pattern rebinds a kept parameter, or the state holds a parameter the function does not have. | §17.16, §17.17 |
+| `SP-21` | `preservation` | The declared Rust machine states the integer operations the runtime's scalar functions use as machine primitives beyond the first eight: RustSyntax declares machine primitives for the bitwise and, or, exclusive or, and not of a width, for the equality, less-or-equal, and less-than of two naturals, and for the remainder of two naturals and of two integers, and RustSemantics evaluates a call of each as the calculus primitive of the same name with the value the calculus states, stuck on an operand of another width, which the pinned Lean evaluates on the boundary values of the widths and refuses to evaluate to a wrong value. | §17.14, §17.16 |
+| `SP-22` | `preservation` | Each authored item of the core runtime is in one of two sets: the refined functions are the functions the language-1.2 module `RustRuntime` defines, each of which names a runtime item, and the module holds for each a theorem `refines_<function>` stating, for all arguments of the function's parameter types, that the declared Rust semantics' run of the function in the module's core crate equals the run of the runtime item of the same name; the support items are the items of the module `RuntimeSupport`, each of a closed kind listed in SPEC.md §17.16 (a `use`, a unit struct, a type alias, a static, a trait, an impl, or a function), where a function is held by the counted-work gate if it is `tick` or `work` and by the theorems of `SP-25` if it is `equal` or `compare`; the pinned Lean accepts each refinement theorem with exactly the axioms its policy states, the set of theorems equals the set of functions the module defines, and a theorem for a function the module does not define, a function without a theorem, a function whose body is changed to another result, an authored function that names no runtime item, and a support function in neither set are each refused. | §17.16 |
+| `SP-23` | `preservation` | The declared Rust machine states the natural and integer arithmetic of the runtime's scalar functions with an overflow a body can observe: RustSyntax declares machine primitives for the checked sum and product of two naturals and the checked sum, difference, product, negation, and quotient of integers, each evaluated by RustSemantics as the calculus primitive of the same name, as `Some` of its value or as `None` when that primitive overflows, and for the difference and quotient of two naturals, which cannot overflow and are the primitive's value, which the pinned Lean evaluates on the boundary values of the widths and refuses to evaluate to a wrong value. | §17.14, §17.16 |
 | `SP-24` | `preservation` | A production root that reads a content-addressed artifact holds the artifact's decoded value as one literal in its lowered program, recognised by the artifact declaration and not by the shape of a term, and certificates A, B, and E verify for every root of the committed models example, certificate A relating the source's construction of the list to the literal by the lemma that relates any literal to its value, so that the preservation library does not grow; a wrong lemma for the literal is refused by Lean. | §17.17 |
-| `MD-01` | `models` | Language 1.2 artifact, contract, realization, evidence, and model declarations, the checked_apply term, the contract_violation type, and the less_than primitive belong to the closed lexlean/semantic-module/2 schema and its snapshot schema, are rejected under language 1.1 before either backend runs, and admit no member outside the closed schema, such as prompt text, a free-form description, or raw model configuration. | §17.12 |
-| `MD-02` | `models` | A model artifact is admitted only from a configured, content-addressed, confined project file whose SHA-256 and byte length equal its declaration and whose bytes decode under its declared closed schema to its declared type and role; a missing artifact or a digest or length mismatch fails with LLR3007, a schema, type, or role violation fails with LLR3008, and the generated Lean embeds the exact bytes with a kernel-checked theorem that the typed value is their decoding. | §17.12, §10.1, §26.3 |
+| `SP-25` | `preservation` | The dispatch of the runtime's trait methods and the meaning of `equal` and `compare` are stated and checked: the declared semantics of `RuntimeSyntax` (`RuntimeSemantics`) evaluates a method call by finding, among the impls a crate declares, the one whose self type the receiver value has, and the module `RuntimeSupport` holds, for each value of the core profile's predicate that the calculus types as the arguments of `equal` (a Boolean, a natural, a fixed width, an `Ordering`) and of `compare` (a Boolean, a natural, an integer, a fixed width, and a pair of two of those), where a natural is a `u64` and an integer an `i64` in the generated Rust and so is dispatched to the impl of that width, a theorem that the evaluation of `equal` or of `compare` in `supportCrate` equals the calculus primitive of the same name on the same values; the theorems are exactly those the predicate calls for, a set the case computes from the predicate and does not read from the module, the pinned Lean accepts each with exactly the axioms its policy states, and an impl that returns another result, an impl that is missing for a value of the predicate, a value of the predicate without a theorem, a theorem for a value outside it, and a theorem that states another primitive are each refused; a pair of pairs, which the calculus's orderable types also admit, is a value of the predicate that this row does not prove, because each pair level spends fuel of the declared semantics and an induction over the depth needs arithmetic on that fuel under a symbolic depth that the proof language does not have, and the evidence for those values is the differential of `RB-17` over seeded nested keys of depth two and three, which is validation and never a proof. | §17.16 |
+| `SP-26` | `preservation` | The memory a runtime buffer lives in is modelled and its laws are kernel-checked: the module `RustMemory` of the compiler project (language 1.2, over the calculus's values) models a buffer as index-addressed slots, whose number is its capacity, and a length, with the write `put`, the guard `lessThan len (size slots)` of a push (`bufPush`), the guarded read `bufGet`, the truncation `bufTruncate`, and a window (`Window`, `subWindow`), and the pinned Lean accepts a theorem, with exactly the axioms its policy states, for each of these laws, the set the case lists and does not read from the module: a write never changes the number of slots (`size_put`); a write is read back at its own index when that index is a slot (`get_put_same`) and leaves every slot below it (`get_put_below`) and above it (`get_put_above`) as it was; a new buffer has the capacity it was asked for, every slot holding the fill (`size_blank`, `get_blank`); a buffer whose length is its capacity has no room, so that its push is refused and writes nothing (`no_room_at_capacity`, `push_at_capacity`), and one with a slot at its length has room and the write lands in that slot with the length one more (`room_before_slot`, `push_lands_in_slot`, `put_in_slot`, `push_with_room`); a truncated length admits the indices below both the new and the old length (`below_truncated`, `get_truncated`); the offsets of a window of a window add, and its count is the least of the count asked for and what its parent has left after the skip (`plus_assoc`, `window_of_window`, `window_count`); a write that lands elsewhere, a write that drops a slot, an order of indices that is reversed, a push that adds two to the length, a theorem for another function, and a missing theorem are each refused; that the runtime's `Vec` and slices behave as the model is the evidence of the differential and of the pinned rustc and is not claimed here. | §17.17 |
+| `SP-27` | `preservation` | The representation of a list in the runtime is modelled and its abstraction theorems are kernel-checked: the module `RustLists` of the compiler project (language 1.2, on the buffers of `RustMemory` and over the calculus's values) models a list as the cells in front of it and a run, the first slots of a buffer in a store addressed by position, and reads it back as the list of the calculus, and the pinned Lean accepts, with exactly the axioms its policy states, a theorem for each of these laws, the set the case lists and does not read from the module: the in-place cons of a buffer with room, which truncates the buffer to the run and pushes through the push of `RustMemory`, reads back as the item before the old list (`cons_in_place`), closed from `min_keeps_run`, `room_before_slot` and `put_run_abs`, the other pieces of it being stated apart, the same read where the slot is there and the choice of the in-place write by the holders (`push_run_abs`, `walk_cons`, `inplace_view`, `cons_view`), a refused push is a push at capacity (`full_is_capacity`), a grown buffer has room and keeps the slots it had (`grow_run_abs`, `room_after_growth`, `grown_has_room`), and the truncation to a run keeps the run of a buffer at least as long (`min_keeps_run`, `truncate_keeps_run`); the first cons onto the empty list writes a buffer of length one and capacity sixteen, the item and fifteen blank slots behind it as the runtime reserves, at the length of the store, and leaves the buffers before it as they were (`alloc_capacity`, `alloc_length`, `walk_alloc`, `alloc_frame`, `cons_alloc_view`, `cons_alloc_store`); a cons onto a cell, or onto a run that another handle holds, reads as the item before the old list and writes no buffer (`cons_cell_view`, `cons_cell_store`, `cons_shared_view`, `cons_shared_store`, and `cons_held_store` for a holder among the other handles); the uncons of a cell, of the last element of a run, and of any other run is the head and the list the rest reads as (`run_uncons_abs`, `run_last_abs`, `walk_uncons`, `walk_uncons_last`, `uncons_cell_abs`, `uncons_cell_taken`, `uncons_run_abs`, `uncons_run_taken`, `uncons_last_abs`, `uncons_last_taken`); a write to the buffer at one address is read through that address and through no other (`cons_frame`, `inplace_frame`); a handle holds a buffer exactly when its run is on the buffer's address, so that a holder blocks the in-place write and a handle on another buffer, above or below, does not hold it and does not block (`same_with_itself`, `holder_on_own_buffer`, `holder_without_run`, `apart_above`, `apart_below`, `holds_apart_above`, `holds_apart_below`, `own_blocks`, `others_allow_above`, `others_allow_below`, `holder_blocks`, `holder_elsewhere_above`, `holder_elsewhere_below`); and releasing a chain of cells one cell at a time ends within as many steps as the chain has cells, needs a step for each cell of a chain nobody else holds, and takes one step for each (`release_ends`, `release_one_short`, `release_needs_fuel`, `release_one_cell`); a cons that writes the wrong slot, an uncons that reads the wrong slot, a shared run written in place, a write that reaches the next buffer, a release given a step too few, a growth that drops the slots, a fresh buffer that is not at the length of the store, a fresh buffer short of the capacity of sixteen, a refusal that is the opposite of the capacity, a holder that does not block the write, a theorem for another function, and a missing theorem are each refused; that the runtime's `Rc`, `Vec`, and `List` behave as the model is the evidence of the differential and of the pinned rustc and is not claimed here. | §17.17 |
+| `SP-28` | `preservation` | The meaning of the runtime's buffer, share, and replace primitives is stated over the model and its laws are kernel-checked: the module `RustPrims` of the compiler project (language 1.2, on `RustMemory` and `RustLists`) reads a buffer as the list of its items in order (`readBuf`), gives the primitives their erased meaning on that list (`erasedPush` and `erasedLength` are the calculus primitives `append` and `length`, stated on a list by `prim_append_nil`, `prim_append_cons`, `prim_length_nil` and `prim_length_cons`; `erasedTruncate` keeps a prefix), and states what the runtime does with a buffer as `bufNew` (`Vec::with_capacity`), `pushGrow` (the push of `RustMemory`, after a growth when the buffer is full), `bufTruncate`, and the length, and the pinned Lean accepts, with exactly the axioms its policy states, a theorem for each of these laws, the set the case lists and does not read from the module: the push of a buffer, grown when it is full, reads as the items and the item after them (`push_reads`, with `first_of_snoc`, `append_nothing`, `less_than_itself`, `put_into_blank`), a new buffer of a capacity reads as no items (`new_reads`), a truncation reads as the first items (`truncate_reads`, `first_of_take`), and its length is the number of its items (`length_reads`, with `first_of_front`, `length_of_items`); a clone of a list's buffer (`cloneHandle`, the `clone` of its `Rc`) reads as the handle it clones, holds the buffer that handle holds, and keeps it from being alone (`clone_reads` (by definition), `clone_holds` (by definition), `clone_blocks`), a buffer with no other handle is alone (`alone_without_others` (by definition)), and a replaced place reads as it did while the place holds the value (`replace_old_reads` (by definition), `replace_now_reads` (by definition)); a push that puts the item in front, a full buffer that is not grown, a truncation that keeps one too many, a clone that does not hold, a replace that returns the new value, a length that counts one more, a new buffer that is not empty, a theorem for another function, and a missing theorem are each refused; that the runtime's `Vec`, `Rc`, and `mem::replace` behave as the model, and that the primitives of the declared semantics are given these readings, are the evidence of the differential and of the pinned rustc and the work of the first function of H4a, and are not claimed here, and `share_copy`, the `Rc::from` of a slice or text, is given no meaning here: it belongs to H4b with `Str` and `Bytes`. | §17.17 |
+| `SP-29` | `preservation` | The functions of the `rust-std` runtime that the language-1.2 module `RustStd` of the compiler project defines, the list functions `append_list`, `length_list`, `index_list`, and `slice_list` and the byte and text functions `append_bytes`, `length_bytes`, `length_string`, `index_bytes`, `slice_bytes`, `utf8_encode`, `utf8_decode`, `compare_bytes`, `split_exact`, and `join` and the number functions `parse_int`, `format_int`, and the `format_` and `parse_` function of each of the eight fixed widths (`u8` to `i64`), are each one machine call (`Machine.listAppend`, `listLength`, `listIndex`, `listSlice`, `bytesAppend`, `bytesLength`, `stringLength`, `bytesIndex`, `bytesSlice`, `utf8Encode`, `utf8Decode`, `bytesCompare`, `stringSplit`, `stringJoin`, `formatDecimal`, `parseDecimal`, `parseDecimalInt`, `formatDecimalInt`; `parseDecimalInt` is optional, and `parse_int` turns its `None` into `Err(Overflow)` as `nat_add` does), whose meaning `RustSemantics` states as the existing calculus primitive of the runtime item of the same function (`append`, `length`, `index`, `slice`, `utf8Encode`, `utf8Decode`, `compareBytes`, `splitExact`, `join`, `formatDecimal`, and `parseDecimal` at a width or at the integers, of `TargetSyntax.Prim`), and the pinned Lean accepts, with exactly the axioms its policy states, a theorem `refines_<function>` for each, of the shape of those of the core runtime (`SP-22`): for every list, byte string, text, and number (and every position, start, count, delimiter, and maximum), the declared semantics' run of the function in the std crate of the module equals the run of the runtime item of the same name, the set of theorems equalling the set of the functions the module defines; this is the whole of what is kernel-checked here, and it does not refine the walks of the support impl with their work ticks, nor the decimal check `canonical_decimal` and the digits of the methods that hold the number text, which are evidence and not proof: they are held by the abstraction theorems of `RustLists` and `RustPrims` (`SP-27`, `SP-28`), by the validator twin of `BS-09`, and by the differential of `RB-20` with counted work, which cannot construct a list of 2^64 cells, so that the point at which the length walk's count overflows, which is where the `natResult` of `Prim.length` overflows, is declared and not exercised; the type parameter of the signature is carried by the syntax (`RustType.param`) and erased by the semantics; a theorem for another function, a function without a theorem, a theorem that states another runtime item, and a machine call whose primitive is another are each refused. | §17.17 |
+| `SP-30` | `preservation` | Every runtime item the generated code calls has its refinement statement: each item of the compiler's table of runtime items, every fixed width included, is stated by exactly one theorem `refines_<function>` of the language-1.2 module `RustRuntime` of the compiler project if the item is of the core profile, or of the module `RustStd` if it is of `rust-std`, whose statement runs, in that module's crate, the function the generated code calls for the item and equates it with the run of the item itself at the item's profile, or is `equal` or `compare`, whose meaning `SP-25` states per type; the items are listed from the compiler's table and the statements from the modules' theorems, neither from the other, and a runtime item with no refinement statement, a statement of another item than the one its function is called for, a statement at the other profile, an item the generated code calls another function for than the one its statement runs, and a trait item without the theorems of `SP-25` are each refused naming the item. | §17.16, §17.17 |
+| `SP-32` | `preservation` | A structurally recursive executable definition recurses in its generated Lean on the argument its source declares: where a parameter written before `recursive_argument` is matched in the body, which is the one case in which Lean's own search could take that parameter instead, the definition states the argument with `termination_by structural`, so that the kernel accepts certificate A of a production root that reaches it; an executable definition with no such parameter, and a definition that is not executable, generate the bytes they generated before. | §17.12, §17.17 |
+| `SP-33` | `preservation` | A match arm whose whole body is a binder of a boxed field renders as the read of the box, with no binding, in a function that cannot overflow: `fold` of the Rust lowering of SPEC.md §17.16 and `returnedLet` of `RustBodies` fold a returned clone as they fold a returned move or copy, which is the arm that `foldB` of certificate B's `mCons` states, so that the kernel accepts certificate B of a production root whose closure has such an arm. | §17.16, §17.17 |
+| `SP-34` | `preservation` | A structurally recursive definition with more parameters than Lean's structural search considers recurses in its generated Lean on the argument its source declares: Lean tries no candidate argument once more than ten are possible and then compiles the definition by well-founded recursion, which a `reflexivity` proof through it cannot unfold, so a definition with `recursive_argument` and more than ten parameters, executable or not, states the argument with `termination_by structural`; a definition with at most ten parameters generates the bytes it generated before. | §17.12, §17.17 |
+| `MD-01` | `models` | Language 1.2 artifact, contract, realization, evidence, and model declarations, the checked_apply term, the contract_violation type, and the less_than primitive belong to the closed lexlean/semantic-module/3 schema and its snapshot schema, are rejected under language 1.1 before either backend runs, and admit no member outside the closed schema, such as prompt text, a free-form description, or raw model configuration. | §17.12 |
+| `MD-02` | `models` | A model artifact is admitted only from a configured, content-addressed, confined project file whose κ-label and byte length equal its declaration and whose bytes decode under its declared closed schema to its declared type and role; a missing artifact or a digest or length mismatch fails with LLR3007, a schema, type, or role violation fails with LLR3008, and the generated Lean embeds the exact bytes with a kernel-checked theorem that the typed value is their decoding. | §17.12, §10.1, §26.3 |
 | `MD-03` | `models` | A contract names typed input, output, and optional state interfaces and prior proposition-valued predicates of exactly those interface signatures, and each runtime validator is an executable Boolean definition of the same signature linked to its predicate by a statement-exact soundness theorem and an optional completeness theorem that Lean restates against the fixed model semantics; any mismatch fails with LLT4006. | §17.12 |
 | `MD-04` | `models` | Deterministic, rule, statistical, and neural realizations each elaborate to one ordinary language-1.2 denotation over their declared interface, with exact integer kernels over the less_than primitive, and their layer widths, artifact shapes and roles, labels, and statement-exact width evidence are checked in linking; a descriptor outside the closed set, such as a floating-point element, is rejected, and a width, shape, or role mismatch fails with LLT4006. | §17.12 |
 | `MD-05` | `models` | A model binds one contract instantiation to a realization of the identical interface, with entry evidence for every effective precondition; an interface mismatch fails with LLT4006 before either backend runs, and a realization whose behavior violates a statement-exact contract claim is refused by Lean's kernel at verification. | §17.12, §22.6 |
@@ -10471,7 +12930,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `MD-12` | `models` | The committed models example verifies nontrivial deterministic stateful, rule, statistical, artifact-backed neural, and composite models with every claim kernel-checked, and planting a contract and realization mismatch in it is refused by verification. | §17.12, §28.6 |
 | `MD-13` | `models` | IEEE-754 binary32 and binary64 bit patterns decode in LexLean to exact dyadic rationals (sign, integer mantissa, exponent) for zero, subnormal, and normal values while rejecting non-finite and out-of-range patterns, and the models corpus derives round(a * b / c * 2^32) from three binary32 patterns by exact integer arithmetic that agrees with an independent exact rational computation under Lean and refuses a planted rounding or exponent mutation. | §17.12, §28.6 |
 | `MD-14` | `models` | The lowered program of a production root reading an artifact holds the artifact's decoded value as a literal equal to the decoding of its bytes by the closed schemas, and no function of no parameters builds a list with constructors on a call; a literal turned back into its chain, or with one element changed, is detected, and a lowering that stops folding artifacts is refused by the case. | §17.12 |
-| `RS-01` | `reasoning` | Language 1.2 logic, inference_rule, verifier, and reasoner declarations, the forward, search, and generate_and_verify strategies, the initial_invariant, terminates, observation_invariant, and answer_correct claims, and the reasoning_failure type belong to the closed lexlean/semantic-module/2 schema and its snapshot schema, are rejected under language 1.1 before either backend runs, and admit no member, strategy, or claim outside the closed schema, such as an opaque oracle, a prompt, an unregistered strategy, or an unregistered claim, which fail with LLT4001. | §17.12 |
+| `RS-01` | `reasoning` | Language 1.2 logic, inference_rule, verifier, and reasoner declarations, the forward, search, and generate_and_verify strategies, the initial_invariant, terminates, observation_invariant, and answer_correct claims, and the reasoning_failure type belong to the closed lexlean/semantic-module/3 schema and its snapshot schema, are rejected under language 1.1 before either backend runs, and admit no member, strategy, or claim outside the closed schema, such as an opaque oracle, a prompt, an unregistered strategy, or an unregistered claim, which fail with LLT4001. | §17.12 |
 | `RS-02` | `reasoning` | A logic names a prior state relation and an optional invariant with a statement-exact preservation theorem and an optional ranking, each of exactly its state type, and an inference rule over a logic is a typed guard, conclusion, and optional binding with a candidate list whose soundness theorem states exactly that the guard implies the relation and whose progress theorem states exactly that the ranking decreases; logics, rules, verifiers, and reasoners may be generic, and a predicate of the wrong signature, an inexact theorem, a rule over another logic than its reasoner's, or a use with the wrong number of type arguments fails with LLT4010. | §17.12 |
 | `RS-03` | `reasoning` | A verifier links an executable Boolean check over a subject and a candidate to a prior proposition-valued specification by statement-exact soundness and optional completeness theorems that Lean restates against the fixed reasoning semantics; an inexact statement or a verifier whose subject or candidate type differs from its reasoner's fails with LLT4010, and a false soundness theorem is refused by verification with LLV7002. | §17.12, §22.6 |
 | `RS-04` | `reasoning` | Every reasoner, generic or not, elaborates in linking to ordinary language-1.2 inductives, structures, definitions, and theorems over the existing match, if, list_fold, iterate_until, and set operations, with no reasoner primitive and no model-based semantic escape hatch, and the formal-only LexLeanReasoning runtime appears in no production closure. | §17.12, §17.13 |
@@ -10499,16 +12958,16 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `PX-04` | `production-export` | A production request pinning a source ID, semantic ID, or lock digest that a later edit of a source module or of the lock no longer matches fails with LLC0204 before any Lean process runs and publishes nothing, and a lock made stale by an edit of the project configuration fails with LLC0102. | §24.7 |
 | `PX-05` | `production-export` | Every committed production-refusal fixture of tests/negative fails through production::build with its committed diagnostic code before any Lean process runs and publishes no production directory. | §24.7 |
 | `PX-06` | `production-export` | GNAF evidence whose certificate has another identity than the request pins, earns a refused verdict, or is for a request whose reference program is not the root's lowered program fails with LLV7101, a malformed request or certificate fails with LLB6006 or LLB6007, each before any Lean process runs, a request carrying a certification, optimality, preservation, certificate, Lean, program, or crate field fails with LLC0201, and evidence that binds the root is recorded with the identity, universe, and verdict the host checker recomputes. | §24.7 |
-| `PX-07` | `production-export` | verify_artifact accepts an untouched bundle with status bindings-verified and names the four stages it does not re-run, and rejects with LLV7102 a bundle in which one byte of a package, crate, program, certificate, attestation, compiler input, or preservation record, one binding or certification field of the result with its identity recomputed, or one added or removed file differs, and with LLS8001 a bundle holding a symlink. | §24.7 |
+| `PX-07` | `production-export` | verify_artifact accepts an untouched bundle, including an exported list of 65 elements whose program nests beyond 128 JSON levels, with status bindings-verified and names the four stages it does not re-run, and rejects with LLV7102 a bundle in which one byte of a package, crate, program, certificate, attestation, compiler input, or preservation record, one binding or certification field of the result with its identity recomputed, or one added or removed file differs, and with LLS8001 a bundle holding a symlink. | §24.7 |
 | `PX-08` | `production-export` | Exporting one request from two copies of a project in distinct absolute directories and from distinct working directories yields byte-identical bundles under one result ID, and the result holds no absolute path, environment value, or time. | §24.7 |
 | `PX-09` | `production-export` | Evidence paths that are absolute, contain .., or pass through a symlink leaving the project fail with LLS8001 before any Lean process runs, and a symlinked production area under the build root is refused with LLS8001 rather than followed. | §24.7 |
 | `PX-10` | `production-export` | After setup, production::build takes no network option and starts no network or git operation: with a git sentinel first on PATH and an unreachable proxy in the environment it exports the project and the sentinel never runs, and a project whose lock needs an unacquired Git package fails closed with a registered code without acquiring it. | §24.7 |
 | `PX-11` | `production-export` | No production request type can carry Lean, LCNF, a target program, or Rust: every field is a root name, a crate name and version, a registered target ID with a digest, a pinned digest, or a project-relative evidence path, as an exhaustive destructuring of each request type shows, and a root name, crate name, or version carrying Lean or Rust text fails with LLC0201, while evidence naming a Lean file fails as a malformed GNAF document. | §24.7 |
-| `PX-12` | `production-export` | Each production export schema under api/schemas validates the values the façade produces and refuses an unknown field, and its SHA-256 is recorded under its exact spec version in api/schemas/versions.toml, so that a schema changed without a new version fails the gate. | §24.7 |
+| `PX-12` | `production-export` | Each production export schema under api/schemas validates the values the façade produces and refuses an unknown field, and its κ-label is recorded under its exact spec version in api/schemas/versions.toml, so that a schema changed without a new version fails the gate. | §24.7 |
 | `PX-13` | `production-export` | Every output of a production result states the effects its realization can exhibit on its target, ascending and exactly those that eligibility requires of the root there, so an output that can recurse says that it needs a host stack its input-dependent depth fits, and the export report counts those outputs. | §17.13, §24.7 |
-| `TL-01` | `tooling` | A tooling module is the one `toolingmodule` environment of its module, holding one canonical `\toolingdata` argument of the closed `lexlean/tooling-module/1` schema, and every committed fixture satisfies `tooling/schemas/tooling-module.schema.json`; a member, declaration, term, signature, or atom outside it, a member written with its default, a spec tag but the exact one, a value that is not its own canonical encoding, a repeated member, a value nested deeper than the decoder reads, and an unsorted import list fail with LLT4013, a module over `max_ir_nodes` fails with LLS8002, a second data argument or a second module form in the same module is a structural error that fails with LLP2003, and no change of any single node of a committed fixture panics the compiler, which accepts or refuses it with LLT4013, LLT4014, or LLT4015. | §17.20, §21.2 |
+| `TL-01` | `tooling` | A tooling module is the one `toolingmodule` environment of its module, holding one canonical `\toolingdata` argument of the closed `lexlean/tooling-module/2` schema, and every committed fixture satisfies `tooling/schemas/tooling-module.schema.json`; a member, declaration, term, signature, or atom outside it, a member written with its default, a spec tag but the exact one, a value that is not its own canonical encoding, a repeated member, a value nested deeper than the decoder reads, and an unsorted import list fail with LLT4013, a module over `max_ir_nodes` fails with LLS8002, a second data argument or a second module form in the same module is a structural error that fails with LLP2003, and no change of any single node of a committed fixture panics the compiler, which accepts or refuses it with LLT4013, LLT4014, or LLT4015. | §17.20, §21.2 |
 | `TL-02` | `tooling` | A tooling module requires language 1.2 and a project the compiler itself embeds: a language-1.1 project, a user project, the check, build, and verify requests of the public API, and the command line refuse it with LLT4013 before either backend runs, no configuration member or option admits one, and a tooling module has no production root, no production eligibility report, and no semantic snapshot. | §17.20, §22.10 |
-| `TL-03` | `tooling` | A tooling module cites one authority, Lean at the compiler's pinned release and source commit, which equal the pins of `model/authorities.toml`, and its registry is closed: an authority that is not the pin, a name declared twice, a signature or field type naming a constant that no registry row declares, a variable a signature does not bind, an empty, unsorted, or repeated plumbing row, a plumbing constant that is also declared, and a source path outside the toolchain source or a digest that is not 64 lowercase hexadecimal digits fail with LLT4014, and every source digest equals the SHA-256 of that file in the pinned toolchain. | §17.20, §8.2 |
+| `TL-03` | `tooling` | A tooling module cites one authority, Lean at the compiler's pinned release and source commit, which equal the pins of `model/authorities.toml`, and its registry is closed: an authority that is not the pin, a name declared twice, a signature or field type naming a constant that no registry row declares, a variable a signature does not bind, an empty, unsorted, or repeated plumbing row, a plumbing constant that is also declared, and a source path outside the toolchain source or a digest that is not a κ-label (`blake3:` and 64 lowercase hexadecimal digits) fail with LLT4014, and every source digest equals the κ-label of that file in the pinned toolchain. | §17.20, §8.2 |
 | `TL-04` | `tooling` | A registered type states its parameters (a type, a type constructor, or an index drawn from a registered type whose constructors are all nullary), its complete constructor list in Lean's order with typed fields, and the one index a constructor exists at, an opaque type pins no constructors, and an abbreviation is the type it abbreviates wherever types are compared; an index of an unregistered or non-nullary type, a repeated constructor, a field naming an unregistered type, applying a type to the wrong number of arguments, or using a variable no parameter binds, a requirement that names no index parameter or a constructor of another type, an opaque type with constructors, and an abbreviation of itself or of a cycle fail with LLT4014. | §17.20 |
 | `TL-05` | `tooling` | A call's exact signature (constants, variables, applications, arrows, explicit, implicit, and instance binders, `Type` and `Type u`, `optParam` defaults, natural literals, and the empty structure instance) is its typing: the implicit binders of types and type constructors are the type arguments every use states, any other implicit binder and every instance binder is inferred by Lean and never stated, trailing binders with a default are optional, and types are compared exactly after the unfolding of abbreviations; a use with a wrong number of type arguments or arguments, an argument or result of another type, or an unregistered callee fails with LLT4015. | §17.20 |
 | `TL-06` | `tooling` | A tool is written in a closed typed term language with explicit binder types and type arguments, and its `match` is flat, one constructor per branch, and exhaustive at the scrutinee's index; a constructor available at the index without a branch, a branch for a constructor of another type or one that exists only at another index, a branch binding the wrong number of fields, a field of a type with several constructors, a condition that is not Bool, an unbound variable, a binder that shadows a variable in scope, and an ill-typed let, lambda, application, list, array, or constructor fail with LLT4015. | §17.20 |
@@ -10519,7 +12978,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `TL-11` | `tooling` | Tooling modules are deterministic and content-addressed: each committed fixture's published build tree equals its golden byte for byte and across two clean builds in different directories, changing any declaration, registry row, source pin, or term changes the semantic ID, and the schema lies outside `schemas/` and so outside the compiler-semantics ID, which the committed locks of the three languages still record. | §17.20, §21.2, §28.3, §28.4 |
 | `AU-01` | `authoring` | Every value of the closed semantic-module schema has one notation and the notation reads back to the value: every alternative of the declaration, term, type, and proof unions, with and without its optional members, is written and read back equal, a node that no readable form carries exactly is written generically, the notation is its own canonical form, and every committed semantic module is written and read back equal to its data. | §17.21 |
 | `AU-02` | `authoring` | A language-1.2 semantic module written in the authoring notation builds, with source maps that relate each declaration to its text in the notation; fmt leaves the notation unchanged and restores its canonical layout from another layout, and the notation under language 1.1 is refused with LLP2003; its data form is not a language-1.2 source (AU-13). | §17.21 |
-| `AU-03` | `authoring` | Malformed notation fails closed and never panics: an unclosed delimiter, a keyword used as a name, a literal that is not canonical, an unknown kind, and every single-token deletion, duplication, and replacement of a committed module fail with a registered code at a position in the notation or link to a module that decodes, and a numeral with a redundant leading zero is LLL1003 outside a string and is not one inside it. | §17.21 |
+| `AU-03` | `authoring` | Malformed notation fails closed and never panics: an unclosed delimiter, a keyword used as a name, a literal that is not canonical, an unknown kind, a readable term or type nested beyond the notation bound, and every single-token deletion, duplication, and replacement of a committed module fail with a registered code at a position in the notation or link to a module that decodes, and a numeral with a redundant leading zero is LLL1003 outside a string and is not one inside it. | §17.21 |
 | `AU-04` | `authoring` | No language-1.2 source of the product is written as data: every committed language-1.2 source with a semantic, tooling, or core module, in the compiler, the language libraries, the examples, and the positive fixtures, is written in the authoring notation and is canonical, the data form remains only under language 1.0 and 1.1 and in refused fixtures whose payload the notation cannot spell, and a refused fixture whose payload the notation can spell is a defect. | §17.21 |
 | `AU-05` | `authoring` | A language-1.2 tooling module written in the authoring notation renders, with source maps that relate each declaration to its text in the notation; the notation and the canonical JSON of every committed tooling module are in bijection and the notation is its own canonical form; fmt leaves the notation unchanged; and malformed notation, and every single-token deletion and duplication of a committed tooling module, fails with a position or decodes, and nothing panics. | §17.20, §17.21 |
 | `AU-06` | `authoring` | The compiler-semantics ID does not depend on the form a module of the embedded tree is written in: a semantic, tooling, or core module in the authoring notation contributes its data form, so the committed tree and the same tree with every such module written as data have one ID, a change to a module's meaning changes the ID in either form, the identity a preservation record states for the native library is over the same data forms, so it is the committed one, and the embedded tree holds at least one module written in the notation. | §17.21, §21.2 |
@@ -10530,20 +12989,78 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `AU-11` | `authoring` | Malformed core notation fails closed and never panics: an unclosed delimiter, a keyword used as a name, a label that is not the number of its node, a forward reference to a node, a numeral with a redundant leading zero, a statement that defines no node, a nesting beyond the bound, and every single-token deletion and duplication of a committed module fail with a registered code at a position in the notation or link to a module that decodes. | §17.21.8 |
 | `AU-12` | `authoring` | A core module written with names for its statements and its variables reads to exactly the module its canonical notation reads to, and the canonical notation keeps the names of the binders and writes the numbers of the statements: a variable is written by the name of its binder exactly when no nearer binder has the name, a constant a binder in scope is named like is written as a string, a theorem added to the certification library by name reads to the committed module and is written as the committed bytes, and an unknown or repeated statement name and a variable given universe levels are refused with a position. | §17.21.8 |
 | `AU-13` | `authoring` | Under language 1.2 a module written with a data argument (`\semanticdata{…}`, `\toolingdata{…}`, or `\coredata{…}`) is refused with LLP2003 at the position of the data argument and naming the authoring notation, whichever of the three environments holds it; fmt does not rewrite it and reports the same refusal; lexlean::sdk::to_data_form is the one conversion into the data form and to_notation the one out of it; and the data form is still accepted under language 1.1, where the semantic example links, and is still the form of the Atlas under language 1.0. | §17.11, §17.21, §24.8 |
+| `AU-14` | `authoring` | A source's module is the environment the structural parser opens: lexlean::surface::module::locate takes the first environment after the header and ends its body at the first end control atom, so a tooling or core module whose strings quote the begin and end markers of another kind is read by the authoring API, formatted, and decoded as its own kind and contributes its data form to the compiler-semantics ID, a module whose body holds an unescaped end marker is refused with LLP2003 and is found as no module, and on every committed source the parser reads the module found is the one it opens. | §17.21, §21.2, §24.8 |
 | `RT-01` | `runtime` | The runtime of language 1.2 is LexLean source: every module of its registry is one native core module of the runtime's own project, which holds no file of Lean source, the registry lists only the modules in dependency order, every declaration pins its exact axioms, and a source that is missing, weakened to an inexact policy, or imports anything but `Init` and an earlier runtime module is refused; the one-time migration input is absent, no native source names a runtime copy inside a module, and no Lean file declares a runtime namespace but the released output of a language-1.0 or 1.1 project. | §17.12 |
 | `RT-02` | `runtime` | The runtime text of languages 1.0 and 1.1 is the one declared exception: the portable runtime and the decoder of core module 1 are the released bytes, held as data under `language/runtime-1.2/frozen/`, read by the language-1.0 and 1.1 backends alone, excluded from the language-1.0 and 1.1 identities, and reproduced byte for byte by the released language-1.1 and 1.0 output; a one-byte change of either is not the released output. | §17.12, §21.2 |
 | `RT-03` | `runtime` | A verification compiles every runtime module that a project's generated modules, or the calculus modules its certificates are checked against, import before the project's modules, replays it with `leanchecker`, and audits each of its declarations against the axioms its row pins; the committed verification of a project that uses the collections prints them, the runtime's own project verifies under the pinned Lean, and a row that pins another axiom set than its declaration observes fails with LLV7005. | §17.12, §22.3, §22.5, §22.6 |
 | `RT-04` | `runtime` | No Lean runtime text remains in the language-1.2 compiler: a generated language-1.2 module imports the runtime modules whose constants it names and declares nothing under a runtime namespace, and the only Lean runtime text in the compiler's source outside unit-test items, in one string literal or in several written together, is the decoder of core module 2, which loads native modules and so cannot be one; a runtime text planted in any of its shapes, raw or escaped, with or without a namespace line, split across literals, or after a test module, is found. | §17.12, §18.1 |
 | `SL-01` | `stdlib` | The standard library's `Text` module is language-1.2 source whose seven members over `Bytes` (`startsWith`, `endsWith`, `trim`, `lines`, `splitOn`, `joinWith`, `find`) are production roots eligible for `rust-std` with exactly their declared effects; each member's lowered program under the calculus evaluator and its rendered `rust-std` package under the pinned rustc agree with Rust's `starts_with`, `ends_with`, `trim_ascii`, `lines`, `split`, `join`, and `find` on a seeded corpus; a planted defect in a member is detected; and the certified packages the production export publishes for it are the committed ones. | §17.22 |
 | `SL-02` | `stdlib` | The standard library's `Sha256` module is language-1.2 source stating FIPS 180-4 SHA-256 over `UInt32` bit operations and `iterate` (modular addition by widening to `UInt64`, rotation as two shifts, padding read by position, the message schedule as a sixteen-word window, sixty-four rounds over the round-constant list), whose roots `sha256 : Bytes -> Digest` and `sha256Hex : Bytes -> Bytes` are production roots eligible for `rust-std` with exactly their declared effects; the lowered program under the calculus evaluator and the rendered `rust-std` package under the pinned rustc compute the FIPS 180-4 example digests and every NIST CAVP SHA-256 short- and long-message vector, and agree with the `sha2` crate on a seeded corpus whose lengths cover every padding boundary, a disagreement failing closed and never resolved by adopting the oracle's digest; a planted one-bit error in the round function is detected; and the certified packages the production export publishes for the two roots are the committed ones. | §17.22 |
-| `SL-05` | `stdlib` | The compiler computes its content identities with the standard library's certified `Sha256` package instead of the `sha2` crate: the shipped `lexlean` crate links the committed production export of `LexLeanStd.Sha256` through an in-crate link that resolves to that file and nothing else, its manifest has no `sha2` dependency, and `Sha256Digest::of`, `FramedHasher`, and `tree_digest` compute through the package; through the compiler's own API the digest of every example NIST states (the examples of FIPS 180-4 and the million-`a` message of FIPS 180-2) and every NIST CAVP SHA-256 short- and long-message vector, each cited by a `some-true` row of `model/authorities.toml` that vendors it or states its digest,, of every message length from 0 to 300 bytes and around each power of two up to 4 MiB, and of a seeded corpus agrees with the authority's digest and with the `sha2` crate as an oracle that can falsify and never establish, and the frames and tree rows agree with an independent recomputation of the §21.1 and §11.5 encodings, a disagreement failing closed and never resolved by adopting the oracle's digest; and a planted bit of the first round constant in a built copy of the package, a link that differs from the export by one byte, a `sha2` dependency added to the manifest, a message truncated by one byte, and a frame length written little-endian are each detected. | §17.22 |
-| `SL-06` | `stdlib` | Every content identity the compiler computes is byte-identical under the standard library's `Sha256` package to the identity it computed with the `sha2` crate: every tracked file of the repository digests identically under the compiler's `Sha256Digest::of` and under `sha2`; the compiler-semantics IDs of languages 1.0, 1.1, and 1.2 equal the values pinned in the committed example locks; the frame, tree, source, and semantic identities equal their independent recomputations (`AR-05`, `AR-06`, `SM-10`, `CF-07`, `CF-09`, `TX-10`); every example other than `uor-atlas`, the standard library, the compiler project, and the bootstrap project recompute their locks and pins on `check`; and a bit changed in a tracked file's digest, in a pinned compiler-semantics ID, or in the order of a source-ID recipe's frames is detected. | §21 |
-| `SL-07` | `stdlib` | The compiler running the standard library's `Sha256` package reproduces that package: the digest of every file that the `provenance.json` of every committed production export names equals the digest `sha2` gives its bytes; `lib.rs` of the two SHA-256 packages holds none of the digests their provenance records; and, under the pinned Lean, rebuilding the standard library with the compiler yields packages byte-identical to the committed ones and a `lib.rs` for `sha256` that is the file the compiler links, so that regenerating the export a second time changes nothing; a bit changed in a recorded digest, a digest written into `lib.rs`, and a link that is not the rebuilt `lib.rs` are each detected. | §17.22 |
+| `SL-03` | `stdlib` | The standard library's `std-models` package is the language-1.2 project `std-models` of the workspace under the module prefix `LexLeanStdModels`, whose one module `Scores` states the score combinators `best` (the index of the first maximal score), `margin` (its distance from the runner-up), and `decideOr` (that index, or an abstention when fewer than two scores are given or the margin is below the threshold) over `List Int`, and the contract `Gating`, the realization `Gate`, the evidence `GateEvidence`, and the model `GateModel` generic over a type parameter; its manifest declares no source package, artifact, or glossary, no file of Lean source accompanies it, and its behavior is held by kernel-checked theorems and not by the Rust-std differential of `SL-01`; it verifies by itself under the pinned Lean with exact axiom policies, a planted comparison that picks the last maximal score is refused by the kernel with `LLV7002`, and language 1.2 being generic over types and not over predicates or stages, it offers no composite that takes an importer's models. | §10.5, §17.22 |
+| `SL-04` | `stdlib` | The standard library's `std-reasoning` package is the language-1.2 project `std-reasoning` of the workspace under the module prefix `LexLeanStdReasoning`, whose one module `Worklist` states the logic `Countdown` over a state of a type parameter and a work count ranked by the count, its guarded rules `Tick` and `Burn`, the verifier `Drained`, and the terminating work-list reasoner `Drain`, each generic over the carried type, with the reasoner's termination bound a kernel-checked theorem; its manifest declares no source package, artifact, or glossary, no file of Lean source accompanies it, and its behavior is held by kernel-checked theorems and not by the Rust-std differential of `SL-01`; it verifies by itself under the pinned Lean with exact axiom policies, a planted termination bound that the ranking does not meet is refused at link with `LLT4010`, and a reasoner of an importing project instantiates its logic, rules, and verifier at the importer's own type. | §10.5, §17.22 |
+| `SL-05` | `stdlib` | The standard library's `Buffer` module is language-1.2 source stating an output buffer of a given capacity that is written in order (`writeBytes`, `writeByte`, `writeDecimal`), kept as sealed chunks of at least 256 bytes and one pending chunk so that a write copies at most one chunk and the output is joined once by pairwise merging, whose `finish` returns the bytes or, when a write would pass the capacity, the refusal `output exceeds the capacity of the buffer`; its roots `writeAll`, `writeEach`, and `writeNumbers` are production roots eligible for `rust-std` with exactly their declared effects; the lowered programs under the calculus evaluator and the rendered `rust-std` packages under the pinned rustc agree with the concatenation of the pieces, of the bytes, and of the decimals in Rust, and with the refusal at one byte beyond the capacity, on a seeded corpus whose sizes cross the chunk boundary; the work the rendered package counts for one-byte writes grows in proportion to their number; a planted defect is detected; and the certified packages the production export publishes for the three roots are the committed ones. | §17.22 |
+| `SL-06` | `stdlib` | The compiler computes every content identity as the UOR κ-label on the BLAKE3 σ-axis, `blake3:` and the 64 lowercase hexadecimal digits of the BLAKE3 hash, with the standard library's certified `Blake3` package and no hash crate: the shipped `lexlean` crate compiles a committed copy of the production export of `LexLeanStd.Blake3.blake3Label` that is the export byte for byte, its manifest has no `sha2`, `blake3`, or `uor-addr` dependency, and `Kappa::of`, `FramedHasher`, and `tree_kappa` compute through the package; through the compiler's own API the κ-label of every input of the BLAKE3 team's reference test vectors, cited by a `some-true` row of `model/authorities.toml` that vendors them, of every message length from 0 to 3,100 bytes and around each power of two up to 4 MiB, and of a seeded corpus agrees with the authority's hash, with the reference `blake3` crate, and with uor-addr's `blake3` σ-axis, oracles that can falsify and never establish, and the frames and tree rows agree with an independent recomputation of the §21.1 and §11.5 encodings, a disagreement failing closed and never resolved by adopting an oracle's label; and a planted bit of the first word of the initialization vector in a built copy of the package, a copy that differs from the export by one byte, a hash crate added to the manifest, a message truncated by one byte, and a frame length written little-endian are each detected. | §17.22 |
+| `SL-07` | `stdlib` | Every content identity the compiler computes is the κ-label the reference BLAKE3 gives: every tracked file of the repository has the same κ-label under the compiler's `Kappa::of` and under the reference `blake3` crate; the compiler-semantics IDs of languages 1.0, 1.1, and 1.2 equal the values pinned in the committed example locks; the frame, tree, source, and semantic identities equal their independent recomputations (`AR-05`, `AR-06`, `SM-10`, `CF-07`, `CF-09`, `TX-10`); every example other than `uor-atlas`, the standard library, the compiler project, and the bootstrap project recompute their locks and pins on `check`; and a digit changed in a tracked file's κ-label, in a pinned compiler-semantics ID, or in the order of a source-ID recipe's frames is detected. | §21 |
+| `SL-08` | `stdlib` | The compiler running the standard library's `Blake3` package reproduces that package: the κ-label of every file that the `provenance.json` of every committed production export names equals the κ-label the reference `blake3` crate gives its bytes; `lib.rs` of the `blake3_label` package holds none of the κ-labels its provenance records; and, under the pinned Lean, rebuilding the standard library with the compiler yields packages byte-identical to the committed ones and a `lib.rs` for `blake3_label` that is the file the compiler links, so that regenerating the export a second time changes nothing; a digit changed in a recorded κ-label, a κ-label written into `lib.rs`, and a link that is not the rebuilt `lib.rs` are each detected. | §17.22 |
+| `SL-09` | `stdlib` | The standard library's `Numeral` module is language-1.2 source whose five members over `Nat` and `Bytes` (`decimal`, `hexNat`, `parseDecimal`, `hex`, `parseHex`) are production roots eligible for `rust-std` with exactly their declared effects; each member's lowered program under the calculus evaluator and its rendered `rust-std` package under the pinned rustc agree with the compiler's own reading on a seeded corpus: the shortest decimal and lowercase hexadecimal of a `u64`, the lowercase hexadecimal of bytes, and the canonical decimal and hexadecimal readers, which take exactly the text `canonical_digits` and `canonical_hex` accept, a decimal past the target width being an overflow as it is for `u64` parsing, and refuse every other text; each reader reads back what its printer prints; a planted defect in a member is detected; and the certified packages the production export publishes for it are the committed ones. | §17.22 |
+| `SL-10` | `stdlib` | The standard library's `Order` module is language-1.2 source whose five members over the byte order of `Bytes` (`sortBytes`, `sortEntries`, `sortedSet`, `insertSorted`, `isAscending`) are production roots eligible for `rust-std` with exactly their declared effects, the sorts a bottom-up merge sort generic over the value an entry carries; each member's lowered program under the calculus evaluator and its rendered `rust-std` package under the pinned rustc agree with the Rust the compiler sorts with on a seeded corpus of keys that repeat and are prefixes of one another: `slice::sort`, the stable `slice::sort_by` on the key (entries of one key keep their input order), a `BTreeSet` for the deduplicated set and the sorted insert, and a strict `windows(2)` comparison for the ascending test; a merge planted to take the later entry on equal keys is detected, and every exported package is byte-identical to its committed package and realizes the member's lowered program. | §17.22 |
+| `SL-11` | `stdlib` | The standard library's `Json` module is language-1.2 source stating the canonical JSON value `Json` of SPEC.md §21.7 (a boolean, an integer as a sign and a magnitude, a string of bytes, an array, and an object, the arrays and objects spines of the one recursive type) and three members, `writeJson`, `writeJsonFile`, and `escapeString`, that are production roots eligible for `rust-std` with exactly their declared effects, `recursion` among them; each member's lowered program under the calculus evaluator and its rendered `rust-std` package under the pinned rustc agree byte for byte with the compiler's own writer (`canonical_json::Json::to_canonical_string`, `to_file_bytes`, and the string escape) on a seeded corpus of trees whose keys repeat, are prefixes of one another, and hold multibyte and control characters: an object is written with its keys in UTF-8 byte order and the last of a repeated key kept, as the oracle's `BTreeMap` keeps it, an integer in its shortest decimal form, and a string with the required escapes and otherwise raw; a writer planted to keep the first of a repeated key is detected while every key stays ordered; the recursive packages have a measured stack bound; and every exported package is byte-identical to its committed package and realizes the member's lowered program. | §17.22, §21.7 |
+| `SL-12` | `stdlib` | The standard library's Host module declares the command request and event types as language-1.2 data; a consumer constructs all fourteen requests and eight events, and changing the spawn environment from a list of name/value pairs to text makes that consumer fail type checking. This claim establishes the interface only, with no host execution or effect authority. | §17.22 |
+| `SL-13` | `stdlib` | The standard library's `JsonRead` module is language-1.2 source stating the reader of the canonical JSON of SPEC.md §21.7 into the `Json` value of the `Json` module, with two members, `readJson` and `readJsonFile`, that are production roots eligible for `rust-std` with exactly their declared effects; each member's lowered program under the calculus evaluator and its rendered `rust-std` package under the pinned rustc agree with the compiler's own reader (`canonical_json::Json::parse`, a text being read only when `to_canonical_string` writes what was parsed back to the same bytes, and the payload and one final LF for the file) on a seeded corpus of canonical texts and of texts with characters deleted, replaced, or inserted: the reader refuses whitespace, `null`, a number that is not an integer in its shortest decimal form or that is past `i64`, a repeated or out-of-order key, a string with an escape the writer would not emit or a raw control byte, a trailing comma, and any byte after the value; the text is held to valid UTF-8 as the writer is; a defect planted in the reader for each of these rules is detected by a fixed vector of its own; and every exported package is byte-identical to its committed package and realizes the member's lowered program. | §17.22, §21.7 |
+| `SL-14` | `stdlib` | The standard library's `Map` module is language-1.2 source whose ten members over strictly ascending lists, a map as entries keyed by `Bytes` and a set as `Bytes` (`mapFromEntries`, `mapInsert`, `mapGet`, `mapRemove`, `mapExtend`, `setContains`, `setRemove`, `setUnion`, `setIntersection`, `setDifference`), are production roots eligible for `rust-std` with exactly their declared effects; each member's lowered program under the calculus evaluator and its rendered `rust-std` package under the pinned rustc agree with the `BTreeMap<Vec<u8>, Vec<u8>>` and `BTreeSet<Vec<u8>>` the compiler keeps its tables and name sets in, on a seeded corpus of keys that repeat and are prefixes of one another: collecting entries keeps the last of a repeated key, an insertion replaces the value of an equal key, a lookup returns the value of an equal key or nothing, a removal drops the entry of an equal key, an extension lets the other map's entries replace the map's, and a set is tested, removed from, joined, intersected, and differenced as a `BTreeSet` is; a defect planted in each member is detected by a fixed vector of its own; and every exported package is byte-identical to its committed package and realizes the member's lowered program. | §17.22 |
+| `KA-01` | `kappa-addressing` | κ-addressing is the language-1.2 project `kappa` of the workspace, beside `stdlib` and outside `language/` and `schemas/`, under the module prefix `LexLeanKappa`, whose manifest declares the standard library as its one source package (`std`, the path `stdlib`) and no artifact or glossary, whose BLAKE3 axis is the standard library's `Blake3` module, and whose modules `Label`, `Json`, `Word`, `Sha512`, `Keccak`, `Axis`, `Compose`, `Gguf`, and `Onnx` verify under the pinned Lean with exact axiom policies; its roots `kappaLabel`, `isLabel`, and `handleWire` of `Label`, `canonicalJson` and `jsonLabel` of `Json`, `labelOn`, `isLabelOn`, and `jsonLabelOn` of `Axis`, and `composeG2On`, `composeF4On`, `composeE6On`, `composeE7On`, `composeE8On`, `composeG2`, `composeF4`, `composeE6`, `composeE7`, and `composeE8` of `Compose`, `canonicalGguf`, `ggufLabel`, and `ggufLabelOn` of `Gguf`, and `canonicalOnnx`, `onnxLabel`, and `onnxLabelOn` of `Onnx` are production roots eligible for `rust-std` with exactly their declared effects; and adding the package moves no compiler-semantics identity: the identities of languages 1.0, 1.1, and 1.2 equal the values pinned in the committed locks, and no file of `language/` or `schemas/` names the package. | §10.5, §17.22 |
+| `KA-02` | `kappa-addressing` | The κ-label of the package is the one of uor-addr: `kappaLabel` of canonical bytes is `sha256:` followed by the sixty-four lowercase hexadecimal digits of their SHA-256, seventy-one bytes, and `isLabel` accepts exactly that form, which it accepts on every committed `.kappa-label` file of uor-addr; the data handle of decision D3 is a kind and that label, `handleWire` writing it as the kind, `@`, and the label for a kind of lowercase letters, digits, and hyphens and refusing every other kind; and for each of the twelve JSON fixtures of uor-addr's byte-identity test, the label `jsonLabel` gives from the raw input equals the committed address and the address `uor_addr::json::address` gives, a disagreement failing closed and never resolved by adopting the oracle's label. | §17.22, §21.7 |
+| `KA-03` | `kappa-addressing` | The canonical JSON form of the package is that of uor-addr (RFC 8785 with Unicode NFC: members in the byte order of their NFC UTF-8 keys, no insignificant white space): `canonicalJson` is a production root whose lowered program under the calculus evaluator and whose rendered `rust-std` package under the pinned rustc give exactly the bytes of `uor_addr::json::canonicalize` on a seeded corpus of nested objects, arrays, strings with escapes and control characters and the Latin-1 letters in composed and decomposed form, integers, booleans, and null; it refuses, with no output, malformed JSON, a duplicate member name, a number that is not an integer (a fraction, an exponent, or minus zero), and a string outside the subset of Unicode whose NFC form it computes (ASCII, Latin-1, and the combining marks U+0300 to U+0303, U+0308, U+030A, and U+0327 after a letter that composes with them), and it never guesses an NFC form; and a planted member order, a planted escape, and a planted composition are each detected by the differential. | §17.22, §21.7 |
+| `KA-04` | `kappa-addressing` | The five categorical compositions of uor-addr on the sha256 axis are production roots of the module `Compose` whose lowered program under the calculus evaluator and whose rendered `rust-std` package under the pinned rustc give exactly the κ-label of `uor_addr::composition::compose_g2_product`, `compose_f4_quotient`, `compose_e6_filtration`, `compose_e7_augmentation`, and `compose_e8_embedding` on a seeded corpus of operand labels: `composeG2` is the label of the lexicographically smaller operand followed by the larger and so is commutative, `composeF4` is the label of `sha256:` and the smaller of the digest and its nibble-wise complement so that a label and its mirror compose alike, `composeE6` is the label of a degree byte (`05`, or `06` when the first digest byte modulo nine is eight) followed by the operand, `composeE7` is the label of `sha256:` and the four quarters of the digest in ascending order, and `composeE8` is the label of the operand; each gives no output, as the oracle gives an error, for an operand that is not a sha256 label of the form `isLabel` accepts (another axis, a prefix in other case, a digest of the wrong length, upper-case or non-hexadecimal digits); and a planted order in G2, a planted complement in F4, a planted degree in E6, and a planted quarter order in E7 are each detected by the differential. | §17.22 |
+| `KA-05` | `kappa-addressing` | The hash axes of uor-addr are written in the package: `labelOn`, `isLabelOn`, and `jsonLabelOn` of the module `Axis` are production roots over a σ-axis named first, one of `sha256`, `blake3`, `sha3-256`, `keccak256`, and `sha512`, whose lowered program under the calculus evaluator and whose rendered `rust-std` package under the pinned rustc give exactly the κ-label of `uor_addr::json::address`, `address_blake3`, `address_sha3_256`, `address_keccak256`, and `address_sha512` on a seeded corpus: `labelOn` is the axis, a colon, and the lowercase hexadecimal digest of the canonical bytes under SHA-256, BLAKE3, SHA3-256, Keccak-256 (the SHA-3 permutation with the padding byte `01` before its final bit), and SHA-512, of 71, 71, 73, 74, and 135 bytes, over the twelve JSON fixtures, documents whose canonical form has every length around the 128-byte block of SHA-512, the 136-byte rate of Keccak, and the 64-byte block and 1024-byte chunk of BLAKE3 up to five chunks, and seeded documents; `isLabelOn` accepts exactly that form for the axis it is given and refuses the label of another axis, a prefix in other case, a digest of the wrong length, and upper-case or non-hexadecimal digits; `jsonLabelOn` gives the address of a document and no output where the oracle gives an error or the package refuses by design; a name that is none of the five axes gives no output; and a planted SHA-512 rotation, a planted SHA-512 padding length, the SHA-3 suffix on the Keccak axis, a Keccak padding without its closing bit, a Keccak rate that forgets the byte shared by suffix and closing bit, an axis that hashes with the function of another, a SHA-512 width one digit short, and in BLAKE3 a planted rotation, message permutation, root flag, chunk count, tree merge, and chunk start flag are each detected by the differential. | §17.22 |
+| `KA-06` | `kappa-addressing` | The five categorical compositions of uor-addr on each of the five σ-axes are production roots `composeG2On`, `composeF4On`, `composeE6On`, `composeE7On`, and `composeE8On` of the module `Compose`, which take the axis first, whose lowered program under the calculus evaluator and whose rendered `rust-std` package under the pinned rustc give exactly the κ-label of the corresponding `uor_addr::composition::compose_*` function of that axis on a seeded corpus of operand labels of each axis: the compositions of `KA-04` with the digest as wide as the axis makes it (64 or 128 hexadecimal digits, the quarters of E7 a quarter of it wide, the degree of E6 read after the axis prefix), so that the product is commutative and a label and its mirror compose alike on every axis; each gives no output, as the oracle gives an error, for an operand that is not a label of the axis given (the label of another axis, one of the same width included, a prefix in other case, a digest of the wrong length, upper-case or non-hexadecimal digits) and for a name that is none of the five axes; and a planted order in G2, a planted complement in F4, a planted degree in E6, a planted fixed quarter width in E7, and a planted degree offset in E6 are each detected by the differential. | §17.22 |
+| `KA-07` | `kappa-addressing` | The GGUF v3 realization of uor-addr is written in the package: `canonicalGguf`, `ggufLabel`, and `ggufLabelOn` of the module `Gguf` are production roots whose lowered program under the calculus evaluator and whose rendered `rust-std` package under the pinned rustc give exactly the bytes of `uor_addr::gguf::canonicalize` and the κ-label of `uor_addr::gguf::address`, `address_blake3`, `address_sha3_256`, `address_keccak256`, and `address_sha512` on the three committed GGUF fixtures of uor-addr, files at each bound the crate checks, and a seeded corpus: `canonicalGguf` is the header (magic, version 3, and the tensor and metadata counts) followed by the alignment as eight little-endian bytes, every metadata pair in the byte order of its key as the SHA-256 of the key, its type tag, and its value (a scalar as stored, a string as its length and the SHA-256 of its bytes, an array as its element type, its length, and the SHA-256 of its elements), and every tensor in the byte order of its name as the SHA-256 of the name, its rank, dimensions, and ggml type, its offset in a data section laid out again in that order at the alignment, and the SHA-256 of its data; it gives no output, as the crate gives an error, for a file that is truncated or of another magic or version, whose metadata alignment is not a power of two of at least eight, whose metadata nests arrays deeper than sixty-four or names an unknown type, or whose tensor has a rank above four, an unknown ggml type, an element count that overflows sixty-four bits or is not a whole number of blocks, or data outside the file; `ggufLabel` and `ggufLabelOn` are the κ-label of that skeleton, and on each of the three committed fixtures `ggufLabel` gives its committed `.kappa-label`; and metadata in reverse key order, tensors in reverse name order, a default alignment of sixteen, an alignment of four admitted, a string digested from inside its length, unaligned canonical offsets, an unaligned data section, and an array depth bound one deeper are each detected by the differential. | §17.22 |
+| `KA-08` | `kappa-addressing` | The ONNX realization of uor-addr (IR versions 1 to 13) is written in the package: `canonicalOnnx`, `onnxLabel`, and `onnxLabelOn` of the module `Onnx` are production roots whose lowered program under the calculus evaluator and whose rendered `rust-std` package under the pinned rustc give exactly the bytes of `uor_addr::onnx::canonicalize` and the κ-label of `uor_addr::onnx::address`, `address_blake3`, `address_sha3_256`, `address_keccak256`, and `address_sha512` on the two committed ONNX fixtures of uor-addr, models at each bound the crate checks, and a seeded corpus: `canonicalOnnx` reads the protocol-buffers wire form (varints of at most ten bytes, fixed 32- and 64-bit fields, and length-delimited fields, a field read only as far as the crate reads it) and is the IR version, the opsets in the order of their domain and version, the graph, and the model metadata, a graph being its name, its nodes in the topological order of their inputs and outputs that takes the last of the ready nodes least by name, operator type, and domain, its initializers by name, and its inputs, outputs, and value infos by name, each node its names, inputs, outputs, and attributes by name, an attribute of a graph or graphs holding its subgraphs, at most sixty-four levels deep, a tensor its name, data type, dimensions, and the digest of its data as stored, raw, or external, and a message of another kind the SHA-256 of its fields in the order of their numbers with every length-delimited payload that reads as a message digested again, at most thirty-two levels deep; it gives no output, as the crate gives an error, for a model that does not read as protocol buffers, has an IR version outside 1 to 13, opsets none of which is the default domain at a version of at least one, no graph, a cycle among its nodes, a subgraph deeper than sixty-four levels, or a tensor of an unknown data type; `onnxLabel` and `onnxLabelOn` are the κ-label of that skeleton, and on each of the two committed fixtures `onnxLabel` gives its committed `.kappa-label`; and the first of tied nodes taken, an order that ignores readiness, a message digested in wire order, a message digested one level deep, a subgraph bound one deeper, attributes and initializers left in wire order, another external-data marker, and an opset of version zero admitted are each detected by the differential. | §17.22 |
 | `BS-01` | `bootstrap` | The axiom-output parser of SPEC.md §22.5 is language-1.2 source in the `bootstrap/` project: `parseAuditOutput` and the closed Lean-name check `isClosedLeanName` are production roots eligible for `rust-std` with exactly their declared effects; on every host, both roots' rendered `rust-std` packages under the pinned rustc agree with the Rust oracle on the committed golden vectors and boundary edges; on the normative host, both roots' lowered programs under the calculus evaluator agree with the Rust oracle on every committed golden vector and a seeded corpus, the rendered packages under the pinned rustc agree with the oracle on the large seeded corpus of generated, wrapped, and mutated audit outputs and names with no disagreement, a planted defect in the source is detected, and the certified packages the production export publishes for the project are the committed ones. | §17.23, §22.5 |
 | `BS-02` | `bootstrap` | The preservation lexer and token audit of SPEC.md §17.17 are language-1.2 source in the `bootstrap/` project: `lex` and `auditTokens` of `TokenAudit` are production roots eligible for `rust-std` with exactly their declared effects; on every host, both roots' rendered `rust-std` packages under the pinned rustc agree with the Rust oracle `production::preserve::{lex, audit_tokens}` on every lexeme, position, and rejection message for the first 1,500 characters of every module of the shipped preservation library and calculus modules, the number-lexing corpus, and every token-audit unit vector; on the normative host, both roots' lowered programs under the calculus evaluator agree with the Rust oracle on those vectors and a seeded corpus, the rendered packages under the pinned rustc agree with the oracle on the large seeded corpus of generated and mutated Lean texts with no disagreement, a planted defect in the source is detected, and the certified packages the production export publishes for the project are the committed ones. | §17.17, §17.23 |
 | `BS-03` | `bootstrap` | The primitive scanner of SPEC.md §12.2 is language-1.2 source in the `bootstrap/` project: `scanSource` and `rejectAtoms` of `PrimitiveScan` are production roots eligible for `rust-std` with exactly their declared effects; on every host of the matrix, both roots' rendered `rust-std` packages under that host's pinned rustc agree with the Rust oracle `source::scan::{scan, reject_forbidden_atoms}` on every atom with its class, text, and byte, line, and column spans and on every rejection with its code, message, span, and help, for the deterministic vectors (the oracle's unit inputs, the atom limit at N and N+1, atom lists with gaps, payload strings, and notation bodies), a 128-byte window and a 2,048-byte prefix of every committed `.lex.tex` source, and the whole of each such source up to 8,192 bytes (up to 1,024 bytes, one source in four, for `rejectAtoms`); on the normative host, both roots' lowered programs under the calculus evaluator agree with the oracle on the vectors and the 128-byte windows and on 80 seeded texts, the packages agree on 2,500 seeded texts, each of ten planted defects in the source is detected, and the certified packages the production export publishes for the project are the committed ones. | §12.2, §17.23 |
 | `BS-04` | `bootstrap` | The target calculus's checker of SPEC.md §17.14 (`lexlean::calculus::check`), for a program given as calculus data, each list of a recursive type carried as a chain of that type's own `Nil` and `Cons` constructors and decoded back to the program on every vector (reading a program from its canonical JSON is not part of this row), is language-1.2 source in the `bootstrap/` project: `checkProgram` and `checkArguments` of `CalculusCheck` are production roots eligible for `rust-std` with exactly their declared effects; on the normative host the lowered programs of both roots under the calculus evaluator agree with the Rust checker on acceptance and on the rejection message to the byte for every committed target program and the refusal edits of `TC-02` and for a seeded corpus of data-level mutations, and each planted defect in the source is detected; on every host the rendered `rust-std` packages of both roots under the pinned rustc agree with the Rust checker on the deterministic vectors, and on the normative host also on a larger seeded corpus with no disagreement; strings whose Rust `Debug` spelling escapes a non-ASCII scalar other than `U+0080`..`U+009F` are outside the claim; and the certified packages the production export publishes for the project are the committed ones. | §17.14, §17.23 |
-| `BS-05` | `bootstrap` | The Rust crate validator of SPEC.md §17.16 is language-1.2 source in the `bootstrap/` project: `validateCrate` and `correspondCrate` of `RustValidate` are production roots eligible for `rust-std` with exactly their declared effects; on every host, both roots' rendered `rust-std` packages under the pinned rustc agree with the Rust oracle `calculus::rust::validate::{validate, correspond}` on the exact outcome and message for the 223 distinct crates the renderer lowers from the 164 distinct programs among the 247 committed package manifests and 122 fixtures, for 132 `validateCrate` and 12 `correspondCrate` runs that reach each of the 48 reachable refusals three times, for 17 hand-built crates of the merge of moved sets, for 34 hand-built crates of the loop rules, and for 5 hand-built crates of the rule of a constant, and for 3 hand-built crates of a match on a list (415 `validateCrate` runs, 172 of them refusals, and 270 `correspondCrate` runs, 46 of them refusals); on the normative host, both roots' lowered programs under the calculus evaluator agree with the oracle on the crates of at most 400 expressions (201) with the rule runs and on 500 seeded mutants of the crates of at most 80 expressions, the rendered packages under the pinned rustc agree on 2,000 further seeded mutants per root, sixteen planted defects in the source are each detected, and the certified packages the production export publishes for the project are the committed ones; lowering, printing, packaging, and crates naming a non-ASCII or non-printable scalar are outside the claim. | §17.16, §17.23 |
+| `BS-05` | `bootstrap` | The Rust crate validator of SPEC.md §17.16 is language-1.2 source in the `bootstrap/` project: `validateCrate` and `correspondCrate` of `RustValidate` are production roots eligible for `rust-std` with exactly their declared effects; on every host, both roots' rendered `rust-std` packages under the pinned rustc agree with the Rust oracle `calculus::rust::validate::{validate, correspond}` on the exact outcome and message for the 336 distinct crates the renderer lowers from the 277 distinct programs among the 360 committed package manifests and 122 fixtures, for 129 `validateCrate` and 12 `correspondCrate` runs that reach 47 of the 48 reachable refusals three times each, for 17 hand-built crates of the merge of moved sets, for 34 hand-built crates of the loop rules, for 5 hand-built crates of the rule of a constant, for one hand-built crate of the 48th, a list match under `rust-core`, and for 55 hand-built crates of the machine callee and the overflow value, whose three refusals no mutant reaches (575 `validateCrate` runs, 214 of them refusals, and 440 `correspondCrate` runs, 103 of them refusals); on the normative host, both roots' lowered programs under the calculus evaluator agree with the oracle on the crates of at most 400 expressions (228) with the rule runs and on 500 seeded mutants of the crates of at most 80 expressions, the rendered packages under the pinned rustc agree on 2,000 further seeded mutants per root, twenty planted defects in the source are each detected, and the certified packages the production export publishes for the project are the committed ones; lowering, printing, packaging, and crates naming a non-ASCII or non-printable scalar are outside the claim. | §17.16, §17.23 |
+| `BS-06` | `bootstrap` | The Rust printer of SPEC.md §17.16 (`calculus::rust::ast::{print, print_expr}`) is language-1.2 source in the `bootstrap/` project: `printCrate` and `printExpr` of `RustPrint`, over the closed Rust AST as first-order data with its literal payloads, exported names, runtime rows, and machine primitives (`RustAst`), each list of the AST carried as a chain of its own `Nil` and `Cons` constructors, are production roots eligible for `rust-std` with exactly their declared effects, and write their output into a `Buffer` of a given capacity, the capacity exceeded being the refusal of the buffer; the header of the library (the crate attributes and the runtime) is an argument; on every host, both roots' rendered `rust-std` packages under the pinned rustc agree with the Rust oracle to the byte on 3,178 vectors, 849 of `printCrate` (75 of them refused for the capacity, 612 the distinct crates the renderer lowers from the 277 distinct programs among the 360 committed package manifests and 122 fixtures and the crates of the 360 committed packages) and 2,329 of `printExpr` (1,532 of them hand-built, the rest the function bodies of those crates), with the items of each of the 360 committed libraries equal to the oracle's printed items; on the normative host, both roots' lowered programs under the calculus evaluator agree with the oracle on 612 and 2,329 of those vectors and on 400 and 400 seeded mutants, the rendered packages agree on 2,989 further seeded mutants, thirteen planted defects in the source are each detected, and the certified packages the production export publishes for the project are the committed ones; a crate naming a non-ASCII or non-printable scalar in an exported name, a literal wider than 64 bits, and a machine call with fewer operands than its primitive, which the oracle indexes past, are outside the claim. | §17.16, §17.23 |
+| `BS-07` | `bootstrap` | The failure typing and the types of the Rust lowering of SPEC.md §17.16 (`calculus::rust::fallible_functions`, and the enums and dispatch of the types of the crate that `rust::lower` builds) are language-1.2 source in the `bootstrap/` project as four production roots that the host composes: `siteTrees` of `CalculusCheck` (the type of each match scrutinee and of each applied target of a program, computed by the module's own `walk` and `inferTy`, the copy `checkProgram` runs on), `deadFunctions` and `fallibleFunctions` of `RustLower`, which read that tree as an argument and never call `walk`, and `lowerTypes` of `RustLower`, which returns the `Enum` item of each ADT and of each function type and the `Apply` item of each function type as a `Def` chain of `RustAst`, given the tree and the two flag lists; for a program given as calculus data that `checkProgram` accepts, each list of a recursive type carried as a chain of that type's own `Nil` and `Cons` constructors as in `BS-04`, each root is eligible for `rust-std` with exactly its declared effects and has no part of its certificates beyond three quarters of `max_file_bytes`; on every host the rendered `rust-std` packages of the four roots under the pinned rustc agree with the Rust oracle (the typing sites of `calculus::sites::trees`, the dead functions the crate of `rust::lower` shows, `fallible_functions`, and the type items of that crate, each given the legs before it) on 446 vectors, the committed target programs and the programs that exercise each rule of the analysis (a failing primitive, a successor, a call, an application of a function type one of whose closures fails, a function with an argument of a function type no closure inhabits, the closure of a dead function) and the programs of the corpora of `BS-04` that the checker accepts; on the normative host the lowered programs under the calculus evaluator agree with the oracle on the 315 of those vectors of at most 300 nodes and on 150 seeded mutants that `checkProgram` accepts, the rendered packages agree on 1,500 further seeded mutants, twenty planted defects in the source, three of them in the typing root and seven in the types, are each detected, and the certified packages the production export publishes for the project are the committed ones; the function bodies of the lowering and its composition with `checkProgram`, `validateCrate`, and `correspondCrate` are carried by the later roots of this row. | §17.16, §17.23 |
+| `BS-08` | `bootstrap` | The last-use moves of the Rust lowering of SPEC.md §17.16 (`calculus::rust::moves::apply`: a read of a binding that nothing after it reads becomes a move, and the projection of a pair component that nothing after it reads moves that component out of the pair) are language-1.2 source in the `bootstrap/` project, the first pass of the function bodies of the lowering: `applyMoves` of `RustMoves`, for the items of a crate given as the `Def` chain of `RustAst`, each list of the AST carried as a chain of its own `Nil` and `Cons` constructors as in `BS-06`, is a production root eligible for `rust-std` with exactly its declared effects and has no part of its certificate beyond three quarters of `max_file_bytes`; on every host its rendered `rust-std` package under the pinned rustc agrees with the oracle to the byte, on the function bodies of 473 crates (the hand-built crates of each rule of the pass, the hand-built crates of `BS-05`, and the crates the renderer lowers from the committed programs); on the normative host its lowered program under the calculus evaluator agrees with the oracle on the 365 of those crates of at most 400 expressions and on 150 seeded mutants of the crates of at most 80 expressions, the rendered package agrees on 1,500 further seeded mutants, eight planted defects in the source are each detected, and the certified package the production export publishes for the project is the committed one; an exported name in an expression and the passes of the function bodies that follow this one (the folds, the loops, and the lowering of terms, carried by their own rows and held by their composition to the final functions of `rust::lower`) are outside the claim. | §17.16, §17.23 |
+| `BS-09` | `bootstrap` | The runtime syntax validator of SPEC.md §17.16 is language-1.2 source in the `bootstrap/` project: `validateRuntime` of `RuntimeValidate` is a production root eligible for `rust-std` with exactly its declared effects, and its rendered `rust-std` package under the pinned rustc agrees with the Rust oracle `calculus::rust::rt_validate::validate` on the exact outcome and message for each of 728 crates: the committed `supportCrate` and `probeCrate` and each in the other profile, the 122 crates that break one rule, or one site of a rule, each, and two whose `cfg` items hold, built by changing the committed crates and from small crates, and 600 seeded mutants of the two committed modules, 584 of the 728 refused, so that the refusals reach each of the 49 rules the oracle names and no other; the evaluator agrees on all 728; each of eight planted defects in the source is detected, and the certified package the production export publishes for the project is the committed one; lowering, printing, packaging, and crates naming a non-ASCII or non-printable scalar are outside the claim. | §17.16, §17.23 |
+| `BS-10` | `bootstrap` | The literal values of the Rust lowering of SPEC.md §17.16 (`Lowering::value`: the Rust expression of a literal of a type, with its origin, the box of a field that an ADT holds in place, and the width of a fixed-width literal) are language-1.2 source in the `bootstrap/` project, the first pass of the lowering of terms: `lowerValueAt` of `RustTerms`, for a program as in `BS-07`, the tree of `siteTrees`, and the index of a function whose body is a literal value, is a production root eligible for `rust-std` with exactly its declared effects and has no part of its certificate beyond three quarters of `max_file_bytes`; on every host its rendered `rust-std` package under the pinned rustc agrees with the oracle to the byte, the oracle being the tail of that function in the crate `rust::lower` builds, which no later pass of the lowering changes, on 358 explicit runs (every scalar literal at the ends of its range in each of five contexts, the composite literals, the literals of ADTs that hold themselves or each other, and the absent option of a function type); on the normative host its lowered program under the calculus evaluator agrees with the oracle on those and on 150 seeded runs, the rendered package agrees on 1,500 further seeded runs, ten planted defects in the source are each detected, and the certified package the production export publishes for the project is the committed one; a literal text the checker refuses (a sign but the minus of a negative number, a leading zero, upper-case or odd-length hexadecimal, a magnitude beyond 64 bits), the other terms of the lowering, and the passes of the function bodies that follow (carried by their own rows and held by their composition to the final functions of `rust::lower`) are outside the claim. | §17.16, §17.23 |
+| `BS-11` | `bootstrap` | The lowering of the terms of a function body in the Rust lowering of SPEC.md §17.16 (`Lowering::expr` with its operands, conditionals, matches and their arms, builds, calls, closures, applications, primitives, and projections, and the `fold` of `lower`) is language-1.2 source in the `bootstrap/` project, the second pass of the lowering of terms, as four production roots that the host composes: `useTrees` of `CalculusCheck`, the types the lowering reads beside the tree of `siteTrees` (those of the operands of each primitive and of the value each field is read from); `lowerFrame` of `RustBodies`, what the analysis of `BS-07` knows that the terms read (the numbered function types, the boxed fields, the inhabited types, the closures of the live functions); `lowerBodies` of `RustBodies`, which for a program as calculus data, the two trees, the dead and the failing functions, that frame, and the counter its fresh names continue from returns the body of each live function as `lower` holds it before its fold (a dead function's place is the empty chain), numbering the fresh names as the lowering does, and the counter after them; and `foldBodies` of `RustBodies`, the fold; each is eligible for `rust-std` with exactly its declared effects and has no part of its certificate beyond 5,505,024 bytes, seven eighths of `max_file_bytes`; for the programs that `rust::lower` lowers in which no function can overflow and none loops, on every host the rendered `useTrees` package under the pinned rustc agrees to the byte with `calculus::sites::uses` on 158 vectors (the programs of the rules of this row and of `BS-07`, of `BS-04`, and the committed ones that qualify); on the normative host the lowered programs under the calculus evaluator agree with the oracle on those vectors and on 264 seeded mutants (drawn 3,000 times from the smaller committed programs, of which the checker and these conditions keep that many), `useTrees` by its tree and the other three by composition (the frame, the bodies, and the fold they return, put in place of the bodies of the Function items of the crate and given to `applyMoves` of `BS-08`, give those items to the byte), the rendered packages of the three agree with the evaluator on the 157 vectors, thirteen planted defects in the source are each detected, and the certified packages the production export publishes for the project are the committed ones; functions that can overflow (`succeed`), functions that loop (`tail::looped`, which takes names from the counter the terms take theirs from), the parameters and results of a function, the bodies of the dead functions, and the crate around the bodies are outside the claim. | §17.16, §17.23 |
+| `BS-12` | `bootstrap` | The value a function that can overflow returns in the Rust lowering of SPEC.md §17.16 (`succeed`: `Ok` pushed into every tail of the body, a fallible call or application in tail position returning its result instead of propagating and rewrapping it, a computed unit bound before `Ok(())`) is language-1.2 source in the `bootstrap/` project, the third pass of the lowering of terms, as one production root, `succeedBodies` of `RustSucceed`, that the host composes after `lowerBodies` of `BS-11` and before its `foldBodies`; it is eligible for `rust-std` with exactly its declared effects and has no part of its certificate beyond 3,145,728 bytes; for the programs that `rust::lower` lowers in which some function can overflow and none loops, on the normative host the lowered program under the calculus evaluator agrees with the oracle (the frame, the bodies, the succeeded bodies, and the fold they return, put in place of the bodies of the Function items of the crate and given to `applyMoves` of `BS-08`, give those items to the byte) on 84 vectors and 142 seeded mutants, the rendered package agrees with the evaluator under the pinned rustc, eleven planted defects in the source are each detected, and the certified package the production export publishes for the project is the committed one; functions that loop (`tail::looped`, which takes names from the counter the terms take theirs from) and the crate around the bodies are outside the claim. | §17.16, §17.23 |
+| `BS-13` | `bootstrap` | The rendering of a function whose self calls are all tail calls as a loop in the Rust lowering of SPEC.md §17.16 (`tail::looped`: the state made of the parameters the self calls change, nested to the right; `Ok` of the next state at each tail self call and `Err` of the value at every other tail; the renamed parameters and the binding that holds the state) is language-1.2 source in the `bootstrap/` project, the fourth pass of the lowering of terms, as one production root, `loopFunction` of `RustLoops`, that the host composes after `foldBodies` function by function, passing on from one function to the next the counter of the fresh names that the terms and the loop both take; it is eligible for `rust-std` with exactly its declared effects and has no part of its certificate beyond 3,145,728 bytes; for the programs that `rust::lower` lowers in which some function loops, on the normative host the lowered program under the calculus evaluator agrees with the oracle (the frame, then for each live function the terms from the counter, the success, the fold, and the loop, put in place of the bodies and parameters of the Function items of the crate and given to `applyMoves` of `BS-08`, give those items to the byte), and says of each function that it loops exactly when `calculus::rust::loops` does, on 206 vectors and 139 seeded mutants, the rendered package agrees with the evaluator under the pinned rustc, 12 planted defects in the source are each detected, and the certified package the production export publishes for the project is the committed one; the parameters and the result type of a function, which the host gives, and the crate around the bodies are outside the claim. | §17.16, §17.23 |
+| `BS-14` | `bootstrap` | The crate around the bodies of the Rust lowering of SPEC.md §17.16 (the Function item of each function: its parameters, each a name when the body mentions it and its type is not unit; its result type, wrapped when the function can overflow; the body of a function with a parameter no value inhabits, which is the empty match on that parameter; and the order of all the items, the types' first) is language-1.2 source in the `bootstrap/` project, the last pass of the lowering, as two production roots of `RustAssemble` that the host composes with the roots of `BS-07` and `BS-11` to `BS-13`: `functionShells`, which for a program as calculus data, the failing functions, and the frame of `BS-11` returns a Function item of each function, complete for a function with an uninhabited parameter and with a placeholder body for the others, and `assembleItems`, which puts the items of `lowerTypes`, those shells, and the parameters and body that `loopFunction` returned for each live function into one chain of items; each is eligible for `rust-std` with exactly its declared effects and has no part of its certificate beyond 3,145,728 bytes; for the programs that `rust::lower` lowers, on the normative host the lowered programs under the calculus evaluator agree with the oracle (the chain `assembleItems` returns, given to `applyMoves` of `BS-08`, is the whole chain of items of the crate to the byte, the items of the types too, the host passing the counter of the fresh names from one live function to the next and the profile) on 450 vectors and 554 seeded mutants, the rendered packages agree with the evaluator under the pinned rustc, 11 planted defects in the source and three hosts that do more than thread the counter (one that starts it again at each function, one that lowers the functions last to first, one that leaves out the items of the first live function) are each detected, and the certified packages the production export publishes for the project are the committed ones; the checks that `rust::lower` runs on the crate (`validate` and `correspond`), which are the roots of `BS-05` and `BS-06`, are outside the claim. | §17.16, §17.23 |
+| `BS-15` | `bootstrap` | The package renderer of SPEC.md §17.16 (the checks `package::lower` makes of a manifest's own fields before it reads the program: the spec, the crate name against the Rust keywords and the reserved crates, the version, the profile, the form and the order of the sources, and the effects against the registry, with `allocation` refused on `rust-core`; the Cargo manifest over the scaffold record; and the provenance in canonical JSON with the digests of the runtime, the Cargo manifest, and the library) is language-1.2 source in the `bootstrap/` project, as two production roots of `RustPackage` that the host composes around the roots of `BS-04` to `BS-14`: `checkManifest`, which for the fields of a manifest and the registered effects returns whether the profile is `rust-std`, or the refusal of `package::lower` to the byte, and `renderPackage`, which for the scaffold record, the manifest's name, version, profile, sources, effects and exports, the program's identity, the compiler-semantics identity, the two runtime texts, and the library returns the `Cargo.toml` and the `provenance.json` of `package::package` to the byte; each is eligible for `rust-std` with exactly its declared effects and has no part of its certificate beyond 3,145,728 bytes; the oracle of `checkManifest` is `package::lower` on the manifest with its program and exports replaced by a pair every later check accepts, which agrees with each committed negative manifest's refusal, and the oracle of `renderPackage` is `package::package` on the 360 committed manifests it accepts and, on 137 hand-built inputs (names, exports, sources and effects that reach the escaper, and scaffold records that differ from the committed one) and 360 seeded mutants, `cargo_toml_of` and the canonical JSON of §21.7 by the recipe `package::package` is held to; on the normative host the lowered programs under the calculus evaluator agree with the oracle on the 379 committed manifests, 186 rule manifests and 2,000 seeded mutants, and on the 241 renders whose library is at most 16,384 bytes; the rendered packages agree with the oracle under the pinned rustc on all 3,190 runs; 21 planted defects in the source are each detected; and the certified packages the production export publishes for the project are the committed ones; the checks of the program, the exports and the crate, and the bytes of the library, which are the rows `BS-04` to `BS-14`, are outside the claim. | §17.16, §17.23 |
+| `BS-16` | `bootstrap` | The GNAF request validation of SPEC.md §17.15 (`gnaf::validate`, with `universe_size`) is language-1.2 source in the `bootstrap/` project: `validateRequest` of `GnafValidate` is a production root eligible for `rust-std` with exactly its declared effects, over the projection of a request that validation reads (the length of the domain, the machine, the carrier's kind with each plan's preparations and the thresholds, the completeness evidence, the objective, the claim's class, and the scope) as first-order data, and returns the first violated rule in the model's order as the oracle's `serde_json` bytes, or nothing; on every host, its rendered `rust-std` package under the pinned rustc agrees with the Rust oracle `gnaf::validate` on the acceptance and on the rejection, to the byte, on the committed requests of `compiler/gnaf/`, the requests the committed certificate fixtures name, hand-built requests that reach each rejection, and seeded mutants of the committed requests; on the normative host, the root's lowered program under the calculus evaluator agrees with the oracle on the same corpus, each planted defect in the source is detected, and the certified package the production export publishes for the project is the committed one; loading a request (`gnaf::load`), the universe identity, the answer, and certification are outside the claim. | §17.15, §17.23 |
+| `BS-20` | `bootstrap` | The canonical LaTeX of a tooling module of SPEC.md §17.20 (`backend::tooling::render_latex`: the fixed document frame and, for each declaration in order, its title, its kind, and the lines the Lean printer of the same file spells for its types, signatures, and terms, every line escaped by `tex_escape`) is language-1.2 source in the `bootstrap/` project: `renderToolingLatex` of `ToolingLatex`, over the tooling module as first-order data with each list carried as a chain of its own `Nil` and `Cons` constructors and with the typings the checker infers as an argument, writing through the standard library's `Buffer` with an explicit capacity, is a production root eligible for `rust-std` with exactly its declared effects; its rendered `rust-std` package under the pinned rustc and its lowered program under the calculus evaluator agree with the Rust oracle on the text, to the byte, and on the refusal of a write past the capacity, on the committed tooling modules (whose committed `.tex` is equal to the text), on hand-built modules that reach every declaration, type, signature, and term form and every byte class of the escaper, and on seeded mutants, every planted defect is detected, and the certified package the production export publishes for the project is the committed one; the checker, the decoder of the module, and the source map of the emitted pieces stay in the host. | §17.20, §17.23 |
+| `BS-21` | `bootstrap` | The fixed structural grammar of SPEC.md §15.1 and §15.2 (`grammar::structural::parse_module`: the module header, the blocks and declarations, the axiom policies, the sentences, the structured proof environments, and the closed data forms, with the coverage rows of every structural atom it consumes) is language-1.2 source in the `bootstrap/` project: `parseModule` of `StructuralGrammar`, for the atoms `scanSource` of `BS-03` returns, the path, the name the path gives the module, and `max_scope_depth`, is a production root eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and has no part of its certificate beyond 3,145,728 bytes; it returns the module with its rows, or the refusal's code, message, and span, and on 267 hand-built vectors, 146 of them refused, which reach every refusal of `parse_module`, and on the committed modules, whole or by the atoms of both their ends, its lowered program under the calculus evaluator on the normative host and its rendered package under the pinned rustc on every host agree with the oracle to the byte; on the normative host both also agree on 2,000 seeded edits of those texts, each of 44 planted defects in the source is detected by the one vector it names, and the certified package the production export publishes for the project is the committed one; the grammars of mathematical islands, propositions, and proof sentences, which read the lexicon's closure, and the interpretation of the module this root returns are outside the claim. | §17.23, §15.1, §15.2 |
+| `BS-22` | `bootstrap` | The lexing of the authoring notation of SPEC.md §17.21 (`surface::lex::lex`: a text into its delimiters, `:=` and `::`, quoted strings with their escapes decoded, and words, which end at white space in the sense of `char::is_whitespace` or at a delimiter, each with its byte range, or the offset and message of the first lexical error; and `surface::lex::quote`: a text as the notation quotes it, with the quotation mark, the backslash, and every control character escaped) is language-1.2 source in the `bootstrap/` project, as two production roots of `SurfaceLex`: `lexText` and `quoteText`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and with no part of its certificate beyond 3,145,728 bytes; on every host their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every lexical error and every escape, on windows of the committed sources, and on seeded edits of those texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the readers of the tokens (the generic notation and the sugar of the closed schemas), the pretty-printing algebra, and canonical JSON are outside the claim. | §17.23, §17.21 |
+| `BS-23` | `bootstrap` | The layout algebra of the authoring notation of SPEC.md §17.21 (`surface::doc::render`: a document of text, concatenation, indentation, lines, soft breaks, and groups, laid out at a width, a group on one line when it and what follows it up to the next line break fit in the rest of the line and its lines broken otherwise, with the width of a text counted in scalars) is language-1.2 source in the `bootstrap/` project, as the production root `renderDoc` of `SurfaceDoc`, which takes the document, the width, and the number of nodes of the document, is eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and has no part of its certificate beyond 3,145,728 bytes; a concatenation is a chain of cells, so that the root pops one node at a time under loops bounded by the number of nodes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on the hand-built documents, on the documents the printer builds from the committed JSON files at three widths, and on seeded documents; each planted defect in the source is detected by the one vector it names, and the certified package the production export publishes for the project is the committed one; the printers that build documents (the generic notation and the sugar of the closed schemas) are outside the claim. | §17.23, §17.21 |
+| `BS-24` | `bootstrap` | The generic notation of SPEC.md §17.21 (`surface::generic::parse`: a text, lexed as `BS-22` lexes it, read as one value of the notation, a number, `true`, `false`, a string, a bare word, an array, or an object with an optional tag whose members come in any order, or the offset and message of the first error; and `surface::generic::print`: a value as the notation prints it, an object's members in the order of its priority keys and a tag in place of its `kind` member, laid out at a width of 100 by the layout algebra of `BS-23`) is language-1.2 source in the `bootstrap/` project, as two production roots of `SurfaceGeneric` over the standard library's `Json`: `parseGeneric`, eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and `printGeneric`, which admits `recursion` as the standard library's writer does, each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every error of the reader and the limit on nesting, on the committed JSON files printed and read back, and on seeded values and seeded edits of their texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the sugar of the closed schemas (`surface::core`, `surface::semantic`, `surface::tooling`), which reads this notation at a cursor, is outside the claim. | §17.23, §17.21 |
+| `BS-25` | `bootstrap` | The reading and the canonical printing of LexLean Semantic Expressions of SPEC.md §13.8 (`lexicon::lse::parse`: a text, tokenized into parentheses and atoms separated by ASCII spaces and LF, read as one S-expression whose nesting the configured `max_scope_depth` bounds, and converted into an expression, a sort, a constant with its universes, a local, an application, a `pi` or `lam` with its binders, a `let`, or a natural number, or the kind and message of the first error, in the order the oracle finds them; and `Lse::print`: an expression as its canonical text, one ASCII space between atoms and no redundant grouping, with its binders renamed `x0`, `x1`, ... in printing order when asked) is language-1.2 source in the `bootstrap/` project, as two production roots of `LexiconLse`: `parseLse`, eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and `printLse`, which admits `recursion`, each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every error of the reader and the limit on nesting, on every `signature` and `value` of the committed lexicon entries read, printed both ways, and read back, and on seeded expressions and seeded edits of their texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the scope check, the conservative checker, and the rendering expressions (`check_scopes`, `check_signature`, `check_value`, `lre`) are outside the claim. | §17.23, §13.8 |
+| `BS-26` | `bootstrap` | The reading of LexLean Rendering Expressions of SPEC.md §13.9 and the facts of a render (`lexicon::lre::parse`: a text, tokenized and read as one S-expression by the reader of `BS-25`, bounded by the configured `max_scope_depth`, and converted into a render, a form or self-form reference, a slot, a sequence, a space, a renderer token, a group, parentheses, brackets, a subscript, a superscript, a fraction, or an operator name, or the kind and message of the first error, in the order the oracle finds them; and the walkers of `Render`: the slots, the renderer tokens, the form and self-form references and the operator names in occurrence order, the first construct the text channel cannot render, and the first script or fraction operand that renders nothing or is a bare script) is language-1.2 source in the `bootstrap/` project, as two production roots of `LexiconLre` over `LexiconLse`: `parseLre` and `renderFacts`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every error of the reader and the limit on nesting, on every `math` render of the committed lexicon entries read and walked, and on seeded renders and seeded edits of their texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the checks of a render against its entry (the slots against `surface_arity`, the tokens against the registry, the references against the glossary) stay in the entry validator and are outside the claim. | §17.23, §13.9 |
+| `BS-27` | `bootstrap` | The authoring notation of a tooling module of SPEC.md §17.20 and §17.21 (`surface::tooling::print_module`: a module, an object with a `spec` string, written in the generic notation without the `spec` the language implies and ended by a line feed, or the error of a value that is no such object; `surface::tooling::parse_module`: a text read as one object of the generic notation that does not write its `spec`, made the module under the `spec` the language implies, or the offset and message of the first error; and `surface::tooling::declaration_spans`: the byte range in a text of each element of the module's `declarations`, or the offset and message of the first error) is language-1.2 source in the `bootstrap/` project, as three production roots of `SurfaceTooling` over the generic notation of `BS-24` and the standard library's `Json`: `printToolingModule`, which admits `recursion` as the printer of `BS-24` does, and `parseToolingModule` and `declarationSpans`, none of whose effects is `recursion`, each eligible for `rust-std` with exactly its declared effects and with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every error of the three and the limit on nesting at the depth of a member and of a declaration, on the committed JSON files printed as modules and read and spanned back, on the committed tooling modules written in the notation, and on seeded edits of printed modules; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the decoder of a tooling module and the checker are outside the claim. | §17.23, §17.20, §17.21 |
+| `BS-28` | `bootstrap` | Where the module of a source is, as SPEC.md §17.21 places it (`surface::module::locate`: in a text read as its control atoms, the environment the structural parser opens, which is the first one after `\begin{lexlean}` and is none unless it is of a kind with a notation, to the first end control after it, or none when that end does not close the same kind; the byte range of its body; and, when the body is the control of the data form of that kind and braces with white space as Rust's `char::is_whitespace` defines it around them, the byte range of what the braces hold) is language-1.2 source in the `bootstrap/` project, as the production root `locateModule` of `SurfaceModule`, eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and with no part of its certificate beyond 3,145,728 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on the hand-built texts, which reach no module, a module in the notation, and a module in the data form of each kind, on every committed `.lex.tex` source, and on seeded texts and seeded edits of the sources; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the readers and printers of each kind's notation are outside the claim. | §17.23, §17.21 |
+| `BS-29` | `bootstrap` | The canonical diagnostic of SPEC.md §20.1 and the failure it makes under §24.5 (`Diagnostic::to_json`, written as `to_canonical_string` writes it: the code, the message, the primary span, the labels, the notes, the help and the causes, with the constant severity and spec, in canonical JSON; `diagnostic::sort_canonical`: diagnostics in the order of their path, byte start, code, and message, stable; and `LexLeanError::from_diagnostics` with `bounded`: the failure class of a set of diagnostics as its exit code, the most severe of their codes' classes, and the diagnostics the failure reports under `limits.max_diagnostics`, the first of them in canonical order and the `LLS8002` diagnostic that names the cap) is language-1.2 source in the `bootstrap/` project, as three production roots of `Diagnostics`: `diagnosticText`, `sortDiagnostics`, and `reportDiagnostics`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built diagnostics, which reach every class of failure and both sides of the cap, on every committed expected diagnostic of the negative fixtures, written, sorted, and reported under four caps, and on seeded sets of diagnostics; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the rendering of a diagnostic for a terminal and the producer-set details of §24.5 are outside the claim. | §17.23, §20.1, §24.5 |
+| `BS-30` | `bootstrap` | The human diagnostic output and the argument pre-scans of the command line of SPEC.md §20.6 and §23 (`cli::human_diagnostics_text`: the diagnostics of a failure as the command line writes them to stderr, each as its code and message, its primary location, and its labels, notes, help, and causes, one to a line, with the SGR colors of the palette or without; `cli::wants_json`: whether the arguments after the program ask for the JSON mode, in either spelling of `--diagnostic-format json`; and `cli::named_command`: the first argument after the program that names a command, or the empty text) is language-1.2 source in the `bootstrap/` project, as three production roots of `CliOutput` over the canonical diagnostic of `BS-29`: `humanDiagnostics`, `wantsJson`, and `namedCommand`, each eligible for `rust-std` with exactly its declared effect, `allocation`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built diagnostics and arguments, which reach every part of a diagnostic in both modes of color and both outcomes of the scan, on the committed expected diagnostics and commands of the negative fixtures, and on seeded diagnostics and arguments; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the parsing of the arguments, the choice of color for a terminal, and the JSON command result are outside the claim. | §17.23, §20.6, §23 |
+| `BS-31` | `bootstrap` | The canonical text of the lock file of SPEC.md §11.2 (`lock::Lock::canonical_bytes`: the header keys in their fixed order with the lock spec of the language and the pinned Lean toolchain, the workspace pins sorted by path, the packages sorted by identifier and version, the source packages sorted by identifier, and the PDF record with its resources sorted by path, each digest in lower-case hex; and `config::toml_string`: the TOML basic string of a text, with the quote, the backslash, and every control escaped) is language-1.2 source in the `bootstrap/` project, as two production roots of `LockText`: `canonicalLock` and `tomlString`, each eligible for `rust-std` with exactly its declared effects, `allocation` and `overflow`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on hand-built locks and texts, which reach every table, both lock specs, every order of rows the sort decides, and every class of escape, on every committed `lexlean.lock` that parses and every text in them, and on seeded locks and texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; reading a lock, resolving its packages, and hashing its files are outside the claim. | §11.2, §17.23 |
+| `BS-32` | `bootstrap` | The labeled hash recipes of content identity of SPEC.md §21.1 to §21.5, §11.5, §19.8, and §22.9 (`artifact::content_id`: the frame of a label and a payload, each preceded by its big-endian length in four and eight bytes, under a domain and a NUL; `tree_kappa` over path and content rows; `source_id` over the project manifest, the lock, and the sources; `semantic_id_for` over the compiler-semantics κ-label, the language, the pinned Lean toolchain, the linked IR, and the lexicon closure; `build_id`; `attestation_id`; and `pdf_recipe_id`) is language-1.2 source in the `bootstrap/` project, as six production roots of `ContentId` over the standard library's BLAKE3 κ-label: `treeDigest`, `sourceId`, `semanticId`, `buildId`, `attestationId`, and `pdfRecipeId`, each eligible for `rust-std` with exactly its declared effects, `allocation` and `overflow`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on hand-built inputs that reach every frame of every recipe, lengths beyond one byte, and messages across blocks, on the trees and source inputs of the committed projects, on the source and semantic IDs of every committed build manifest, whose recorded build ID the oracle reproduces, and on seeded inputs; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; choosing and normalizing the files of a tree or a source ID, and serializing the IR, the closure, and the attestation body, are outside the claim. | §17.23, §21.1, §21.5 |
+| `BS-33` | `bootstrap` | The canonical text of the project manifest of SPEC.md §10.1 and its digest (`config::ProjectConfig::canonical_toml`: the ten header keys in their fixed order with the pinned Lean toolchain, the lexicon sources sorted by package or the empty array when there is none, the artifact sources and the source packages in their order, the eleven limits in their fixed order, and the PDF provider; and `config_kappa`: the κ-label of that text) is language-1.2 source in the `bootstrap/` project, as two production roots of `ProjectText` over the TOML writers of `BS-31`: `canonicalProject` and `configKappa`, each eligible for `rust-std` with exactly its declared effects, `allocation` and `overflow`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on hand-built configurations, which reach every kind of lexicon source, the empty source list, equal packages, every optional table, escapes, and the largest limits, on every committed `lexlean.toml` that parses, and on seeded configurations; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; reading and validating a manifest is outside the claim. | §10.1, §17.23 |
+| `BS-34` | `bootstrap` | The build manifest of SPEC.md §21.6 in the canonical JSON of §21.7 (`artifact::manifest::BuildManifest::to_json` written as a file: the specification, the compiler version and semantics ID, the language, the project, the source, semantic, and build IDs, the pinned Lean toolchain, the selection and the module rows in their order, a module's origin only when it has one, and the input and output rows sorted by kind, path, length, and digest, each digest in lower-case hex) is language-1.2 source in the `bootstrap/` project, as the production root `buildManifest` of `ManifestText` over the standard library's `Json` writer, eligible for `rust-std` with exactly its declared effects, `allocation`, `overflow`, and `recursion`, and with no part of its certificate beyond 3,145,728 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on hand-built manifests, which reach every key of the row order, lengths across a byte, a module's origin, and escapes, on every committed build manifest, each of which is the oracle's text of its own fields, and on seeded manifests; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; gathering the rows of a build and hashing its files are outside the claim. | §17.23, §21.6, §21.7 |
+| `BS-35` | `bootstrap` | The text channel and the simple proof sentences of SPEC.md §15.5 and §16.2 (`grammar::chart::text_tokens`: an atom range with its white space dropped and each mathematical island, from `\(` or `\[` to the first closing control of its kind, folded into one token, or the first refusal in the range: a dollar delimiter (`LLP2001`), an island opened inside another, an island without its close, and a close that closes none (`LLL1006`); and `grammar::proof::parse_proof_sentence`: the tokens of one sentence read as one of the seven registered simple sentences, with the keyword occurrences that cover it, or `LLF5005` at the first token that composes a forbidden proof word with the byte-adjacent atoms after it or begins the sentence with an underscore, and otherwise at the sentence's first atom) is language-1.2 source in the `bootstrap/` project, as two production roots of `GrammarProof` over the atoms of `BS-03`: `textTokens` and `parseProofSentence`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every refusal of the two, every registered sentence, and every forbidden word, on seeded ranges of at most 48 atoms, given the 8 atoms after them, drawn from the committed `.lex.tex` sources of at most 400,000 bytes, and on seeded sentences and seeded edits of the registered ones; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the glossary forms, the proposition grammar, and the elaboration of a sentence are outside the claim. | §17.23, §15.5, §16.2 |
+| `BS-36` | `bootstrap` | The printer of the authoring notation of a semantic module of SPEC.md §17.21 (`surface::semantic::print_at`: a value at the position of a declaration, a term, a type, or a proof, found by walking the semantic-module schema, written in the readable form of a term, a type, a member, or a parameter when that form carries the value exactly and otherwise in the generic notation tagged by its `kind`, with each member at the position the schema gives it, and laid out at 100 columns; and `surface::semantic::print_module`: the declarations of a module so written, each ended by a line feed and separated by an empty line, or the error of a value that is not a module) is language-1.2 source in the `bootstrap/` project, as two production roots of `SemanticPrint` over the layout algebra of `BS-23`, the generic notation of `BS-24`, and the standard library's `Json`, with the schema as the host's input: `printAt` and `printSemanticModule`, each eligible for `rust-std` with exactly its declared effects, which admit `recursion` as the printer of `BS-24` does, and each with no part of its certificate beyond 3,932,160 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every readable form and each condition that writes a value generically, every error of a module, and the schema's sample of every alternative of the declaration, term, type, and proof unions, on the committed semantic modules written in the notation printed whole, those of at most 2,500 bytes of notation under the evaluator and of at most 15,000 under rustc, and their declarations printed one at a time, under the evaluator one in every 25 of at most 1,200 bytes and under rustc one in every 6, and on seeded edits of their declarations; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the reader of the notation and the decoding of a module are outside the claim. | §17.23, §17.21 |
+| `BS-37` | `bootstrap` | The reader of the authoring notation of a semantic module of SPEC.md §17.21 (`surface::semantic::parse_at`: a text lexed by the lexer of the notation and read as exactly one value at the position of a declaration, a term, a type, or a proof, found by walking the semantic-module schema, in the readable form of a term, a type, a member, or a parameter, or in the generic notation tagged by its `kind` with each member at the position the schema gives it, with the nesting the notation bounds at 256, or the offset and message of the first error; `surface::semantic::parse_module`: the declarations of a text read one after the other and made a module under its schema tag; and `surface::semantic::declaration_spans`: the byte range of each declaration so read) is language-1.2 source in the `bootstrap/` project, as three production roots of `SemanticRead` over the lexer of `BS-22`, the generic notation of `BS-24`, and the standard library's `Json`, with the schema as the host's input: `parseAt`, `parseSemanticModule`, and `semanticSpans`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and each with no part of its certificate beyond 5,242,880 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every readable form, every error of the reader, and the limit on nesting, on the schema's sample of every alternative of the declaration, term, type, and proof unions printed and read back, on the committed semantic modules written in the notation read and spanned whole, those of at most 1,200 bytes of notation under the evaluator and of at most 6,000 under rustc, and their declarations printed and read back one at a time, under the evaluator one in every 25 of at most 1,200 bytes and under rustc one in every 12, and on seeded edits of the printed declarations; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the printer of the notation and the decoding of a module are outside the claim. | §17.23, §17.21 |
+| `BS-38` | `bootstrap` | The canonical JSON of a native core module of SPEC.md §17.10 and §21.7 (`surface::core::canonical_json`: the module's declarations as the values they serialize to, its imports, its node table with each node's members in byte order of key, its proof nodes, and its schema tag, written with object keys in byte order and strings escaped as canonical JSON escapes them) is language-1.2 source in the `bootstrap/` project, as the production root `coreJson` of `CoreJson`, which takes the module as first-order data (its kernel terms, levels, binders, and annotations as inductives of the module, and each declaration as the standard library's `Json`), eligible for `rust-std` with exactly its declared effects, which admit `recursion` as the standard library's writer does, and with no part of its certificate beyond 3,145,728 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on the hand-built modules, which reach every kind of node, level, binder, and annotation and strings that need escaping, on the committed core modules written in the notation, and on seeded edits of them; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the serialization of a declaration to its value and the validation of a module are outside the claim. | §17.23, §17.21, §17.10, §21.7 |
+| `BS-39` | `bootstrap` | The printer of the notation of a native core module of SPEC.md §17.21.8 (`surface::core::print_module`: a module of the schema `lexlean/core-module/2` whose edges point backward and whose proof nodes and declaration roots are nodes of it, written as its imports, its declarations with their members in the generic notation, and its statements, a node written inside the node that uses it exactly when it is used once, ends right before that node's other written-inside children, and is less than 48 deep, its bound variables written by the name of their binder when no nearer binder has that name and otherwise by index, a constant a binder in scope is named like written `const`, and each statement laid out at 100 columns; or the error of a module the notation does not carry, in the oracle's order) is language-1.2 source in the `bootstrap/` project, as the production root `printCoreModule` of `CorePrint` over the module types of `BS-38`, the layout algebra of `BS-23`, and the generic notation of `BS-24`, eligible for `rust-std` with exactly its declared effects, which admit `recursion`, and with no part of its certificate beyond 4,259,840 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on the hand-built modules, which reach every error and every kind of node, level, binder, annotation, and name, the inlining bound, and lines beyond the width, on the committed core modules written in the notation, and on seeded edits of them; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the reader of the notation and the decoding of a module are outside the claim. | §17.23, §17.21 |
+| `BS-40` | `bootstrap` | The reader of the notation of a native core module of SPEC.md §17.21.8 up to the decoding of its declarations (`surface::core::read_module`, the reader of `surface::core::parse_module`: a text read as its imports, its declarations with their members in the generic notation and their kind, name, universe parameters, and roots, and its statements, each numbering its nodes in the order they finish and checking its label, with names resolved to the nearest binder in scope, a nesting depth of at most 256 and a level raised by at most 1024, the byte range of each declaration, and the roots a statement's name states resolved; or the offset and message of the first error, in the order the oracle finds them) is language-1.2 source in the `bootstrap/` project, as the production root `readCoreModule` of `CoreRead` over the module types of `BS-38`, the string reader of `BS-22`, and the generic notation of `BS-24`, eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and with no part of its certificate beyond 6,029,312 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on the hand-built texts, which reach every error of the reader and every form of the notation, on the committed core modules written in the notation, and on seeded edits of them; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the decoding of a declaration's members into a declaration and the validation of a module are outside the claim. | §17.23, §17.21 |
+| `BS-42` | `bootstrap` | The grammar of a mathematical island of SPEC.md §15.5 (`grammar::math::parse_math`: an island's atom range parsed by a Pratt parser over the declared precedence scale, with explicit call syntax, grouping parentheses, `\lexeme` and `\reference` arguments, prefix, postfix, and infix operators whose precedence, associativity, and frame come from their glossary entries, and leaves that are glossary forms or composed identifiers, under every segmentation the token lattice of §14.1 admits, giving the distinct complete covers in the order the oracle's worklist finds them, or the first failure: an expression missing, a grouping or argument unclosed, braces, a malformed reference (`LLR3005`), candidates that disagree on their profile, a surface both a prefix and a leaf (`LLP2002`), an unknown atom (`LLL1004`), a nonassociative chain, text after the expression, and the limits of nesting, parse states, and lattice edges (`LLS8002`)) is language-1.2 source in the `bootstrap/` project, as the production root `parseMath` of `GrammarMath` over the atoms of `BS-03`, with the glossary closure's projection as the host's input (the math-channel edges at each atom position with the frame, precedence, and associativity of each edge's form, and the limits and counters of the parse budget), eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and with no part of its certificate beyond 3,145,728 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on the hand-built islands, which reach every failure, every kind of node, and an island with two covers, over the built-in closure and a lexicon package of the case's own, on the islands of the committed `.lex.tex` sources, and on seeded islands; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the token lattice, the glossary closure, and the elaboration of a cover are outside the claim. | §17.23, §15.5, §14.1 |
+| `BS-43` | `bootstrap` | The grammar keywords, the unknown-atom diagnosis, the binders, and the term phrases of the text channel of SPEC.md §15.3, §15.4, and §12.2 (`grammar::proposition::keyword_entry`: the core entry a grammar keyword's spelling names; `TextParser::unknown_atom_diagnostic`: the first word or symbol of a sentence that is no grammar or proof keyword and that no text-channel form beginning at or before it covers, as `LLL1004`; `TextParser::binder`: every binder at a token, a type-noun form that is neither plural nor sentence-case or a mathematical island, then an island holding exactly one composed identifier, with or without the article the slot requires; and `TextParser::term_phrase`: every term phrase at a token, an island or `the SELF of ARG [and ARG]` over the noun-of and binary-noun-of forms with term phrases as arguments, in the oracle's order; each failing only by the limits of nesting, parse states, and lattice edges, `LLS8002`) is language-1.2 source in the `bootstrap/` project, as four production roots of `PropositionTerms` over the tokens of `BS-35` and the atoms of `BS-03`, with the glossary closure's projection as the host's input (the text-channel edges at each atom position with each form's category and whether it is plural or sentence-case, and the limits and counters of the parse budget): `keywordEntry`, `unknownAtom`, `binderAlternatives`, and `termPhrase`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built sentences over the built-in closure and the committed glossary of the Peano example, which reach every limit failure, an unknown word and symbol, every kind of binder and term phrase, and each condition that refuses one, on every keyword spelling, on the sentences of the committed `.lex.tex` sources asked at every token, and on seeded sentences; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the token lattice, the glossary closure, the proposition grammar, and elaboration are outside the claim. | §17.23, §15.3, §15.4, §12.2 |
+| `BS-50` | `bootstrap` | The tables and predicates of the lexicon entry schema of SPEC.md §13.1 to §13.6 (`lexicon::entry`: the category, frame, channel, associativity, and feature tokens, each read as its position in the schema's order; for a category, a frame, and a surface arity, `frame_permitted`, the arity `Frame::fixed_arity` fixes, whether the category is core-only, carries a signature, or needs a canonical source form in some channel, and the channels it requires one in; `is_lean_name`, the conservative ASCII Lean-name grammar; and `surface_safety` over the atoms of the primitive scanner, with the allow-list of `is_math_safe_scalar`, nothing or the message naming the first atom that is not renderer-safe; and `lexicon::package`: `toml_comment_at`, the offset of the first comment outside every TOML string form, and `entry_path`) is language-1.2 source in the `bootstrap/` project, as six production roots of `LexiconSchema` over the atoms of `BS-03`: `tokenIndex`, `shapeFacts`, `surfaceSafety`, `isLeanName`, `tomlCommentAt`, and `entryPath`, each eligible for `rust-std` with exactly its declared effects, `allocation` and `overflow`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on hand-built vectors, which reach every token of every table, every category with every frame at four arities, every class of atom in every channel, and the edges of the allow-list, on every form surface, Lean name, and entry ID of the committed lexicon entries and on every committed TOML file, and on seeded inputs; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; reading an entry file and the diagnostics of the entry validator are outside the claim. | §17.23, §13.1, §13.2, §13.3, §13.4, §13.5, §13.6 |
+| `BS-51` | `bootstrap` | The scopes, the references, and the outer shape of a LexLean Semantic Expression of SPEC.md §13.8 (`lexicon::lse::Lse::check_scopes`: every local resolves lexically, a binder's type seen before its name and a `let`'s type and value before its name, and every universe variable is declared, or the message of the first that is not, in the oracle's order of visit; `referenced_consts`: the qualified constants in occurrence order; and `outer_explicit_binders` with `result`: the explicit binders of the outermost `pi` and whether its result is a sort) is language-1.2 source in the `bootstrap/` project, as three production roots of `LseScopes` over the expressions of `BS-25`: `checkScopes`, `referencedConsts`, and `outerShape`, each eligible for `rust-std` with exactly its declared effects, `allocation` and `overflow`, none of them `recursion`, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on hand-built expressions, which reach both errors, shadowing, the end of every binder's scope, and every universe form, on every signature and defined value of the committed lexicon entries under the universes its entry declares, and on seeded expressions under seeded declarations; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the conservative type checker of §13.7 is outside the claim. | §17.23, §13.8 |
+| `BS-52` | `bootstrap` | The conservative checker of LexLean Semantic Expressions of SPEC.md §13.6 to §13.8 and §14.4 (`lexicon::lse::check_signature`: a signature is a type, its applications respect the explicit arities of the signatures they reach, and its natural literals take the types an explicit binder or a solved metavariable gives them; and `check_value`: a defined value is well-typed under the same rules and, with a signature, unifies with it, binder by binder and mode by mode; each the zonked type and the type of every literal in occurrence order, or the message of the first error, with the oracle's numbering of metavariables and its capture-avoiding renames, and with what the oracle's lookup answers for a constant given as a table of rows and the answer for a constant no row names) is language-1.2 source in the `bootstrap/` project, as two production roots of `LseTypes` over the expressions of `BS-25`: `checkSignature` and `checkValue`, each eligible for `rust-std` with exactly its declared effects, `allocation`, `overflow`, and `recursion`, the last structural over a bound on the checker's nesting the host passes, and each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on hand-built expressions over a hand-built glossary, which reach every error of the checker, opaque and defined constants, partial application, and both renames, on every signature and defined value of the committed lexicon packages checked against its own package as a package loads and against the builtin packages as a closure does, and on seeded expressions; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; building the lookup from a package or a closure is outside the claim. | §17.23, §13.6, §13.7, §13.8, §14.4 |
+| `BS-53` | `bootstrap` | A reader for the TOML subset the compiler's own committed files use (SPEC.md §13.1, §13.2, §12.3) is language-1.2 source in the `bootstrap/` project, as one production root of `TomlRead`: `tomlParse`, eligible for `rust-std` with exactly its declared effects, `allocation` and `overflow`, admitting no `recursion`, and with no part of its certificate beyond 3,145,728 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the `toml` crate on hand-built documents that exercise every scalar type, every supported escape, single-line and multi-line arrays, `#` comments, a `[table]` header, a repeated `[[array-of-table]]` header, one dotted `[[table.array]]` header, CRLF line endings, and the boundary of the subset (an unsupported escape, a literal or multi-line string, a float, a date, an inline table, a dotted key, a duplicate key, and a redefined table, each refused though the `toml` crate accepts it); on every TOML document the compiler's own lexicon manifests, entry files, `language/bootstrap.toml`, and `language/renderer-tokens.toml` commit; and on seeded documents that mix flat in-subset fields with a boundary violation; each planted defect in the source is detected by the one vector it names, and the certified package the production export publishes for the project is the committed one. | §17.23, §12.3, §13.1, §13.2 |
+| `BS-54` | `bootstrap` | A `package@version` reference (SPEC.md §13.1, §12.2) is language-1.2 source in the `bootstrap/` project, as one production root of `PackageRef`: `parsePackageRef`, eligible for `rust-std` with exactly its declared effects, `allocation` and `overflow`, admitting no `recursion`, and with no part of its certificate beyond 3,145,728 bytes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with `lexicon::package::PackageRef::parse` to the byte on hand-built references that reach the full SemVer 2.0.0 grammar (a pre-release, build metadata, both, a leading zero in a core or a numeric pre-release part, an empty or malformed segment, an invalid package ID, and a missing or a doubled at-sign), on every `package@version` text the compiler's own `\useglossary` directives and lexicon manifests commit, and on seeded references; each planted defect in the source is detected by the one vector it names, and the certified package the production export publishes for the project is the committed one. | §17.23, §12.2, §13.1 |
+| `BS-55` | `bootstrap` | A lexicon entry (SPEC.md §13.1 to §13.6) is language-1.2 source in the `bootstrap/` project, as one production root of `LexiconEntry`: `parseEntry`, eligible for `rust-std` with exactly its declared effects, `allocation`, `overflow`, and `recursion` (reached through `LexiconLse::printLse`); its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with `lexicon::entry::parse_entry` to the byte on hand-built entries that reach each of its four hard gates and every diagnostic past them, on every entry the compiler's own committed lexicon packages hold, and on seeded entries; of the case's vectors, 6 named ones (the two causes `toml::from_str` collapses to its one message: not TOML at all, or not the entry's shape) compare that one message by its fixed prefix only, with the code and refusal exact, since the root's own TOML reader carries no further detail to compare; every other diagnostic, on every other vector, is exact to the byte; each planted defect in the source is detected by the one vector it names, including a planted reordering and a planted dropped second diagnostic, and the certified package the production export publishes for the project is the committed one. By the maintainer's decision the bootstrap project's `max_file_bytes` is 16,777,216 (16 MiB), because the root's certificate restates its whole reachable closure of `TomlRead`, `LexiconLse`, `LexiconLre`, `LexiconSchema`, `LseScopes`, and `PrimitiveScan`, once per function, at 9,393,382 bytes against the project's prior 6,291,456. | §17.23, §13.1, §13.2, §13.3, §13.4, §13.5, §13.6 |
 | `PK-01` | `packages` | A language-1.2 project that declares a source package by its identifier, version, kind `path`, and the member directory a `lexlean-workspace.toml` lists locks it by the tree digest of its manifest and source files, its manifest digest, its version, its module prefix, and its own packages, and the configuration and the lock read back to the bytes written; a project without a source package keeps its bytes, and a package of another kind, a source package in another language, a changed byte or version (LLC0105), an undeclared package (LLC0106), a module prefix claimed twice (LLC0107), a project or a package outside the workspace (LLC0108), a path that escapes it, and a symlink (LLS8001) are each refused with the named code. | §10.5, §11.1, §25.1 |
 | `PK-02` | `packages` | A module of a project imports only modules of its own project and modules of the packages the project declares, and a module of a package only modules of itself and of the packages its own manifest declares: a package module is a module of the importing project under its own module prefix, a module of a package the project does not declare fails with LLR3009, and an import cycle through a package fails with LLR3003. | §10.5, §15.1 |
 | `PK-03` | `packages` | An importing project builds and verifies under the pinned Lean offline, and its package modules are generated, elaborated, replayed with `leanchecker`, and audited for their exact axioms under the package's module prefix with the package as their origin in the records; the source ID of the project changes with the pins, and no file of the package is written by `fmt`, `build`, or `verify`. | §10.5, §21.3, §22 |
@@ -10557,7 +13074,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `LM-06` | `language-models` | Nondeterminism is an explicit contract: a `text_generator` under the `sample` policy draws through the closed `xorshift32` generator and `proportional` distribution only, takes its seed as an explicit `uint32` input and returns the next seed as an explicit output, so the same prompt and seed give the same output, which the kernel computes; it has the same generated and kernel-checked laws as a greedy generator, `xorshift32` agrees with the reference sequence, and a generator or distribution outside the closed members, a sample policy without one, or a seed stated on a policy is a schema violation (`LLT4001`). | §17.12 |
 | `LM-07` | `language-models` | A `text_classifier` is a closed language-1.2 declaration that names a prior tokenizer and a prior stateless model from `list int` to a label type whose every runtime check its evidence discharges, and elaborates to `features`, the count of each token id below the tokenizer's `size`, to `classifyTokens`, the model applied to the features, and to `classify` over `string` through `encodeText`, with its laws generated and kernel-checked: `features_width` states that the features have exactly `size` entries, `features_total` that the features of an encoded text sum to its token count so that no token is dropped, and `features_fit` that the fixed-width map `fitWidth` leaves the features unchanged; a classifier whose tokenizer is not a prior tokenizer, or whose model is not a stateless model from `list int` with every runtime check discharged, is refused (`LLT4006`), a member outside the closed schema is a schema violation (`LLT4001`), and a classifier whose laws observe an axiom its policy omits fails the audit. | §17.12 |
 | `LM-08` | `language-models` | Text components compose and adapt through the model constructs alone, and no new declaration kind exists for it: a stateful model whose state is a context window's `list uint32`, whose step is the window's `push`, and whose contract's postcondition states that the pushed context fits composes under `scan` with its `satisfies_contract` evidence proved by the window's generated `push_bounded`, and an adapter is a model over `string` whose realization applies the elaborated `classify` of a classifier or `generate` of a generator, with `satisfies_contract` evidence proved from the generated laws of that classifier or generator; the closed list of language-1.2 declaration kinds is unchanged by it, an adapter whose realization does not meet its contract fails verification, and an adapter that applies a declaration of another kind is refused (`LLT4006`). | §17.12 |
-| `LM-09` | `language-models` | No prompt is code: no member of the closed language maps `string` or `bytes` to a function, a term, or source — every operation of the primitive registry that takes a `string` or `bytes` operand is classified by the audit with a data result, the registry's schema enumeration and the production registry's primitive rows equal one another and equal that classified set, and the text declarations of `lexlean/semantic-module/2` state no `string`-typed member, so a prompt reaches a model only as the tokens `encodeText` makes of it; a planted operation or text member of that shape is caught by the audit with its name. | §17.12 |
+| `LM-09` | `language-models` | No prompt is code: no member of the closed language maps `string` or `bytes` to a function, a term, or source — every operation of the primitive registry that takes a `string` or `bytes` operand is classified by the audit with a data result, the registry's schema enumeration and the production registry's primitive rows equal one another and equal that classified set, and the text declarations of `lexlean/semantic-module/3` state no `string`-typed member, so a prompt reaches a model only as the tokens `encodeText` makes of it; a planted operation or text member of that shape is caught by the audit with its name. | §17.12 |
 | `LM-13` | `language-models` | The text laws a tokenizer elaborates through are LexLean source and not authored text: the module that states them is one language-1.2 native core module of the embedded `language/text-1.2` project, the project holds no file of Lean source, no independently authored Lean file anywhere in the release tree declares the `LexLeanText` namespace or lies under its module root, and the one-time migration input is absent; the registry lists only that module, the declarations and their exact axiom policies are read from its native data, which the compiler embeds and hashes into the language-1.2 semantics, and a module that declares a text component imports the generated module rather than splicing any Lean text. | §17.10, §17.12 |
 | `NS-01` | `normative-source` | The specification project is a language-1.2 workspace member whose every module is a semantic module in the authoring notation; it is canonical under fmt, locked, checked, and built, and under the pinned toolchain it verifies, which establishes that each record definition elaborates against its row structure and that the generated modules replay with the audited axioms, and does not establish that a row's text is the normative text, that identifiers are distinct, or that a projection equals its committed file, which NS-02 to NS-04 measure. | §17.21, §27.5 |
 | `NS-02` | `normative-source` | The conformance register, the diagnostic registry, the honesty ledger, and the authority register are modules of the specification project, and `model/ids.toml`, `model/errors.toml`, `model/ledger.toml`, `model/authorities.toml`, `CONFORMANCE.md`, and `ERRORS.md` regenerate from them byte-identically. | §26.1, §27.5 |
@@ -10565,8 +13082,9 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `NS-04` | `normative-source` | The projector fails closed on a module of the specification project that holds a declaration kind, a term kind, a field, a name, a file, or a family it does not read, and on a duplicate identifier or code, and a plant of each is refused naming the file and, for a declaration, its position. | §17.21, §24.8 |
 | `NS-05` | `normative-source` | SPEC.md regenerates byte-identically from the chapter modules of the specification project, its conformance-ID table, its diagnostic-code table, its authority table, and its stated total being derived from the register, registry, and authority modules and never typed, and the projector refuses a chapter item it does not read. | §26.3, §27.5, §31 |
 | `NS-06` | `normative-source` | The hand-edited normative inputs of the repository are the `.lex.tex` modules of the specification project: `model/` holds only the projected files and the copies an authority row vendors, every Markdown file at the root is a projection or is on the closed list of hand-written documents, the projections carry the notice that names their source, and no hand-written document restates a registered statement, a plant of each being refused naming R1. | §27.2, §27.5, §27.10 |
+| `NS-07` | `normative-source` | `cargo xtask spec` changes the chapter modules of the specification project by item: it replaces a block, inserts one after a block, and ports the hunks of a merged SPEC.md that lie outside derived regions, each through the authoring SDK, and it writes nothing unless the regenerated SPEC.md equals the intended text outside derived regions, refusing a first line that matches no block or two and a hunk that spans two blocks. | §24.8, §27.5 |
 
-**Total required capability IDs:** 446.
+**Total required capability IDs:** 553.
 
 No row may be downgraded to `some-true` or `open`. Upstream Lean facts are ledger/authority rows, not substitutions for these build behaviors.
 

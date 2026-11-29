@@ -10,9 +10,14 @@ use std::process::ExitCode;
 use camino::Utf8PathBuf;
 
 mod audit;
+mod bump;
 mod ci;
 mod codegen;
+mod counts;
+mod lean_wasm;
 mod release_manifest;
+mod semantics_records;
+mod spec;
 mod spec_links;
 
 /// A gate failure, reported with the rule it broke.
@@ -29,13 +34,18 @@ fn main() -> ExitCode {
     let result = match task.as_str() {
         "validate-model" => codegen::check_model(&root, write),
         "validate-spec-links" => spec_links::validate(&root),
+        "spec" => spec::run(&root, &std::env::args().skip(2).collect::<Vec<_>>()),
         "verify-examples" => verify_examples(&root, write),
         "check-golden" => check_golden(&root, write),
         "check-reproducibility" => check_reproducibility(&root),
         "check-fixtures" => check_fixtures(&root, write),
         "check-calculus" => check_calculus(&root, write),
         "check-production-export" => check_production_export(write),
+        "check-freshness" => check_freshness(&root),
+        "export-bootstrap" => export_bootstrap(&std::env::args().skip(2).collect::<Vec<_>>()),
         "check-package" => check_package(&root),
+        "counts" => counts::counts(&root, write),
+        "semantics-records" => semantics_records::semantics_records(&root, write),
         "check-test-inventory" => ci::check_test_inventory(&root),
         "bdd" => ci::bdd(&root),
         "ci-summary" => ci::ci_summary(&root, &std::env::args().skip(2).collect::<Vec<_>>()),
@@ -43,6 +53,10 @@ fn main() -> ExitCode {
         "ci-shards" => ci::ci_shards(&root),
         "release-artifacts" => release_artifacts(&root),
         "release-check" => release_check(&root),
+        "runtime-package" => {
+            lean_wasm::runtime_package(&root, &std::env::args().skip(2).collect::<Vec<_>>())
+        }
+        "bump-version" => bump::bump_version(&root, &std::env::args().skip(2).collect::<Vec<_>>()),
         "validate" => codegen::check_model(&root, false).and_then(|()| spec_links::validate(&root)),
         _ => {
             eprintln!(
@@ -50,6 +64,8 @@ fn main() -> ExitCode {
                  \n\
                  validate-model          R1, R2, R4, R5, R6, R8: model, documents, meta-gate, audits\n\
                  validate-spec-links     RP-07: the §31 table and the register are bijective\n\
+                 spec                    NS-07: edit the chapter modules of spec/ by item (replace-block,\n\
+                                         insert-after, port); verified on a scratch copy before it writes\n\
                  verify-examples         §28.6: every example formats, locks, checks, builds, verifies;\n\
                                          normalized verification records equal expected/verify (§29.5)\n\
                  check-golden            §28.3: build outputs equal the committed oracles\n\
@@ -58,8 +74,17 @@ fn main() -> ExitCode {
                  check-calculus          §17.14-§17.16: the compiler project's modules, the target and\n\
                                          GNAF fixtures, the Rust packages, and configuration equal\n\
                                          their generator\n\
+                 counts                  §17.23: write the counts a bootstrap case reported under\n\
+                                         LEXLEAN_COUNTS=fast|report into its constants and statements\n\
+                 semantics-records       §17.16: the Rust backend digests language/semantics-1.2.toml\n\
+                                         records (rust_renderer, rust_runtime_core, rust_runtime_std)\n\
                  check-production-export §24.7: the consumer's exported packages equal the committed\n\
                                          packages under tests/production-export\n\
+                 check-freshness         §9.4: every committed build oracle's recorded inputs, every lock,
+                                         and every committed export package are current (no Lean)
+                 export-bootstrap        §9.4: export the bootstrap project once for a CI run, require
+                                         its committed packages, and write the bundle with its custody
+                                         record (--output DIR)
                  check-package          §30.3, RP-12: package lexlean crate, verify offline build & identity\n\
                  check-test-inventory    RP-13: the `test` and `bdd` recipes partition the workspace tests,\n\
                                          and the parts of .github/bdd-parts.json partition `bdd`\n\
@@ -72,6 +97,10 @@ fn main() -> ExitCode {
                                          runs every process once in import order\n\
                  release-artifacts       §30.3: derive the release/ artifact set from the repository\n\
                  release-check           RP-12: refuse release until §30.3/§30.4 are fully satisfied\n\
+                 runtime-package         §30.3: write the runtime modules as a Lake package\n\
+                                         (--output DIR), for the release's .olean files\n\
+                 bump-version X.Y.Z      §2.3, §9.4: move every site of the workspace version and the\n\
+                                         lock's workspace rows to X.Y.Z (a release cut, `cut.yml`)\n\
                  validate                validate-model then validate-spec-links\n\
                  \n\
                  --write                 validate-model / check-golden / check-fixtures / check-calculus /\n\
@@ -124,6 +153,68 @@ fn check_production_export(write: bool) -> Result<(), Fail> {
     Ok(())
 }
 
+/// §9.4: the committed generated files are current, checked in honesty
+/// before the expensive roots (`repo_conformance::freshness`).
+fn check_freshness(root: &Path) -> Result<(), Fail> {
+    let root = camino::Utf8Path::from_path(root).ok_or("the repository path is UTF-8")?;
+    let summary = repo_conformance::freshness::check(root)?;
+    println!(
+        "check-freshness: {} build oracles ({} recorded inputs), their locks, and {} committed export packages are current (§9.4)",
+        summary.projects, summary.inputs, summary.packages
+    );
+    Ok(())
+}
+
+/// §9.4: the bootstrap production export, run once for a CI run by the
+/// `bootstrap-export` job, which uploads what this writes for the run's other
+/// jobs (`repo_conformance::export_custody`). The export verifies the
+/// bootstrap project whole, through the same `verify` over the same selection
+/// that `verify-examples` runs, so this job is also the bootstrap project's
+/// part of the `examples` recipe: before the export it formats, locks,
+/// checks, and builds a clean copy of the project as the recipe does, and
+/// after it it holds the export's verified directory to every check the
+/// recipe makes of a verification (§22.12, §29.5). The `examples` leg of the
+/// same run then verifies every example but this one and UOR Atlas.
+fn export_bootstrap(arguments: &[String]) -> Result<(), Fail> {
+    let output = arguments
+        .iter()
+        .position(|argument| argument == "--output")
+        .and_then(|index| arguments.get(index + 1))
+        .ok_or("export-bootstrap --output DIR")?;
+    let root = repo_model::repo_root();
+    let dir = root.join(BOOTSTRAP_EXAMPLE);
+    let name = BOOTSTRAP_EXAMPLE;
+    let started = std::time::Instant::now();
+    let (_scratch, _engine, mut steps) = example_before_verify(&root, &dir, name)?;
+    let clock = std::time::Instant::now();
+    let (custody, exported) =
+        repo_conformance::export_custody::publish(camino::Utf8Path::new(output))?;
+    steps.insert(
+        "verify_ms".to_owned(),
+        serde_json::json!(u64::try_from(clock.elapsed().as_millis()).unwrap_or(u64::MAX)),
+    );
+    println!(
+        "export-bootstrap: the bootstrap project exported once for run {} attempt {} (commit {}); its packages equal the committed packages (§24.7); bundle κ-label {} ({} files) in {output}",
+        custody.run_id, custody.run_attempt, custody.commit, custody.bundle_kappa, custody.bundle_files
+    );
+    println!(
+        "verify-examples: {name} took {} s",
+        started.elapsed().as_secs()
+    );
+    append_example_telemetry(name, started, &steps, None);
+    example_after_verify(
+        &dir,
+        name,
+        exported.verified_root().as_std_path(),
+        &exported.output.result.verification.attestation_id.label(),
+        false,
+    )
+}
+
+/// The example directory the `bootstrap-export` job verifies for the
+/// `examples` recipe (§9.4).
+const BOOTSTRAP_EXAMPLE: &str = "bootstrap";
+
 fn example_dirs(root: &Path) -> Result<Vec<PathBuf>, Fail> {
     let mut dirs = Vec::new();
     for entry in std::fs::read_dir(root.join("examples"))? {
@@ -154,6 +245,22 @@ fn example_dirs(root: &Path) -> Result<Vec<PathBuf>, Fail> {
         return Err("§17.22: the standard library project is missing".into());
     }
     dirs.push(stdlib);
+    // The library's two source packages (§17.22) are projects of their own
+    // under the same gates.
+    for package in ["std-models", "std-reasoning"] {
+        let directory = root.join(package);
+        if !directory.join("lexlean.toml").exists() {
+            return Err(format!("§17.22: the `{package}` project is missing").into());
+        }
+        dirs.push(directory);
+    }
+    // The κ-addressing package (§17.22, `KA-01`) is a project of the
+    // workspace beside the standard library, under the same gates.
+    let kappa = root.join("kappa");
+    if !kappa.join("lexlean.toml").exists() {
+        return Err("§17.22: the `kappa` project is missing".into());
+    }
+    dirs.push(kappa);
     // The bootstrap project (§17.23) holds the compiler's own components as
     // language-1.2 source under the same gates.
     let bootstrap = root.join("bootstrap");
@@ -199,32 +306,7 @@ fn verify_examples(root: &Path, write: bool) -> Result<(), Fail> {
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
-        // Every example runs from a clean copy (§28.6): no build directory
-        // from an earlier compiler can be reused or refused, and the
-        // repository tree stays free of generated output.
-        let scratch = tempfile::Builder::new()
-            .prefix("lexlean-example-")
-            .tempdir()?;
-        // Preserve the example's two-component repository-relative position,
-        // so any declared local path requirement resolves exactly as it does
-        // in the checkout while the example itself remains a clean copy.
-        let staged = stage_project(
-            root,
-            &dir,
-            scratch.path(),
-            &scratch.path().join("examples").join(&name),
-        )?;
-        for required in example_path_requirements(&dir, root)? {
-            let destination = scratch.path().join(&required);
-            std::fs::create_dir_all(&destination)?;
-            copy_example(&root.join(&required), &destination)?;
-        }
-        let engine = engine_for(&staged)?;
-        // The time of each step is kept for the CI evidence: what the
-        // verifier's own clock does not cover (reading, linking, and rendering
-        // the project, which `check`, `build`, and `verify` each do) is the
-        // difference between a step and the verification it contains.
-        let mut steps = serde_json::Map::new();
+        let (_scratch, engine, mut steps) = example_before_verify(root, &dir, &name)?;
         let mut clock = std::time::Instant::now();
         let mut lap = |label: &str| {
             steps.insert(
@@ -233,32 +315,6 @@ fn verify_examples(root: &Path, write: bool) -> Result<(), Fail> {
             );
             clock = std::time::Instant::now();
         };
-        engine
-            .format(lexlean::FormatRequest {
-                selection: lexlean::Selection::Entrypoints,
-                check_only: true,
-            })
-            .map_err(|error| format!("{name}: fmt --check: {error}"))?;
-        lap("fmt");
-        engine
-            .lock(lexlean::LockRequest {
-                check_only: true,
-                allow_network: false,
-            })
-            .map_err(|error| format!("{name}: lock --check: {error}"))?;
-        lap("lock");
-        engine
-            .check(lexlean::CheckRequest {
-                selection: lexlean::Selection::Entrypoints,
-            })
-            .map_err(|error| format!("{name}: check: {error}"))?;
-        lap("check");
-        engine
-            .build(lexlean::BuildRequest {
-                selection: lexlean::Selection::Entrypoints,
-            })
-            .map_err(|error| format!("{name}: build: {error}"))?;
-        lap("build");
         // The part of the gate this job is (§9.4): a shard of one example's
         // verification runs the processes its plan names and leaves; the join
         // publishes and is compared like a whole verification.
@@ -344,59 +400,155 @@ fn verify_examples(root: &Path, write: bool) -> Result<(), Fail> {
             "verify-examples: {name} took {} s",
             started.elapsed().as_secs()
         );
-        println!(
-            "verify-examples: {name} verified (attestation {})",
-            verified.attestation_id.to_hex()
-        );
-        // §22.12: a measurement is never part of a verified artifact. The
-        // whole published directory is read for the closed vocabulary of
-        // measurement keys, and its digest is printed so that two runs (of
-        // two widths, or two runners) can be compared byte for byte.
-        let leaked = repo_conformance::evidence::telemetry_in(verified.root.as_std_path())?;
-        if !leaked.is_empty() {
-            return Err(format!(
-                "VR-22: {name}: performance telemetry is in a verified artifact (§22.12): {}",
-                leaked.join("; ")
-            )
-            .into());
-        }
-        println!(
-            "verify-examples: {name} verified-digest {}",
-            ci::tree_digest(verified.root.as_std_path())?
-        );
         append_example_telemetry(&name, started, &steps, None);
+        example_after_verify(
+            &dir,
+            &name,
+            verified.root.as_std_path(),
+            &verified.attestation_id.label(),
+            write,
+        )?;
+    }
+    Ok(())
+}
 
-        let records = normalized_verify_records(verified.root.as_std_path())?;
-        let expected_root = dir.join("expected").join("verify");
-        if write {
-            if expected_root.exists() {
-                std::fs::remove_dir_all(&expected_root)?;
-            }
-            for (relative, bytes) in &records {
-                let destination = expected_root.join(relative);
-                if let Some(parent) = destination.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                std::fs::write(destination, bytes)?;
-            }
-            println!(
-                "verify-examples: wrote {} normalized verification records for {name}",
-                records.len()
-            );
-            continue;
+/// The steps of the `examples` recipe before an example verifies (§28.6):
+/// a clean copy of the example, then `fmt --check`, `lock --check`, `check`,
+/// and `build`. Returns the copy, whose directory lives as long as it does,
+/// the example's engine, and the time of each step.
+fn example_before_verify(
+    root: &Path,
+    dir: &Path,
+    name: &str,
+) -> Result<
+    (
+        tempfile::TempDir,
+        lexlean::Engine,
+        serde_json::Map<String, serde_json::Value>,
+    ),
+    Fail,
+> {
+    // Every example runs from a clean copy (§28.6): no build directory
+    // from an earlier compiler can be reused or refused, and the
+    // repository tree stays free of generated output.
+    let scratch = tempfile::Builder::new()
+        .prefix("lexlean-example-")
+        .tempdir()?;
+    // Preserve the example's two-component repository-relative position,
+    // so any declared local path requirement resolves exactly as it does
+    // in the checkout while the example itself remains a clean copy.
+    let staged = stage_project(
+        root,
+        dir,
+        scratch.path(),
+        &scratch.path().join("examples").join(name),
+    )?;
+    for required in example_path_requirements(dir, root)? {
+        let destination = scratch.path().join(&required);
+        std::fs::create_dir_all(&destination)?;
+        copy_example(&root.join(&required), &destination)?;
+    }
+    let engine = engine_for(&staged)?;
+    // The time of each step is kept for the CI evidence: what the
+    // verifier's own clock does not cover (reading, linking, and rendering
+    // the project, which `check`, `build`, and `verify` each do) is the
+    // difference between a step and the verification it contains.
+    let mut steps = serde_json::Map::new();
+    let mut clock = std::time::Instant::now();
+    let mut lap = |label: &str| {
+        steps.insert(
+            format!("{label}_ms"),
+            serde_json::json!(u64::try_from(clock.elapsed().as_millis()).unwrap_or(u64::MAX)),
+        );
+        clock = std::time::Instant::now();
+    };
+    engine
+        .format(lexlean::FormatRequest {
+            selection: lexlean::Selection::Entrypoints,
+            check_only: true,
+        })
+        .map_err(|error| format!("{name}: fmt --check: {error}"))?;
+    lap("fmt");
+    engine
+        .lock(lexlean::LockRequest {
+            check_only: true,
+            allow_network: false,
+        })
+        .map_err(|error| format!("{name}: lock --check: {error}"))?;
+    lap("lock");
+    engine
+        .check(lexlean::CheckRequest {
+            selection: lexlean::Selection::Entrypoints,
+        })
+        .map_err(|error| format!("{name}: check: {error}"))?;
+    lap("check");
+    engine
+        .build(lexlean::BuildRequest {
+            selection: lexlean::Selection::Entrypoints,
+        })
+        .map_err(|error| format!("{name}: build: {error}"))?;
+    lap("build");
+    Ok((scratch, engine, steps))
+}
+
+/// What the `examples` recipe requires of an example's verified directory
+/// (§22.12, §29.5): no performance telemetry in it, and its normalized
+/// verification records equal to the committed `expected/verify`, or, with
+/// `write`, written there.
+fn example_after_verify(
+    dir: &Path,
+    name: &str,
+    verified: &Path,
+    attestation: &str,
+    write: bool,
+) -> Result<(), Fail> {
+    println!("verify-examples: {name} verified (attestation {attestation})");
+    // §22.12: a measurement is never part of a verified artifact. The
+    // whole published directory is read for the closed vocabulary of
+    // measurement keys, and its digest is printed so that two runs (of
+    // two widths, or two runners) can be compared byte for byte.
+    let leaked = repo_conformance::evidence::telemetry_in(verified)?;
+    if !leaked.is_empty() {
+        return Err(format!(
+            "VR-22: {name}: performance telemetry is in a verified artifact (§22.12): {}",
+            leaked.join("; ")
+        )
+        .into());
+    }
+    println!(
+        "verify-examples: {name} verified-digest {}",
+        ci::tree_kappa(verified)?
+    );
+    let records = normalized_verify_records(verified)?;
+    let expected_root = dir.join("expected").join("verify");
+    if write {
+        if expected_root.exists() {
+            std::fs::remove_dir_all(&expected_root)?;
         }
-        if !expected_root.is_dir() {
-            return Err(format!(
-                "R9: {name} commits no expected/verify; every example carries its normalized verification records (§29.5) — run `cargo xtask verify-examples --write` and review the diff"
-            )
-            .into());
+        for (relative, bytes) in &records {
+            let destination = expected_root.join(relative);
+            if let Some(parent) = destination.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(destination, bytes)?;
         }
-        compare_tree(&name, "expected/verify", &expected_root, &records)?;
         println!(
-            "verify-examples: {name}: {} normalized verification records equal expected/verify (§29.5)",
+            "verify-examples: wrote {} normalized verification records for {name}",
             records.len()
         );
+        return Ok(());
     }
+    if !expected_root.is_dir() {
+        return Err(format!(
+            "R9: {name} commits no expected/verify; every example carries its normalized verification records (§29.5) — run `cargo xtask verify-examples --write` and review the diff"
+        )
+        .into());
+    }
+    compare_tree(name, "expected/verify", &expected_root, &records)?;
+    println!(
+        "verify-examples: {name}: {} normalized verification records equal expected/verify (§29.5)",
+        records.len()
+    );
     Ok(())
 }
 
@@ -414,8 +566,8 @@ pub const EXAMPLES_PARTS_VARIABLE: &str = "LEXLEAN_EXAMPLES_PARTS";
 enum ExamplesPart {
     /// Every example, whole.
     All,
-    /// Every example but one, whole.
-    Without(String),
+    /// Every example but the named ones, whole.
+    Without(Vec<String>),
     /// One shard of one example's verification.
     Shard {
         example: String,
@@ -427,7 +579,7 @@ enum ExamplesPart {
 }
 
 impl ExamplesPart {
-    /// Read the part from the environment: `without:<example>`,
+    /// Read the part from the environment: `without:<example>[,<example>…]`,
     /// `shard:<example>:<shard>`, or `join:<example>`; unset or empty is
     /// every example whole.
     fn from_environment() -> Result<Self, Fail> {
@@ -449,7 +601,7 @@ impl ExamplesPart {
         let fields: Vec<&str> = text.split(':').collect();
         let malformed = || -> Fail {
             format!(
-                "{EXAMPLES_PART_VARIABLE}: `{text}` is not a part: expected empty, `without:<example>`, `shard:<example>:<shard>`, or `join:<example>`"
+                "{EXAMPLES_PART_VARIABLE}: `{text}` is not a part: expected empty, `without:<example>[,<example>…]`, `shard:<example>:<shard>`, or `join:<example>`"
             )
             .into()
         };
@@ -461,7 +613,17 @@ impl ExamplesPart {
         };
         match fields.as_slice() {
             [""] => Ok(Self::All),
-            ["without", example] => Ok(Self::Without(named(example)?)),
+            ["without", examples] => {
+                let mut names = Vec::new();
+                for example in examples.split(',') {
+                    let example = named(example)?;
+                    if names.contains(&example) {
+                        return Err(malformed());
+                    }
+                    names.push(example);
+                }
+                Ok(Self::Without(names))
+            }
             ["shard", example, shard] => Ok(Self::Shard {
                 example: named(example)?,
                 shard: named(shard)?,
@@ -479,7 +641,7 @@ impl ExamplesPart {
     fn includes(&self, name: &str) -> bool {
         match self {
             Self::All => true,
-            Self::Without(example) => example != name,
+            Self::Without(examples) => !examples.iter().any(|example| example == name),
             Self::Shard { example, .. } | Self::Join { example, .. } => example == name,
         }
     }
@@ -487,7 +649,7 @@ impl ExamplesPart {
     fn describe(&self) -> String {
         match self {
             Self::All => "all".to_owned(),
-            Self::Without(example) => format!("without:{example}"),
+            Self::Without(examples) => format!("without:{}", examples.join(",")),
             Self::Shard { example, shard, .. } => format!("shard:{example}:{shard}"),
             Self::Join { example, .. } => format!("join:{example}"),
         }
@@ -605,10 +767,10 @@ fn normalized_verify_records(verified: &Path) -> Result<Vec<(String, Vec<u8>)>, 
 /// is the point of the record (§22.3).
 fn normalize_process_record(mut value: serde_json::Value) -> serde_json::Value {
     if let Some(object) = value.as_object_mut() {
-        if object.contains_key("executable_sha256") {
+        if object.contains_key("executable_kappa") {
             object.insert(
-                "executable_sha256".to_owned(),
-                serde_json::Value::String("$EXECUTABLE_SHA256".to_owned()),
+                "executable_kappa".to_owned(),
+                serde_json::Value::String("$EXECUTABLE_KAPPA".to_owned()),
             );
         }
         if let Some(serde_json::Value::Array(argv)) = object.get_mut("argv") {
@@ -701,7 +863,7 @@ fn published_build(
     let published = staged
         .join(&project.config.build_root)
         .join("build")
-        .join(build_id.to_hex());
+        .join(build_id.hex());
     if !published.is_dir() {
         return Err(format!(
             "AR-09: the build published nothing at {}",
@@ -736,6 +898,12 @@ fn published_build(
 /// §28.3: the published build tree of every example equals its committed
 /// oracle byte for byte; golden outputs change only through `--write`.
 fn check_golden(root: &Path, write: bool) -> Result<(), Fail> {
+    let transcript = repo_conformance::cases::check_runtime_transcript(root, write)?;
+    if write {
+        println!("check-golden: wrote the runtime transcript ({transcript} labels)");
+    } else {
+        println!("check-golden: the runtime transcript ({transcript} labels) equals the printed runtime's (R10)");
+    }
     for dir in example_dirs(root)? {
         let name = dir
             .file_name()
@@ -994,14 +1162,15 @@ fn workspace_version(root: &Path) -> Result<String, Fail> {
 /// `release/sbom.json`, and the evidence that `just vv` passed on the tagged
 /// commit as `release/vv-evidence.txt` — and this task derives everything
 /// else from the repository itself: the packaged crate, the
-/// compiler-semantics ID, the exact four-line `--version` output, the
-/// documents §30.3 names, and the checksum manifest over all of them.
+/// compiler-semantics ID of every supported language, the exact `--version`
+/// report, the documents §30.3 names, and the checksum manifest over all of
+/// them.
 ///
 /// Assembling is not releasing. `release-check` reads what this produced and
 /// refuses while any §30.3 artifact or §30.4 criterion is unmet, naming each
-/// one; §2.3 fixes the first release satisfying the complete specification at
-/// `1.0.0`, so before then the version criteria cannot hold and the refusal
-/// is the honest answer rather than a failure to be worked around.
+/// one; §2.3 names the completion release, the first release satisfying the
+/// complete specification, so before it the version criterion cannot hold and
+/// the refusal is the honest answer rather than a failure to be worked around.
 fn release_artifacts(root: &Path) -> Result<(), Fail> {
     let canonical_root = release_manifest::directory_root(root)?;
     let root = canonical_root.as_path();
@@ -1011,7 +1180,7 @@ fn release_artifacts(root: &Path) -> Result<(), Fail> {
     // Refuse aliases before overwriting any previously staged release asset.
     release_manifest::tree_files(&release)?;
 
-    // The four-line identity, from the binary this repository builds (§30.3).
+    // The version report, from the binary this repository builds (§30.3).
     let utf8_root = utf8(root)?;
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -1030,14 +1199,32 @@ fn release_artifacts(root: &Path) -> Result<(), Fail> {
     }
     let version_output = String::from_utf8(stdout)?;
     release_manifest::write_asset(&release, "version-output.txt", version_output.as_bytes())?;
-    let semantics = version_output
-        .lines()
-        .find_map(|line| line.strip_prefix("compiler-semantics "))
-        .ok_or("`lexlean --version` prints no compiler-semantics line (§30.3)")?;
+    // Each `language` line is followed by that language's semantics ID; the
+    // artifact lists them as `<language> <ID>`, one line each, in that order.
+    let mut languages: Vec<(String, String)> = Vec::new();
+    let mut lines = version_output.lines();
+    while let Some(line) = lines.next() {
+        if let Some(language) = line.strip_prefix("language ") {
+            let id = lines
+                .next()
+                .and_then(|next| next.strip_prefix("compiler-semantics "))
+                .ok_or(format!(
+                    "`lexlean --version` prints no compiler-semantics line after language {language} (§30.3)"
+                ))?;
+            languages.push((language.to_owned(), id.to_owned()));
+        }
+    }
+    let Some((_, semantics)) = languages.first().cloned() else {
+        return Err("`lexlean --version` reports no language (§30.3)".into());
+    };
+    let semantics_ids: String = languages
+        .iter()
+        .map(|(language, id)| format!("{language} {id}\n"))
+        .collect();
     release_manifest::write_asset(
         &release,
         "compiler-semantics-id.txt",
-        format!("{semantics}\n").as_bytes(),
+        semantics_ids.as_bytes(),
     )?;
 
     // The packaged crate, built by cargo from a clean tree: a release
@@ -1077,17 +1264,20 @@ fn release_artifacts(root: &Path) -> Result<(), Fail> {
     // The exact captured archive supplies both identities. Cargo's mutable
     // unpacked verification directory is never release authority.
     release_manifest::write_asset(&release, "MANIFEST.sha256", manifest_content.as_bytes())?;
-    let manifest_sha256 =
-        lexlean::artifact::content_id::Sha256Digest::of(manifest_content.as_bytes()).to_hex();
+    let manifest_sha256 = release_manifest::sha256_hex(manifest_content.as_bytes());
 
     // Immutable release identity provenance package for downstream consumers.
-    let crate_sha256 = lexlean::artifact::content_id::Sha256Digest::of(&crate_bytes).to_hex();
+    let crate_sha256 = release_manifest::sha256_hex(&crate_bytes);
     let release_identity = serde_json::json!({
         "spec": "lexlean/release-identity/1",
         "package": "lexlean",
         "version": version,
         "compiler_semantics_id": semantics,
-        "lean_toolchain": "leanprover/lean4:v4.32.1",
+        "compiler_semantics_ids": languages
+            .iter()
+            .map(|(language, id)| (language.clone(), serde_json::Value::from(id.as_str())))
+            .collect::<serde_json::Map<String, serde_json::Value>>(),
+        "lean_toolchain": "leanprover/lean4:v4.32.2",
         "crate_sha256": crate_sha256,
         "manifest_sha256": manifest_sha256,
         "host_targets": repo_model::release::HOST_TARGETS,
@@ -1137,7 +1327,7 @@ fn release_artifacts(root: &Path) -> Result<(), Fail> {
 
 /// RP-12: the release gate, plus the crate packaging round trip that needs
 /// cargo: the packaged crate builds standalone offline and reports the same
-/// four-line identity as the in-repository binary (§30.3).
+/// version report as the in-repository binary (§30.3).
 fn release_check(root: &Path) -> Result<(), Fail> {
     let (_, hidden_tests) = repo_conformance::workspace_test_names_with_flags(root);
     let mut unmet: Vec<String> = match repo_model::release::check(root, &hidden_tests) {
@@ -1179,7 +1369,7 @@ fn release_check(root: &Path) -> Result<(), Fail> {
 }
 
 /// §30.3, RP-12: verify the packaged crate builds standalone offline
-/// and reports byte-identical four-line identity matching in-repository binary.
+/// and reports the version report of the in-repository binary byte for byte.
 fn check_package(root: &Path) -> Result<(), Fail> {
     let utf8_root = utf8(root)?;
     let version = workspace_version(root)?;
@@ -1217,7 +1407,7 @@ fn check_package(root: &Path) -> Result<(), Fail> {
         .join(format!("lexlean-{version}.crate"));
     if crate_path.is_file() {
         let bytes = std::fs::read(&crate_path)?;
-        let digest = lexlean::artifact::content_id::Sha256Digest::of(&bytes).to_hex();
+        let digest = release_manifest::sha256_hex(&bytes);
         println!("check-package: lexlean-{version}.crate SHA-256 = {digest}");
     }
     Ok(())
@@ -1262,18 +1452,18 @@ mod tests {
     fn toolchain_argv_keeps_the_relative_path() {
         let record = serde_json::json!({
             "argv": ["env", "/home/someone/.elan/toolchains/x/bin/leanchecker", "M"],
-            "executable_sha256": "00",
+            "executable_kappa": "00",
         });
         let normalized = normalize_process_record(serde_json::json!({
             "argv": ["env", "$TOOLCHAIN/bin/leanchecker", "M"],
-            "executable_sha256": "00",
+            "executable_kappa": "00",
         }));
         assert_eq!(
             normalized["argv"],
             serde_json::json!(["env", "$TOOLCHAIN/bin/leanchecker", "M"]),
             "which binary ran survives normalization"
         );
-        assert_eq!(normalized["executable_sha256"], "$EXECUTABLE_SHA256");
+        assert_eq!(normalized["executable_kappa"], "$EXECUTABLE_KAPPA");
         // A token the verification normalizer did not rewrite is left
         // exactly as recorded; nothing here invents a placeholder.
         let untouched = normalize_process_record(record);
@@ -1298,8 +1488,17 @@ mod examples_part_tests {
         );
         assert_eq!(
             ExamplesPart::parse("without:uor-atlas", parts).expect("without"),
-            ExamplesPart::Without("uor-atlas".to_owned())
+            ExamplesPart::Without(vec!["uor-atlas".to_owned()])
         );
+        let both = ExamplesPart::parse("without:uor-atlas,bootstrap", parts).expect("without two");
+        assert_eq!(
+            both,
+            ExamplesPart::Without(vec!["uor-atlas".to_owned(), "bootstrap".to_owned()])
+        );
+        assert!(
+            !both.includes("uor-atlas") && !both.includes("bootstrap") && both.includes("stdlib")
+        );
+        assert_eq!(both.describe(), "without:uor-atlas,bootstrap");
         assert_eq!(
             ExamplesPart::parse("shard:uor-atlas:pairs-a", parts).expect("shard"),
             ExamplesPart::Shard {
@@ -1320,6 +1519,8 @@ mod examples_part_tests {
             "shard:uor-atlas",
             "join:",
             "without:../x",
+            "without:uor-atlas,",
+            "without:uor-atlas,uor-atlas",
             "shard:a:b:c",
         ] {
             assert!(
@@ -1332,7 +1533,7 @@ mod examples_part_tests {
         assert!(ExamplesPart::parse("without:uor-atlas", no_parts).is_ok());
         let shard = ExamplesPart::parse("shard:uor-atlas:prefix", parts).expect("shard");
         assert!(shard.includes("uor-atlas") && !shard.includes("compiler"));
-        assert!(ExamplesPart::Without("uor-atlas".to_owned()).includes("compiler"));
+        assert!(ExamplesPart::Without(vec!["uor-atlas".to_owned()]).includes("compiler"));
         assert_eq!(shard.describe(), "shard:uor-atlas:prefix");
     }
 }

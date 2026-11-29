@@ -22,11 +22,16 @@
 //! faithfully.
 
 pub mod ast;
+pub mod host;
 mod lower;
 pub mod moves;
 pub mod package;
+pub mod rt;
+pub mod rt_decode;
+pub mod rt_validate;
 pub mod runtime;
 pub mod scaffold;
+pub mod source;
 mod tail;
 pub use tail::loops;
 pub mod validate;
@@ -70,7 +75,7 @@ impl Profile {
 /// The calculus elements a lowering realizes: the program's own, and the
 /// structural realizations it uses (§17.14): `function` always, `overflow`
 /// when a primitive or successor can fail, and `indirection` when a type
-/// holds itself.
+/// holds itself or, in `rust-std`, a stored field is a shared box.
 fn elements(program: &Program, lowering: &Lowering<'_>) -> BTreeSet<String> {
     let mut out = super::realization::program_elements(program);
     out.insert("function".to_owned());
@@ -213,8 +218,8 @@ pub const RENDERER_FILES: [&str; 9] = [
 /// (§21.1) per source file of [`RENDERER_FILES`], labeled by its name, so a
 /// change to any rendering is a change to LexLean's identity.
 #[must_use]
-pub fn renderer_digest(files: &[(&str, &[u8])]) -> crate::artifact::content_id::Sha256Digest {
-    let mut hasher = crate::artifact::content_id::FramedHasher::new("lexlean-rust-renderer-v1");
+pub fn renderer_digest(files: &[(&str, &[u8])]) -> crate::artifact::content_id::Kappa {
+    let mut hasher = crate::artifact::content_id::FramedHasher::new("lexlean-rust-renderer-v2");
     for (name, bytes) in files {
         hasher.frame(name, bytes);
     }
@@ -250,7 +255,7 @@ mod tests {
             .expect("UTF-8")
             .parse()
             .expect("TOML");
-        let digest = renderer_digest(&files).to_hex();
+        let digest = renderer_digest(&files).label();
         assert_eq!(
             table.get("rust_renderer").and_then(toml::Value::as_str),
             Some(digest.as_str()),

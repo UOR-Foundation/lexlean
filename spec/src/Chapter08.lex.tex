@@ -98,7 +98,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "leanprover/lean4:v4.32.1" (nil String))],
+    arguments: ["text", (cons "leanprover/lean4:v4.32.2" (nil String))],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
@@ -136,7 +136,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "f054605aea4b840552cca2e725580bffd1e1b704" (nil String))],
+    arguments: ["text", (cons "f3b06c705e6c85f5314019d5d3baab0fec5b580c" (nil String))],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
@@ -149,7 +149,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "LexLean MUST reject a verification environment whose reported Lean version is not 4.32.1. The verification attestation records the SHA-256 digest of the actual `lean`, `lake`, and `leanchecker` executables used, so platform-specific executable bytes do not need to be assumed identical." (nil String))
+      (cons "LexLean MUST reject a verification environment whose reported Lean version is not 4.32.2. The verification attestation records the κ-label of the actual `lean`, `lake`, and `leanchecker` executables used, so platform-specific executable bytes do not need to be assumed identical." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -203,7 +203,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "`ci.yml` checks this on each of them, in every run that is the whole gate (§9.4), with one `cargo test --locked --workspace --all-features --no-fail-fast`, which reports every failing test of the host in one run and not the first failing test binary's (a host with two independent failures would otherwise cost one run for each), and which builds the library and the binary of the crate in the same profile, with the same locking and features, before it runs any test; there is no separate build step, because it would build nothing that run does not. The normative full verification and reproducibility gate runs on Linux x86-64. Other hosts produce platform-bound attestations and MUST obey the same source, manifest, and policy formats." (nil String))
+      (cons "`ci.yml` checks these hosts in every run that is the whole gate (§9.4), except macOS x86-64 on a pull request into a release line that is not a release cut, which the push that lands it checks instead (§9.4). The normative full verification and reproducibility gate runs on Linux x86-64. The Linux AArch64 leg runs one `cargo test --locked --workspace --all-features --no-fail-fast`, which builds the library and binary in the same locked, all-features test profile and reports every failing test binary rather than stopping at the first. This leg is unchanged by the partitions below. Each execution job MUST check the actual Rust host triple against the host it claims. Other hosts produce platform-bound attestations and MUST obey the same source, manifest, and policy formats." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -217,7 +217,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Non-UTF-8 project paths are outside language 1.0 and produce a registered environment diagnostic." (nil String))
+      (cons "On macOS x86-64, one construction job and one conformance execution job per committed lane partition that same complete workspace test workload. Construction MUST compile all workspace test targets once from a clean checkout with the pinned Rust toolchain, locked dependencies, all features and the default test profile, and discover the executable test targets from Cargo's machine-readable output. It MUST execute every non-conformance test target, including the `repo-conformance` library, complete `bdd` meta target and other integration targets, and all workspace doctests. It MUST record each execution's outcome and continue independent executions after a test failure. A local test or doctest failure MUST NOT prevent the conformance jobs from running after successful construction; it remains a failure of the host aggregate." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -230,8 +230,10 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [3, 1, "8.4 Cargo dependency rules"],
-    constructor: DocRows::Item.heading,
+    arguments: [
+      (cons "All conformance execution jobs MUST run the same constructed `repo-conformance` conformance executable, without rebuilding it. `.github/intel-host-lanes.json` defines a nonempty set of lanes, grouping complete existing parts of `.github/bdd-parts.json`; no fixture-sharing part is split. The conformance executable's actual harness inventory and its filtered inventories MUST prove that each test belongs to exactly one lane and that their union is the complete executable's inventory. Unknown, empty, duplicate or overlapping assignments MUST fail. The remainder owns future conformance tests until assigned, rather than a copied fixed test-name list omitting them. The constructed artifact MUST bind the repository, source commit and tree, workflow run and attempt, checkout path, actual Rust version and pin, native target, profile, features, lockfile, both plans, executable bytes and mode, and exact inventories and filters. Only the executable, its actual runtime dynamic-library closure, and dependency data required by its tests may be transferred; no target build cache, proof result or artifact from another run or attempt is accepted. Consumers MUST verify this custody and inventory before executing their filters, record the subprocess outcome and complete harness results, and bind their receipts and logs to the construction identity." (nil String))
+    ],
+    constructor: DocRows::Item.para,
     type_arguments: []
   },
   executable: true
@@ -243,7 +245,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "- Every dependency requirement MUST be explicit; wildcard requirements are forbidden." (cons "- `Cargo.lock` is committed." (cons "- `cargo deny --all-features check` is part of `just vv`." (cons "- Unknown registries and unknown Git sources are denied." (cons "- `repo-model`, `repo-conformance`, and `xtask` are `publish = false`." (cons "- No shipped crate may depend on a `publish = false` repository crate." (cons "- Cargo features MUST NOT disable a normative capability. LexLean 1.0 defines no optional capability feature." (cons "- Dependency additions require a license decision and an update to `deny.toml` only when the actual graph requires it." (nil String)))))))))
+      (cons "The aggregate MUST require the construction result and exactly one successful receipt for each committed lane, reject missing, duplicate, foreign, changed, failed or incomplete evidence, and run even when a prerequisite failed or a lane was cancelled so absence cannot become success; only the cancellation of the whole run, which a newer push to the same pull request makes and which leaves no evidence, skips it. Its check context MUST remain exactly `build and non-Lean tests (x86_64-apple-darwin)`. The other auxiliary contexts remain exactly `build and non-Lean tests (aarch64-unknown-linux-gnu)`, `build and non-Lean tests (aarch64-apple-darwin)` and `build and non-Lean tests (x86_64-pc-windows-msvc)`. Previous-run and release evidence MUST require each of these four exact contexts once and passed, a skipped Intel context being absent evidence, not infer complete coverage from the number of matrix rows or accept a partition context in place of a host. The partition changes scheduling and custody only: it reduces no test, changes no assertion or corpus, and raises no host timeout." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -256,8 +258,10 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [3, 1, "8.5 Required implementation dependencies"],
-    constructor: DocRows::Item.heading,
+    arguments: [
+      (cons "On Windows x86-64 and on macOS AArch64 that same complete workspace test workload runs, for each of the two hosts, as lanes of one run (`.github/scripts/host_lanes.py`): the conformance lanes of `.github/intel-host-lanes.json`, each running the conformance harness with that lane's filters, and a `producer` lane running every other test target of the workspace, the `repo-conformance` library, `bdd` meta target and other integration targets among them, and every doctest. Each lane is a job of its own clean checkout that builds with the pinned toolchain, locked dependencies, all features and the default test profile, checks its host triple, and records the commit, tree, run and attempt, the harness's listing, the producer's listing of the whole workspace, and every test it executed. Each host's aggregate, whose check context remains exactly `build and non-Lean tests (x86_64-pc-windows-msvc)` or `build and non-Lean tests (aarch64-apple-darwin)`, runs even when a lane failed or was cancelled, and passes only with exactly one passing receipt of that host for each lane of the run and commit, lanes that listed the same harness, and executed tests whose union is the whole listing with each test once. It reduces no test, changes no assertion, and raises no host timeout." (nil String))
+    ],
+    constructor: DocRows::Item.para,
     type_arguments: []
   },
   executable: true
@@ -269,7 +273,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "The implementation MAY choose exact compatible releases through `Cargo.lock`, but the dependency roles are fixed:" (nil String))
+      (cons "Non-UTF-8 project paths are outside language 1.0 and produce a registered environment diagnostic." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -283,7 +287,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "- CLI parsing;" (cons "- TOML parsing;" (cons "- JSON parsing and serialization;" (cons "- SHA-256;" (cons "- semantic-version parsing;" (cons "- UTF-8 path handling;" (cons "- Unicode NFC normalization;" (cons "- structured errors;" (cons "- temporary directories;" (cons "- directory walking;" (cons "- file locking;" (cons "- file identity (whether two paths are the same file);" (cons "- process-group signalling and interrupt handling (unix)." (nil String))))))))))))))
+      (cons "The `lexlean` executable MUST also build for `wasm32-wasip1` with the pinned toolchain, so that `check` runs where a WASI host is the only host, such as a browser worker over a file system held in memory. Run by a WASI host, `check` MUST give the native executable's exit code and JSON output on the same project. WASI has no threads, no file lock, and no processes, and three things follow on that target alone. The check pipeline runs on the instance's one stack rather than on a thread, and the executable is linked with the stack `Limits::compile_stack_plan` plans on there, `lexlean::config::WASI_STACK_BYTES` (80 MiB, which hosts a depth of 1,024), so nesting beyond the configured or the hosted depth is `LLS8002` as on every host (§25.5). The host supplies the rest of the instance's call stack; Node 22's default is sufficient at the hosted depth, and a host whose call stack ends sooner stops the instance with a trap, which is never a verdict. An embedder that links the library into a module of its own links it with at least that stack. A command that changes the project is refused with `LLV7010` before it touches the project, since the exclusive lock of §21.8 cannot be taken; `check` takes no lock. `verify` starts no toolchain process. A file's identity (§25.1) is the device and inode WASI reports for it, so a host that gives one file two names is refused with `LLC0104` there as well. `snapshot` (§23.4) runs there too and prints the native executable's bytes, since a snapshot holds no path or host data (`CL-26`). `lean-modules` (§23.4) runs there too and prints the native executable's bytes, so a host that cannot run `build` gets the exact Lean modules `build` would publish and elaborates them with the pinned toolchain itself (`CL-27`); the rendering it runs is on the instance's one stack as well, and a native core module deeper than that stack holds is `LLS8002`. `CL-25` builds the executable for the target from the tree under test and runs it under Node's `node:wasi`, over the real file system, beside the native executable on every single-step `check` fixture of §28.2 that sets no toolchain, overlay, or environment, and on every example." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -293,6 +297,72 @@ definition{
 
 definition{
   name: i0023,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [3, 1, "8.4 Cargo dependency rules"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0024,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "- Every dependency requirement MUST be explicit; wildcard requirements are forbidden." (cons "- `Cargo.lock` is committed." (cons "- `cargo deny --all-features check` is part of `just vv`." (cons "- Unknown registries and unknown Git sources are denied." (cons "- `repo-model`, `repo-conformance`, and `xtask` are `publish = false`." (cons "- No shipped crate may depend on a `publish = false` repository crate." (cons "- Cargo features MUST NOT disable a normative capability, with one exception, which R4 (§27.2) sanctions by this section. The `lexlean` crate's `production-data` feature, on by default, embeds `language/preservation-1.2/library/`, the native preservation library that only certificate generation reads (§17.17). A build without it is a checker: it embeds every other file of §21.2, reports the language-1.2 compiler-semantics ID from the constant `LANGUAGE_1_2_SEMANTICS_ID` that `RP-10` holds to the full tree, behaves as a default build for every command that generates no certificate, refuses `production build` and the `verify` of a project with a production root with `LLC0205` before any build, verification, or export is published, and adds the line `variant check-only` to its version report (§30.3) (`RP-19`). It shares the compiler-semantics IDs of a full build, not its executable identity: it does not replace a full binary for any certifying or producing use. Released binaries and the normative gate use the default features. LexLean defines no other optional capability feature." (cons "- Dependency additions require a license decision and an update to `deny.toml` only when the actual graph requires it." (nil String)))))))))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0025,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [3, 1, "8.5 Required implementation dependencies"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0026,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "The implementation MAY choose exact compatible releases through `Cargo.lock`, but the dependency roles are fixed:" (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0027,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "- CLI parsing;" (cons "- TOML parsing;" (cons "- JSON parsing and serialization;" (cons "- the κ-label (filled by the standard library's certified `Blake3` package, §17.22, and by no crate);" (cons "- semantic-version parsing;" (cons "- UTF-8 path handling;" (cons "- Unicode NFC normalization;" (cons "- structured errors;" (cons "- temporary directories;" (cons "- directory walking;" (cons "- file locking;" (cons "- file identity (whether two paths are the same file);" (cons "- process-group signalling and interrupt handling (unix)." (nil String))))))))))))))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0028,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -306,12 +376,12 @@ definition{
 }
 
 definition{
-  name: i0024,
+  name: i0029,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "| Dependency | Role |" (cons "| --- | --- |" (cons "| `camino` | UTF-8 path handling |" (cons "| `clap` | CLI parsing |" (cons "| `fs4` | file locking |" (cons "| `rustix` | process-group signalling (`kill` of a group, without an external `kill`; safe wrappers, the crate forbids unsafe code) |" (cons "| `same-file` | file identity |" (cons "| `semver` | semantic-version parsing |" (cons "| `serde` | JSON and TOML deserialization and serialization |" (cons "| `serde_json` | JSON parsing and serialization |" (cons "| `signal-hook` | interrupt handling (SIGINT, SIGTERM, SIGHUP, SIGQUIT end the live child process groups; §17.17) |" (cons "| `tempfile` | temporary directories |" (cons "| `toml` | TOML parsing |" (cons "| `unicode-normalization` | Unicode NFC normalization |" (cons "| `walkdir` | directory walking |" (nil String))))))))))))))))
+      (cons "| Dependency | Role |" (cons "| --- | --- |" (cons "| `camino` | UTF-8 path handling |" (cons "| `clap` | CLI parsing |" (cons "| `fs4` | file locking (every target but WASI, which has no file lock; §8.3) |" (cons "| `rustix` | process-group signalling (`kill` of a group, without an external `kill`; safe wrappers, the crate forbids unsafe code), and file identity on WASI (the device and inode of `stat`; §8.3) |" (cons "| `same-file` | file identity (every target but WASI, where it refuses every path; §8.3) |" (cons "| `semver` | semantic-version parsing |" (cons "| `serde` | JSON and TOML deserialization and serialization |" (cons "| `serde_json` | JSON parsing and serialization |" (cons "| `signal-hook` | interrupt handling (SIGINT, SIGTERM, SIGHUP, SIGQUIT end the live child process groups; §17.17) |" (cons "| `tempfile` | temporary directories |" (cons "| `toml` | TOML parsing |" (cons "| `unicode-normalization` | Unicode NFC normalization |" (cons "| `walkdir` | directory walking |" (nil String))))))))))))))))
     ],
     constructor: DocRows::Item.table,
     type_arguments: []
@@ -320,7 +390,7 @@ definition{
 }
 
 definition{
-  name: i0025,
+  name: i0030,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -334,7 +404,7 @@ definition{
 }
 
 definition{
-  name: i0026,
+  name: i0031,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -348,7 +418,7 @@ definition{
 }
 
 definition{
-  name: i0027,
+  name: i0032,
   parameters: [],
   result: DocRows::Item,
   body: constructor{

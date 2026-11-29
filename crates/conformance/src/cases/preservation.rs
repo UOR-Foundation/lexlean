@@ -1490,7 +1490,7 @@ fn lowered_projects() -> Vec<(String, P)> {
             .join("lexlean.toml");
         let text = std::fs::read_to_string(config.as_std_path()).unwrap_or_default();
         if text.contains("language = \"1.2\"") {
-            out.push((name.clone(), P::copy_example(&name)));
+            out.push((name.clone(), P::example_with_packages(&name)));
         }
     }
     out
@@ -1621,7 +1621,24 @@ pub fn run(id: &str) {
             // read: the stress families (Rust only), the verification of a
             // wide match through the whole pipeline, and the certification
             // of the corpora, which the other cases share.
-            let stress = std::thread::spawn(stress_estimates);
+            let stress = support::normative_host().then(|| std::thread::spawn(stress_estimates));
+            if stress.is_none() {
+                // The host matrix checks certificate construction and bounds
+                // on fixed small vectors; the complete scaling grid belongs
+                // to the normative host, as the bootstrap differentials do.
+                for (name, project) in [
+                    ("let chain 4", crate::stress::let_chain_default(4)),
+                    ("wide match 2", crate::stress::wide_match_default(2)),
+                ] {
+                    let certified = preservation::certificates(&project);
+                    assert!(!certified.is_empty(), "{name} certifies");
+                    for entry in &certified {
+                        assert_floor(name, entry);
+                        assert_bounds(name, entry);
+                    }
+                }
+                eprintln!("SP-02: fixed certificate vectors ran; full scaling and seeded stress families run on the normative host (§8.3)");
+            }
             let wide = support::lean_host_available().then(|| {
                 std::thread::spawn(|| {
                     support::verify_ok(&crate::stress::wide_match_default(180));
@@ -1758,24 +1775,20 @@ pub fn run(id: &str) {
                     }
                 }
             }
-            // A semantic module is JSON, and the JSON of the front end nests
-            // at most 128 levels: a chain of 100 `let`s is read (a family
-            // above certifies it) and a chain of 130 is refused, as the
-            // module that is not valid JSON of this reader, before any limit
-            // of this section.
-            let deep = crate::stress::let_chain_default(130);
-            let error = deep.check_fails_with("LLT4001");
-            assert!(
-                error.to_string().contains("recursion limit exceeded"),
-                "{error}"
-            );
-            let quadratic = stress
-                .join()
-                .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
-            assert!(
-                quadratic > 100_000,
-                "the record-copy family has a certificate B far beyond A and E, which is what B's own limit is for"
-            );
+            // A semantic module nests as deeply as the project's
+            // max_scope_depth allows (1024 here; `SM-12` holds the bound): a
+            // chain of 130 `let`s, past the 128 levels of the JSON reader
+            // the front end once had, is read.
+            crate::stress::let_chain_default(130).check_ok();
+            if let Some(stress) = stress {
+                let quadratic = stress
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+                assert!(
+                    quadratic > 100_000,
+                    "the record-copy family has a certificate B far beyond A and E, which is what B's own limit is for"
+                );
+            }
             if !support::lean_backed("SP-02") {
                 return;
             }
@@ -2373,10 +2386,10 @@ pub fn run(id: &str) {
                     )
                     .expect("the published certificate");
                     assert_eq!(
-                        row["sha256"].as_str(),
+                        row["kappa"].as_str(),
                         Some(
-                            lexlean::artifact::content_id::Sha256Digest::of(&text)
-                                .to_hex()
+                            lexlean::artifact::content_id::Kappa::of(&text)
+                                .label()
                                 .as_str()
                         ),
                         "{module}: the record binds the published certificate"
@@ -2384,17 +2397,17 @@ pub fn run(id: &str) {
                     // The program the certificates are about and each target's
                     // crate are published and bound too.
                     let digest = |path: &std::path::Path| {
-                        lexlean::artifact::content_id::Sha256Digest::of(
+                        lexlean::artifact::content_id::Kappa::of(
                             &std::fs::read(path).expect("a published file"),
                         )
-                        .to_hex()
+                        .label()
                     };
                     let index = rows
                         .iter()
                         .position(|candidate| candidate == row)
                         .expect("the row");
                     assert_eq!(
-                        row["program"]["sha256"].as_str(),
+                        row["program"]["kappa"].as_str(),
                         Some(
                             digest(&root.join(format!("preserve/program/R{index}.json"))).as_str()
                         ),
@@ -2403,7 +2416,7 @@ pub fn run(id: &str) {
                     for rendering in row["renderings"].as_array().expect("renderings") {
                         let target = rendering["target"].as_str().expect("a target");
                         assert_eq!(
-                            rendering["crate"]["sha256"].as_str(),
+                            rendering["crate"]["kappa"].as_str(),
                             Some(
                                 digest(&root.join(format!("preserve/crate/R{index}.{target}.rs")))
                                     .as_str()
@@ -2426,10 +2439,10 @@ pub fn run(id: &str) {
                             let text = std::fs::read(root.join("preserve").join(path))
                                 .expect("the published certificate");
                             assert_eq!(
-                                bound["sha256"].as_str(),
+                                bound["kappa"].as_str(),
                                 Some(
-                                    lexlean::artifact::content_id::Sha256Digest::of(&text)
-                                        .to_hex()
+                                    lexlean::artifact::content_id::Kappa::of(&text)
+                                        .label()
                                         .as_str()
                                 ),
                                 "{module}: the record binds the published certificate"
@@ -2442,10 +2455,10 @@ pub fn run(id: &str) {
                 )
                 .expect("attestation JSON");
                 assert_eq!(
-                    attestation["preservation"]["sha256"].as_str(),
+                    attestation["preservation"]["kappa"].as_str(),
                     Some(
-                        lexlean::artifact::content_id::Sha256Digest::of(&record_bytes)
-                            .to_hex()
+                        lexlean::artifact::content_id::Kappa::of(&record_bytes)
+                            .label()
                             .as_str()
                     ),
                     "the attestation binds preservation.json"
@@ -2494,7 +2507,8 @@ pub fn run(id: &str) {
         "SP-07" => {
             // The compiler project is configured as the production example,
             // under its own name (§17.14): the same toolchain, lexicon
-            // source, and limits.
+            // source, and limits. The example's titles glossary names its
+            // own modules, so the compiler does not take it.
             let production = |file: &str| {
                 std::fs::read_to_string(
                     repo_root()
@@ -2511,6 +2525,10 @@ pub fn run(id: &str) {
             assert_eq!(
                 compiler("lexlean.toml"),
                 production("lexlean.toml")
+                    .replace(
+                        "[[lexicon_source]]\npackage = \"production.titles\"\nkind = \"path\"\npath = \"glossary/production.titles\"\n\n",
+                        ""
+                    )
                     .replace("name = \"production\"", "name = \"compiler\"")
                     .replace(
                         "module_prefix = \"Production\"",
@@ -3490,7 +3508,7 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.to_hex()[..32].to_owned();
+                let hex = checked.semantic_id.hex()[..32].to_owned();
                 for (index, root) in roots(&checked).expect("the reports").iter().enumerate() {
                     let lowered =
                         lower_root(&linked, &root.module, &root.name, root.report, &limits)
@@ -3794,7 +3812,7 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.to_hex()[..32].to_owned();
+                let hex = checked.semantic_id.hex()[..32].to_owned();
                 let environment: BTreeSet<String> =
                     lexlean::production::certificate::LIBRARY_MODULES
                         .iter()
@@ -4323,7 +4341,7 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.to_hex()[..32].to_owned();
+                let hex = checked.semantic_id.hex()[..32].to_owned();
                 let environment: BTreeSet<String> =
                     [lexlean::production::rust_cert::SOUNDNESS_MODULE.to_owned()]
                         .into_iter()
@@ -4696,9 +4714,7 @@ pub fn run(id: &str) {
             );
         }
         "SP-17" => {
-            use crate::lean_literals::{
-                auxiliary_part_from, is_lean_syntax, scan_repository, scan_source,
-            };
+            use crate::lean_literals::{is_lean_syntax, scan_repository, scan_source};
             let root = repo_root();
             // The repository holds no Lean source text template.
             let found = scan_repository(root.as_std_path());
@@ -4739,16 +4755,14 @@ pub fn run(id: &str) {
                     planted[0].line, planted[0].literal
                 );
             }
-            // In the auxiliary module part of the backend, a template is
-            // reported, and a command line outside the allow-list too.
+            // The scan covers the whole of the backend, and a template in it
+            // is reported.
             let backend = std::fs::read_to_string(root.join("crates/lexlean/src/backend/lean.rs"))
                 .expect("the backend reads");
-            let from = auxiliary_part_from(&backend);
-            assert!(from > 1, "the backend has an auxiliary module part");
             let planted = scan_source(
                 "backend/lean.rs",
                 &format!("{backend}\nfn planted() -> String {{ String::from(\"namespace Planted\\nend Planted\\n\") }}\n"),
-                from,
+                1,
             );
             assert_eq!(
                 planted.len(),
@@ -4759,6 +4773,90 @@ pub fn run(id: &str) {
                 "SP-17 planted in backend/lean.rs: line {} `{}`",
                 planted[0].line, planted[0].literal
             );
+            // The shapes a one-literal, prefix-matching scan read past (#181):
+            // each is planted in the real source of the backend, once, and
+            // found once, and its line is the planted one.
+            let shapes: [(&str, &str); 10] = [
+                (
+                    "concat!",
+                    "fn planted() -> String { concat!(\"im\", \"port Lean\").to_owned() }\n",
+                ),
+                (
+                    "plus",
+                    "fn planted() -> String { String::from(\"import \") + \"Lean\" }\n",
+                ),
+                (
+                    "lines",
+                    "fn planted() -> String { [\"namespace\", \" Planted\\nend\", \" Planted\"].concat() }\n",
+                ),
+                (
+                    "escapes",
+                    "fn planted() -> String { String::from(\"import\\u{20}Lean\\x0a\") }\n",
+                ),
+                (
+                    "private theorem",
+                    "fn planted(n: u64) -> String { format!(\"private theorem {n} : {n} = {n}\\n  by decide\") }\n",
+                ),
+                (
+                    "inductive where",
+                    "fn planted(t: &str) -> String { format!(\"inductive {t} where\\n  | a\") }\n",
+                ),
+                (
+                    "end",
+                    "fn planted(ns: &str) -> String { format!(\"end {ns}\") }\n",
+                ),
+                (
+                    "#reduce",
+                    "fn planted() -> String { String::from(\"#reduce {}\") }\n",
+                ),
+                (
+                    "by simp",
+                    "fn planted() -> String { String::from(\"by simp [{}]\") }\n",
+                ),
+                (
+                    "allowed prefix",
+                    "fn planted(x: &str) -> String { format!(\" := by {x}\") }\n",
+                ),
+            ];
+            // Fragments that are clean alone: only the joined reading is Lean.
+            for fragment in ["im", "port Lean", "namespace", " Planted\nend", " Planted"] {
+                assert!(
+                    scan_source(
+                        "x.rs",
+                        &format!("fn f() {{ g(\"{}\"); }}\n", fragment.replace('\n', "\\n")),
+                        1
+                    )
+                    .is_empty(),
+                    "the fragment {fragment:?} is clean alone"
+                );
+            }
+            let joined: [(&str, &str); 2] = [
+                ("concat!", "import Lean"),
+                ("lines", "namespace Planted\nend Planted"),
+            ];
+            let backend_lines = backend.lines().count();
+            for (name, shape) in shapes {
+                let found = scan_source("backend/lean.rs", &format!("{backend}\n{shape}"), 1);
+                assert_eq!(
+                    found.len(),
+                    1,
+                    "SP-17 shape `{name}` is reported once: {found:?}"
+                );
+                assert!(
+                    found[0].line > backend_lines,
+                    "SP-17 shape `{name}` is the planted one: {found:?}"
+                );
+                if let Some((_, text)) = joined.iter().find(|(joined, _)| *joined == name) {
+                    assert_eq!(
+                        found[0].literal, *text,
+                        "SP-17 shape `{name}` is reported as its joined reading"
+                    );
+                }
+                eprintln!(
+                    "SP-17 shape `{name}`: line {} `{}`",
+                    found[0].line, found[0].literal
+                );
+            }
             // Test code is not production: the same template under
             // `#[cfg(test)]` is not reported, and the definition separates a
             // bare word, a diagnostic and Lean.
@@ -4774,7 +4872,12 @@ pub fn run(id: &str) {
                 "fun x => x",
                 "(.option {})",
                 "#print axioms {}",
-                "set_option maxHeartbeats 0\\n",
+                "set_option maxHeartbeats 0\n",
+                "private theorem t (n : Nat) : n = n\n  by decide",
+                "inductive T where\n  | a",
+                "end Planted",
+                "#reduce f x",
+                "by simp [foo]",
             ] {
                 assert!(is_lean_syntax(lean), "`{lean}` is Lean syntax");
             }
@@ -4784,17 +4887,287 @@ pub fn run(id: &str) {
                 "instance `{module}.{name}` is recursive",
                 "a match on a pair splits it",
                 "function {index} lowered",
+                "end of input",
+                "stopped by hand",
+                "a reading by simple means",
             ] {
                 assert!(!is_lean_syntax(plain), "`{plain}` is not Lean syntax");
             }
-            // Every allow-list entry is used: one that matches nothing is a
-            // hole that no longer has a reason.
-            for (file, beginning, reason) in crate::lean_literals::ALLOWED {
+            // Every allow-list entry is used: one that matches no text of its
+            // file as a whole, or one that is not Lean syntax, is a hole that
+            // no longer has a reason.
+            for (file, whole, reason) in crate::lean_literals::ALLOWED {
                 let source = std::fs::read_to_string(root.join("crates/lexlean/src").join(file))
                     .expect("an allowed file reads");
                 assert!(
-                    source.contains(&format!("\"{beginning}")),
-                    "the allow-list entry {file} `{beginning}` ({reason}) matches nothing"
+                    is_lean_syntax(whole)
+                        && crate::lean_literals::texts(&source, 1)
+                            .iter()
+                            .any(|(_, readings)| readings.iter().any(|text| text == whole)),
+                    "the allow-list entry {file} `{whole}` ({reason}) matches no whole text"
+                );
+            }
+        }
+        // §17.14, §17.16: the natural and integer arithmetic of the machine.
+        // §17.16: the refinement of each core runtime function.
+        "SP-22" => super::rust_refinement::run(id),
+        // §17.16: the meaning of the runtime's trait methods.
+        "SP-25" => super::runtime_semantics::run(id),
+        // §17.16: the memory of a runtime buffer.
+        "SP-26" => super::rust_memory::run(id),
+        // §17.16: the representation of a list.
+        "SP-27" => super::rust_lists::run(id),
+        "SP-28" => super::rust_prims::run(id),
+        "SP-29" => super::rust_std::run(id),
+        // §17.16, §17.17: every runtime item has its refinement statement.
+        "SP-30" => super::rust_items::run(id),
+        // §17.12, §17.17: a definition recurses on its declared argument.
+        "SP-32" => super::recursive_argument::run(id),
+        // §17.16, §17.17: an arm that returns a boxed field.
+        "SP-33" => super::binder_arm::run(id),
+        // §17.12, §17.17: a definition Lean's search would not recurse structurally.
+        "SP-34" => super::wide_recursion::run(id),
+        "SP-23" => {
+            let syntax = support::module_json(
+                &std::fs::read_to_string(
+                    repo_root()
+                        .join("compiler/src/RustSyntax.lex.tex")
+                        .as_std_path(),
+                )
+                .expect("compiler/src/RustSyntax.lex.tex"),
+            );
+            let machine: Vec<(String, usize)> = syntax["declarations"]
+                .as_array()
+                .and_then(|all| {
+                    all.iter()
+                        .find(|declaration| declaration["name"] == "Machine")
+                })
+                .expect("`Machine` is declared")["constructors"]
+                .as_array()
+                .expect("constructors")
+                .iter()
+                .map(|constructor| {
+                    (
+                        constructor["name"].as_str().expect("a name").to_owned(),
+                        constructor["fields"].as_array().expect("fields").len(),
+                    )
+                })
+                .collect();
+            let declared: Vec<(&str, usize)> = machine[17..26]
+                .iter()
+                .map(|(name, fields)| (name.as_str(), *fields))
+                .collect();
+            assert_eq!(
+                declared,
+                [
+                    ("checkedNatAdd", 0),
+                    ("natSub", 0),
+                    ("checkedNatMul", 0),
+                    ("natQuot", 0),
+                    ("checkedIntAdd", 0),
+                    ("checkedIntSub", 0),
+                    ("checkedIntMul", 0),
+                    ("checkedIntNeg", 0),
+                    ("checkedIntQuot", 0),
+                ],
+                "the natural and integer primitives"
+            );
+            let std: Vec<&str> = machine[26..]
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect();
+            assert_eq!(
+                std,
+                [
+                    "listLength",
+                    "listAppend",
+                    "listIndex",
+                    "listSlice",
+                    "bytesAppend",
+                    "bytesLength",
+                    "stringLength",
+                    "bytesIndex",
+                    "bytesSlice",
+                    "utf8Encode",
+                    "utf8Decode",
+                    "bytesCompare",
+                    "stringSplit",
+                    "stringJoin",
+                    "formatDecimal",
+                    "parseDecimal",
+                    "parseDecimalInt",
+                    "formatDecimalInt"
+                ],
+                "the list, byte, text, and number primitives of the std runtime (SP-29)"
+            );
+            assert_eq!(
+                machine.len(),
+                44,
+                "the first seventeen, the nine, and the eighteen std primitives"
+            );
+            if !support::lean_backed("SP-23") {
+                return;
+            }
+            let header = "import LexLeanTarget.RustSemantics\nopen LexLeanTarget LexLeanTarget.RustSyntax LexLeanTarget.RustSemantics LexLeanTarget.TargetSyntax\n\ndef machineCrate : Crate := { profile := Profile.std, items := [] }\ndef top : Nat := 18446744073709551615\n";
+            let claims = [
+                "runMachine Machine.checkedNatAdd [Value.nat 2, Value.nat 3] = ROutcome.value (Value.some (Value.nat 5))",
+                "runMachine Machine.checkedNatAdd [Value.nat top, Value.nat 1] = ROutcome.value Value.none",
+                "runMachine Machine.checkedNatMul [Value.nat top, Value.nat 2] = ROutcome.value Value.none",
+                "runMachine Machine.checkedNatMul [Value.nat 6, Value.nat 7] = ROutcome.value (Value.some (Value.nat 42))",
+                "runMachine Machine.natSub [Value.nat 3, Value.nat 5] = ROutcome.value (Value.nat 0)",
+                "runMachine Machine.natSub [Value.nat 5, Value.nat 3] = ROutcome.value (Value.nat 2)",
+                "runMachine Machine.natQuot [Value.nat 7, Value.nat 2, Value.nat 9] = ROutcome.value (Value.nat 3)",
+                "runMachine Machine.natQuot [Value.nat 7, Value.nat 0, Value.nat 9] = ROutcome.value (Value.nat 9)",
+                "runMachine Machine.checkedIntAdd [Value.int 9223372036854775807, Value.int 1] = ROutcome.value Value.none",
+                "runMachine Machine.checkedIntAdd [Value.int (-4), Value.int 3] = ROutcome.value (Value.some (Value.int (-1)))",
+                "runMachine Machine.checkedIntSub [Value.int (-9223372036854775808), Value.int 1] = ROutcome.value Value.none",
+                "runMachine Machine.checkedIntMul [Value.int 3037000500, Value.int 3037000500] = ROutcome.value Value.none",
+                "runMachine Machine.checkedIntNeg [Value.int (-9223372036854775808)] = ROutcome.value Value.none",
+                "runMachine Machine.checkedIntNeg [Value.int 5] = ROutcome.value (Value.some (Value.int (-5)))",
+                "runMachine Machine.checkedIntQuot [Value.int (-9223372036854775808), Value.int (-1), Value.int 0] = ROutcome.value Value.none",
+                "runMachine Machine.checkedIntQuot [Value.int 7, Value.int 0, Value.int 9] = ROutcome.value (Value.some (Value.int 9))",
+                "runMachine Machine.checkedIntQuot [Value.int (-7), Value.int 2, Value.int 0] = ROutcome.value (Value.some (Value.int (-3)))",
+                "runMachine Machine.checkedNatAdd [Value.u64 1, Value.u64 1] = ROutcome.stuck",
+            ];
+            let shipped = preservation::shipped();
+            let compile = |name: &str, text: &str| {
+                let directory = tempfile::tempdir().expect("a directory");
+                let source = directory.path().join(format!("{name}.lean"));
+                std::fs::write(&source, text).expect("write");
+                preservation::pinned_with(
+                    "lean",
+                    directory.path(),
+                    std::slice::from_ref(&shipped.build),
+                )
+                .arg(&source)
+                .output()
+                .expect("lean runs")
+            };
+            let mut text = header.to_owned();
+            for claim in claims {
+                text.push_str(&format!("example : {claim} := rfl\n"));
+            }
+            let output = compile("Machine", &text);
+            assert!(
+                output.status.success(),
+                "the machine does not evaluate as stated:\n{}",
+                preservation::joined(&output)
+            );
+            for wrong in [
+                "runMachine Machine.checkedNatAdd [Value.nat top, Value.nat 1] = ROutcome.abort",
+                "runMachine Machine.natSub [Value.nat 3, Value.nat 5] = ROutcome.value (Value.some (Value.nat 0))",
+                "runMachine Machine.checkedIntNeg [Value.int (-9223372036854775808)] = ROutcome.value (Value.some (Value.int (-9223372036854775808)))",
+                "runMachine Machine.checkedIntQuot [Value.int 7, Value.int 0, Value.int 9] = ROutcome.value Value.none",
+            ] {
+                let refused = compile("Wrong", &format!("{header}example : {wrong} := rfl\n"));
+                assert!(
+                    !refused.status.success(),
+                    "Lean accepts the wrong statement `{wrong}`"
+                );
+            }
+        }
+        // §17.14, §17.16: the bitwise, order, and remainder primitives.
+        "SP-21" => {
+            let syntax = support::module_json(
+                &std::fs::read_to_string(
+                    repo_root()
+                        .join("compiler/src/RustSyntax.lex.tex")
+                        .as_std_path(),
+                )
+                .expect("compiler/src/RustSyntax.lex.tex"),
+            );
+            let machine: Vec<(String, usize)> = syntax["declarations"]
+                .as_array()
+                .and_then(|all| {
+                    all.iter()
+                        .find(|declaration| declaration["name"] == "Machine")
+                })
+                .expect("`Machine` is declared")["constructors"]
+                .as_array()
+                .expect("constructors")
+                .iter()
+                .map(|constructor| {
+                    (
+                        constructor["name"].as_str().expect("a name").to_owned(),
+                        constructor["fields"].as_array().expect("fields").len(),
+                    )
+                })
+                .collect();
+            let declared: Vec<(&str, usize)> = machine[8..17]
+                .iter()
+                .map(|(name, fields)| (name.as_str(), *fields))
+                .collect();
+            assert_eq!(
+                declared,
+                [
+                    ("bitAnd", 1),
+                    ("bitOr", 1),
+                    ("bitXor", 1),
+                    ("bitNot", 1),
+                    ("natEq", 0),
+                    ("natLe", 0),
+                    ("natLt", 0),
+                    ("natRem", 0),
+                    ("intRem", 0),
+                ],
+                "the bitwise primitives at a width, the order of naturals, and the remainders"
+            );
+            assert!(machine.len() >= 17, "the first eight and these nine");
+            if !support::lean_backed("SP-21") {
+                return;
+            }
+            let header = "import LexLeanTarget.RustSemantics\nopen LexLeanTarget LexLeanTarget.RustSyntax LexLeanTarget.RustSemantics LexLeanTarget.TargetSyntax\n\ndef machineCrate : Crate := { profile := Profile.std, items := [] }\n";
+            let claims = [
+                "runMachine (Machine.bitAnd IntKind.u8) [Value.u8 240, Value.u8 60] = ROutcome.value (Value.u8 48)",
+                "runMachine (Machine.bitOr IntKind.u8) [Value.u8 240, Value.u8 60] = ROutcome.value (Value.u8 252)",
+                "runMachine (Machine.bitXor IntKind.u8) [Value.u8 240, Value.u8 60] = ROutcome.value (Value.u8 204)",
+                "runMachine (Machine.bitNot IntKind.u8) [Value.u8 0] = ROutcome.value (Value.u8 255)",
+                "runMachine (Machine.bitNot IntKind.i8) [Value.i8 0] = ROutcome.value (Value.i8 (-1))",
+                "runMachine (Machine.bitAnd IntKind.u8) [Value.u8 1, Value.u16 1] = ROutcome.stuck",
+                "runMachine Machine.natEq [Value.nat 3, Value.nat 3] = ROutcome.value (Value.bool true)",
+                "runMachine Machine.natEq [Value.nat 3, Value.nat 4] = ROutcome.value (Value.bool false)",
+                "runMachine Machine.natLe [Value.nat 4, Value.nat 4] = ROutcome.value (Value.bool true)",
+                "runMachine Machine.natLt [Value.nat 4, Value.nat 4] = ROutcome.value (Value.bool false)",
+                "runMachine Machine.natRem [Value.nat 7, Value.nat 2, Value.nat 0] = ROutcome.value (Value.nat 1)",
+                "runMachine Machine.natRem [Value.nat 7, Value.nat 0, Value.nat 9] = ROutcome.value (Value.nat 9)",
+                "runMachine Machine.intRem [Value.int (-7), Value.int 2, Value.int 0] = ROutcome.value (Value.int (-1))",
+                "runMachine Machine.intRem [Value.int 5, Value.int 0, Value.int 9] = ROutcome.value (Value.int 9)",
+                "eval 4 machineCrate [] (Expr.call (Callee.machine (Machine.bitXor IntKind.u8)) [Expr.lit (Lit.fixed IntKind.u8 240), Expr.lit (Lit.fixed IntKind.u8 60)] false) = ROutcome.value (Value.u8 204)",
+            ];
+            let shipped = preservation::shipped();
+            let compile = |name: &str, text: &str| {
+                let directory = tempfile::tempdir().expect("a directory");
+                let source = directory.path().join(format!("{name}.lean"));
+                std::fs::write(&source, text).expect("write");
+                preservation::pinned_with(
+                    "lean",
+                    directory.path(),
+                    std::slice::from_ref(&shipped.build),
+                )
+                .arg(&source)
+                .output()
+                .expect("lean runs")
+            };
+            let mut text = header.to_owned();
+            for claim in claims {
+                text.push_str(&format!("example : {claim} := rfl\n"));
+            }
+            let output = compile("Machine", &text);
+            assert!(
+                output.status.success(),
+                "the machine does not evaluate as stated:\n{}",
+                preservation::joined(&output)
+            );
+            for wrong in [
+                "runMachine (Machine.bitAnd IntKind.u8) [Value.u8 240, Value.u8 60] = ROutcome.value (Value.u8 60)",
+                "runMachine Machine.natLt [Value.nat 4, Value.nat 4] = ROutcome.value (Value.bool true)",
+                "runMachine Machine.natRem [Value.nat 7, Value.nat 0, Value.nat 9] = ROutcome.value (Value.nat 7)",
+                "runMachine Machine.intRem [Value.int (-7), Value.int 2, Value.int 0] = ROutcome.value (Value.int 1)",
+            ] {
+                let refused = compile("Wrong", &format!("{header}example : {wrong} := rfl\n"));
+                assert!(
+                    !refused.status.success(),
+                    "Lean accepts the wrong statement `{wrong}`"
                 );
             }
         }
@@ -4832,7 +5205,7 @@ pub fn run(id: &str) {
                     .collect()
             };
             assert_eq!(
-                constructors(&syntax, "Machine"),
+                constructors(&syntax, "Machine")[..8],
                 expected(&[
                     ("checkedAdd", 1),
                     ("checkedSub", 1),
@@ -4842,8 +5215,8 @@ pub fn run(id: &str) {
                     ("checkedShl", 1),
                     ("checkedShr", 1),
                     ("tryFrom", 1),
-                ]),
-                "the machine's primitives, each at a width"
+                ])[..],
+                "the machine's first eight primitives, each at a width"
             );
             assert_eq!(
                 constructors(&syntax, "Callee"),

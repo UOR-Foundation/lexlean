@@ -206,7 +206,9 @@ fn set_tail(block: &mut Block, expr: Expr) {
 /// Fold every block that binds a value and then returns exactly that binding
 /// into the value itself: Rust's lint gate refuses the binding, and the two
 /// evaluate the same. Names are unique in their function, so a block the
-/// value is joins the enclosing one without changing any name's meaning.
+/// value is joins the enclosing one without changing any name's meaning. A
+/// clone is a return too: this pass runs before the last-use moves, which
+/// would make it the move that certificate B's `foldB` folds (#310).
 fn fold(block: &mut Block) {
     for binding in &mut block.lets {
         fold_expr(&mut binding.value);
@@ -215,7 +217,7 @@ fn fold(block: &mut Block) {
     loop {
         let returned = match (&block.tail, block.lets.last()) {
             (
-                Expr::Move(read, _) | Expr::Copy(read, _),
+                Expr::Move(read, _) | Expr::Copy(read, _) | Expr::Clone(read, _),
                 Some(Let {
                     pat: Pat::Bind(bound),
                     ty: None,
@@ -999,6 +1001,14 @@ impl<'a> Lowering<'a> {
         self.reaches
             .iter()
             .any(|(owner, reached)| reached.contains(owner))
+            || (self.profile == Profile::Std
+                && self
+                    .program
+                    .adts
+                    .iter()
+                    .flat_map(|adt| adt.constructors.iter().flatten())
+                    .chain(self.stored.values().flatten().flat_map(|(_, held)| held))
+                    .any(|ty| self.shared(ty)))
     }
 
     /// Whether a field of type `ty` stored in `owner` reaches `owner` again
@@ -1030,7 +1040,24 @@ impl<'a> Lowering<'a> {
                 self.profile.target()
             ));
         }
-        Ok(cyclic)
+        Ok(cyclic || (self.profile == Profile::Std && self.shared(ty)))
+    }
+
+    /// Whether `rust-std` stores a field of type `ty` behind a shared box
+    /// although it need not: the field is a datatype with a constructor that
+    /// carries fields. Rust values are copied on every clone and move, and the
+    /// target's value semantics clones a record to read one field, so a
+    /// record held in place is copied whole each time its owner is read; a
+    /// shared box makes that copy a reference-count increment. Datatypes
+    /// whose constructors carry nothing stay in place.
+    fn shared(&self, ty: &Ty) -> bool {
+        match ty {
+            Ty::Adt { index } => usize::try_from(*index)
+                .ok()
+                .and_then(|at| self.program.adts.get(at))
+                .is_some_and(|adt| adt.constructors.iter().any(|fields| !fields.is_empty())),
+            _ => false,
+        }
     }
 
     /// Which functions and function types can overflow: a function can when
@@ -1801,8 +1828,24 @@ impl<'a> Lowering<'a> {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
     fn expr(&mut self, expr: &Term, scope: &mut Vec<(u64, Ty)>) -> Result<Expr, String> {
+        // Constructor operands can nest deeply. Keep their recursion outside
+        // the frame that holds the other expression variants' lowering state.
+        if let Term::Build {
+            shape,
+            ty,
+            operands,
+        } = expr
+        {
+            self.inhabited(ty)?;
+            self.build(shape, ty, operands, scope)
+        } else {
+            self.expr_inner(expr, scope)
+        }
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn expr_inner(&mut self, expr: &Term, scope: &mut Vec<(u64, Ty)>) -> Result<Expr, String> {
         let at = term_at(expr);
         Ok(match expr {
             Term::Value { ty, value } => self.value(value, ty)?,

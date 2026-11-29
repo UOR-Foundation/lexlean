@@ -1,4 +1,4 @@
-//! The `proofs` suite: PF-01..PF-23.
+//! The `proofs` suite: PF-01..PF-24 and PF-26..PF-28.
 //!
 //! Positive forms are asserted against the shared Lean-verified proof
 //! corpus (`support::verified_corpus`): every case first asserts the
@@ -10,6 +10,50 @@ use crate::support::{self, P};
 
 /// The full generated Lean name prefix of the corpus module.
 const M: &str = "LexLeanExample.Main";
+
+/// The runtime bounds of §17.12 (*Runtime bounds*) and the axioms each row
+/// of `LexLeanRuntime.Laws` pins: the split and the decoder observe the
+/// axioms their runtime definitions pin, checked addition only Lean's two.
+const RUNTIME_BOUNDS: &[(&str, &[&str])] = &[
+    (
+        "LexLeanLaws.splitOnAux_length_le",
+        &["Classical.choice", "Quot.sound", "propext"],
+    ),
+    (
+        "LexLeanLaws.splitOn_length_le",
+        &["Classical.choice", "Quot.sound", "propext"],
+    ),
+    ("LexLeanLaws.length_utf8Encode", &[]),
+    (
+        "LexLeanLaws.splitExact_fits",
+        &["Classical.choice", "Quot.sound", "propext"],
+    ),
+    (
+        "LexLeanLaws.utf8Decode_length",
+        &["Classical.choice", "Quot.sound", "propext"],
+    ),
+    ("LexLeanLaws.checkedAdd_fits", &["Quot.sound", "propext"]),
+];
+
+/// A row of `LexLeanRuntime.Laws` that belongs to the runtime bounds: one of
+/// [`RUNTIME_BOUNDS`], or a row Lean realized while proving them (an equation
+/// lemma of the split, the position step, or the decoder, a matcher, or a
+/// private proof term of one of them).
+fn is_runtime_bound_row(name: &str) -> bool {
+    [
+        "splitOnAux",
+        "splitOn_length_le",
+        "length_utf8Encode",
+        "splitExact",
+        "utf8Decode_length",
+        "checkedAdd_fits",
+        "String.Pos.Raw.next.",
+        "String.fromUTF8.",
+        "String.isEmpty.",
+    ]
+    .iter()
+    .any(|part| name.contains(part))
+}
 
 /// A one-theorem module with the given statement and proof body.
 fn theorem_module(statement: &str, proof: &str) -> String {
@@ -35,6 +79,110 @@ fn conditional_lemma_pair(
     format!(
         "\\begin{{lexlean}}{{Main}}\n\\useglossary{{lexlean.std.nat@1.0.0}}\n\\title{{Natural number addition}}\n\n\\begin{{theorem}}{{helper}}\n\\noaxioms\n{first_statement}\n\\begin{{proof}}\nAssume \\(h\\).\nClose the goal by reflexivity.\n\\end{{proof}}\n\\end{{theorem}}\n\n\\begin{{theorem}}{{second}}\n\\noaxioms\n{second_statement}\n\\begin{{proof}}\n{second_proof}\n\\end{{proof}}\n\\end{{theorem}}\n\\end{{lexlean}}\n"
     )
+}
+
+/// The natural-number arithmetic laws PF-28 claims, closed: the families its
+/// statement names (multiply, quotient, remainder and truncated subtraction).
+const NAT_ARITHMETIC_LAWS: [&str; 23] = [
+    "nat_mul_comm",
+    "nat_mul_assoc",
+    "nat_mul_left_comm",
+    "nat_left_distrib",
+    "nat_right_distrib",
+    "nat_mul_sub",
+    "nat_mul_one",
+    "nat_one_mul",
+    "nat_mul_zero",
+    "nat_zero_mul",
+    "nat_mul_succ",
+    "nat_mul_le_mul",
+    "nat_mul_lt_mul_of_pos_right",
+    "nat_le_of_mul_le_mul_left",
+    "nat_mul_le_mul_left_iff",
+    "nat_mul_div_cancel_left",
+    "nat_div_div_eq_div_mul",
+    "nat_mul_div_mul_left",
+    "nat_div_add_mod",
+    "nat_mul_mod_left",
+    "nat_mod_mul_left_div_self",
+    "nat_add_mul_div_left",
+    "nat_mod_lt",
+];
+
+/// The bitwise natural-number laws, closed: `SM-42` claims them, not PF-28,
+/// whose statement names the arithmetic families only, and their theorems
+/// pin `Quot.sound` beside `propext`, which PF-28 refuses of its own laws.
+/// Both lists are closed so that a `nat_` law the registry gains, or one it
+/// loses, fails here instead of joining either family unexamined.
+pub(crate) const NAT_BITWISE_LAWS: [&str; 8] = [
+    "nat_bit_and",
+    "nat_bit_or",
+    "nat_bit_xor",
+    "nat_bit_shift_right",
+    "nat_bit_shift_left",
+    "nat_or_xor_and",
+    "nat_witt_step",
+    "nat_bit_ext",
+];
+
+/// Every `nat_` law of the registry, each its name and Lean name, held to the
+/// two closed families: their union exactly and disjoint.
+pub(crate) fn registered_nat_families() -> Vec<(String, String)> {
+    let text = std::fs::read_to_string(
+        support::repo_root()
+            .join("language/runtime-1.2/laws.toml")
+            .as_std_path(),
+    )
+    .expect("the fold-law registry");
+    let registry: toml::Value = toml::from_str(&text).expect("the registry is TOML");
+    let laws: Vec<(String, String)> = registry["law"]
+        .as_array()
+        .expect("the applied laws")
+        .iter()
+        .filter_map(|law| {
+            let name = law["name"].as_str().expect("a law name");
+            name.starts_with("nat_").then(|| {
+                (
+                    name.to_owned(),
+                    law["lean"].as_str().expect("a Lean name").to_owned(),
+                )
+            })
+        })
+        .collect();
+    let overlap: Vec<&str> = NAT_ARITHMETIC_LAWS
+        .iter()
+        .filter(|name| NAT_BITWISE_LAWS.contains(name))
+        .copied()
+        .collect();
+    assert!(overlap.is_empty(), "the families overlap: {overlap:?}");
+    let registered: std::collections::BTreeSet<&str> =
+        laws.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        registered.len(),
+        laws.len(),
+        "a `nat_` law is registered twice"
+    );
+    let claimed: std::collections::BTreeSet<&str> = NAT_ARITHMETIC_LAWS
+        .iter()
+        .chain(&NAT_BITWISE_LAWS)
+        .copied()
+        .collect();
+    let extra: Vec<&&str> = registered.difference(&claimed).collect();
+    let missing: Vec<&&str> = claimed.difference(&registered).collect();
+    assert!(
+        extra.is_empty() && missing.is_empty(),
+        "the registry's `nat_` laws are the two families exactly: extra {extra:?}, missing {missing:?}"
+    );
+    laws
+}
+
+/// The registry's natural-number arithmetic laws (PF-28), each its name and
+/// Lean name.
+fn registered_nat_laws() -> Vec<(String, String)> {
+    registered_nat_families()
+        .into_iter()
+        .filter(|(name, _)| NAT_ARITHMETIC_LAWS.contains(&name.as_str()))
+        .collect()
 }
 
 /// The rewrite set the committed fold-law registry gives
@@ -118,10 +266,30 @@ fn linear_script(definitions: &[&str]) -> String {
     } else {
         "  subst_vars\n"
     };
+    let mut cases = lemmas.clone();
+    cases.extend(
+        [
+            "LexLeanLaws.ite_eq_iff",
+            "and_false",
+            "false_and",
+            "or_false",
+            "false_or",
+            "not_false_eq_true",
+            "not_true_eq_false",
+        ]
+        .map(str::to_owned),
+    );
+    let attempt = |lemmas: &[String], last: &str| {
+        format!(
+            "(try set_option linter.unusedSimpArgs false in simp only [{}] at *\n       try set_option linter.unusedSimpArgs false in simp only [{}] at *\n       all_goals (repeat' split)\n       all_goals omega{last})\n",
+            lemmas.join(", "),
+            bits.join(", ")
+        )
+    };
     format!(
-        "  intros\n{subst}  try set_option linter.unusedSimpArgs false in simp only [{}] at *\n  try set_option linter.unusedSimpArgs false in simp only [{}] at *\n  all_goals (repeat' split)\n  all_goals omega\n",
-        lemmas.join(", "),
-        bits.join(", ")
+        "  intros\n{subst}  first\n    | {}    | {}",
+        attempt(&lemmas, "\n       done"),
+        attempt(&cases, "")
     )
 }
 
@@ -973,6 +1141,135 @@ pub(crate) fn run(id: &str) {
                 );
             }
         }
+        // §17.12: linear_arithmetic decides a first-match chain of many conditions.
+        "PF-26" => {
+            assert!(
+                !registered_rewrites()
+                    .iter()
+                    .any(|law| law == "LexLeanLaws.ite_eq_iff"),
+                "the equation of a conditional is the second attempt, not a rewrite of the first"
+            );
+            let project = P::copy_example("fold-laws");
+            project.check_ok();
+            let build = support::rendered(&project);
+            let kernels = support::lean_text(&build, "Kernels");
+            assert!(
+                kernels.contains(&format!(
+                    "(band (x) = 14) -> (14 <= x)) := by\n{}",
+                    linear_script(&["band"])
+                )),
+                "the fixed script decides the fourteen-condition chain\n{kernels}"
+            );
+            let _ = support::verify_ok_backed("PF-26", &project);
+            // A false bound on the chain links and is refused by Lean.
+            if support::lean_backed("PF-26") {
+                let wrong = fold_laws_with(
+                    "src/Kernels.lex.tex",
+                    &[(
+                        "statement: (((band x) = 7) -> (x < 8)),",
+                        "statement: (((band x) = 7) -> (x < 7)),",
+                    )],
+                );
+                wrong.check_ok();
+                let _guard = support::env_shared();
+                let error = wrong.verify_fails_with("LLV7002");
+                assert_eq!(
+                    refused_theorems(&wrong, "src/Kernels.lex.tex", &error),
+                    ["band_middle"],
+                    "{error}"
+                );
+            }
+        }
+        // §17.12: natural-number arithmetic laws, applied by `law` and
+        // rewritten with by `simplify`.
+        "PF-28" => {
+            use lexlean::backend::runtime;
+            let modules = runtime::modules().expect("the shipped runtime");
+            let laws = modules
+                .iter()
+                .find(|module| module.name == runtime::LAWS)
+                .expect("the laws module is a runtime module");
+            let arithmetic = registered_nat_laws();
+            assert_eq!(arithmetic.len(), 23, "the natural-number laws");
+            for (name, lean) in &arithmetic {
+                let (_, axioms) = laws
+                    .declarations
+                    .iter()
+                    .find(|(declared, _)| declared == lean)
+                    .unwrap_or_else(|| panic!("`{lean}` is a declaration of the laws module"));
+                assert!(
+                    axioms.iter().all(|axiom| axiom == "propext"),
+                    "`{name}` pins {axioms:?}"
+                );
+            }
+            let project = P::copy_example("fold-laws");
+            project.check_ok();
+            let build = support::rendered(&project);
+            let lean = support::lean_text(&build, "Arithmetic");
+            assert!(
+                lean.contains("import LexLeanRuntime.Laws\n"),
+                "a module whose simplify names a law imports the laws module\n{lean}"
+            );
+            for (name, law) in &arithmetic {
+                assert!(
+                    lean.contains(&format!("  exact @{law} (")),
+                    "`{name}` is applied by a law proof\n{lean}"
+                );
+                // The cancellation names a factor its conclusion lacks, so
+                // its rewrite form is `nat_mul_le_mul_left_iff`.
+                if name != "nat_le_of_mul_le_mul_left" {
+                    assert!(
+                        lean.lines().any(|line| {
+                            line.trim_start().starts_with("simp only [")
+                                && (line.contains(&format!("{law}]"))
+                                    || line.contains(&format!("{law}, ")))
+                        }),
+                        "`{name}` is a rewrite of a simplify proof\n{lean}"
+                    );
+                }
+            }
+            assert!(
+                lean.contains("  simp only [Nat.ble_eq, Nat.le_refl]\n"),
+                "language 1.2 simplify takes the order bridge and its reflexivity\n{lean}"
+            );
+            let file = "src/Arithmetic.lex.tex";
+            fold_laws_rejected(
+                file,
+                "proof: simplify{definitions: [LexLeanLaws.nat_mul_comm]},",
+                "proof: simplify{definitions: [LexLeanLaws.nat_mul_triple]},",
+                "simplify names a forward or missing definition `LexLeanLaws.nat_mul_triple`",
+            );
+            semantic_1_1_rejects(
+                r#"{"axioms":[],"kind":"theorem","name":"law_rewrite","parameters":[],"proof":{"definitions":[{"name":"LexLeanLaws.nat_mul_comm"}],"kind":"simplify"},"statement":{"kind":"eq","left":{"kind":"nat","value":"0"},"right":{"kind":"nat","value":"0"}}}"#,
+                "`simplify with LexLeanLaws.nat_mul_comm` is a language-1.2 construct",
+            );
+            let _ = support::verify_ok_backed("PF-28", &project);
+            // The successor law with the wrong summand links and Lean
+            // refuses both of its instances.
+            if support::lean_backed("PF-28") {
+                let wrong = fold_laws_with(
+                    file,
+                    &[
+                        (
+                            "statement: ((prim multiply a (b + 1) : Nat) = ((prim multiply a b : Nat) + a)),",
+                            "statement: ((prim multiply a (b + 1) : Nat) = ((prim multiply a b : Nat) + b)),",
+                        ),
+                        (
+                            "statement: (((prim multiply a (b + 1) : Nat) + 1) = (((prim multiply a b : Nat) + a) + 1)),",
+                            "statement: (((prim multiply a (b + 1) : Nat) + 1) = (((prim multiply a b : Nat) + b) + 1)),",
+                        ),
+                    ],
+                );
+                wrong.check_ok();
+                let _guard = support::env_shared();
+                let error = wrong.verify_fails_with("LLV7002");
+                assert_eq!(
+                    refused_theorems(&wrong, file, &error),
+                    ["mul_succ_law", "mul_succ_simp"],
+                    "{error}"
+                );
+            }
+        }
         // §17.12, §22.6: the fold laws as LexLean source.
         "PF-22" => {
             use lexlean::backend::runtime;
@@ -1007,8 +1304,13 @@ pub(crate) fn run(id: &str) {
                 );
             }
             // Laws an application or the rewrite set relies on carry no
-            // axiom beyond the three Lean's standard library uses.
+            // axiom beyond the three Lean's standard library uses. The runtime
+            // bounds (PF-27) state facts of the split and the decoder, whose
+            // runtime definitions pin Classical.choice, and are held there.
             for (name, axioms) in &laws.declarations {
+                if is_runtime_bound_row(name) {
+                    continue;
+                }
                 assert!(
                     axioms
                         .iter()
@@ -1190,6 +1492,205 @@ pub(crate) fn run(id: &str) {
                 assert_eq!(
                     refused_theorems(&wrong, file, &error),
                     ["statistics_one_pass"],
+                    "{error}"
+                );
+            }
+        }
+        // §17.12: decision regions, the region_check proof form.
+        "PF-24" => {
+            use lexlean::backend::runtime;
+            let modules = runtime::modules().expect("the shipped runtime");
+            let regions = modules
+                .iter()
+                .find(|module| module.name == runtime::REGIONS)
+                .expect("the regions module is a runtime module");
+            assert!(
+                regions.imports.is_empty(),
+                "the regions module imports only Init, found {:?}",
+                regions.imports
+            );
+            let path = runtime::native_source_path(runtime::REGIONS).expect("a native path");
+            let source = std::fs::read_to_string(support::repo_root().join(&path).as_std_path())
+                .expect("the native regions source");
+            assert!(
+                source.contains("\\begin{coremodule}") && !source.contains("\\coredata{"),
+                "the regions are a native core module in the notation"
+            );
+            for name in [
+                "LexLeanRegions.breaks",
+                "LexLeanRegions.obligation",
+                "LexLeanRegions.holds",
+            ] {
+                let (_, axioms) = regions
+                    .declarations
+                    .iter()
+                    .find(|(declared, _)| declared == name)
+                    .unwrap_or_else(|| panic!("the regions module declares {name}"));
+                assert!(
+                    axioms
+                        .iter()
+                        .all(|axiom| axiom == "propext" || axiom == "Quot.sound"),
+                    "{name} depends on {axioms:?}"
+                );
+            }
+            let file = "src/Main.lex.tex";
+            let project = P::copy_example("decision-regions");
+            project.check_ok();
+            let main = support::lean_text(&support::rendered(&project), "Main");
+            assert!(
+                main.contains("public import LexLeanRuntime.Regions\n"),
+                "{main}"
+            );
+            assert!(
+                main.contains(
+                    "public theorem noHeatWhenEmpty (request : Request) : (breaksNoHeatWhenEmpty (request) = false) := by\n  exact LexLeanRegions.holds [(LexLeanRegions.Rule.mk [(LexLeanRegions.Cond.mk 2 4 1), (LexLeanRegions.Cond.mk 0 2 29)] 2), (LexLeanRegions.Rule.mk [(LexLeanRegions.Cond.mk 2 4 1), (LexLeanRegions.Cond.mk 0 1 15)] 1), (LexLeanRegions.Rule.mk [(LexLeanRegions.Cond.mk 1 2 70)] 3)] 0 (LexLeanRegions.Property.mk false [(LexLeanRegions.Cond.mk 0 1 50), (LexLeanRegions.Cond.mk 1 1 100), (LexLeanRegions.Cond.mk 2 4 0)] 1) [(0, 50), (0, 100), (0, 0)] (by decide +kernel) [(request).temperature, (request).humidity, (request).occupied] rfl\n"
+                ),
+                "{main}"
+            );
+            // Outside the fragment, linking refuses with the reason.
+            let rejected = |from: &str, to: &str, message: &str| {
+                let copy = P::copy_example("decision-regions");
+                let mut text = copy.read_raw(file);
+                assert!(
+                    text.contains(from),
+                    "decision-regions/{file} lacks {from:?}"
+                );
+                text = text.replacen(from, to, 1);
+                copy.write(file, &text);
+                let error = copy.check_fails_with("LLT4001");
+                assert!(
+                    error.to_string().contains(message),
+                    "expected {message:?}, got {error}"
+                );
+            };
+            rejected(
+                "body: (70 <? (project request humidity))",
+                "body: (not ((project request humidity) =? 70))",
+                "rule 3 of `judge` uses `!=`, whose region is not a box",
+            );
+            rejected(
+                "body: (((((project request temperature) <=? 50) && ((project request humidity) <=? 100)) && ((project request occupied) =? 0)) && ((judge request) =? (answerHeat)))",
+                "body: ((((project request temperature) <=? 50) && ((project request occupied) =? 0)) && ((judge request) =? (answerHeat)))",
+                "`breaksNoHeatWhenEmpty` does not bound field `humidity` above",
+            );
+            rejected(
+                "body: (70 <? (project request humidity))",
+                "body: (70 <? ((project request humidity) + 1))",
+                "rule `drying` has a comparison that is not of a request field with a constant",
+            );
+            rejected(
+                "  statement: ((breaksCoolWhenHot request) = false),\n  proof: region_check{},",
+                "  statement: ((breaksCoolWhenHot request) = false),\n  proof: constructor{branches: [region_check{}]},",
+                "region_check is a whole proof, never a branch",
+            );
+            semantic_1_1_rejects(
+                r#"{"axioms":[],"kind":"theorem","name":"region_use","parameters":[],"proof":{"kind":"region_check"},"statement":{"kind":"eq","left":{"kind":"nat","value":"0"},"right":{"kind":"nat","value":"0"}}}"#,
+                "`region_check proof` is a language-1.2 construct",
+            );
+            let _ = support::verify_ok_backed("PF-24", &project);
+            if support::lean_backed("PF-24") {
+                // A planted defect: heating no longer requires an occupant.
+                let wrong = P::copy_example("decision-regions");
+                let text = wrong.read_raw(file);
+                let from = "body: (((project request occupied) =? 1) && ((project request temperature) <=? 15))";
+                assert!(text.contains(from));
+                wrong.write(
+                    file,
+                    &text.replacen(from, "body: ((project request temperature) <=? 15)", 1),
+                );
+                wrong.check_ok();
+                let _guard = support::env_shared();
+                let error = wrong.verify_fails_with("LLV7002");
+                assert_eq!(
+                    refused_theorems(&wrong, file, &error),
+                    ["idleWhenEmptyAndDry", "noHeatWhenEmpty"],
+                    "{error}"
+                );
+            }
+        }
+        // §16, §17.12: the runtime bounds a law proof cites (#263).
+        "PF-27" => {
+            use lexlean::backend::runtime;
+            let modules = runtime::modules().expect("the shipped runtime");
+            let laws = modules
+                .iter()
+                .find(|module| module.name == runtime::LAWS)
+                .expect("the laws module is a runtime module");
+            for (name, pinned) in RUNTIME_BOUNDS {
+                let axioms = laws
+                    .declarations
+                    .iter()
+                    .find(|(declared, _)| declared == name)
+                    .map(|(_, axioms)| axioms.clone())
+                    .unwrap_or_else(|| panic!("`{name}` is a declaration of the laws module"));
+                assert_eq!(axioms, *pinned, "`{name}` pins its exact axioms");
+            }
+            let registry = std::fs::read_to_string(
+                support::repo_root()
+                    .join("language/runtime-1.2/laws.toml")
+                    .as_std_path(),
+            )
+            .expect("the law registry");
+            for (law, lean) in [
+                ("split_exact_fits", "LexLeanLaws.splitExact_fits"),
+                ("utf8_decode_length", "LexLeanLaws.utf8Decode_length"),
+                ("checked_add_fits", "LexLeanLaws.checkedAdd_fits"),
+            ] {
+                assert!(
+                    registry.contains(&format!("name = \"{law}\"\nlean = \"{lean}\"")),
+                    "`{law}` is registered as `{lean}`"
+                );
+            }
+            let project = P::copy_example("fold-laws");
+            project.check_ok();
+            let build = support::rendered(&project);
+            let guards = support::lean_text(&build, "Guards");
+            for application in [
+                "  exact @LexLeanLaws.splitExact_fits (text) (\"\\n\") ((4097 : UInt32)) (4096) newline_separates lines_fit\n",
+                "  exact @LexLeanLaws.checkedAdd_fits (line) ((1 : UInt32)) ((4097 : UInt32)) counter_fits\n",
+                "  exact @LexLeanLaws.utf8Decode_length (request) (text) (4096)\n",
+                "  exact @LexLeanLaws.utf8Decode_length (request) (text) (16384)\n",
+            ] {
+                assert!(guards.contains(application), "{application}\n{guards}");
+            }
+            let file = "src/Guards.lex.tex";
+            fold_laws_rejected(
+                file,
+                "    name: split_exact_fits,",
+                "    name: split_exact_bound,",
+                "`split_exact_bound` is not a registered law",
+            );
+            let _ = support::verify_ok_backed("PF-27", &project);
+            if support::lean_backed("PF-27") {
+                // One more than each law gives: the byte bound of the split
+                // guard, the line bound of the counter, and the response bound.
+                let wrong = fold_laws_with(
+                    file,
+                    &[
+                        (
+                            "  statement: (((prim length (prim utf8_encode text : Bytes) : Nat) <= 4096) -> ((match (prim split_exact",
+                            "  statement: (((prim length (prim utf8_encode text : Bytes) : Nat) <= 4097) -> ((match (prim split_exact",
+                        ),
+                        (
+                            "  statement: ((line <= (4097 : UInt32)) ->",
+                            "  statement: ((line <= (4098 : UInt32)) ->",
+                        ),
+                        (
+                            "(((prim length request : Nat) <= 16384) -> ((prim length (prim utf8_encode text : Bytes) : Nat) <= 16384))),",
+                            "(((prim length request : Nat) <= 16384) -> ((prim length (prim utf8_encode text : Bytes) : Nat) <= 16383))),",
+                        ),
+                    ],
+                );
+                wrong.check_ok();
+                let _guard = support::env_shared();
+                let error = wrong.verify_fails_with("LLV7002");
+                assert_eq!(
+                    refused_theorems(&wrong, file, &error),
+                    [
+                        "line_overflow_unreachable",
+                        "response_too_large_unreachable",
+                        "too_many_lines_unreachable"
+                    ],
                     "{error}"
                 );
             }

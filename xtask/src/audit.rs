@@ -785,7 +785,7 @@ pub fn audit_atlas_exercise(root: &Path) -> Result<(), Fail> {
 /// `build` claim with a conformance ID, not a `some-true` citation. The check
 /// reads the citation up to its first semicolon --- its primary reference ---
 /// because a legitimate row may go on to name repository fixtures as the
-/// evidence a third party compares against, which `PRINT-AXIOMS-4-32-1` does.
+/// evidence a third party compares against, which `PRINT-AXIOMS-4-32-2` does.
 ///
 /// # Errors
 /// Returns the offending row, or reports the gate armed when no row exists.
@@ -855,6 +855,18 @@ pub fn audit_oracle_isolation(root: &Path) -> Result<(), Fail> {
     Ok(())
 }
 
+/// AR-15 (§21.1): every identity is a BLAKE3 κ-label, and the 256-bit SHA-2
+/// digest appears only where a format LexLean does not own requires it
+/// (`repo_model::hashes`, shared with the case that plants each defect).
+pub fn audit_hashes(root: &Path) -> Result<(), Fail> {
+    let files = repo_model::hashes::scan(root)?;
+    println!(
+        "audit-hashes: {files} files hold no SHA-2 digest outside the {} sanctioned external formats (AR-15)",
+        repo_model::hashes::ALLOWED.len()
+    );
+    Ok(())
+}
+
 /// R4: nothing is deferred. The markers are spelled in halves so this gate
 /// can scan its own source; exempting the file would put a hole exactly
 /// where a deferral parked in a gate would sit.
@@ -906,6 +918,9 @@ pub fn audit_deferral(root: &Path, model: &repo_model::Model) -> Result<(), Fail
             "lean",
             "compiler",
             "stdlib",
+            "std-models",
+            "std-reasoning",
+            "kappa",
             "bootstrap",
             "api",
             "oracle",
@@ -1143,6 +1158,9 @@ pub fn audit_errors(root: &Path, model: &repo_model::Model) -> Result<(), Fail> 
             "spec",
             "compiler",
             "stdlib",
+            "std-models",
+            "std-reasoning",
+            "kappa",
             "bootstrap",
         ],
         &[".toml", ".json", ".feature", ".md", ".txt", ".lex.tex"],
@@ -1256,10 +1274,6 @@ pub fn audit_shipped(root: &Path) -> Result<(), Fail> {
         ("crates/lexlean/model/errors.toml", "model/errors.toml"),
         ("crates/lexlean/LICENSE-APACHE", "LICENSE-APACHE"),
         ("crates/lexlean/LICENSE-MIT", "LICENSE-MIT"),
-        (
-            "crates/lexlean/sha256_package.rs",
-            "tests/production-export/stdlib/packages/rust-std/sha256/src/lib.rs",
-        ),
     ] {
         let link_path = root.join(link);
         let resolved = std::fs::canonicalize(&link_path).map_err(|error| {

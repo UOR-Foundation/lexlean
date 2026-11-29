@@ -43,7 +43,7 @@ features:
 # target with one test per registered ID. `test` leaves all of it to this
 # recipe, and `inventory` proves that between them nothing was lost or run
 # twice. The meta-gate target alone, which needs no Lean, is what the
-# honesty workflow runs (`cargo test -p repo-conformance --test bdd`).
+# initial same-run honesty part owns (by the complete Cargo test target).
 # `cargo xtask bdd` runs `cargo test -p repo-conformance --all-features`; in
 # CI, `LEXLEAN_BDD_PART` names the part of `.github/bdd-parts.json` a job runs
 # (§9.4), and unset, as here, the recipe runs the whole suite.
@@ -117,6 +117,13 @@ calculus-write:
 # examples/*/expected/verify. Never part of `vv`.
 verify-write:
     cargo xtask verify-examples --write
+
+# §9.4: what a change that moves the compiler-semantics ID moves in turn: the
+# identity-only lock relocks, `LANGUAGE_1_2_SEMANTICS_ID`, and the descriptor
+# pins of the production requests. Runs before the other `-write` recipes.
+# Never part of `vv`.
+relock-identity:
+    bash .github/scripts/relock-identity.sh
 
 # §30.3, RP-12: verify the packaged crate builds standalone offline and matches repository identity.
 check-package:

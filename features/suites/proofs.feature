@@ -165,3 +165,30 @@ Feature: proofs
     When it is rendered and verified, copies name an unregistered law, drop an argument, pass an argument of the wrong type, drop the premise, name a later theorem as the premise, a language-1.1 module uses the form, and a copy applies the pair law to a swapped statement
     Then the generated Lean applies the registered theorem with explicit type arguments, arguments, and premises, and verifies
     And each malformed copy and the language-1.1 use fail with LLT4001 and the swapped statement fails verification with LLV7002
+
+  @PF-24 @build
+  Scenario: The runtime module LexLeanRuntime.Regions states the decision-region checker and its soundness theorem as LexLean source with every row's axioms within propext and Quot.sound, and the language-1.2 region_check proof form lowers a property of a first-match decision fragment to that checker's data, closes it with one kernel-decided obligation, is refused in linking outside the fragment or as a branch, and by Lean for a defective rule.
+    Given the shipped runtime and the committed decision-regions example, whose thermostat properties are proved by region_check
+    When the runtime is built, the example is rendered and verified, copies put != in a rule, leave a field unbounded, compare a sum, use the form as a branch, a language-1.1 module uses the form, and a copy drops the occupancy test from a rule
+    Then the regions module is a native core module importing only Init with every row within propext and Quot.sound, and each property lowers to one application of LexLeanRegions.holds whose obligation the kernel decides
+    And the malformed copies and the language-1.1 use fail with LLT4001 and the defective rule fails verification with LLV7002 at exactly the properties it breaks
+
+  @PF-26 @build
+  Scenario: The language-1.2 linear_arithmetic proof form decides a first-match chain of many conditions: when the fixed script leaves a goal open, a second attempt adds the law LexLeanLaws.ite_eq_iff, which reads an if equal to a value as the disjunction of its branches, each with its condition, and the propositional simplifications that drop every branch whose condition is decided, so a chain of fourteen conditions verifies for all inputs, a proof the fixed script closes keeps its axioms, and a false bound on the chain is refused by Lean.
+    Given the committed fold-laws example, whose band function is a first-match chain of fourteen less_than conditions, with theorems about its top and middle bands proved by linear_arithmetic
+    When it is rendered and verified, and a copy states the middle band one too low
+    Then the generated Lean is the fixed script, whose second attempt adds LexLeanLaws.ite_eq_iff, and it verifies for all inputs
+    And the false copy checks but fails verification with LLV7002
+
+  @PF-28 @build
+  Scenario: The runtime module LexLeanRuntime.Laws states natural-number laws over the runtime's multiply, quotient, remainder, and subtract (commutativity, associativity, distributivity over addition and truncated subtraction, the unit and zero, the successor, monotonicity and cancellation of order, and the quotient and remainder identities by a positive divisor for every zero case), each row's axioms within propext; the language-1.2 law proof form applies each by name, and simplify accepts each by its Lean name as a rewrite, so every law verifies both ways, a language-1.2 simplify also accepts Nat.ble_eq and Nat.le_refl, a language-1.1 simplify naming a law is refused in linking, and a misstated instance is refused by Lean.
+    Given the shipped runtime and the committed fold-laws example, whose arithmetic module proves an instance of every natural-number law by law and another by simplify naming the law
+    When the runtime is built, the example is rendered and verified, a language-1.1 module names a law in simplify, and a copy adds the wrong summand to the successor law in both of its instances
+    Then every natural-number law is a declaration of the laws module with its axioms within propext, each law proof lowers to the registered theorem and each simplify to a rewrite by its Lean name, and every theorem verifies
+    And the language-1.1 use fails with LLT4001 and each misstated instance fails verification with LLV7002
+  @PF-27 @build
+  Scenario: The runtime module LexLeanRuntime.Laws states three bounds of the runtime as registered laws a language-1.2 law proof cites: split_exact_fits (split_exact of a string whose UTF-8 byte length is at most n, on a separator that is not empty, under a maximum above n, is some, since a split has at most its byte length plus one pieces), utf8_decode_length (a string utf8_decode reads from bytes of length at most n has a UTF-8 byte length of at most n), and checked_add_fits (UInt32 checked_add of a value at most n and b is some when n plus b is below 2^32); each row pins its exact axioms, the request guards of the fold-laws example prove their too-many-lines, line-overflow, and response too-large branches unreachable by citing them, a guard that claims one more than its law gives fails verification with LLV7002, and a law the registry does not name is refused with LLT4001.
+    Given the committed fold-laws example, whose Guards module mirrors the three request guards of prism-code and proves each branch unreachable by law
+    When the runtime's laws module and registry are read, the example is rendered and verified, a copy cites a law the registry does not name, and a copy claims one more than each law gives
+    Then the three laws are declarations of the laws module with their axioms pinned, the generated Lean applies each registered theorem, and the example verifies
+    And the unregistered law fails with LLT4001 and each overclaiming guard fails verification with LLV7002
