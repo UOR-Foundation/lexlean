@@ -74,6 +74,7 @@ mod stdlib_numeral;
 mod stdlib_order;
 mod stdlib_ordmap;
 mod stdlib_sha256;
+mod text_models;
 mod tooling;
 mod typed_diagnostics;
 mod verification;

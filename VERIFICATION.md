@@ -15871,3 +15871,9 @@ treat an empty or failed legs read as no verified run (the whole gate).
 | release/v0.4's original `release-gate.sh` (partial output accepted) | `test_release_gate_partial_read.py`: partial, transient, no-leg and source cases fail |
 | release/v0.4's original `ci-plan.sh` (`for part in $(jq …)`) | `test_release_gate_partial_read.py` (`Source`) |
 | either test removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |
+
+## Production text components (LM-10, LM-11, LM-12; #247 / #427)
+
+The original slice has historical source and case evidence in [PR #247](https://github.com/UOR-Foundation/lexlean/pull/247), including [scratch run 40035862345](https://github.com/UOR-Foundation/lexlean/actions/runs/40035862345) on the earlier tree and Lean 4.32.1. These measurements are not acceptance of the current BLAKE3/Lean 4.32.2 integration.
+
+The current candidate adds the named conformance cases and preserves the original production forms, bridges and callee-pin fixed-point rule. Run `cargo test -p repo-conformance --test conformance -- conformance_lm_` with the pinned toolchain, the exact model/registry and full `just vv`, including independent reproducibility and native lanes. Repeat representative planted defects: omitted callee axioms, incorrect seed position, forbidden rust-core allocation, changed scorer, unreachable helper and free-string eligibility field. LM-11's invalid UTF-8 negative updates both the declared artifact identity and manifest to the actual malformed bytes and requires LLR3008; the independent changed-byte case requires LLR3007. The regeneration writers must produce current identity-bound locks, records, exports, goldens and verification outputs. No current-head run or mutation success is asserted here; record actual receipts after execution.
