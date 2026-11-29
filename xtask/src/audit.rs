@@ -2048,7 +2048,9 @@ fn outside_code(line: &str) -> String {
         let fence = "`".repeat(ticks);
         if let Some(end) = rest.find(&fence) {
             out.push(' ');
-            for _ in 0..end + ticks {
+            // `find` gives a byte offset; the iterator steps by character,
+            // so a span holding `λ` would otherwise swallow what follows it.
+            for _ in 0..rest[..end].chars().count() + ticks {
                 chars.next();
             }
         } else {

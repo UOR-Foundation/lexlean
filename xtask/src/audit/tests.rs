@@ -252,3 +252,23 @@ fn write_logos(root: &std::path::Path) {
     .unwrap();
     std::fs::write(root.join("assets/lexlean-logo.svg"), "<svg/>\n").unwrap();
 }
+
+#[test]
+fn a_code_span_with_non_ascii_text_hides_no_link_after_it() {
+    // Codex review on #647: the span was skipped by a byte offset counted as
+    // characters, so a span holding `λ → α` swallowed the link after it.
+    let temporary = tempfile::tempdir().expect("temporary repository");
+    let root = temporary.path();
+    for line in [
+        "`λ → α` [x](missing.md)\n",
+        "`x` [x](missing.md)\n",
+        "``a ` λ`` [x](missing.md)\n",
+    ] {
+        let (checked, violations) = super::documentation_violations(root, "README.md", line);
+        assert_eq!(checked, 1, "{line}: the link after the span is read");
+        assert!(
+            violations.len() == 1 && violations[0].contains("`missing.md` names no file"),
+            "{line}: {violations:?}"
+        );
+    }
+}
