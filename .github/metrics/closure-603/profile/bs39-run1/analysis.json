@@ -1,0 +1,268 @@
+{
+ "summary": {
+  "case": "conformance_bs_39",
+  "exit": 101,
+  "stopped_by_signal": null,
+  "wall": 1541.609,
+  "started_unix": 1795906487.936,
+  "peak_tree_rss": 7001378816,
+  "peak_tmp_bytes": 5419319296,
+  "min_mem_avail_kib": 8792640,
+  "max_swap_used_kib": 0,
+  "min_disk_free_bytes": 29897043968,
+  "samples": 3061
+ },
+ "cores": 4,
+ "markers": [
+  {
+   "t": 63.0,
+   "text": "BS-39: printCoreModule: the evaluator agrees on 65 runs (62.962999126s)"
+  },
+  {
+   "t": 69.9,
+   "text": "BS-39: plant detected: the inline height is 49: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservation.F"
+  },
+  {
+   "t": 77.1,
+   "text": "BS-39: plant detected: a node used twice is written inside: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPr"
+  },
+  {
+   "t": 83.9,
+   "text": "BS-39: plant detected: a nearer binder does not hide a name: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanP"
+  },
+  {
+   "t": 91.0,
+   "text": "BS-39: plant detected: a constant named like a binder is bare: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLea"
+  },
+  {
+   "t": 97.8,
+   "text": "BS-39: plant detected: the empty binder name is quoted: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreser"
+  },
+  {
+   "t": 104.8,
+   "text": "BS-39: plant detected: an explicit anonymous binder is no arrow: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexL"
+  },
+  {
+   "t": 112.1,
+   "text": "BS-39: plant detected: a binder form is a bare domain: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreserv"
+  },
+  {
+   "t": 119.1,
+   "text": "BS-39: plant detected: an application is a bare argument: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPres"
+  },
+  {
+   "t": 126.3,
+   "text": "BS-39: plant detected: a sort is a bare argument: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservation"
+  },
+  {
+   "t": 133.0,
+   "text": "BS-39: plant detected: the instance binder is braced: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreserva"
+  },
+  {
+   "t": 139.8,
+   "text": "BS-39: plant detected: have is written let: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservation.Fixed"
+  },
+  {
+   "t": 146.8,
+   "text": "BS-39: plant detected: a natural literal is never quoted: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPres"
+  },
+  {
+   "t": 153.5,
+   "text": "BS-39: plant detected: a leading zero is canonical: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservati"
+  },
+  {
+   "t": 160.2,
+   "text": "BS-39: plant detected: minus zero is a canonical integer: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPres"
+  },
+  {
+   "t": 167.3,
+   "text": "BS-39: plant detected: a successor of zero is a sum: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservat"
+  },
+  {
+   "t": 174.7,
+   "text": "BS-39: plant detected: imax is written max: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservation.Fixed"
+  },
+  {
+   "t": 181.9,
+   "text": "BS-39: plant detected: a redundant zero is a name: run 0 on #0{\"lexlean/core-module/2\", [\"A.B\", \"a b\", \"fun\", \"x.\", \"_\", \"a01\", \"a.01\", \"\u00e9\", \"a\\u{a0}b\", \"_x!?'@#\", \"1a\"], [#2{\"LexLeanTarget.TargetSynt"
+  },
+  {
+   "t": 189.1,
+   "text": "BS-39: plant detected: a name may end with a dot: run 0 on #0{\"lexlean/core-module/2\", [\"A.B\", \"a b\", \"fun\", \"x.\", \"_\", \"a01\", \"a.01\", \"\u00e9\", \"a\\u{a0}b\", \"_x!?'@#\", \"1a\"], [#2{\"LexLeanTarget.TargetSynta"
+  },
+  {
+   "t": 196.2,
+   "text": "BS-39: plant detected: a keyword is a name: run 0 on #0{\"lexlean/core-module/2\", [\"A.B\", \"a b\", \"fun\", \"x.\", \"_\", \"a01\", \"a.01\", \"\u00e9\", \"a\\u{a0}b\", \"_x!?'@#\", \"1a\"], [#2{\"LexLeanTarget.TargetSyntax.Prog"
+  },
+  {
+   "t": 203.1,
+   "text": "BS-39: plant detected: a no-break space continues a name: run 0 on #0{\"lexlean/core-module/2\", [\"A.B\", \"a b\", \"fun\", \"x.\", \"_\", \"a01\", \"a.01\", \"\u00e9\", \"a\\u{a0}b\", \"_x!?'@#\", \"1a\"], [#2{\"LexLeanTarget.Tar"
+  },
+  {
+   "t": 210.2,
+   "text": "BS-39: plant detected: a proof node is not marked: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservatio"
+  },
+  {
+   "t": 216.9,
+   "text": "BS-39: plant detected: a surrogate is a scalar: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservation.F"
+  },
+  {
+   "t": 223.6,
+   "text": "BS-39: plant detected: a node may point to itself: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservatio"
+  },
+  {
+   "t": 231.0,
+   "text": "BS-39: plant detected: proof nodes may repeat: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservation.Fi"
+  },
+  {
+   "t": 238.1,
+   "text": "BS-39: plant detected: an auto parameter is no root: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservat"
+  },
+  {
+   "t": 245.1,
+   "text": "BS-39: plant detected: the type of a declaration is written with a colon only: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Prim"
+  },
+  {
+   "t": 252.2,
+   "text": "BS-39: plant detected: declaration levels are not braced: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPres"
+  },
+  {
+   "t": 259.0,
+   "text": "BS-39: plant detected: arguments are not indented: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservatio"
+  },
+  {
+   "t": 265.9,
+   "text": "BS-39: plant detected: a statement is not indented: run 0 on #0{\"lexlean/core-module/2\", [\"LexLeanPreservation.Core\", \"LexLeanPreservation.Values\", \"LexLeanPreservation.Primitives\", \"LexLeanPreservati"
+  },
+  {
+   "t": 1037.2,
+   "text": "BS-39: oracle: rustc built the packages and 322 harness binaries (771.249745153s)"
+  },
+  {
+   "t": 1536.4,
+   "text": "BS-39: oracle: 1074 rustc runs agree with the oracle (1270.369879756s)"
+  },
+  {
+   "t": 1540.5,
+   "text": "BS-39: 1074 rustc runs agree (1540.471897836s)"
+  },
+  {
+   "t": 1540.5,
+   "text": "BS-39: the normative host (Linux x86-64) must have leanprover/lean4:v4.32.2 installed; a Lean-backed case never passes vacuously here (\u00a78.3)"
+  }
+ ],
+ "process_kinds": {
+  "conformance-298": {
+   "processes": 1,
+   "first": 0.0,
+   "last": 1541.1,
+   "window_s": 1541.1,
+   "cpu_s": 335.4,
+   "peak_rss_mib": 1713.1,
+   "observed_life_s": 1541.1
+  },
+  "cargo": {
+   "processes": 1,
+   "first": 327.5,
+   "last": 1037.1,
+   "window_s": 709.6,
+   "cpu_s": 0.8,
+   "peak_rss_mib": 38.3,
+   "observed_life_s": 709.6
+  },
+  "rustc:boot_print_core_module_std": {
+   "processes": 1,
+   "first": 328.0,
+   "last": 328.5,
+   "window_s": 0.5,
+   "cpu_s": 0.9,
+   "peak_rss_mib": 187.9,
+   "observed_life_s": 0.5
+  },
+  "rustc:harness": {
+   "processes": 321,
+   "first": 329.0,
+   "last": 1037.1,
+   "window_s": 708.1,
+   "cpu_s": 1323.5,
+   "peak_rss_mib": 3128.6,
+   "observed_life_s": 1253.9
+  },
+  "cc": {
+   "processes": 33,
+   "first": 366.3,
+   "last": 1013.4,
+   "window_s": 647.1,
+   "cpu_s": 0.0,
+   "peak_rss_mib": 2.5,
+   "observed_life_s": 0.0
+  },
+  "collect2": {
+   "processes": 29,
+   "first": 366.3,
+   "last": 1013.4,
+   "window_s": 647.1,
+   "cpu_s": 0.0,
+   "peak_rss_mib": 1.9,
+   "observed_life_s": 0.0
+  },
+  "rust-lld": {
+   "processes": 29,
+   "first": 366.3,
+   "last": 1013.4,
+   "window_s": 647.1,
+   "cpu_s": 0.3,
+   "peak_rss_mib": 66.0,
+   "observed_life_s": 0.0
+  },
+  "harness-exec": {
+   "processes": 301,
+   "first": 1037.6,
+   "last": 1536.1,
+   "window_s": 498.4,
+   "cpu_s": 414.2,
+   "peak_rss_mib": 35.9,
+   "observed_life_s": 346.4
+  }
+ },
+ "build": {
+  "first_rustc": 328.0,
+  "last_rustc": 1037.1,
+  "wall_s": 709.1,
+  "child_cpu_s": 1325.6,
+  "mean_busy_cores": 1.87,
+  "utilization_of_host": 0.467,
+  "rustc_concurrency_hist": {
+   "1": 5,
+   "2": 1404
+  },
+  "harness_crates": 321,
+  "harness_rustc_observed_s": {
+   "p50": 2.5109999999999673,
+   "p90": 8.565000000000055,
+   "max": 18.641000000000076
+  }
+ },
+ "harness_exec": {
+  "binaries_observed": 301,
+  "first": 1037.6,
+  "last": 1536.1,
+  "wall_s": 498.4,
+  "cpu_s": 414.2,
+  "max_concurrency": 1
+ },
+ "test_process": {
+  "cpu_s": 335.4,
+  "peak_rss_mib": 1713.1
+ },
+ "disk": {
+  "start_free_gib": 30.4,
+  "min_free_gib": 27.84,
+  "peak_tmp_gib": 5.05
+ },
+ "memory": {
+  "min_avail_gib": 8.39,
+  "max_swap_gib": 0.0,
+  "peak_tree_rss_gib": 6.52
+ }
+}

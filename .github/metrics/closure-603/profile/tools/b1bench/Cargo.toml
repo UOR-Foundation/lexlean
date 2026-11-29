@@ -1,0 +1,10 @@
+[package]
+name = "b1bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+repo-conformance = { path = "/tmp/claude-0/-home-user-lexlean/bdf97b23-631c-520a-b062-fb15e30bf139/scratchpad/perf/crates/conformance" }
+
+[workspace]

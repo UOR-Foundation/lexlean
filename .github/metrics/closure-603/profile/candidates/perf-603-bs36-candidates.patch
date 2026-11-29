@@ -1,0 +1,561 @@
+From 693756145afba8580e418e49164a3f84939716cd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 22:16:02 +0000
+Subject: [PATCH 1/3] Check a differential's stack bound once per subject in
+ ordinary mode
+
+The shared rustc differential called stack_bounds::observe once per harness
+binary. Outside measurement, observe reads only the committed record and
+the committed export provenance (walking and parsing both corpora), neither
+of which a harness changes, so every call for one subject re-derived the
+same answer: BS-36 made 3,659 such calls for two subjects (about 16-21 s of
+its local wall time). observe_all now checks each distinct subject once, at
+its first binary, which fails a case exactly where the per-binary check
+first would; in measurement mode every binary is still bisected and the
+row keeps the largest need (PD-08 semantics unchanged).
+
+Candidate for #603 (Workstream B1); not qualified for production.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0114De5q6zMZqGZBuGp5bFeg
+---
+ .../src/cases/bootstrap/rust_validate.rs      |   4 +-
+ crates/conformance/src/stack_bounds.rs        | 164 +++++++++++++++++-
+ 2 files changed, 162 insertions(+), 6 deletions(-)
+
+diff --git a/crates/conformance/src/cases/bootstrap/rust_validate.rs b/crates/conformance/src/cases/bootstrap/rust_validate.rs
+index 9e6adf5c64..82b2db482f 100644
+--- a/crates/conformance/src/cases/bootstrap/rust_validate.rs
++++ b/crates/conformance/src/cases/bootstrap/rust_validate.rs
+@@ -2803,9 +2803,7 @@ pub(super) fn rustc_differential(
+     // bound; the row keeps the largest need of the corpora. The bounds are
+     // taken after every outcome is compared, so a package without a recorded
+     // bound never hides a disagreement.
+-    for (package, path) in &bounds {
+-        crate::stack_bounds::observe(&crate::stack_bounds::subject("bootstrap", package), path);
+-    }
++    crate::stack_bounds::observe_all("bootstrap", &bounds);
+     total
+ }
+ 
+diff --git a/crates/conformance/src/stack_bounds.rs b/crates/conformance/src/stack_bounds.rs
+index be32d197d6..fb94fc7dbe 100644
+--- a/crates/conformance/src/stack_bounds.rs
++++ b/crates/conformance/src/stack_bounds.rs
+@@ -357,10 +357,168 @@ pub fn observe(subject: &str, binary: &Path) {
+     let measured = bisect(binary);
+     let debug = {
+         let mut observed = OBSERVED.lock().expect("the observed needs");
+-        let largest = observed.entry(subject.to_owned()).or_insert(0);
+-        *largest = (*largest).max(measured);
+-        *largest
++        retain_largest(&mut observed, subject, measured)
+     };
+     eprintln!("{subject}: debug {measured} bytes (recorded {debug})");
+     record_row(subject, debug);
+ }
++
++/// Record `measured` for `subject` and return the largest need seen for it,
++/// so a later, smaller measurement never lowers a recorded bound.
++fn retain_largest(observed: &mut BTreeMap<String, usize>, subject: &str, measured: usize) -> usize {
++    let largest = observed.entry(subject.to_owned()).or_insert(0);
++    *largest = (*largest).max(measured);
++    *largest
++}
++
++/// Take every harness a case built for `corpus`, in the order built.
++///
++/// When measuring, every binary is bisected, so the row keeps the largest
++/// need over all of them ([`observe`]). Otherwise the check reads only the
++/// committed record and the committed provenance, neither of which a harness
++/// changes, so it gives the same answer for every binary of one subject; it
++/// is made once per distinct subject, at that subject's first binary, which
++/// fails the case exactly where the per-binary check first would.
++pub fn observe_all(corpus: &str, built: &[(String, std::path::PathBuf)]) {
++    observe_each(corpus, built, measuring().is_some(), observe);
++}
++
++fn observe_each(
++    corpus: &str,
++    built: &[(String, std::path::PathBuf)],
++    measuring: bool,
++    mut each: impl FnMut(&str, &Path),
++) {
++    let mut checked = std::collections::BTreeSet::new();
++    for (package, binary) in built {
++        let subject = subject(corpus, package);
++        if measuring || checked.insert(subject.clone()) {
++            each(&subject, binary);
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn built(names: &[(&str, &str)]) -> Vec<(String, std::path::PathBuf)> {
++        names
++            .iter()
++            .map(|(package, binary)| ((*package).to_owned(), std::path::PathBuf::from(binary)))
++            .collect()
++    }
++
++    fn calls(
++        corpus: &str,
++        list: &[(String, std::path::PathBuf)],
++        measuring: bool,
++    ) -> Vec<(String, String)> {
++        let mut seen = Vec::new();
++        observe_each(corpus, list, measuring, |subject, binary| {
++            seen.push((subject.to_owned(), binary.display().to_string()));
++        });
++        seen
++    }
++
++    #[test]
++    fn ordinary_mode_checks_each_subject_once_at_its_first_binary() {
++        let list = built(&[
++            ("boot_print_at_std", "a0"),
++            ("boot_print_at_std", "a1"),
++            ("boot_print_semantic_module_std", "b0"),
++            ("boot_print_at_std", "a2"),
++            ("boot_print_semantic_module_std", "b1"),
++        ]);
++        assert_eq!(
++            calls("bootstrap", &list, false),
++            vec![
++                ("bootstrap/print_at".to_owned(), "a0".to_owned()),
++                (
++                    "bootstrap/print_semantic_module".to_owned(),
++                    "b0".to_owned()
++                ),
++            ]
++        );
++    }
++
++    #[test]
++    fn measuring_mode_bisects_every_binary_in_order() {
++        let list = built(&[
++            ("boot_print_at_std", "a0"),
++            ("boot_print_at_std", "a1"),
++            ("boot_print_at_std", "a2"),
++        ]);
++        let seen = calls("bootstrap", &list, true);
++        assert_eq!(seen.len(), 3);
++        assert_eq!(
++            seen.iter().map(|(_, b)| b.as_str()).collect::<Vec<_>>(),
++            ["a0", "a1", "a2"]
++        );
++    }
++
++    #[test]
++    fn an_empty_corpus_checks_nothing() {
++        assert!(calls("bootstrap", &[], false).is_empty());
++        assert!(calls("bootstrap", &[], true).is_empty());
++    }
++
++    #[test]
++    fn a_failing_check_still_fails_at_the_first_binary_of_its_subject() {
++        let list = built(&[("boot_unknown_std", "x0"), ("boot_unknown_std", "x1")]);
++        let mut reached = Vec::new();
++        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            observe_each("bootstrap", &list, false, |subject, binary| {
++                reached.push(binary.display().to_string());
++                panic!("{subject} is no package of the committed exports");
++            });
++        }));
++        assert!(failed.is_err());
++        assert_eq!(reached, ["x0"]);
++    }
++
++    #[test]
++    fn an_unknown_subject_is_refused_by_the_real_check() {
++        let failed =
++            std::panic::catch_unwind(|| observe("bootstrap/no_such_package", Path::new("unused")));
++        assert!(failed.is_err());
++    }
++
++    #[test]
++    fn a_missing_row_is_refused() {
++        let record = Record {
++            spec: SPEC.to_owned(),
++            headroom: HEADROOM as u64,
++            granule: GRANULE as u64,
++            scaling: BTreeMap::new(),
++            rows: BTreeMap::new(),
++        };
++        let error = required(&record, "bootstrap/print_at").unwrap_err();
++        assert!(error.contains("has no stack bound"), "{error}");
++    }
++
++    #[test]
++    fn a_malformed_record_does_not_parse() {
++        assert!(serde_json::from_slice::<Record>(b"{\"spec\": 1}").is_err());
++        assert!(serde_json::from_slice::<Record>(b"not json").is_err());
++    }
++
++    #[test]
++    fn the_committed_record_holds_both_bs36_subjects() {
++        let record = load();
++        for subject in ["bootstrap/print_at", "bootstrap/print_semantic_module"] {
++            if recursive_packages().contains(subject) {
++                assert!(required(&record, subject).is_ok(), "{subject}");
++            }
++        }
++    }
++
++    #[test]
++    fn the_largest_measurement_is_retained() {
++        let mut observed = BTreeMap::new();
++        assert_eq!(retain_largest(&mut observed, "s", 5), 5);
++        assert_eq!(retain_largest(&mut observed, "s", 3), 5);
++        assert_eq!(retain_largest(&mut observed, "s", 9), 9);
++        assert_eq!(retain_largest(&mut observed, "t", 1), 1);
++    }
++}
+-- 
+2.43.0
+
+
+From 1bf020b5566c9e7150906d24ae5b98b8766d1044 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 23:22:21 +0000
+Subject: [PATCH 2/3] Assert both BS-36 subjects are recursive with valid
+ stack-bound rows
+
+The committed-record test checked a row only when the subject was
+recursive, so a subject that stopped being recursive passed vacuously and
+the deduplicated check could silently cover nothing. It now requires both
+print_at and print_semantic_module to be recursive packages of the
+committed bootstrap export, with a positive, granule-aligned row whose
+bound with headroom admits exactly the required stack.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0114De5q6zMZqGZBuGp5bFeg
+---
+ crates/conformance/src/stack_bounds.rs | 29 ++++++++++++++++++++++----
+ 1 file changed, 25 insertions(+), 4 deletions(-)
+
+diff --git a/crates/conformance/src/stack_bounds.rs b/crates/conformance/src/stack_bounds.rs
+index fb94fc7dbe..cfeed3fd0f 100644
+--- a/crates/conformance/src/stack_bounds.rs
++++ b/crates/conformance/src/stack_bounds.rs
+@@ -504,12 +504,33 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn the_committed_record_holds_both_bs36_subjects() {
++    fn both_bs36_subjects_are_recursive_with_valid_rows() {
++        // BS-36's two roots must be recursive packages of the committed
++        // bootstrap export, so the deduplicated check is not vacuous, and
++        // each must carry a positive bound in the committed record.
++        let recursive = recursive_packages();
+         let record = load();
++        assert_eq!(record.spec, SPEC);
++        assert_eq!(usize::try_from(record.granule).ok(), Some(GRANULE));
+         for subject in ["bootstrap/print_at", "bootstrap/print_semantic_module"] {
+-            if recursive_packages().contains(subject) {
+-                assert!(required(&record, subject).is_ok(), "{subject}");
+-            }
++            assert!(
++                recursive.contains(subject),
++                "{subject} is not a recursive package"
++            );
++            let row = record
++                .rows
++                .get(subject)
++                .unwrap_or_else(|| panic!("{subject} has no row"));
++            assert!(row.debug > 0, "{subject}: a zero bound");
++            assert_eq!(
++                row.debug % record.granule,
++                0,
++                "{subject}: a bound off the granule"
++            );
++            let needed = required(&record, subject).expect("a recorded bound");
++            assert!(needed >= usize::try_from(row.debug).expect("a bound fits"));
++            assert!(check(&record, subject, needed).is_ok());
++            assert!(check(&record, subject, needed - 1).is_err());
+         }
+     }
+ 
+-- 
+2.43.0
+
+
+From 9c88d8726f5110081cf5bbadb4e189ad89f37cdb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 00:43:42 +0000
+Subject: [PATCH 3/3] Run a differential's harness binaries a few at a time
+
+The shared rustc differential ran every harness binary strictly one after
+another. A harness is single-threaded, CPU-bound and small (7-37 MiB peak
+RSS in BS-36, BS-07 and BS-39, against 0.7-4.5 GiB for each harness
+compilation that --jobs 2 bounds), so the host's other processors sat idle:
+BS-39 spent about 500 s, a third of its local wall time, executing 322
+binaries serially.
+
+Binaries now run in batches of 32, at most min(processors, 4) at once, each
+still alone in its own fresh process with the same environment and no
+arguments. Each batch's outcomes are compared in the original order before
+the next batch runs, so the first failure reported is the one a serial run
+would report and at most one batch of outputs is held. Compilation and its
+two-job safeguard are unchanged.
+
+Candidate for #603 (Workstream B4); not qualified for production.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0114De5q6zMZqGZBuGp5bFeg
+---
+ .../src/cases/bootstrap/rust_validate.rs      | 222 ++++++++++++++----
+ 1 file changed, 181 insertions(+), 41 deletions(-)
+
+diff --git a/crates/conformance/src/cases/bootstrap/rust_validate.rs b/crates/conformance/src/cases/bootstrap/rust_validate.rs
+index 82b2db482f..ecfff9d661 100644
+--- a/crates/conformance/src/cases/bootstrap/rust_validate.rs
++++ b/crates/conformance/src/cases/bootstrap/rust_validate.rs
+@@ -2650,6 +2650,63 @@ fn parse_deep(line: &str) -> Result<Json, serde_json::Error> {
+     Ok(value)
+ }
+ 
++/// The most harness binaries a differential runs at once. Each binary still
++/// runs alone in its own fresh process; this bounds only how many such
++/// processes overlap. A harness is single-threaded, CPU-bound and small
++/// (tens of MiB at most, against gigabytes for the compilation that
++/// `--jobs 2` bounds), so running a few at once leaves that memory safeguard
++/// as it is.
++pub(super) const HARNESS_WORKERS: usize = 4;
++
++/// Binaries per batch: a batch's outputs are held until they are compared, in
++/// order, so this bounds the outputs held at once.
++pub(super) const HARNESS_BATCH: usize = 32;
++
++/// The host's processors, at most [`HARNESS_WORKERS`].
++fn harness_workers() -> usize {
++    std::thread::available_parallelism()
++        .map_or(1, std::num::NonZeroUsize::get)
++        .min(HARNESS_WORKERS)
++}
++
++/// Run every binary of `paths`, each with no arguments in its own process,
++/// at most `workers` at once, and return their outputs in the order of
++/// `paths`. A binary that fails is returned like any other, so the caller's
++/// in-order checks report the same first failure a serial run would.
++///
++/// # Panics
++///
++/// Panics when a binary cannot be started.
++fn run_batch(paths: &[std::path::PathBuf], workers: usize) -> Vec<std::process::Output> {
++    use std::sync::atomic::{AtomicUsize, Ordering};
++    use std::sync::{Mutex, PoisonError};
++    let next = AtomicUsize::new(0);
++    let slots: Vec<Mutex<Option<std::process::Output>>> =
++        paths.iter().map(|_| Mutex::new(None)).collect();
++    std::thread::scope(|scope| {
++        for _ in 0..workers.max(1).min(paths.len()) {
++            scope.spawn(|| loop {
++                let index = next.fetch_add(1, Ordering::Relaxed);
++                let Some(path) = paths.get(index) else {
++                    break;
++                };
++                let output = std::process::Command::new(path)
++                    .output()
++                    .expect("the differential runs");
++                *slots[index].lock().unwrap_or_else(PoisonError::into_inner) = Some(output);
++            });
++        }
++    });
++    slots
++        .into_iter()
++        .map(|slot| {
++            slot.into_inner()
++                .unwrap_or_else(PoisonError::into_inner)
++                .expect("every binary ran")
++        })
++        .collect()
++}
++
+ /// The rendered `rust-std` packages of the roots, compiled by the pinned
+ /// rustc, run on `runs` of each root: one outcome per run, each equal to the
+ /// oracle's. Returns the number of runs.
+@@ -2751,48 +2808,59 @@ pub(super) fn rustc_differential(
+     );
+     let mut total = 0;
+     let mut bounds: Vec<(String, std::path::PathBuf)> = Vec::new();
+-    for (binary, package, outcomes) in &expected {
+-        let path = dir
+-            .path()
+-            .join("target/debug")
+-            .join(format!("{binary}{}", std::env::consts::EXE_SUFFIX));
+-        let ran = std::process::Command::new(&path)
+-            .output()
+-            .expect("the differential runs");
+-        assert!(
+-            ran.status.success(),
+-            "{binary}: {}",
+-            String::from_utf8_lossy(&ran.stderr)
+-        );
+-        bounds.push((package.clone(), path.clone()));
+-        let stdout = String::from_utf8(ran.stdout).expect("utf8");
+-        let printed: Vec<Json> = stdout
+-            .lines()
+-            .filter(|line| !line.starts_with("work "))
+-            .map(|line| {
+-                parse_deep(line).unwrap_or_else(|error| panic!("{binary}: {error}: {line}"))
+-            })
+-            .collect();
+-        assert_eq!(
+-            printed.len(),
+-            outcomes.len(),
+-            "{binary}: one outcome per run"
+-        );
+-        let disagreements: Vec<String> = printed
++    let paths: Vec<std::path::PathBuf> = expected
++        .iter()
++        .map(|(binary, _, _)| {
++            dir.path()
++                .join("target/debug")
++                .join(format!("{binary}{}", std::env::consts::EXE_SUFFIX))
++        })
++        .collect();
++    let workers = harness_workers();
++    for (batch, batch_paths) in paths.chunks(HARNESS_BATCH).enumerate() {
++        // Outcomes are compared in the original order before the next batch
++        // runs, so at most one batch of outputs is held at once.
++        let outputs = run_batch(batch_paths, workers);
++        let first = batch * HARNESS_BATCH;
++        for ((binary, package, outcomes), (path, ran)) in expected[first..first + batch_paths.len()]
+             .iter()
+-            .zip(outcomes)
+-            .enumerate()
+-            .filter(|(_, (printed, expected))| printed != expected)
+-            .map(|(run, (printed, expected))| format!("run {run}: {printed} != {expected}"))
+-            .collect();
+-        assert!(
+-            disagreements.is_empty(),
+-            "{binary}: the rendering and the Rust oracle disagree on {} of {} runs: {:?}",
+-            disagreements.len(),
+-            outcomes.len(),
+-            &disagreements[..disagreements.len().min(3)]
+-        );
+-        total += outcomes.len();
++            .zip(batch_paths.iter().zip(outputs))
++        {
++            assert!(
++                ran.status.success(),
++                "{binary}: {}",
++                String::from_utf8_lossy(&ran.stderr)
++            );
++            bounds.push((package.clone(), path.clone()));
++            let stdout = String::from_utf8(ran.stdout).expect("utf8");
++            let printed: Vec<Json> = stdout
++                .lines()
++                .filter(|line| !line.starts_with("work "))
++                .map(|line| {
++                    parse_deep(line).unwrap_or_else(|error| panic!("{binary}: {error}: {line}"))
++                })
++                .collect();
++            assert_eq!(
++                printed.len(),
++                outcomes.len(),
++                "{binary}: one outcome per run"
++            );
++            let disagreements: Vec<String> = printed
++                .iter()
++                .zip(outcomes)
++                .enumerate()
++                .filter(|(_, (printed, expected))| printed != expected)
++                .map(|(run, (printed, expected))| format!("run {run}: {printed} != {expected}"))
++                .collect();
++            assert!(
++                disagreements.is_empty(),
++                "{binary}: the rendering and the Rust oracle disagree on {} of {} runs: {:?}",
++                disagreements.len(),
++                outcomes.len(),
++                &disagreements[..disagreements.len().min(3)]
++            );
++            total += outcomes.len();
++        }
+     }
+     eprintln!(
+         "{id}: {label}: {total} rustc runs agree with the oracle ({:?})",
+@@ -3391,4 +3459,76 @@ mod harness_budget_tests {
+             "an oversized run is kept whole"
+         );
+     }
++
++    /// Executable scripts that print their index after a delay that falls
++    /// with the index, so a parallel run finishes them out of order.
++    #[cfg(unix)]
++    fn scripts(
++        dir: &std::path::Path,
++        count: usize,
++        failing: Option<usize>,
++    ) -> Vec<std::path::PathBuf> {
++        use std::os::unix::fs::PermissionsExt;
++        (0..count)
++            .map(|index| {
++                let path = dir.join(format!("h{index}"));
++                let delay = f64::from(u32::try_from(count - index).expect("small")) * 0.02;
++                let exit = if failing == Some(index) { 3 } else { 0 };
++                std::fs::write(
++                    &path,
++                    format!("#!/bin/sh\nsleep {delay}\necho {index}\nexit {exit}\n"),
++                )
++                .expect("script");
++                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
++                    .expect("mode");
++                path
++            })
++            .collect()
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn a_batch_returns_outputs_in_the_order_of_its_paths() {
++        let dir = tempfile::tempdir().expect("tempdir");
++        let paths = scripts(dir.path(), 9, None);
++        for workers in [1, 2, 4, 16] {
++            let outputs = run_batch(&paths, workers);
++            let printed: Vec<String> = outputs
++                .iter()
++                .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
++                .collect();
++            assert_eq!(
++                printed,
++                (0..9).map(|i| i.to_string()).collect::<Vec<_>>(),
++                "{workers} workers"
++            );
++            assert!(outputs.iter().all(|output| output.status.success()));
++        }
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn a_failing_binary_is_returned_in_place_not_hidden() {
++        let dir = tempfile::tempdir().expect("tempdir");
++        let paths = scripts(dir.path(), 6, Some(2));
++        let outputs = run_batch(&paths, 4);
++        assert_eq!(outputs.len(), 6);
++        assert_eq!(outputs[2].status.code(), Some(3));
++        assert_eq!(
++            outputs.iter().position(|output| !output.status.success()),
++            Some(2),
++            "the first failure in order is the planted one"
++        );
++    }
++
++    #[test]
++    fn an_empty_batch_runs_nothing() {
++        assert!(run_batch(&[], 4).is_empty());
++    }
++
++    #[test]
++    fn the_worker_count_is_bounded() {
++        let workers = harness_workers();
++        assert!((1..=HARNESS_WORKERS).contains(&workers));
++    }
+ }
+-- 
+2.43.0
+

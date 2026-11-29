@@ -1,0 +1,58 @@
+{
+ "schema": "lexlean/closure-603-stack-bisection/1",
+ "granule_bytes": 65536,
+ "tool": "profile/tools/exp_stack.py",
+ "criterion": "least LEXLEAN_HARNESS_STACK on which the chunk exits 0 with the base variant's exact stdout",
+ "observed_rows": 7,
+ "rows": [
+  {
+   "chunk": "boot_print_at_std_0",
+   "base": null,
+   "debug:none": null,
+   "group:4": null,
+   "unavailable": "bisected, but its row was cut off by the console tail and not saved; not re-run (no repetition solely to reconstruct evidence)"
+  },
+  {
+   "chunk": "boot_print_at_std_1",
+   "base": 458752,
+   "debug:none": 458752,
+   "group:4": 458752
+  },
+  {
+   "chunk": "boot_print_at_std_2",
+   "base": 458752,
+   "debug:none": 458752,
+   "group:4": 458752
+  },
+  {
+   "chunk": "boot_print_at_std_3",
+   "base": 458752,
+   "debug:none": 458752,
+   "group:4": 458752
+  },
+  {
+   "chunk": "boot_print_semantic_module_std_0",
+   "base": 458752,
+   "debug:none": 458752,
+   "group:4": 458752
+  },
+  {
+   "chunk": "boot_print_semantic_module_std_1",
+   "base": 458752,
+   "debug:none": 458752,
+   "group:4": 458752
+  },
+  {
+   "chunk": "boot_print_semantic_module_std_2",
+   "base": 458752,
+   "debug:none": 458752,
+   "group:4": 458752
+  },
+  {
+   "chunk": "boot_print_semantic_module_std_3",
+   "base": 458752,
+   "debug:none": 458752,
+   "group:4": 458752
+  }
+ ]
+}

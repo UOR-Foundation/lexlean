@@ -1,0 +1,62 @@
+     0.040 
+     0.040 running 1 test
+    52.968 test conformance_bs_39 ... BS-39: 39 vectors, 535 committed core modules (1 under the evaluator, 535 under rustc), 25 and 500 seeded edits (52.923413416s)
+    63.007 BS-39: printCoreModule: the evaluator agrees on 65 runs (62.962999126s)
+    69.897 BS-39: plant detected: the inline height is 49: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+    77.076 BS-39: plant detected: a node used twice is written inside: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+    83.872 BS-39: plant detected: a nearer binder does not hide a name: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+    91.005 BS-39: plant detected: a constant named like a binder is bare: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+    97.826 BS-39: plant detected: the empty binder name is quoted: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   104.777 BS-39: plant detected: an explicit anonymous binder is no arrow: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   112.091 BS-39: plant detected: a binder form is a bare domain: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   119.088 BS-39: plant detected: an application is a bare argument: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   126.283 BS-39: plant detected: a sort is a bare argument: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   133.032 BS-39: plant detected: the instance binder is braced: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   139.750 BS-39: plant detected: have is written let: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   146.780 BS-39: plant detected: a natural literal is never quoted: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   153.504 BS-39: plant detected: a leading zero is canonical: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   160.181 BS-39: plant detected: minus zero is a canonical integer: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   167.323 BS-39: plant detected: a successor of zero is a sum: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   174.747 BS-39: plant detected: imax is written max: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   181.858 BS-39: plant detected: a redundant zero is a name: run 0 on #0{"lexlean/core-module/2", ["A.B", "a b", "fun", "x.", "_", "a01", "a.01", "é", "a\u{a0}b", "_x!?'@#", "1a"], [#2{"LexLeanTarget.TargetSyntax.Program"
+   189.063 BS-39: plant detected: a name may end with a dot: run 0 on #0{"lexlean/core-module/2", ["A.B", "a b", "fun", "x.", "_", "a01", "a.01", "é", "a\u{a0}b", "_x!?'@#", "1a"], [#2{"LexLeanTarget.TargetSyntax.Program"
+   196.206 BS-39: plant detected: a keyword is a name: run 0 on #0{"lexlean/core-module/2", ["A.B", "a b", "fun", "x.", "_", "a01", "a.01", "é", "a\u{a0}b", "_x!?'@#", "1a"], [#2{"LexLeanTarget.TargetSyntax.Program"
+   203.083 BS-39: plant detected: a no-break space continues a name: run 0 on #0{"lexlean/core-module/2", ["A.B", "a b", "fun", "x.", "_", "a01", "a.01", "é", "a\u{a0}b", "_x!?'@#", "1a"], [#2{"LexLeanTarget.TargetSyntax.Program"
+   210.193 BS-39: plant detected: a proof node is not marked: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   216.935 BS-39: plant detected: a surrogate is a scalar: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   223.584 BS-39: plant detected: a node may point to itself: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   230.965 BS-39: plant detected: proof nodes may repeat: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   238.090 BS-39: plant detected: an auto parameter is no root: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   245.076 BS-39: plant detected: the type of a declaration is written with a colon only: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   252.199 BS-39: plant detected: declaration levels are not braced: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   259.011 BS-39: plant detected: arguments are not indented: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+   265.894 BS-39: plant detected: a statement is not indented: run 0 on #0{"lexlean/core-module/2", ["LexLeanPreservation.Core", "LexLeanPreservation.Values", "LexLeanPreservation.Primitives", "LexLeanPreservation.Fixed", "
+  1037.234 BS-39: oracle: rustc built the packages and 322 harness binaries (771.249745153s)
+  1536.354 BS-39: oracle: 1074 rustc runs agree with the oracle (1270.369879756s)
+  1540.516 BS-39: 1074 rustc runs agree (1540.471897836s)
+  1540.516 
+  1540.516 thread '<unnamed>' (5434) panicked at crates/conformance/src/support.rs:2936:5:
+  1540.516 BS-39: the normative host (Linux x86-64) must have leanprover/lean4:v4.32.2 installed; a Lean-backed case never passes vacuously here (§8.3)
+  1540.516 stack backtrace:
+  1540.541    0: __rustc::rust_begin_unwind
+  1540.541              at /rustc/8bab26f4f68e0e26f0bb7960be334d5b520ea452/library/std/src/panicking.rs:689:5
+  1540.541    1: core::panicking::panic_fmt
+  1540.541              at /rustc/8bab26f4f68e0e26f0bb7960be334d5b520ea452/library/core/src/panicking.rs:80:14
+  1540.544    2: repo_conformance::support::lean_backed
+  1540.544              at ./src/support.rs:2936:5
+  1540.674    3: repo_conformance::cases::bootstrap::core_print::case
+  1540.674              at ./src/cases/bootstrap/core_print.rs:826:9
+  1540.678    4: case
+  1540.678              at ./src/cases/bootstrap.rs:2699:20
+  1540.678    5: repo_conformance::cases::bootstrap::run::{closure#0}
+  1540.678              at ./src/cases/bootstrap.rs:1756:24
+  1540.755 note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+  1541.356 FAILED
+  1541.356 
+  1541.356 failures:
+  1541.356 
+  1541.356 failures:
+  1541.356     conformance_bs_39
+  1541.356 
+  1541.356 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 548 filtered out; finished in 1541.32s
+  1541.356 

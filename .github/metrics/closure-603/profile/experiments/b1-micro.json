@@ -1,0 +1,41 @@
+{
+ "entries": 3659,
+ "reps": 5,
+ "rows": [
+  {
+   "rep": 0,
+   "per_binary_s": 15.912,
+   "observe_all_s": 0.012503
+  },
+  {
+   "rep": 1,
+   "per_binary_s": 16.2848,
+   "observe_all_s": 0.009488
+  },
+  {
+   "rep": 2,
+   "per_binary_s": 18.5161,
+   "observe_all_s": 0.014489
+  },
+  {
+   "rep": 3,
+   "per_binary_s": 17.463,
+   "observe_all_s": 0.009273
+  },
+  {
+   "rep": 4,
+   "per_binary_s": 17.4768,
+   "observe_all_s": 0.010045
+  }
+ ],
+ "candidate": "perf/603-bs36-candidates 1bf020b556 (B1 693756145a)",
+ "mode": "ordinary (LEXLEAN_MEASURE_STACK unset)",
+ "shape": "BS-36 measured: 3,225 print_at + 434 print_semantic_module entries",
+ "per_binary_mean_s": 17.131,
+ "per_binary_sd_s": 1.043,
+ "observe_all_mean_s": 0.0112,
+ "observe_all_sd_s": 0.0023,
+ "phase_reduction_pct": 99.935,
+ "context": "in-case observed phase 16-21 s (BS-36 runs 2-3); about 0.3-0.4% of BS-36 local wall",
+ "host": "4 processors, 16 GiB, debug profile, rustc 1.97.1"
+}

@@ -1,0 +1,280 @@
+{
+ "summary": {
+  "case": "conformance_bs_07",
+  "exit": 101,
+  "stopped_by_signal": null,
+  "wall": 2286.817,
+  "started_unix": 1795904178.114,
+  "peak_tree_rss": 13818343424,
+  "peak_tmp_bytes": 5839065088,
+  "min_mem_avail_kib": 1669552,
+  "max_swap_used_kib": 0,
+  "min_disk_free_bytes": 29589512192,
+  "samples": 4536
+ },
+ "cores": 4,
+ "markers": [
+  {
+   "t": 1937.0,
+   "text": "BS-07: vectors: rustc built the packages and 260 harness binaries (1884.199149395s)"
+  },
+  {
+   "t": 1968.8,
+   "text": "BS-07: vectors: 1784 rustc runs agree with the oracle (1916.00664128s)"
+  },
+  {
+   "t": 1979.3,
+   "text": "BS-07: 150 + 1500 mutants (1979.023446309s)"
+  },
+  {
+   "t": 1979.5,
+   "text": "BS-07: siteTrees: the evaluator agrees on 315 vectors and 150 seeded mutants (1979.241483244s)"
+  },
+  {
+   "t": 1979.9,
+   "text": "BS-07: deadFunctions: the evaluator agrees on 315 vectors and 150 seeded mutants (1979.620216504s)"
+  },
+  {
+   "t": 1980.0,
+   "text": "BS-07: fallibleFunctions: the evaluator agrees on 315 vectors and 150 seeded mutants (1979.761446284s)"
+  },
+  {
+   "t": 1980.5,
+   "text": "BS-07: lowerTypes: the evaluator agrees on 315 vectors and 150 seeded mutants (1980.219026806s)"
+  },
+  {
+   "t": 2142.0,
+   "text": "BS-07: seeded: rustc built the packages and 49 harness binaries (161.22122259s)"
+  },
+  {
+   "t": 2145.0,
+   "text": "BS-07: seeded: 6000 rustc runs agree with the oracle (164.170590718s)"
+  },
+  {
+   "t": 2153.4,
+   "text": "BS-07: plant detected: an addition of naturals does not fail: run 0 on \"lexlean/target-program/1\" #14{} [[], [], [], [], []] #15{#14{}, #15{#14{}, #15{#14{}, #15{#14{}, #15{#14{}, #14{}}}}}} #15{#2{},"
+  },
+  {
+   "t": 2160.1,
+   "text": "BS-07: plant detected: a successor does not fail: run 6 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [], []] #15{#15{#2{}, #14{}}, #15{#14{}, #15{#14{}, #14{}}}} #15{#2{}, #15{#2"
+  },
+  {
+   "t": 2166.7,
+   "text": "BS-07: plant detected: a parse of an integer does not fail: run 90 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}]] #15{#15{#5{}, #14{}}, #14{}} #15{#8{#3{}}, #14{}} #14{#9{#41{#3{}}"
+  },
+  {
+   "t": 2173.4,
+   "text": "BS-07: plant detected: a call is not an edge: run 0 on \"lexlean/target-program/1\" #14{} [[], [], [], [], []] #15{#14{}, #15{#14{}, #15{#14{}, #15{#14{}, #15{#14{}, #14{}}}}}} #15{#2{}, #15{#2{}, #15{#"
+  },
+  {
+   "t": 2180.2,
+   "text": "BS-07: plant detected: an application is not an edge: run 7 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [], [], [{\"ki"
+  },
+  {
+   "t": 2186.7,
+   "text": "BS-07: plant detected: the closures of a dead function count: run 9 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], []] #"
+  },
+  {
+   "t": 2193.5,
+   "text": "BS-07: plant detected: the failures are followed one round: run 0 on \"lexlean/target-program/1\" #14{} [[], [], [], [], []] #15{#14{}, #15{#14{}, #15{#14{}, #15{#14{}, #15{#14{}, #14{}}}}}} #15{#2{}, #"
+  },
+  {
+   "t": 2200.5,
+   "text": "BS-07: plant detected: a closure of any function type makes an application fail: run 7 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\""
+  },
+  {
+   "t": 2207.1,
+   "text": "BS-07: plant detected: no type holds itself: run 12 on \"lexlean/target-program/1\" #15{#15{#15{#12{{\"kind\":\"nat\",\"value\":\"0\"}}, #14{}}, #14{}}, #14{}} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"val"
+  },
+  {
+   "t": 2213.8,
+   "text": "BS-07: plant detected: every function type is inhabited: run 9 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], []] #15{#1"
+  },
+  {
+   "t": 2220.6,
+   "text": "BS-07: plant detected: an applied target reads as no type: run 7 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [], [], "
+  },
+  {
+   "t": 2227.5,
+   "text": "BS-07: plant detected: the body of an arm is typed without its binders: run 123 on \"lexlean/target-program/1\" #15{#15{#14{}, #15{#15{#12{{\"kind\":\"nat\",\"value\":\"1\"}}, #14{}}, #15{#15{#6{}, #15{#6{}, #1"
+  },
+  {
+   "t": 2234.3,
+   "text": "BS-07: plant detected: the body of a let is typed without its binding: run 21 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], []] #15{#15{#2{}, #14{}},"
+  },
+  {
+   "t": 2241.1,
+   "text": "BS-07: plant detected: a field that holds its owner is not boxed: run 11 on \"lexlean/target-program/1\" #15{#15{#14{}, #15{#15{#12{{\"kind\":\"nat\",\"value\":\"0\"}}, #14{}}, #14{}}}, #14{}} [[{\"kind\":\"nat\",\""
+  },
+  {
+   "t": 2248.2,
+   "text": "BS-07: plant detected: a boxed capture is cloned: run 127 on \"lexlean/target-program/1\" #15{#15{#15{#6{}, #15{#6{}, #15{#8{#12{{\"kind\":\"nat\",\"value\":\"1\"}}}, #15{#10{#12{{\"kind\":\"nat\",\"value\":\"2\"}}}, #"
+  },
+  {
+   "t": 2255.1,
+   "text": "BS-07: plant detected: an application of a function type is never fallible: run 7 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value"
+  },
+  {
+   "t": 2261.7,
+   "text": "BS-07: plant detected: the closures of a function type are listed newest first: run 7 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"v"
+  },
+  {
+   "t": 2268.3,
+   "text": "BS-07: plant detected: a function type with closures is written as the stated type: run 7 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat"
+  },
+  {
+   "t": 2275.0,
+   "text": "BS-07: plant detected: function types are numbered newest first: run 7 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], [{\"kind\":\"nat\",\"value\":\"0\"}], []"
+  },
+  {
+   "t": 2281.8,
+   "text": "BS-07: plant detected: a string capture is copied: run 140 on \"lexlean/target-program/1\" #14{} [[{\"kind\":\"nat\",\"value\":\"0\"}, {\"kind\":\"nat\",\"value\":\"1\"}], [{\"kind\":\"nat\",\"value\":\"0\"}, {\"kind\":\"nat\",\"va"
+  },
+  {
+   "t": 2281.9,
+   "text": "BS-07: the normative host (Linux x86-64) must have leanprover/lean4:v4.32.2 installed; a Lean-backed case never passes vacuously here (\u00a78.3)"
+  }
+ ],
+ "process_kinds": {
+  "conformance-298": {
+   "processes": 1,
+   "first": 0.0,
+   "last": 2286.3,
+   "window_s": 2286.3,
+   "cpu_s": 264.4,
+   "peak_rss_mib": 8331.0,
+   "observed_life_s": 2286.3
+  },
+  "rustc:boot_dead_functions_std": {
+   "processes": 2,
+   "first": 101.1,
+   "last": 1986.0,
+   "window_s": 1884.9,
+   "cpu_s": 0.3,
+   "peak_rss_mib": 114.3,
+   "observed_life_s": 0.0
+  },
+  "rustc:boot_fallible_functions_std": {
+   "processes": 2,
+   "first": 101.1,
+   "last": 1986.5,
+   "window_s": 1885.4,
+   "cpu_s": 0.2,
+   "peak_rss_mib": 109.8,
+   "observed_life_s": 0.0
+  },
+  "cargo": {
+   "processes": 2,
+   "first": 101.1,
+   "last": 2142.0,
+   "window_s": 2040.9,
+   "cpu_s": 1.0,
+   "peak_rss_mib": 36.3,
+   "observed_life_s": 1991.5
+  },
+  "rustc:boot_lower_types_std": {
+   "processes": 2,
+   "first": 101.6,
+   "last": 1986.0,
+   "window_s": 1884.4,
+   "cpu_s": 0.3,
+   "peak_rss_mib": 114.0,
+   "observed_life_s": 0.0
+  },
+  "rustc:boot_site_trees_std": {
+   "processes": 2,
+   "first": 101.6,
+   "last": 1987.0,
+   "window_s": 1885.4,
+   "cpu_s": 1.2,
+   "peak_rss_mib": 180.8,
+   "observed_life_s": 1.0
+  },
+  "rustc:harness": {
+   "processes": 308,
+   "first": 102.1,
+   "last": 2142.0,
+   "window_s": 2039.9,
+   "cpu_s": 3859.1,
+   "peak_rss_mib": 4535.9,
+   "observed_life_s": 3813.7
+  },
+  "cc": {
+   "processes": 31,
+   "first": 140.9,
+   "last": 2126.9,
+   "window_s": 1986.0,
+   "cpu_s": 0.0,
+   "peak_rss_mib": 2.5,
+   "observed_life_s": 0.0
+  },
+  "collect2": {
+   "processes": 26,
+   "first": 140.9,
+   "last": 2126.9,
+   "window_s": 1986.0,
+   "cpu_s": 0.0,
+   "peak_rss_mib": 1.9,
+   "observed_life_s": 0.0
+  },
+  "rust-lld": {
+   "processes": 22,
+   "first": 140.9,
+   "last": 2126.9,
+   "window_s": 1986.0,
+   "cpu_s": 0.3,
+   "peak_rss_mib": 74.5,
+   "observed_life_s": 0.0
+  },
+  "harness-exec": {
+   "processes": 45,
+   "first": 1937.7,
+   "last": 2144.5,
+   "window_s": 206.8,
+   "cpu_s": 3.5,
+   "peak_rss_mib": 37.4,
+   "observed_life_s": 0.5
+  }
+ },
+ "build": {
+  "first_rustc": 101.1,
+  "last_rustc": 2142.0,
+  "wall_s": 2040.9,
+  "child_cpu_s": 3865.9,
+  "mean_busy_cores": 1.89,
+  "utilization_of_host": 0.474,
+  "rustc_concurrency_hist": {
+   "2": 3932,
+   "1": 22,
+   "0": 97
+  },
+  "harness_crates": 308,
+  "harness_rustc_observed_s": {
+   "p50": 8.579000000000008,
+   "p90": 26.230999999999995,
+   "max": 110.41499999999996
+  }
+ },
+ "harness_exec": {
+  "binaries_observed": 45,
+  "first": 1937.7,
+  "last": 2144.5,
+  "wall_s": 206.8,
+  "cpu_s": 3.5,
+  "max_concurrency": 1
+ },
+ "test_process": {
+  "cpu_s": 264.4,
+  "peak_rss_mib": 8331.0
+ },
+ "disk": {
+  "start_free_gib": 30.4,
+  "min_free_gib": 27.56,
+  "peak_tmp_gib": 5.44
+ },
+ "memory": {
+  "min_avail_gib": 1.59,
+  "max_swap_gib": 0.0,
+  "peak_tree_rss_gib": 12.87
+ }
+}

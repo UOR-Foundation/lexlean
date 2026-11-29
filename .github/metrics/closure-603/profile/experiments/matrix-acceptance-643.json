@@ -1,0 +1,131 @@
+{
+ "comparator": {
+  "experiment_acceptance_sha256": "8742e17e712bd7af32de832995d8f8f0995342a62407e6078d64d98592fb760f",
+  "sha256": "4e302a570501e54aa57919f320f5ea0dde8d520b36fb0a929a9a7cf074173436",
+  "source": "PR #643 matrix_acceptance.py at 94d45329"
+ },
+ "limits_basis": "host physical bounds (16 GiB memory, no swap configured, disk free at matrix start); NOT predeclared thresholds",
+ "limits_used": {
+  "max_swap_mib": 0,
+  "min_avail_gib": 0,
+  "peak_rustc_rss_mib": 16384,
+  "target_bytes": 33285996544
+ },
+ "provenance": "CALLER_SUPPLIED_NOT_AUTHENTICATED",
+ "qualification": "NOT_ASSESSED",
+ "results": [
+  {
+   "all_pairs_faster": false,
+   "median_paired_delta_pct": -2.848075514687931,
+   "pairs": [
+    {
+     "base_s": 245.78,
+     "delta_pct": -2.848075514687931,
+     "delta_s": -7.0,
+     "rep": 1,
+     "treatment_s": 238.78
+    },
+    {
+     "base_s": 247.2,
+     "delta_pct": 0.8252427184466171,
+     "delta_s": 2.0400000000000205,
+     "rep": 2,
+     "treatment_s": 249.24
+    },
+    {
+     "base_s": 275.5,
+     "delta_pct": -3.288566243194191,
+     "delta_s": -9.060000000000002,
+     "rep": 3,
+     "treatment_s": 266.44
+    }
+   ],
+   "variant": "debug:none"
+  },
+  {
+   "all_pairs_faster": false,
+   "median_paired_delta_pct": 8.15607985480944,
+   "pairs": [
+    {
+     "base_s": 245.78,
+     "delta_pct": -2.3110098462039264,
+     "delta_s": -5.680000000000007,
+     "rep": 1,
+     "treatment_s": 240.1
+    },
+    {
+     "base_s": 247.2,
+     "delta_pct": 13.175566343042068,
+     "delta_s": 32.56999999999999,
+     "rep": 2,
+     "treatment_s": 279.77
+    },
+    {
+     "base_s": 275.5,
+     "delta_pct": 8.15607985480944,
+     "delta_s": 22.470000000000027,
+     "rep": 3,
+     "treatment_s": 297.97
+    }
+   ],
+   "variant": "group:4"
+  },
+  {
+   "all_pairs_faster": false,
+   "median_paired_delta_pct": -0.6243194192377399,
+   "pairs": [
+    {
+     "base_s": 245.78,
+     "delta_pct": -7.555537472536411,
+     "delta_s": -18.569999999999993,
+     "rep": 1,
+     "treatment_s": 227.21
+    },
+    {
+     "base_s": 247.2,
+     "delta_pct": 7.617313915857626,
+     "delta_s": 18.83000000000004,
+     "rep": 2,
+     "treatment_s": 266.03000000000003
+    },
+    {
+     "base_s": 275.5,
+     "delta_pct": -0.6243194192377399,
+     "delta_s": -1.7199999999999704,
+     "rep": 3,
+     "treatment_s": 273.78000000000003
+    }
+   ],
+   "variant": "group:16"
+  },
+  {
+   "all_pairs_faster": false,
+   "median_paired_delta_pct": -0.8055985027260126,
+   "pairs": [
+    {
+     "base_s": 245.78,
+     "delta_pct": -0.8055985027260126,
+     "delta_s": -1.9799999999999898,
+     "rep": 1,
+     "treatment_s": 243.8
+    },
+    {
+     "base_s": 247.2,
+     "delta_pct": 6.46440129449839,
+     "delta_s": 15.980000000000018,
+     "rep": 2,
+     "treatment_s": 263.18
+    },
+    {
+     "base_s": 275.5,
+     "delta_pct": -7.978221415607978,
+     "delta_s": -21.97999999999999,
+     "rep": 3,
+     "treatment_s": 253.52
+    }
+   ],
+   "variant": "group:64"
+  }
+ ],
+ "status": "MATCHED_SUBSET_MATRIX"
+}

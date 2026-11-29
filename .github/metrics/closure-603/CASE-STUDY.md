@@ -310,6 +310,53 @@ The model above then says which side of the conditional break-even the repositor
 - **Harness-specific:** one binary per run, serial execution, the per-binary stack check and the job cap.
 - **Provider:** core count, memory and disk.
 
+## 5a-ii. BS-07 local phase profile (`rust_lower::case`)
+
+**Setup:** the same binary, source, host and environment as BS-36. For BS-07 and BS-39, `HOME` points at an empty directory (with `CARGO_HOME` and `RUSTUP_HOME` pinned; `profile/bs07-run1/env.json`), so the case's own Lean detection reports the toolchain absent.
+- The case therefore **refuses at its export gate**, as the normative host requires, after every Rust phase has completed.
+- This is deliberate. Locally the in-process export is not the hosted workload, and it exhausted this container's memory in BS-36 run 3.
+- **Diagnostic only:** the run makes no qualification claim, and the export phase is not measured.
+
+| Phase | Wall | Evidence |
+| --- | ---: | --- |
+| corpus construction (446 vectors) | 40.5 s | marker |
+| differential 1 (vectors): rendering and writes | ≈61 s | to the first `cargo` (101.1 s) |
+| differential 1: **build of 4 packages and 260 harness binaries** | **1,836 s** | marker at 1,937.0 s |
+| differential 1: execution and oracle comparison (1,784 runs) | 31.8 s | marker |
+| stack observation, workspace deletion, 150 + 1,500 mutants, evaluator agreement for 4 roots | ≈12 s | markers (the evaluator itself is under 2 s) |
+| differential 2 (seeded): build of 49 harness binaries | ≈150 s | marker (161.2 s on the differential's clock) |
+| differential 2: execution (6,000 runs) | ≈3 s | marker |
+| 20 planted defects, each detected | 128 s | markers |
+| export validation | not measured (gated, by design) | |
+| **total** | **2,286.8 s** (hosted normative: 1,529.8 s) | |
+
+- **Build:** about 87% of the case. Harness rustc CPU is 3,859 s, with **1.89 of 4 cores** busy, so the two-job cap again sets concurrency.
+- **Harness rustc:** p50 8.6 s, p90 26 s, and the largest **110 s**.
+- **Memory:** **peak harness rustc RSS 4.4–4.5 GiB**, and 21 of 308 harness compilations exceeded 2 GiB. The outliers are each root's oversized chunk 9, which the chunker keeps intact by design. Test-process RSS peaked at 8.3 GiB, the tree at 12.9 GiB, and **minimum available memory was 1.59 GiB**. Swap was 0.
+- **This is direct evidence for keeping `--jobs 2`:** a third concurrent harness rustc at about 4.4 GiB would exhaust a 16 GiB host.
+- **Rendering and execution** are each under 3%. Stack observation for about 309 binaries is about 2 s, so B1 is negligible for BS-07.
+- **No shared literal construction:** the 260 vector binaries are 4 roots × 65 chunks over the same inputs, but each root's package defines its own ADT types, so the literals are typed per package and cannot be compiled once and shared.
+
+## 5a-iii. BS-39 local phase profile (`core_print::case`), 2 runs
+
+**Setup:** the same identity and environment as BS-07, with the export gated by design (diagnostic only).
+
+| Phase | Run 1 | Run 2 | Evidence |
+| --- | ---: | ---: | --- |
+| corpus (39 vectors, 535 core modules, 25 + 500 seeded edits) | 52.9 s | ≈53 s | marker |
+| evaluator agreement (65 runs) | 10.1 s | 9.0 s | marker |
+| 29 planted defects | ≈200 s | ≈200 s | markers |
+| rendering and writes | ≈62 s | ≈62 s | differential start to first `cargo` |
+| **build of 322 harness binaries** | **709 s** | **731 s** | marker; 1.87 / 1.86 busy cores |
+| **serial execution and oracle comparison (1,074 runs)** | **499 s (32%)** | **489 s (32%)** | marker; a harness process live in 99.8% of samples |
+| stack observation and deletion | ≈4 s | ≈2 s | markers |
+| **total** | **1,541.6 s** | **1,550.2 s** | hosted normative: 1,022 s |
+
+- **Execution is BS-39's second bottleneck,** and the two-job cap does not bound it: the binaries run strictly one at a time.
+- **Workload:** each binary is single-threaded, CPU-bound for about 1 s, and peaks at only **36 MiB** RSS. Across the three cases, harness execution peaks at 7–37 MiB per process, against 0.7–4.5 GiB per harness *compilation*.
+- **Candidate B4,** bounded parallel execution with each binary still in its own fresh process, was measured on a byte-exact snapshot of run 2's 322 built binaries (section 5b).
+- **Memory:** peak harness rustc RSS is lower than BS-07's, peak tree RSS is 6.5 GiB, and minimum available memory is 8.4 GiB.
+
 ## 5b. BS-36 optimization candidates (Workstream B, isolated; nothing proposed for production)
 
 **Method:**
@@ -329,6 +376,18 @@ The model above then says which side of the conditional break-even the repositor
 | **B3** 64 per binary | 240.8 / 259.8 / 250.0 s | −0.8 / +6.4 / −8.2% (mean −0.9%) | −5.9 / +1.3 / −8.6% | **3,569 MiB** | 0.53 GB | 208/208 identical ×3 |
 
 Swap was 0 in every run. Minimum available memory was 13.6 GiB for base and 8.2 GiB at 64 chunks per binary.
+
+**Evidence custody** (`profile/experiments/`):
+- `inventory.json`: the independent 208-chunk inventory (SHA-256 of every chunk's `main.rs` and `Cargo.toml`; inventory digest `2e3bf94f…f4be`), the snapshot identity, the package-file digests, rustc and cargo 1.97.1, the environment and the host.
+- All **15 per-chunk output digest maps** (`outputs-*.json`), the scalar receipts (`results.jsonl`) and `summary.json`.
+- `stack.json`: 7 of the 8 bisected rows. The first row was cut off by the console and was not saved; the experiment was not re-run only to reconstruct it.
+
+**Independent comparator.** PR #643's `matrix_acceptance.review` (sha256 in the receipt) was run unmodified over all 15 cells and maps (`matrix-acceptance-643.json`).
+- It accepts the matrix: complete cells, `jobs=2`, zero exits, and per-chunk digests identical to each repetition's base and stable across repetitions.
+- Its paired build-plus-execute medians are −2.848% (`debug:none`), +8.156% (4 per binary), −0.624% (16) and −0.806% (64). No variant is faster in all three pairs. These match the review lane's replay (#603 7246747320).
+- Its resource limits were set to the host's physical bounds **after** the runs; they were not predeclared thresholds.
+
+**Confound:** the variants ran in a fixed order within each repetition (`exp_matrix.sh`). An order or time effect therefore cannot be excluded for differences this small. That strengthens, rather than weakens, the conclusion that neither B2 nor B3 has a measurable time benefit.
 
 **B3, bounded multi-chunk binaries:**
 - **Construction:** each original chunk stays verbatim as its own module. An explicit `argv` selector runs exactly one chunk, in a fresh process, on the same 64 MiB thread and with the same `work` line. A missing, out-of-range or malformed selector exits 2 with no output: **0 failures across all grouped binaries**.
@@ -366,6 +425,46 @@ Swap was 0 in every run. Minimum available memory was 13.6 GiB for base and 8.2 
   - **Two planted defects are each caught by exactly the intended test:** ignoring measurement mode fails the measurement test; never deduplicating fails the ordinary-mode test.
 - **Measured ceiling:** about 16–21 s per BS-36 run (0.3–0.4%), which is below whole-case run-to-run noise (about ±120 s in the build). It is therefore to be measured on its own separable phase, not claimed as a case-level speed-up.
 - **Not yet:** the full gate (`just vv`), a hosted Ready gate, or owner approval.
+
+**B1 measured on its own phase** (`profile/experiments/b1-micro.json`; harness `profile/tools/b1bench`):
+- **Method:** in one process, 5 interleaved repetitions, ordinary mode, BS-36's measured shape (3,225 + 434 entries).
+- **Result:** the qualified per-binary loop takes **17.13 ± 1.04 s** (4.68 ms per call); `observe_all` takes **0.011 ± 0.002 s**, a 99.9% reduction of this phase.
+- **Agreement with the case:** this matches the 16–21 s observed inside BS-36 runs 2 and 3.
+- **Effect per case:**
+  - BS-36 about 17 s (0.3–0.4% of the case);
+  - BS-07 about 305 redundant checks, about 1.4 s;
+  - BS-39 about 320 redundant checks, about 1.5 s.
+
+**Aggregate B1 opportunity:** the shared differential has **51 call sites in 43 bootstrap case files**. Only BS-36, BS-07 and BS-39 have **measured** binary counts (3,659; 309; 322). For the others, any figure would be an extrapolation of per-call cost × an unmeasured binary count; none is claimed.
+
+**B4: bounded parallel execution of harness binaries** (new candidate, from BS-39's measured execution bottleneck).
+- **Experiment:** a byte-exact hardlinked snapshot of BS-39 run 2's 322 built binaries (`profile/tools/snapshot_on_build.sh`, taken at the build marker). Each binary runs alone in its own fresh process with the case's inherited environment (default 64 MiB harness stack). Concurrency is 1 (today), 2 or 4. There are 3 repetitions, with **variant order shuffled per repetition** (seed `0x603B4`, recorded), which removes the fixed-order confound of the B2/B3 matrix. Every binary's stdout SHA-256 and exit status are compared with that repetition's serial run (`profile/experiments/b4-exec.json`, which records each binary's SHA-256).
+
+| Concurrency | Wall (r1 / r2 / r3) | Paired change vs serial | Outputs vs serial | Min available memory |
+| --- | --- | --- | --- | ---: |
+| 1 (today) | 500.0 / 513.1 / 523.4 s | — | serial stable across repetitions | 14.92 GiB |
+| 2 | 261.9 / 257.6 / 251.7 s | −47.6 / −49.8 / −51.9% | 322/322 identical ×3 | 14.91 GiB |
+| **4** | **122.3 / 123.5 / 123.1 s** | **−75.5 / −75.9 / −76.5%** | 322/322 identical ×3 | 14.86 GiB |
+
+- **Result: faster in every pair, with identical outputs and negligible memory.** The whole harness-output volume is 77.8 MiB for BS-39 (max 0.6 MiB per binary).
+- **Implementation:** on the isolated branch, commit `9c88d8726f5110081cf5bbadb4e189ad89f37cdb` (tree `635c0f2c`; `rust_validate.rs` blob `ecfff9d6`).
+  - Binaries run in batches of 32, at most min(processors, 4) at once, each in its own fresh process.
+  - The existing assertion body is unchanged and applied in the original order per batch, so the first failure reported is the serial one and at most one batch of outputs is held.
+  - Compilation and `--jobs 2` are untouched.
+- **Tests:** 4 new unit tests:
+  - output order for 1, 2, 4 and 16 workers, using scripts that finish out of order;
+  - a failing binary returned in place, so the first failure in order is the planted one;
+  - an empty batch;
+  - the worker bound.
+
+  A planted defect (outputs reversed) **fails both order-sensitive tests**. Clippy `-D warnings` and fmt are clean.
+- **Estimated case-level effect** (extrapolated from the measured execution phases, not measured): BS-39 about −380 s locally (about 25% of the case); BS-36 about −70 to −150 s; BS-07 about −25 s.
+- **Case-level verification** (`profile/bs39-cand1/`): the conformance test binary was rebuilt from the candidate branch (sha256 in `binary.txt`) and run on BS-39, with the same environment and gate as baseline runs 1 and 2.
+  - **Correctness:** all 1,074 runs agree with the oracle, the 29 planted defects are detected, and the run reaches the same export gate.
+  - **Execution phase:** **141.1 s**, against **499 and 489 s** in the baselines (−71%). That is a little short of the snapshot's −76%, because batches of 32 leave a tail at each boundary.
+  - **Stack observation and deletion:** 2.0 s, against 2–4 s.
+  - **Whole case:** 1,333 s against 1,541 and 1,550 s, even though the candidate's *unchanged* build ran about 180 s slower from host drift (909 s against 709 and 731 s). The matched comparison is the execution phase.
+  - This is one candidate run, diagnostic and with the export gated. It is not normative qualification.
 
 **What would actually move BS-36.** The measured lever is the build's concurrency: two of four cores sat idle for about 72 minutes. The cap exists as a memory safeguard, so changing it is an owner decision that needs per-host memory evidence. It is **not** among the candidates evaluated here.
 
@@ -694,7 +793,8 @@ The stages:
 | 10c case study | draft | n/a | partial | n/a | no |
 | 10d transfer | drafts (lessons, requirements) | n/a | partial | n/a | no (posting held) |
 | BS-36 profiling (A) | yes: runs 2 and 3 to the export; export validation bounded from the hosted log (≤ about 90 s) | yes, 2 valid repetitions | not yet | n/a | no |
-| BS-07, BS-39 profiling (A) | in progress | — | — | n/a | no |
-| B1 stack-bound check per subject | yes (local branch `69375614`) | yes (9 tests, 2 plants, clippy, fmt) | not yet | no (needs `just vv` and an owner-authorized Ready gate) | no |
+| BS-07, BS-39 profiling (A) | yes (BS-07 1 run; BS-39 2 runs; export gated by design) | yes | not yet | n/a | no |
+| B1 stack-bound check per subject | yes (local branch; `69375614` + `1bf020b5`) | yes (9 tests, 2 plants, clippy, fmt; micro-measured 17.13 → 0.011 s) | source PASS (7246747320) | no (needs `just vv` and an owner-authorized Ready gate) | no |
+| B4 bounded parallel harness execution | yes (local branch `9c88d872`) | yes (4 tests, order plant caught; −76% execution on BS-39's 322 binaries, outputs identical) | not yet | no (needs `just vv` and an owner-authorized Ready gate on every native host) | no |
 | B2 `debug = "none"` | experiment only | measured: about −2% time, −65% disk, stack need unchanged on 8 chunks; costs backtrace file:line | not yet | **not proposed** | no |
 | B3 multi-chunk binaries | experiment only | measured: no consistent gain at 4/16/64; memory 1.5–5.8× | not yet | **rejected** | no |
