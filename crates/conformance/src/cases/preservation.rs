@@ -4393,11 +4393,29 @@ pub fn run(id: &str) {
                         }
                         // The rows are the text certificate's: the program, the
                         // crate, the flags, a theorem per function, the assembly,
-                        // and the root.
+                        // and the root; and, between the flags and the first
+                        // function, the lookups (SPEC.md §17.17, *Lookups*): the
+                        // function list's suffixes, last first, the crate items'
+                        // suffixes, last first, the steps of `findFunction`, its
+                        // chain, each function's fallibility, then the index
+                        // chain and each function's lookup.
                         let mut expected: Vec<String> = ["program", "krate", "flags"]
                             .iter()
                             .map(|row| format!("{module_b}.{row}"))
                             .collect();
+                        let functions = lowered.program.functions.len();
+                        let items = krate.items.len();
+                        expected.extend((0..=functions).rev().map(|k| format!("{module_b}.tl{k}")));
+                        expected.extend((0..=items).rev().map(|i| format!("{module_b}.it{i}")));
+                        expected.extend(
+                            ["stepE", "stepA", "stepF", "iteF"]
+                                .iter()
+                                .map(|row| format!("{module_b}.{row}")),
+                        );
+                        expected.extend((0..=items).map(|i| format!("{module_b}.fnd{i}")));
+                        expected.extend((0..functions).map(|k| format!("{module_b}.fal{k}")));
+                        expected.extend((0..functions).map(|k| format!("{module_b}.idx{k}")));
+                        expected.extend((0..functions).map(|k| format!("{module_b}.look{k}")));
                         expected.extend(
                             (0..lowered.program.functions.len())
                                 .map(|function| format!("{module_b}.fun{function}")),
@@ -4833,6 +4851,8 @@ pub fn run(id: &str) {
         "SP-32" => super::recursive_argument::run(id),
         // §17.16, §17.17: an arm that returns a boxed field.
         "SP-33" => super::binder_arm::run(id),
+        // §17.12, §17.17: a definition Lean's search would not recurse structurally.
+        "SP-34" => super::wide_recursion::run(id),
         "SP-23" => {
             let syntax = support::module_json(
                 &std::fs::read_to_string(

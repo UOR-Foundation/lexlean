@@ -2,7 +2,7 @@
 # What a run of ci.yml is (SPEC.md §9.4), decided from the event and the
 # repository alone, before any job that costs a runner starts.
 #
-#   pull request, draft       honesty then the `rest` leg only: a development signal
+#   pull request, draft       no CI work: draft jobs are skipped by ci.yml
 #   pull request, ready, base honesty then the `rest` leg only, the same signal: only a pull
 #   not main or release/*     request into a line can land on it
 #   pull request, ready, base the whole gate, without the Intel macOS jobs
@@ -46,6 +46,7 @@
 set -euo pipefail
 
 rows_file=${LEXLEAN_CI_ROWS:-.github/vv-rows.json}
+bdd_parts_file=${LEXLEAN_CI_BDD_PARTS:-.github/bdd-parts.json}
 event=${EVENT:?EVENT names the workflow event}
 draft=${DRAFT:-}
 base=${BASE:-}
@@ -57,9 +58,34 @@ summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 
 # full, rows, and whether the Intel macOS jobs run (default: with the whole gate).
 emit() {
-  printf 'full=%s\nrows=%s\nhonesty=%s\nfanout=%s\nintel=%s\n' "$1" "$2" \
+  local classified fast export_rows
+  # Classify from the committed BDD case manifest, never from a fixed prefix
+  # list. Any unrecognized verification partition fails the plan closed.
+  classified=$(jq -cn --argjson rows "$2" --slurpfile manifest "$bdd_parts_file" '
+    def uses_export:
+      if .part == "examples" then
+        if .bdd_part == "" then false else error("examples must not run BDD") end
+      elif .part == "rest" then
+        if .bdd_part == "rest" then false else error("rest BDD part mismatch") end
+      else
+        .bdd_part as $part
+        | if .part != ("bdd-" + $part) then error("unrecognized BDD row")
+          else
+            ($manifest[0].parts[$part] // error("unregistered BDD part")) as $ids
+            | if ($ids | type) != "array" then error("BDD part is not an array")
+              else any($ids[]; startswith("BS-")) end
+          end
+      end;
+    [$rows[] | select(.part != "honesty")] as $work
+    | {fast: [$work[] | select(uses_export | not)],
+       export: [$work[] | select(uses_export)]}
+  ') || return 1
+  fast=$(jq -c .fast <<< "$classified") || return 1
+  export_rows=$(jq -c .export <<< "$classified") || return 1
+  printf 'full=%s\nrows=%s\nhonesty=%s\nfanout=%s\nfanout_fast=%s\nfanout_export=%s\nintel=%s\n' "$1" "$2" \
     "$(jq -c '[.[] | select(.part == "honesty")]' <<< "$2")" \
-    "$(jq -c '[.[] | select(.part != "honesty")]' <<< "$2")" "${3:-$1}" >> "$out"
+    "$(jq -c '[.[] | select(.part != "honesty")]' <<< "$2")" \
+    "$fast" "$export_rows" "${3:-$1}" >> "$out"
 }
 
 # The whole gate; INTEL (default true) says whether its Intel macOS jobs run.
@@ -102,7 +128,7 @@ hosts_passed() {
 # skipped, the join of Atlas, the three other supported-host contexts exactly
 # once, and every leg of the rows file.
 linux_passed() {
-  local names=$1 part job
+  local names=$1 part parts job
   printf '%s\n' "$names" | awk -F'\t' '
     $1 == "build and non-Lean tests (x86_64-apple-darwin)" { intel++ }
     $1 == "Intel test construction and local targets" || $1 ~ /^Intel conformance \(/ \
@@ -127,7 +153,10 @@ linux_passed() {
       for (host in expected) if (seen[host] != 1) bad = 1
       exit bad
     }' || return 1
-  for part in $(jq -r '.[].part' "$rows_file"); do
+  # The legs every run must hold. A failed or empty read would make the loop
+  # below check nothing and accept any run, so it is no verified run (#603).
+  parts=$(jq -r '.[].part' "$rows_file") && [ -n "$parts" ] || return 1
+  for part in $parts; do
     job="just vv ($part)"
     [ "$part" != honesty ] || job=honesty
     printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || return 1
@@ -141,7 +170,7 @@ linux_passed() {
 # and no job that did not conclude `success`. With MODE `linux`, a run that
 # passed every job but the Intel macOS jobs it skipped counts as well.
 full_run_of() {
-  local commit=$1 mode=${2:-whole} runs id names part job
+  local commit=$1 mode=${2:-whole} runs id names part parts job
   runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&status=success&per_page=30" \
     --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"pull_request\" or .event == \"workflow_dispatch\") | .id") || return 1
   for id in $runs; do
@@ -154,7 +183,10 @@ full_run_of() {
     if printf '%s\n' "$names" | awk -F'\t' '$2 != "success" { bad = 1 } END { exit bad }' \
       && printf '%s\n' "$names" | grep -xF $'atlas (join)\tsuccess' >/dev/null \
       && printf '%s\n' "$names" | hosts_passed; then
-      for part in $(jq -r '.[].part' "$rows_file"); do
+      # The legs every run must hold. A failed or empty read would make the loop
+      # below check nothing and accept any run, so it is no verified run (#603).
+      parts=$(jq -r '.[].part' "$rows_file") && [ -n "$parts" ] || return 1
+      for part in $parts; do
         job="just vv ($part)"
         [ "$part" != honesty ] || job=honesty
         printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || continue 2
@@ -200,12 +232,13 @@ verified_parent_run() {
   verified_tree_run "$parent" 1 "${1:-whole}"
 }
 
-# A pull request's run: honesty then `rest` for a draft or a stacked base,
-# the whole gate for a ready pull request into a line.
+# A pull request's plan: no rows for a draft (the workflow itself skips
+# before runner allocation), honesty and `rest` for a ready stacked base,
+# and the whole gate for a ready pull request into a release line.
 pull_request_plan() {
   if [ "$draft" = true ]; then
-    emit false "$(jq -c '[.[] | select(.part == "honesty" or .part == "rest")]' "$rows_file")"
-    printf '%s\n' 'Draft pull request: honesty then the `rest` leg only. This run is not the gate; marking the pull request ready runs the whole gate.' >> "$summary"
+    emit false '[]'
+    printf '%s\n' 'Draft pull request: DRAFT_DEFERRED_NOT_QUALIFIED; no recipes run. Marking the pull request ready starts fresh qualification.' >> "$summary"
   else
     case "$base" in
       # An unknown base is not known to be stacked: the whole gate.

@@ -265,7 +265,8 @@
     "preservation-std": [
       "SP-29",
       "SP-32",
-      "SP-33"
+      "SP-33",
+      "SP-34"
     ],
     "bootstrap-diagnostics": [
       "BS-29"
@@ -279,6 +280,51 @@
     "bootstrap-manifest-text": [
       "BS-34"
     ],
+    "bootstrap-grammar-proof": [
+      "BS-35"
+    ],
+    "bootstrap-semantic-print": [
+      "BS-36"
+    ],
+    "bootstrap-semantic-read": [
+      "BS-37"
+    ],
+    "bootstrap-core-json": [
+      "BS-38"
+    ],
+    "bootstrap-core-print": [
+      "BS-39"
+    ],
+    "bootstrap-core-read": [
+      "BS-40"
+    ],
+    "bootstrap-grammar-math": [
+      "BS-42"
+    ],
+    "bootstrap-proposition-terms": [
+      "BS-43"
+    ],
+    "bootstrap-lexicon-schema": [
+      "BS-50"
+    ],
+    "bootstrap-lse-scopes": [
+      "BS-51"
+    ],
+    "bootstrap-lse-types": [
+      "BS-52"
+    ],
+    "bootstrap-toml-read": [
+      "BS-53"
+    ],
+    "bootstrap-package-ref": [
+      "BS-54"
+    ],
+    "bootstrap-lexicon-entry": [
+      "BS-55"
+    ],
+    "bootstrap-axiom-policy": [
+      "BS-74"
+    ],
     "stdlib": [
       "EX-09",
       "SL-01",
@@ -290,7 +336,8 @@
       "SL-10",
       "SL-11",
       "SL-13",
-      "SL-14"
+      "SL-14",
+      "SL-15"
     ],
     "language-models": [
       "LM-01",
