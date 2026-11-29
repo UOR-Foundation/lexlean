@@ -23502,3 +23502,58 @@ the rest of the workspace listing.
 | a zero attempt, in a receipt or the join's own | `test_host_lanes.py` `LinuxArm`: `ran in another attempt`, `invalid join attempt` |
 | the lane step's `exit "$status"` replaced by `exit 0` | `conformance_rp_14`: `the Linux AArch64 lane step propagates the lane's status and nothing else` |
 | the join's per-lane inventory check removed | `conformance_rp_13`: `a lane host's producer lists the whole workspace and its join requires all of it` |
+
+
+## Constants in the bootstrap Rust pipeline (`RB-18`, `BS-05` to `BS-14`, #239)
+
+The merge of `release/v0.5` into #239 brings the oracle's `ItemDef::Constant`
+(§17.16 *Constants*) to a line whose bootstrap Rust pipeline had no constant.
+`RustAst`'s `Def` gains `DConstant` (the sixth constructor, as in
+`RustValidate`); `functionShells` makes a Constant shell for a function of no
+parameters that cannot fail, whose result type holds heap storage, and whose
+body is a value; `assembleItems` places the loop pass's body in it; and
+`applyMoves`, after moving its body, makes the test of the body that
+`rust::lower` makes after its moves (no binding, a closed literal tail), a
+constant that fails it being the function of no parameters it caches. The
+decision is so made in the oracle's order: the facts of the calculus at the
+shell, the test of the body after the moves. `printCrate` prints a constant
+as `ast::print` does. The harnesses of `BS-07`, `BS-10`, `BS-11`, `BS-13`, and
+`BS-14` put the bootstrap's bodies into Constant items as into Function items;
+`BS-08` runs on the five constant crates of `BS-05`; `BS-14` runs on five
+programs of the rule; `constant-shape` is held by the hand-built crates of
+`BS-05` (`HAND_BUILT`), because the committed crates with a constant are all
+beyond the bound of the mutation pool.
+
+The counts were written by `cargo xtask counts --write` from runs under
+`LEXLEAN_COUNTS=fast` on the merged head, with `bootstrap/lexlean.lock`
+relocked locally and not committed (the compiler-semantics ID moved):
+
+| Count | before | after |
+| --- | --- | --- |
+| `BS-05` vectors validate, refused validate, evaluator validate | 575, 214, 467 | 580, 218, 472 |
+| `BS-08` crates, within | 473, 365 | 478, 370 |
+| `BS-14` vectors, within | 450, 319 | 455, 324 |
+
+On a Windows host, with `support::normative_host` forced true in a local copy
+that was not committed, the evaluator compositions of `BS-11` (157 vectors,
+264 mutants), `BS-12` (82, 142), `BS-13` (78, 139), and `BS-14` (324, 554)
+agreed with the oracle, every plant of those rows was detected, and the three
+host faults of `BS-14` were seen. The rustc legs of `BS-06`, `BS-08`, and
+`BS-14` stopped when the host's application control refused to start the
+harness binaries, and the export of every row stopped at `LLV7001` (no Lean on
+that host); so the plants of `BS-06` and `BS-08` and all certified exports are
+to be confirmed on the normative host. `BS-06` also requires the committed
+libraries of the 41 packages whose crates now hold a constant, which only the
+regeneration rewrites.
+
+| Planted defect | Refused by |
+| --- | --- |
+| a function with a parameter is a constant (`RustAssemble`) | `conformance_bs_14`: the composition differs from the crate |
+| a function whose result holds no heap storage is a constant | `conformance_bs_14`: the composition differs from the crate |
+| a function whose body builds a literal is a constant | `conformance_bs_14`: the composition differs from the crate |
+| a constant keeps the placeholder body | `conformance_bs_14`: the composition differs from the crate |
+| a constant whose body is not a closed literal stays a constant (`RustMoves`) | `conformance_bs_08`, on the constant crates of `BS-05` (normative host) |
+| a constant with a binding before its literal stays a constant | `conformance_bs_08` (normative host) |
+| the operands of a constructor are not a literal | `conformance_bs_08` (normative host) |
+| a constant's cell is not thread-local (`RustPrint`) | `conformance_bs_06` (normative host) |
+| a constant's value is printed at the depth of a function body | `conformance_bs_06` (normative host) |
