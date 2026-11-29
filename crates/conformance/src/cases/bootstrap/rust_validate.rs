@@ -3463,14 +3463,15 @@ mod harness_budget_tests {
     }
 
     /// Executable scripts that print their index after a delay that falls
-    /// with the index, so a parallel run finishes them out of order.
-    #[cfg(unix)]
+    /// with the index, so a parallel run finishes them out of order. They
+    /// are written on every host, so every test compiles and is listed
+    /// everywhere (RP-12 refuses a cfg-hidden test); only a Unix host can
+    /// execute them, and the tests that run them return early elsewhere.
     fn scripts(
         dir: &std::path::Path,
         count: usize,
         failing: Option<usize>,
     ) -> Vec<std::path::PathBuf> {
-        use std::os::unix::fs::PermissionsExt;
         (0..count)
             .map(|index| {
                 let path = dir.join(format!("h{index}"));
@@ -3481,16 +3482,22 @@ mod harness_budget_tests {
                     format!("#!/bin/sh\nsleep {delay}\necho {index}\nexit {exit}\n"),
                 )
                 .expect("script");
-                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-                    .expect("mode");
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+                        .expect("mode");
+                }
                 path
             })
             .collect()
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_batch_returns_outputs_in_the_order_of_its_paths() {
+        if !cfg!(unix) {
+            return;
+        }
         let dir = tempfile::tempdir().expect("tempdir");
         let paths = scripts(dir.path(), 9, None);
         for workers in [1, 2, 4, 16] {
@@ -3512,9 +3519,11 @@ mod harness_budget_tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_failing_binary_is_returned_in_place_not_hidden() {
+        if !cfg!(unix) {
+            return;
+        }
         let dir = tempfile::tempdir().expect("tempdir");
         let paths = scripts(dir.path(), 6, Some(2));
         let outputs: Vec<std::process::Output> = run_batch(&paths, 4)
@@ -3530,9 +3539,11 @@ mod harness_budget_tests {
         );
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_binary_that_does_not_start_is_reported_in_place_after_an_earlier_failure() {
+        if !cfg!(unix) {
+            return;
+        }
         // A later binary that cannot be started must not pre-empt an earlier
         // binary's failure: both come back in order, nothing panics, and the
         // first problem in order is the earlier failed status.
@@ -3562,8 +3573,9 @@ mod harness_budget_tests {
     }
 
     // The ordering logic has no platform-specific part; these script-based
-    // tests run on Unix hosts, and Windows is covered by the bootstrap cases
-    // its native lanes run through the same differential.
+    // tests execute on Unix hosts and return early elsewhere, and Windows is
+    // covered by the bootstrap cases its native lanes run through the same
+    // differential.
 
     #[test]
     fn an_empty_batch_runs_nothing() {
