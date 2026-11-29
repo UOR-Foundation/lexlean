@@ -23344,3 +23344,20 @@ the rest of the workspace listing.
 | a zero attempt, in a receipt or the join's own | `test_host_lanes.py` `LinuxArm`: `ran in another attempt`, `invalid join attempt` |
 | the lane step's `exit "$status"` replaced by `exit 0` | `conformance_rp_14`: `the Linux AArch64 lane step propagates the lane's status and nothing else` |
 | the join's per-lane inventory check removed | `conformance_rp_13`: `a lane host's producer lists the whole workspace and its join requires all of it` |
+
+### Conformance phases beside the arm64 lanes (release/v0.5, #632)
+
+#624 replaced the host matrix with per-lane macOS and Linux arm64 jobs. Each
+of those lanes now sets `LEXLEAN_CONFORMANCE_PHASES` on its execute step and
+uploads that directory once, unless the run was cancelled, as
+`conformance-phases-<target>-<lane>`. The join's `host-<target>-*` pattern
+does not match that name. The recording is evidence for #603 DOD-7. No case
+or gate reads it. The producer lane runs no conformance case, so
+`if-no-files-found: ignore`. RP-14's `phases_lane` pins this, and each plant
+below was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| The macOS lane's `LEXLEAN_CONFORMANCE_PHASES` line removed | RP-14: "the lane's execute step does not record its phases" |
+| The Linux arm64 phases upload's condition changed to `always()` | RP-14: "the lane's phases upload lacks `if: ${{ !cancelled() }}`" |
+| The macOS phases upload pointed at another path | RP-14: "the lane uploads its phases once" |

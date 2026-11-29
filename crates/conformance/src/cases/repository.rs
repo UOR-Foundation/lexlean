@@ -3199,6 +3199,9 @@ pub(crate) fn run(id: &str) {
                 linux_arm.contains(LINUX_ARM_LANE_STEP) && !linux_arm.contains("continue-on-error"),
                 "the Linux AArch64 lane step propagates the lane's status and nothing else"
             );
+            for part in ["macos-part", "linux-arm-part"] {
+                phases_lane(job(part)).expect("#603 DOD-7: the lanes record their phases");
+            }
             // The honesty and reproducibility workflows stay separate.
             let honesty = job("honesty");
             // §9.4: stale generated files fail in honesty, before the gate
@@ -5429,6 +5432,47 @@ fn regression_honesty(ci: &str) -> Result<(), String> {
 
 /// A Linux AArch64 lane's one step (#603 DOD-7a): the lane beside a resource
 /// sampler whose status cannot reach the step's.
+/// The conformance phases (#603 DOD-7, #632) are evidence beside a macOS or
+/// Linux arm64 lane: the lane's step sets the directory, and one upload that
+/// runs unless the run was cancelled carries it under a name the host join's
+/// `host-<target>-*` pattern cannot read as a receipt.
+fn phases_lane(part: &str) -> Result<(), String> {
+    const ENV: &str = concat!(
+        "        env:\n",
+        "          # Evidence only (#603 DOD-7, #632): where the conformance cases spend\n",
+        "          # this lane's time, recorded beside the run; no case or gate reads it.\n",
+        "          LEXLEAN_CONFORMANCE_PHASES: ${{ runner.temp }}/conformance-phases\n",
+    );
+    let steps: Vec<&str> = part.split("\n      - ").collect();
+    let execute = steps
+        .iter()
+        .find(|step| step.starts_with("name: Execute this lane and record its inventory\n"))
+        .ok_or("RP-14: the lane has no execute step")?;
+    if !format!("{execute}\n").contains(ENV) {
+        return Err("RP-14: the lane's execute step does not record its phases".to_owned());
+    }
+    let uploads: Vec<&&str> = steps
+        .iter()
+        .filter(|step| step.contains("          path: ${{ runner.temp }}/conformance-phases\n"))
+        .collect();
+    let [upload] = uploads[..] else {
+        return Err("RP-14: the lane uploads its phases once".to_owned());
+    };
+    for text in [
+        "        if: ${{ !cancelled() }}\n",
+        "          name: conformance-phases-",
+        "          if-no-files-found: ignore\n",
+    ] {
+        if !upload.contains(text) {
+            return Err(format!(
+                "RP-14: the lane's phases upload lacks `{}`",
+                text.trim()
+            ));
+        }
+    }
+    Ok(())
+}
+
 const LINUX_ARM_LANE_STEP: &str = concat!(
     "      - name: Execute this lane and record its inventory\n",
     "        shell: bash\n",
