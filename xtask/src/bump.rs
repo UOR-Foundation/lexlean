@@ -552,6 +552,81 @@ mod tests {
     }
 
     #[test]
+    fn setext_sections_are_refused() {
+        for text in ["Title\n=====\n", "Title\n-----\n"] {
+            assert!(fragment_fault(text).is_some(), "{text:?}");
+        }
+        assert!(fragment_fault("- Entry.\n\n~~~\nTitle\n=====\n~~~\n").is_none());
+    }
+
+    #[test]
+    fn fenced_heading_is_not_a_release_boundary() {
+        let before = "# Changelog\n\n## Unreleased\n\n~~~\n## Unreleased\n## example\n~~~\n\n- Existing.\n\n## 0.4.0\n\n- Old.\n";
+        let after = fold(before, "0.4.2", &[("changes/new.md".into(), "- New.\n".into())]).unwrap();
+        assert!(after.contains("## 0.4.2\n\n~~~\n## Unreleased\n## example\n~~~\n\n- Existing.\n\n- New.\n\n## 0.4.0"), "{after}");
+        assert!(after.ends_with("- Old.\n"));
+        assert!(fold("# Changelog\n\n## Unreleased\n\n## Unreleased\n", "0.4.2", &[]).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_fragment_and_directory_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let target = outside.path().join("outside.md");
+        std::fs::write(&target, "- External.\n").unwrap();
+        let changes = dir.path().join("changes");
+        std::os::unix::fs::symlink(outside.path(), &changes).unwrap();
+        assert!(fragments(dir.path()).is_err());
+        std::fs::remove_file(&changes).unwrap();
+        std::fs::create_dir(&changes).unwrap();
+        let link = changes.join("linked.md");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert!(fragments(dir.path()).is_err());
+        assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert_eq!(std::fs::read_to_string(target).unwrap(), "- External.\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_fragment_name_is_refused() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = tempfile::tempdir().unwrap();
+        let changes = dir.path().join("changes");
+        std::fs::create_dir(&changes).unwrap();
+        let name = std::ffi::OsStr::from_bytes(b"bad\xff.md");
+        std::fs::write(changes.join(name), "- Entry.\n").unwrap();
+        assert!(fragments(dir.path()).is_err());
+    }
+
+    #[test]
+    fn rollback_attempts_later_paths_after_first_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        let third = dir.path().join("third");
+        for path in [&first, &second, &third] {
+            std::fs::write(path, "before").unwrap();
+        }
+        let result = commit(
+            dir.path(),
+            &[("first".into(), "after".into()), ("second".into(), "after".into()), ("third".into(), "after".into())],
+            &[],
+            &[],
+            || {
+                for path in [&first, &second] {
+                    std::fs::remove_file(path).unwrap();
+                    std::fs::create_dir(path).unwrap();
+                }
+                Err("injected late failure".into())
+            },
+        );
+        let error = result.expect_err("rollback must report failures").to_string();
+        assert!(error.contains("restoring first") && error.contains("restoring second"), "{error}");
+        assert_eq!(std::fs::read_to_string(third).unwrap(), "before");
+    }
+
+    #[test]
     fn versions_are_three_plain_numbers() {
         assert_eq!(parse("0.4.1"), Some((0, 4, 1)));
         assert_eq!(parse("1.0.0"), Some((1, 0, 0)));
