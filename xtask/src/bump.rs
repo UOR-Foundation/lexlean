@@ -151,16 +151,25 @@ fn fragment_fault(text: &str) -> Option<&'static str> {
 /// is refused, so a misnamed fragment is not silently left out of a release.
 pub fn fragments(root: &Path) -> Result<Vec<(String, String)>, Vec<String>> {
     let directory = root.join(FRAGMENTS);
+    // A release must not read or delete fragments through a directory link.
+    match std::fs::symlink_metadata(&directory) {
+        Ok(metadata) if metadata.file_type().is_dir() => {}
+        Ok(_) => return Err(vec![format!("{FRAGMENTS}/: not a regular directory")]),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(vec![format!("{FRAGMENTS}/: {error}")]),
+    }
     let entries = match std::fs::read_dir(&directory) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(vec![format!("{FRAGMENTS}/: {error}")]),
     };
     let mut names = Vec::new();
     let mut faults = Vec::new();
     for entry in entries {
         match entry {
-            Ok(entry) => names.push(entry.file_name().to_string_lossy().into_owned()),
+            Ok(entry) => match entry.file_name().into_string() {
+                Ok(name) => names.push(name),
+                Err(_) => faults.push(format!("{FRAGMENTS}/: a fragment name is not UTF-8")),
+            },
             Err(error) => faults.push(format!("{FRAGMENTS}/: {error}")),
         }
     }
@@ -168,10 +177,23 @@ pub fn fragments(root: &Path) -> Result<Vec<(String, String)>, Vec<String>> {
     let mut found = Vec::new();
     for name in names {
         let path = format!("{FRAGMENTS}/{name}");
+        // Unlike Path::is_file, symlink_metadata does not follow a link.
+        // This check covers static checkout contents, not concurrent writers.
+        match std::fs::symlink_metadata(root.join(&path)) {
+            Ok(metadata) if metadata.file_type().is_file() => {}
+            Ok(_) => {
+                faults.push(format!("{path}: a fragment must be a regular file"));
+                continue;
+            }
+            Err(error) => {
+                faults.push(format!("{path}: {error}"));
+                continue;
+            }
+        }
         if name == ".gitkeep" {
             continue;
         }
-        if !name.ends_with(".md") || !root.join(&path).is_file() {
+        if !name.ends_with(".md") {
             faults.push(format!("{path}: a fragment is a file `<slug>.md`"));
             continue;
         }
@@ -223,9 +245,14 @@ fn fold(changelog: &str, version: &str, fragments: &[(String, String)]) -> Resul
         Some(end) => rest.split_at(end),
         None => (rest, ""),
     };
-    let pieces: Vec<&str> = std::iter::once(entries.trim())
-        .chain(fragments.iter().map(|(_, text)| text.trim()))
-        .filter(|piece| !piece.is_empty())
+    // Preserve indentation. Trimming all whitespace can turn a validated
+    // indented code line into a release heading during assembly.
+    fn trim_newlines(text: &str) -> &str {
+        text.trim_matches(&['\r', '\n'][..])
+    }
+    let pieces: Vec<&str> = std::iter::once(trim_newlines(entries))
+        .chain(fragments.iter().map(|(_, text)| trim_newlines(text)))
+        .filter(|piece| !piece.trim().is_empty())
         .collect();
     let mut out = format!("{head}{UNRELEASED}\n## {version}\n");
     if !pieces.is_empty() {
@@ -497,6 +524,42 @@ mod tests {
             fold("# Changelog\n", "0.4.2", &[]).is_err(),
             "no `## Unreleased` refuses"
         );
+    }
+
+    #[test]
+    fn folding_preserves_indentation_of_validated_fragments() {
+        let fragment = "    ## 9.9.9\n";
+        assert_eq!(fragment_fault(fragment), None);
+        let output = fold(
+            BEFORE,
+            "0.4.2",
+            &[("changes/indented.md".to_owned(), fragment.to_owned())],
+        )
+        .expect("fold");
+        assert!(output.contains("\n    ## 9.9.9\n"));
+        assert!(!output.contains("\n## 9.9.9\n"));
+    }
+
+    #[test]
+    fn fragments_refuse_linked_directory_and_file() {
+        // Static symlink fixtures on Unix. This test remains listed on all
+        // hosts; Windows symlink creation requires separate privileges.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let dir = tempfile::tempdir().expect("tempdir");
+            let outside = tempfile::tempdir().expect("outside");
+            let changes = dir.path().join("changes");
+            let external = outside.path().join("external.md");
+            std::fs::write(&external, "- External.\n").expect("write");
+            symlink(outside.path(), &changes).expect("directory link");
+            assert!(fragments(dir.path()).is_err());
+            std::fs::remove_file(&changes).expect("remove link");
+            std::fs::create_dir(&changes).expect("mkdir");
+            symlink(&external, changes.join("linked.md")).expect("file link");
+            assert!(fragments(dir.path()).is_err());
+            assert_eq!(std::fs::read_to_string(external).unwrap(), "- External.\n");
+        }
     }
 
     #[test]
