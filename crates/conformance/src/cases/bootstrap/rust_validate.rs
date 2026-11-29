@@ -453,7 +453,7 @@ fn enc_params(parameters: &[(Pat, Type)]) -> Value {
         })
 }
 
-/// `Def`: enum, apply, function, nil, cons.
+/// `Def`: enum, apply, function, nil, cons, constant.
 fn enc_item_def(item: &ItemDef) -> Value {
     match item {
         ItemDef::Enum { name, variants, at } => {
@@ -474,6 +474,20 @@ fn enc_item_def(item: &ItemDef) -> Value {
                 enc_type(result),
                 boolean(*fallible),
                 enc_dispatch(arms),
+                enc_origin(at),
+            ],
+        ),
+        ItemDef::Constant {
+            name,
+            result,
+            body,
+            at,
+        } => adt(
+            5,
+            vec![
+                enc_ident(name),
+                enc_type(result),
+                enc_block(body),
                 enc_origin(at),
             ],
         ),
@@ -862,6 +876,17 @@ fn visit_crate(krate: &mut Crate, f: &mut Visitor<'_>) {
                 parameters.iter_mut().for_each(|ty| visit_ty(ty, f));
                 visit_ty(result, f);
                 arms.iter_mut().for_each(|arm| f(Node::Dispatch(arm)));
+                f(Node::Origin(at));
+            }
+            ItemDef::Constant {
+                name,
+                result,
+                body,
+                at,
+            } => {
+                f(Node::Ident(name));
+                visit_ty(result, f);
+                visit_block(body, f);
                 f(Node::Origin(at));
             }
             ItemDef::Function {
@@ -1266,12 +1291,16 @@ fn mutate_once(krate: &mut Crate, seeded: &mut Seeded, pool: &Pool) -> bool {
                         };
                     }
                     ItemDef::Apply { fn_type, .. } => *fn_type += number + 1,
-                    ItemDef::Function { name, .. } => *name = Ident::Function(number),
+                    ItemDef::Function { name, .. } | ItemDef::Constant { name, .. } => {
+                        *name = Ident::Function(number);
+                    }
                 },
                 4 => {
                     if let ItemDef::Apply { fallible, .. } = &mut krate.items[at] {
                         *fallible = !*fallible;
-                    } else if let ItemDef::Function { result, .. } = &mut krate.items[at] {
+                    } else if let ItemDef::Function { result, .. }
+                    | ItemDef::Constant { result, .. } = &mut krate.items[at]
+                    {
                         *result = match result.clone() {
                             Type::Fallible(inner) => *inner,
                             other => Type::Fallible(Box::new(other)),
@@ -1627,12 +1656,16 @@ const REACHABLE: &[&str] = &[
 /// machine call and no overflow value, so their mutants do not either (the
 /// rule vectors are drawn until [`REACHABLE`] is, and these are counted
 /// beside them). A list match under `rust-core` is one too: the mutants reach
-/// it only on some draws, so a pool that grows can lose it.
+/// it only on some draws, so a pool that grows can lose it. So is the rule of
+/// a constant (§17.16 *Constants*): the mutants reach it only when the pool
+/// holds a small crate with a constant, which a committed corpus may or may
+/// not, so `constant_crates` holds it whatever the corpus.
 const HAND_BUILT: &[&str] = &[
     "machine-arity",
     "overflow-stray",
     "no-row",
     "heap-list-match",
+    "constant-shape",
 ];
 
 fn classify(message: &str) -> &'static str {
@@ -1719,6 +1752,8 @@ fn classify(message: &str) -> &'static str {
         "dispatch-misstated"
     } else if has("propagates a failure its result type does not carry") {
         "propagates-undeclared"
+    } else if has(" is not an infallible closed literal") {
+        "constant-shape"
     } else if has("has no target-semantics correspondence") {
         "no-row"
     } else if has("the element it was lowered from") {
@@ -1902,6 +1937,71 @@ fn list_match_crates() -> Vec<Crate> {
             at: Origin::of("function"),
         }],
     }]
+}
+
+/// Crates by hand for the rule of a constant (SPEC.md §17.16 *Constants*): a
+/// literal the rule accepts, then a call in its body, a result that can fail,
+/// and a binding before the literal, each refused by the rule, and a name
+/// declared by a constant twice. No lowering builds a constant that breaks the
+/// rule, so the mutants reach it only by mutating a constant of their pool;
+/// these make it a vector the validators are held to whatever the pool.
+pub(super) fn constant_crates() -> Vec<Crate> {
+    let at = Origin::of;
+    let literal = || Expr::Construct {
+        ctor: Ctor::Cons,
+        args: vec![
+            Expr::Lit(Lit::Nat(1), at("value:nat")),
+            Expr::Construct {
+                ctor: Ctor::Nil(Type::Nat),
+                args: Vec::new(),
+                at: at("construct:nil"),
+            },
+        ],
+        at: at("construct:cons"),
+    };
+    let constant = |result: Type, body: Block| ItemDef::Constant {
+        name: Ident::Function(0),
+        result,
+        body,
+        at: at("function"),
+    };
+    let list = || Type::List(Box::new(Type::Nat));
+    let crate_of = |items: Vec<ItemDef>| Crate {
+        profile: Profile::Std,
+        items,
+    };
+    vec![
+        crate_of(vec![constant(list(), Block::of(literal()))]),
+        crate_of(vec![constant(
+            list(),
+            Block::of(Expr::Call {
+                callee: Callee::Function(0),
+                args: Vec::new(),
+                propagate: false,
+                at: at("expr:call"),
+            }),
+        )]),
+        crate_of(vec![constant(
+            Type::Fallible(Box::new(list())),
+            Block::of(literal()),
+        )]),
+        crate_of(vec![constant(
+            list(),
+            Block {
+                lets: vec![Let {
+                    pat: Pat::Wild,
+                    ty: None,
+                    value: Expr::Lit(Lit::Unit, at("value:unit")),
+                    at: at("let"),
+                }],
+                tail: literal(),
+            },
+        )]),
+        crate_of(vec![
+            constant(list(), Block::of(literal())),
+            constant(list(), Block::of(literal())),
+        ]),
+    ]
 }
 
 /// Crates by hand for the merge of moved sets at a branch: a name moved on
@@ -3055,14 +3155,15 @@ const RULE_VALIDATE_RUNS: usize = 129;
 const RULE_CORRESPOND_RUNS: usize = 12;
 const BRANCH_CRATES: usize = 17;
 const LOOP_CRATES: usize = 37;
+const CONSTANT_CRATES: usize = 5;
 const LIST_MATCH_CRATES: usize = 1;
 const MACHINE_CRATES: usize = 44 + 3 + 1 + 2 + 2 + 3;
-const VECTORS_VALIDATE: usize = 575;
-const REFUSED_VALIDATE: usize = 214;
+const VECTORS_VALIDATE: usize = 580;
+const REFUSED_VALIDATE: usize = 218;
 const VECTORS_CORRESPOND: usize = 440;
 const REFUSED_CORRESPOND: usize = 103;
 const EVALUATOR_CRATES: usize = 228;
-const EVALUATOR_VALIDATE: usize = 467;
+const EVALUATOR_VALIDATE: usize = 472;
 const EVALUATOR_CORRESPOND: usize = 332;
 const SEEDED_REFUSED_VALIDATE: usize = 275;
 const SEEDED_REFUSED_CORRESPOND: usize = 253;
@@ -3099,6 +3200,7 @@ pub(super) fn case() {
         .into_iter()
         .chain(loop_crates())
         .chain(machine_crates())
+        .chain(constant_crates())
         .chain(list_match_crates())
         .collect();
     crate::counts!(
@@ -3116,6 +3218,7 @@ pub(super) fn case() {
             BRANCH_CRATES: branch_crates().len(),
             LOOP_CRATES: loop_crates().len(),
             MACHINE_CRATES: machine_crates().len(),
+            CONSTANT_CRATES: constant_crates().len(),
             LIST_MATCH_CRATES: list_match_crates().len(),
         }
     );

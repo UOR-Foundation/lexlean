@@ -121,7 +121,7 @@ pub(super) fn lowered(program: &Program) -> Option<(Vec<bool>, Value)> {
     let declared = krate
         .items
         .iter()
-        .position(|item| matches!(item, ItemDef::Function { .. }))
+        .position(|item| item.function().is_some())
         .unwrap_or(krate.items.len());
     Some((dead, enc_items(&krate.items[..declared])))
 }

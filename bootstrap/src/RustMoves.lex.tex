@@ -409,6 +409,61 @@ definition{
 }
 
 definition{
+  name: literalE,
+  parameters: [e : RustAst::Expr],
+  result: Bool,
+  body: (match e
+    | RustAst::Expr.ELit d0 d1 => true
+    | RustAst::Expr.ERead d0 d1 d2 => false
+    | RustAst::Expr.EWrap kind inner d2 => (match kind
+      | RustValidate::WrapKind.WkNot => false
+      | RustValidate::WrapKind.WkBox => (literalE inner)
+      | RustValidate::WrapKind.WkWiden => false
+      | RustValidate::WrapKind.WkSucceed => false)
+    | RustAst::Expr.ECall d0 d1 d2 d3 => false
+    | RustAst::Expr.EApply d0 d1 d2 d3 => false
+    | RustAst::Expr.EConstruct d0 args d2 => (literalE args)
+    | RustAst::Expr.EPair left right d2 => ((literalE left) && (literalE right))
+    | RustAst::Expr.EIf d0 d1 d2 d3 => false
+    | RustAst::Expr.EMatch d0 d1 d2 => false
+    | RustAst::Expr.EBlockE d0 => false
+    | RustAst::Expr.EProbe d0 d1 d2 => false
+    | RustAst::Expr.EBlock d0 d1 => false
+    | RustAst::Expr.ENil => true
+    | RustAst::Expr.ECons head tail => ((literalE head) && (literalE tail))
+    | RustAst::Expr.ELet d0 d1 d2 d3 d4 d5 => false
+    | RustAst::Expr.EArm d0 d1 d2 => false
+    | RustAst::Expr.ELoop d0 d1 => false),
+  executable: true,
+  recursive_argument: e
+}
+
+definition{
+  name: constantBody,
+  parameters: [body : RustAst::Expr],
+  result: Bool,
+  body: (match body
+    | RustAst::Expr.ELit d0 d1 => false
+    | RustAst::Expr.ERead d0 d1 d2 => false
+    | RustAst::Expr.EWrap d0 d1 d2 => false
+    | RustAst::Expr.ECall d0 d1 d2 d3 => false
+    | RustAst::Expr.EApply d0 d1 d2 d3 => false
+    | RustAst::Expr.EConstruct d0 d1 d2 => false
+    | RustAst::Expr.EPair d0 d1 d2 => false
+    | RustAst::Expr.EIf d0 d1 d2 d3 => false
+    | RustAst::Expr.EMatch d0 d1 d2 => false
+    | RustAst::Expr.EBlockE d0 => false
+    | RustAst::Expr.EProbe d0 d1 d2 => false
+    | RustAst::Expr.EBlock lets tail => ((isNilExpr lets) && (literalE tail))
+    | RustAst::Expr.ENil => false
+    | RustAst::Expr.ECons d0 d1 => false
+    | RustAst::Expr.ELet d0 d1 d2 d3 d4 d5 => false
+    | RustAst::Expr.EArm d0 d1 d2 => false
+    | RustAst::Expr.ELoop d0 d1 => false),
+  executable: true
+}
+
+definition{
   name: moveItems,
   parameters: [items : RustAst::Def],
   result: RustAst::Def,
@@ -417,7 +472,8 @@ definition{
     | RustAst::Def.DApply number parameters result fallible dispatch o => (ctor RustAst::Def.DApply number parameters result fallible dispatch o)
     | RustAst::Def.DFunction name parameters result body o => (ctor RustAst::Def.DFunction name parameters result (moveE body (nil (RustValidate::Id * Later))) o)
     | RustAst::Def.DNil => (ctor RustAst::Def.DNil)
-    | RustAst::Def.DCons item rest => (ctor RustAst::Def.DCons (moveItems item) (moveItems rest))),
+    | RustAst::Def.DCons item rest => (ctor RustAst::Def.DCons (moveItems item) (moveItems rest))
+    | RustAst::Def.DConstant name result body o => (let moved : RustAst::Expr := (moveE body (nil (RustValidate::Id * Later))); (if (constantBody moved) then (ctor RustAst::Def.DConstant name result moved o) else (ctor RustAst::Def.DFunction name (ctor RustAst::Par.ParNil) result moved o)))),
   executable: true,
   recursive_argument: items
 }

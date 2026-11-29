@@ -58,7 +58,7 @@ fn rendered_arm() -> Block {
         .into_iter()
         .find_map(|item| match item {
             ItemDef::Function { body, .. } => Some(body),
-            ItemDef::Enum { .. } | ItemDef::Apply { .. } => None,
+            ItemDef::Enum { .. } | ItemDef::Apply { .. } | ItemDef::Constant { .. } => None,
         })
         .expect("the function is rendered");
     let Rust::Match { arms, .. } = body.tail else {

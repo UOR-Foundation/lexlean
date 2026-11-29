@@ -13,7 +13,7 @@
 //! the second is the root's `none`, which the corpora exercise on the
 //! literals the checker accepts and `rust::lower` refuses.
 
-use lexlean::calculus::rust::ast::{Ident, ItemDef};
+use lexlean::calculus::rust::ast::Ident;
 use lexlean::calculus::rust::{self, Profile};
 use lexlean::calculus::{self as target, Expr, Function, IntKind, OrderingValue, Ty, Value};
 use serde_json::Value as Json;
@@ -291,12 +291,14 @@ fn run(context: &Context, ty: &Ty, value: &Value) -> Option<Run> {
     arguments.push(nat(at as u64));
     let expected = match rust::lower(&program, Profile::Std) {
         Ok(krate) => {
-            let tail = krate.items.iter().find_map(|item| match item {
-                ItemDef::Function {
-                    name: Ident::Function(number),
-                    body,
-                    ..
-                } if usize::try_from(*number).ok() == Some(at) => Some(body),
+            // A heap literal is a constant (§17.16 *Constants*), whose body
+            // is the same tail.
+            let tail = krate.items.iter().find_map(|item| match item.function() {
+                Some((Ident::Function(number), _, _, body, _))
+                    if usize::try_from(*number).ok() == Some(at) =>
+                {
+                    Some(body)
+                }
                 _ => None,
             })?;
             assert!(

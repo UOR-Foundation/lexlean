@@ -13,14 +13,15 @@
 use lexlean::calculus::rust::ast::{
     Block, Callee, Crate, Expr, Ident, ItemDef, Let, Lit, Origin, Pat,
 };
-use lexlean::calculus::rust::moves;
 use lexlean::calculus::rust::Profile;
+use lexlean::calculus::rust::{moves, validate};
 use serde_json::Value as Json;
 
 use super::rust_lower::{assert_eligible, eligibility_report};
 use super::rust_print::enc_items;
 use super::rust_validate::{
-    branch_crates, committed, loop_crates, machine_crates, mutant, pool_of, rendered, small, weight,
+    branch_crates, committed, constant_crates, loop_crates, machine_crates, mutant, pool_of,
+    rendered, small, weight,
 };
 use super::{Run, Seeded};
 use crate::production_export as harness;
@@ -35,8 +36,8 @@ const CERTIFICATE_BUDGET: u64 = 3_145_728;
 /// The crates of at most this many expressions are the evaluator's share.
 const EVALUATOR_NODES: usize = 400;
 /// The crates the moves are run on, and those within the evaluator's share.
-const CRATES: usize = 473;
-const WITHIN: usize = 365;
+const CRATES: usize = 478;
+const WITHIN: usize = 370;
 const EVALUATOR_MUTANTS: usize = 150;
 const RUSTC_MUTANTS: usize = 1_500;
 
@@ -354,13 +355,35 @@ fn rule_crates() -> Vec<Crate> {
 }
 
 /// The oracle's move of every function body of a crate, as the root takes and
-/// returns the items.
+/// returns the items. A constant's body is moved too, and then held to the
+/// test `rust::lower` makes after the moves (§17.16 *Constants*): a body with
+/// a binding or a tail that is not a closed literal is the function of no
+/// parameters it would have been, so a mutant constant settles as the lowering
+/// would have settled it.
 pub(super) fn run(krate: &Crate) -> Run {
     let input = enc_items(&krate.items);
     let mut after = krate.clone();
     for item in &mut after.items {
-        if let ItemDef::Function { body, .. } = item {
-            moves::apply(body);
+        match item {
+            ItemDef::Function { body, .. } => moves::apply(body),
+            ItemDef::Constant {
+                name,
+                result,
+                body,
+                at,
+            } => {
+                moves::apply(body);
+                if !body.lets.is_empty() || !validate::literal(&body.tail) {
+                    *item = ItemDef::Function {
+                        name: name.clone(),
+                        parameters: Vec::new(),
+                        result: result.clone(),
+                        body: body.clone(),
+                        at: at.clone(),
+                    };
+                }
+            }
+            ItemDef::Enum { .. } | ItemDef::Apply { .. } => {}
         }
     }
     (
@@ -376,6 +399,7 @@ pub(super) fn base() -> Vec<Crate> {
     out.extend(branch_crates());
     out.extend(machine_crates());
     out.extend(loop_crates());
+    out.extend(constant_crates());
     let (sources, ..) = committed();
     out.extend(rendered(&sources).into_iter().map(|one| one.krate));
     out
@@ -407,7 +431,7 @@ struct Plant {
     replacement: &'static str,
 }
 
-const PLANTS: [Plant; 8] = [
+const PLANTS: [Plant; 11] = [
     Plant {
         label: "a last read never moves",
         site: "    | Option.some found => (((project found whole) =? 0) && ((prim length (project found parts) : Nat) =? 0))\n    | Option.none => true)",
@@ -447,6 +471,21 @@ const PLANTS: [Plant; 8] = [
         label: "the state of a loop is not read",
         site: "(readWhole ran state)",
         replacement: "ran",
+    },
+    Plant {
+        label: "a constant whose body is not a closed literal stays a constant",
+        site: "(if (constantBody moved) then",
+        replacement: "(if true then",
+    },
+    Plant {
+        label: "a constant with a binding before its literal stays a constant",
+        site: "((isNilExpr lets) && (literalE tail))",
+        replacement: "(literalE tail)",
+    },
+    Plant {
+        label: "the operands of a constructor are not a literal",
+        site: "| RustAst::Expr.ECons head tail => ((literalE head) && (literalE tail))",
+        replacement: "| RustAst::Expr.ECons head tail => false",
     },
 ];
 
