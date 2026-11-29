@@ -145,6 +145,40 @@ definition{
 }
 
 definition{
+  name: noNames,
+  parameters: [names : (List Nat)],
+  result: Bool,
+  body: (match names
+    | List.nil => true
+    | List.cons u0 u1 => false),
+  executable: true
+}
+
+definition{
+  name: valueBody,
+  parameters: [body : CalculusCheck::Expr],
+  result: Bool,
+  body: (match body
+    | CalculusCheck::Expr.EValue u0 u1 => true
+    | CalculusCheck::Expr.EVar u0 => false
+    | CalculusCheck::Expr.ELet u0 u1 u2 u3 => false
+    | CalculusCheck::Expr.ECond u0 u1 u2 => false
+    | CalculusCheck::Expr.EMatch u0 u1 u2 => false
+    | CalculusCheck::Expr.EBuild u0 u1 u2 => false
+    | CalculusCheck::Expr.ECall u0 u1 => false
+    | CalculusCheck::Expr.EClosure u0 u1 => false
+    | CalculusCheck::Expr.EApply u0 u1 => false
+    | CalculusCheck::Expr.EPrim u0 u1 => false
+    | CalculusCheck::Expr.EFirst u0 => false
+    | CalculusCheck::Expr.ESecond u0 => false
+    | CalculusCheck::Expr.EField u0 u1 => false
+    | CalculusCheck::Expr.ENil => false
+    | CalculusCheck::Expr.ECons u0 u1 => false
+    | CalculusCheck::Expr.EArm u0 u1 u2 => false),
+  executable: true
+}
+
+definition{
   name: shell,
   parameters: [
     names : (List Nat),
@@ -157,9 +191,9 @@ definition{
     position : Nat
   ],
   result: RustAst::Def,
-  body: (let resultTy : RustValidate::Ty := (if failing then (ctor RustValidate::Ty.TyUnary (ctor RustValidate::UnaryKind.UkFallible) (RustLower::vty known result)) else (RustLower::vty known result)); (match (firstEmpty types inhabited 0)
+  body: (let resultTy : RustValidate::Ty := (if failing then (ctor RustValidate::Ty.TyUnary (ctor RustValidate::UnaryKind.UkFallible) (RustLower::vty known result)) else (RustLower::vty known result)); (if ((noNames names) && ((not failing) && ((RustValidate::tyHeap resultTy) && (valueBody body)))) then (ctor RustAst::Def.DConstant (ctor RustValidate::Id.IdFunction position) resultTy (ctor RustAst::Expr.EBlock (ctor RustAst::Expr.ENil) (ctor RustAst::Expr.ENil)) (functionAt 0)) else (match (firstEmpty types inhabited 0)
     | Option.some empty => (ctor RustAst::Def.DFunction (ctor RustValidate::Id.IdFunction position) (paramsOf names types body known 0 (empty + 1)) resultTy (emptyBody (nameAt names empty) (typeAt types empty)) (functionAt 0))
-    | Option.none => (ctor RustAst::Def.DFunction (ctor RustValidate::Id.IdFunction position) (paramsOf names types body known 0 0) resultTy (ctor RustAst::Expr.EBlock (ctor RustAst::Expr.ENil) (ctor RustAst::Expr.ENil)) (functionAt 0)))),
+    | Option.none => (ctor RustAst::Def.DFunction (ctor RustValidate::Id.IdFunction position) (paramsOf names types body known 0 0) resultTy (ctor RustAst::Expr.EBlock (ctor RustAst::Expr.ENil) (ctor RustAst::Expr.ENil)) (functionAt 0))))),
   executable: true
 }
 
@@ -258,7 +292,8 @@ definition{
     | RustAst::Def.DApply u4 u5 u6 u7 u8 u9 => tail
     | RustAst::Def.DFunction u10 u11 u12 u13 u14 => tail
     | RustAst::Def.DNil => tail
-    | RustAst::Def.DCons head rest => (ctor RustAst::Def.DCons head (appendDefs rest tail))),
+    | RustAst::Def.DCons head rest => (ctor RustAst::Def.DCons head (appendDefs rest tail))
+    | RustAst::Def.DConstant u15 u16 u17 u18 => tail),
   executable: true,
   recursive_argument: subject
 }
@@ -272,7 +307,8 @@ definition{
     | RustAst::Def.DApply u4 u5 u6 u7 u8 u9 => item
     | RustAst::Def.DFunction name params result body at => (ctor RustAst::Def.DFunction name (project out params) result (project out body) at)
     | RustAst::Def.DNil => item
-    | RustAst::Def.DCons u15 u16 => item),
+    | RustAst::Def.DCons u15 u16 => item
+    | RustAst::Def.DConstant name result body at => (ctor RustAst::Def.DConstant name result (project out body) at)),
   executable: true
 }
 
@@ -292,7 +328,8 @@ definition{
     | RustAst::Def.DNil => (ctor RustAst::Def.DNil)
     | RustAst::Def.DCons item rest => (if (RustLower::flagAt dead position) then (ctor RustAst::Def.DCons item (placeAll rest outs dead (position + 1))) else (match outs
       | List.nil => (ctor RustAst::Def.DCons item (placeAll rest outs dead (position + 1)))
-      | List.cons out more => (ctor RustAst::Def.DCons (placeLoop item out) (placeAll rest more dead (position + 1)))))),
+      | List.cons out more => (ctor RustAst::Def.DCons (placeLoop item out) (placeAll rest more dead (position + 1)))))
+    | RustAst::Def.DConstant u15 u16 u17 u18 => (ctor RustAst::Def.DNil)),
   executable: true,
   recursive_argument: shells
 }

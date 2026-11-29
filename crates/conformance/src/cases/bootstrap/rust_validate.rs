@@ -1646,7 +1646,6 @@ const REACHABLE: &[&str] = &[
     "dispatch-undeclared",
     "dispatch-misstated",
     "propagates-undeclared",
-    "constant-shape",
     "wrong-origin",
     "unused-element",
     "unused-type",
@@ -1657,12 +1656,16 @@ const REACHABLE: &[&str] = &[
 /// machine call and no overflow value, so their mutants do not either (the
 /// rule vectors are drawn until [`REACHABLE`] is, and these are counted
 /// beside them). A list match under `rust-core` is one too: the mutants reach
-/// it only on some draws, so a pool that grows can lose it.
+/// it only on some draws, so a pool that grows can lose it. So is the rule of
+/// a constant (§17.16 *Constants*): the mutants reach it only when the pool
+/// holds a small crate with a constant, which a committed corpus may or may
+/// not, so `constant_crates` holds it whatever the corpus.
 const HAND_BUILT: &[&str] = &[
     "machine-arity",
     "overflow-stray",
     "no-row",
     "heap-list-match",
+    "constant-shape",
 ];
 
 fn classify(message: &str) -> &'static str {
@@ -1940,9 +1943,9 @@ fn list_match_crates() -> Vec<Crate> {
 /// literal the rule accepts, then a call in its body, a result that can fail,
 /// and a binding before the literal, each refused by the rule, and a name
 /// declared by a constant twice. No lowering builds a constant that breaks the
-/// rule, so the mutants never reach it; these make it a vector the validators
-/// are held to.
-fn constant_crates() -> Vec<Crate> {
+/// rule, so the mutants reach it only by mutating a constant of their pool;
+/// these make it a vector the validators are held to whatever the pool.
+pub(super) fn constant_crates() -> Vec<Crate> {
     let at = Origin::of;
     let literal = || Expr::Construct {
         ctor: Ctor::Cons,
@@ -3155,12 +3158,12 @@ const LOOP_CRATES: usize = 37;
 const CONSTANT_CRATES: usize = 5;
 const LIST_MATCH_CRATES: usize = 1;
 const MACHINE_CRATES: usize = 44 + 3 + 1 + 2 + 2 + 3;
-const VECTORS_VALIDATE: usize = 575;
-const REFUSED_VALIDATE: usize = 214;
+const VECTORS_VALIDATE: usize = 580;
+const REFUSED_VALIDATE: usize = 218;
 const VECTORS_CORRESPOND: usize = 440;
 const REFUSED_CORRESPOND: usize = 103;
 const EVALUATOR_CRATES: usize = 228;
-const EVALUATOR_VALIDATE: usize = 467;
+const EVALUATOR_VALIDATE: usize = 472;
 const EVALUATOR_CORRESPOND: usize = 332;
 const SEEDED_REFUSED_VALIDATE: usize = 275;
 const SEEDED_REFUSED_CORRESPOND: usize = 253;

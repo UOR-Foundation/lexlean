@@ -67,7 +67,9 @@ pub(super) struct Vector {
     /// The arguments of `lowerFrame`, and of `lowerBodies` before the frame.
     pub(super) frame: Vec<Value>,
     pub(super) bodies: Vec<Value>,
-    /// The Function items of the crate `rust::lower` returns.
+    /// The Function and Constant items of the crate `rust::lower` returns,
+    /// one for each function in order: a constant is the function of no
+    /// parameters it caches (§17.16 *Constants*).
     pub(super) items: Vec<ItemDef>,
     /// Every item of that crate, the types' too.
     pub(super) crate_items: Vec<ItemDef>,
@@ -136,7 +138,7 @@ pub(super) fn vector_in(program: &Program, mode: Mode) -> Option<Vector> {
     let items = krate
         .items
         .into_iter()
-        .filter(|item| matches!(item, ItemDef::Function { .. }))
+        .filter(|item| item.function().is_some())
         .collect();
     Some(Vector {
         nodes: program_size(program),
@@ -354,11 +356,14 @@ pub(super) fn composed(vector: &Vector, bodies: &Json) -> (Vec<Value>, Json) {
     let mut items = Vec::new();
     for item in &vector.items {
         let mut encoded = enc_item_def(item);
-        if let ItemDef::Function {
-            name: Ident::Function(at),
-            ..
-        } = item
-        {
+        // The body is the fourth field of a Function and the third of a
+        // Constant, which has no parameters.
+        let slot = match item {
+            ItemDef::Function { .. } => Some(3),
+            ItemDef::Constant { .. } => Some(2),
+            ItemDef::Enum { .. } | ItemDef::Apply { .. } => None,
+        };
+        if let (Some(slot), Some((Ident::Function(at), ..))) = (slot, item.function()) {
             let body = chain.get(usize::try_from(*at).expect("an index"));
             if let (Some(body), Value::Adt { fields, .. }) = (body, &mut encoded) {
                 // A dead function is returned as the empty chain: its body is
@@ -370,7 +375,7 @@ pub(super) fn composed(vector: &Vector, bodies: &Json) -> (Vec<Value>, Json) {
                         ..
                     }
                 ) {
-                    fields[3] = body.clone();
+                    fields[slot] = body.clone();
                 }
             }
             position += 1;

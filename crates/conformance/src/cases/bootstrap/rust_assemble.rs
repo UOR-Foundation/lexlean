@@ -25,7 +25,7 @@ use super::rust_print::enc_items;
 use super::Run;
 use crate::production_export as harness;
 use crate::support;
-use lexlean::calculus::{Program, Ty};
+use lexlean::calculus::{Expr, Program, Shape, Ty, Value};
 
 /// The programs of the rules the corpora do not reach: a function whose
 /// uninhabited parameter (a function type no closure inhabits) is not its first, beside
@@ -55,6 +55,58 @@ fn empty_rules() -> Vec<Program> {
     ]
 }
 
+/// The programs of the rule of a constant (SPEC.md §17.16 *Constants*): a
+/// function of no parameters whose body is a list or a string value, which is
+/// a constant, beside the functions the rule leaves functions: one whose body
+/// builds the same list instead of being its value, one whose value is a
+/// natural, which holds no heap storage, and one with a parameter. The
+/// committed programs hold constants only in crates larger than the
+/// evaluator's bound, so these hold the rule to the composition.
+fn constant_rules() -> Vec<Program> {
+    let list = || Ty::List {
+        element: Box::new(Ty::Nat),
+    };
+    let nat = |number: u64| Value::Nat {
+        value: number.to_string(),
+    };
+    let value = |ty: Ty, value: Value| Expr::Value { ty, value };
+    let listed = value(
+        list(),
+        Value::List {
+            items: vec![nat(3), nat(1), nat(2)],
+        },
+    );
+    let built = Expr::Build {
+        shape: Shape::Cons,
+        ty: list(),
+        operands: vec![
+            value(Ty::Nat, nat(3)),
+            Expr::Build {
+                shape: Shape::Nil,
+                ty: list(),
+                operands: Vec::new(),
+            },
+        ],
+    };
+    let one = |function| program_of(Vec::new(), vec![function]);
+    vec![
+        one(function(Vec::new(), list(), listed.clone())),
+        one(function(
+            Vec::new(),
+            Ty::String,
+            value(
+                Ty::String,
+                Value::String {
+                    value: "ab".to_owned(),
+                },
+            ),
+        )),
+        one(function(Vec::new(), list(), built)),
+        one(function(Vec::new(), Ty::Nat, value(Ty::Nat, nat(7)))),
+        one(function(vec![(0, Ty::Nat)], list(), listed)),
+    ]
+}
+
 const MODULE: &str = "LexLeanBoot.RustAssemble";
 const LOWER: &str = "LexLeanBoot.RustLower";
 const MOVES: &str = "LexLeanBoot.RustMoves";
@@ -65,8 +117,8 @@ const ROOTS: [&str; 2] = ["functionShells", "assembleItems"];
 
 /// The programs the evaluator is given: those of at most this many nodes.
 const EVALUATOR_NODES: usize = 300;
-const VECTORS: usize = 450;
-const VECTORS_WITHIN: usize = 319;
+const VECTORS: usize = 455;
+const VECTORS_WITHIN: usize = 324;
 const EVALUATOR_MUTANTS: usize = 554;
 
 /// What a host that did more than thread the counter would get wrong: the
@@ -147,11 +199,24 @@ impl Roots {
             if vector.dead[position] {
                 continue;
             }
-            let super::Value::Adt { mut fields, .. } = nth(&shells, position) else {
+            let super::Value::Adt {
+                constructor,
+                mut fields,
+            } = nth(&shells, position)
+            else {
                 return Err(format!("function {position}: a shell"));
             };
-            let result = fields.swap_remove(2);
-            let parameters = fields.swap_remove(1);
+            // A Constant shell (`DConstant`, the sixth constructor of `Def`)
+            // is a function of no parameters: name, result, body, origin.
+            let (parameters, result) = if constructor == 5 {
+                (
+                    super::calculus_check::adt(0, Vec::new()),
+                    fields.swap_remove(1),
+                )
+            } else {
+                let result = fields.swap_remove(2);
+                (fields.swap_remove(1), result)
+            };
             let (step, after) =
                 self.passes
                     .function(vector, &frame, position, start, (parameters, result))?;
@@ -221,7 +286,7 @@ struct Plant {
     replacement: &'static str,
 }
 
-const PLANTS: [Plant; 11] = [
+const PLANTS: [Plant; 15] = [
     Plant {
         label: "a name for a parameter the body does not mention",
         site: "(RustBodies::mentions body name)",
@@ -273,6 +338,26 @@ const PLANTS: [Plant; 11] = [
         site:
             "(ctor RustAst::Def.DFunction name (project out params) result (project out body) at)",
         replacement: "(ctor RustAst::Def.DFunction name params result (project out body) at)",
+    },
+    Plant {
+        label: "a function with a parameter is a constant",
+        site: "(noNames names)",
+        replacement: "true",
+    },
+    Plant {
+        label: "a function whose result holds no heap storage is a constant",
+        site: "(RustValidate::tyHeap resultTy)",
+        replacement: "true",
+    },
+    Plant {
+        label: "a function whose body builds a literal is a constant",
+        site: "(valueBody body)",
+        replacement: "true",
+    },
+    Plant {
+        label: "a constant keeps the placeholder body",
+        site: "(ctor RustAst::Def.DConstant name result (project out body) at)",
+        replacement: "item",
     },
     Plant {
         label: "the position of a function is not advanced",
@@ -334,6 +419,7 @@ pub(super) fn case() {
     let mut corpus = programs(&sources);
     corpus.extend(rules());
     corpus.extend(empty_rules());
+    corpus.extend(constant_rules());
     let every = |program: &lexlean::calculus::Program| vector_in(program, Mode::Any);
     let all: Vec<Vector> = corpus.iter().filter_map(every).collect();
     let within: Vec<&Vector> = all

@@ -957,7 +957,8 @@ definition{
     | RustAst::Def.DApply fnType parameters result fallible dis at => (let unread : Bool := (disEmpty dis); (let head : LexLeanStd.Buffer::Buffer := (putNat (putS out "impl Fn") fnType); (let signature : LexLeanStd.Buffer::Buffer := (putS (putParamTys (putS (putS head " {\n") "    pub fn apply(&self, ") parameters 0 unread) ")"); (let returned : LexLeanStd.Buffer::Buffer := (if fallible then (putS (putTy (putS signature " -> R<") result) ">") else (putReturns signature result)); (let opened : LexLeanStd.Buffer::Buffer := (putS returned " {\n"); (let body : LexLeanStd.Buffer::Buffer := (if unread then (putS opened "        match *self {}\n") else (putS (putDis (putS opened "        match self {\n") dis fnType (RustValidate::tyLen parameters) (tyIsUnit result) fallible) "        }\n")); (putS (putS body "    }\n") "}\n")))))))
     | RustAst::Def.DFunction name parameters result body at => (putS (printNode (putS (putReturns (putS (putPars (putS (putGenerics (putId (putS out "pub fn ") name) parameters result) "(") parameters true) ")") result) " ") body 0 100 0) "\n")
     | RustAst::Def.DNil => out
-    | RustAst::Def.DCons d0 d1 => out),
+    | RustAst::Def.DCons d0 d1 => out
+    | RustAst::Def.DConstant name result body at => (putS (putS (putS (printNode (putS (putTy (putS (putS (putTy (putS (putId (putS out "pub fn ") name) "() -> ") result) " {\n") "    thread_local! { static CELL: ") result) " = ") body 1 100 0) "; }\n") "    CELL.with(|cell| cell.clone())\n") "}\n")),
   axioms: [Quot.sound, propext],
   executable: true
 }
@@ -971,7 +972,8 @@ definition{
     | RustAst::Def.DCons item rest => (putDefs (putItemDef (putS out "\n") item) rest)
     | RustAst::Def.DEnum d0 d1 d2 => out
     | RustAst::Def.DApply d0 d1 d2 d3 d4 d5 => out
-    | RustAst::Def.DFunction d0 d1 d2 d3 d4 => out),
+    | RustAst::Def.DFunction d0 d1 d2 d3 d4 => out
+    | RustAst::Def.DConstant d0 d1 d2 d3 => out),
   axioms: [Quot.sound, propext],
   executable: true,
   recursive_argument: items

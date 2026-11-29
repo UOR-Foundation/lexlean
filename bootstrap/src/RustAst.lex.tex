@@ -119,7 +119,8 @@ inductive{
       fields: [RustValidate::Id, Par, RustValidate::Ty, Expr, RustValidate::Origin]
     },
     {name: DNil, fields: []},
-    {name: DCons, fields: [Def, Def]}
+    {name: DCons, fields: [Def, Def]},
+    {name: DConstant, fields: [RustValidate::Id, RustValidate::Ty, Expr, RustValidate::Origin]}
   ]
 }
 

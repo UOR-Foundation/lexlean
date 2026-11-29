@@ -169,6 +169,10 @@ pub(super) fn nth(chain: &Json, at: usize) -> Value {
 /// renames the ones its state replaces, and the result type: the item's, when
 /// the function does not loop.
 fn before_loop(item: &ItemDef, loops: bool) -> (Vec<(Pat, Type)>, Type) {
+    // A constant has no parameters and no self call, so it never loops.
+    if let ItemDef::Constant { result, .. } = item {
+        return (Vec::new(), result.clone());
+    }
     let ItemDef::Function {
         parameters,
         result,
@@ -301,8 +305,12 @@ impl Roots {
                 let (step, after) = self.function(vector, &frame, position, start, signature)?;
                 start = after;
                 if let Value::Adt { fields, .. } = &mut encoded {
-                    fields[1] = step.parameters.clone();
-                    fields[3] = step.body.clone();
+                    if matches!(item, ItemDef::Constant { .. }) {
+                        fields[2] = step.body.clone();
+                    } else {
+                        fields[1] = step.parameters.clone();
+                        fields[3] = step.body.clone();
+                    }
                 }
                 steps.push(step);
             }

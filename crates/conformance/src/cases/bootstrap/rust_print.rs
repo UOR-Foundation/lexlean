@@ -251,7 +251,7 @@ pub(super) fn enc_params(parameters: &[(Pat, ast::Type)]) -> Value {
         })
 }
 
-/// `Def`: enum, apply, function, nil, cons.
+/// `Def`: enum, apply, function, nil, cons, constant.
 pub(super) fn enc_item_def(item: &ItemDef) -> Value {
     match item {
         ItemDef::Enum { name, variants, at } => {
@@ -286,6 +286,20 @@ pub(super) fn enc_item_def(item: &ItemDef) -> Value {
             vec![
                 enc_ident(name),
                 enc_params(parameters),
+                enc_type(result),
+                enc_block(body),
+                enc_origin(at),
+            ],
+        ),
+        ItemDef::Constant {
+            name,
+            result,
+            body,
+            at,
+        } => adt(
+            5,
+            vec![
+                enc_ident(name),
                 enc_type(result),
                 enc_block(body),
                 enc_origin(at),
@@ -1079,15 +1093,14 @@ pub(super) fn exact(krate: &Crate, header: &str) -> Option<Run> {
     print_run(krate, header, printed.len())
 }
 
-/// The function bodies of a crate as expressions: the block of each.
+/// The function bodies of a crate as expressions: the block of each, a
+/// constant's too, since a constant is the function of no parameters it caches.
 pub(super) fn bodies(krate: &Crate) -> Vec<Expr> {
     krate
         .items
         .iter()
-        .filter_map(|item| match item {
-            ItemDef::Function { body, .. } => Some(Expr::Block(Box::new(body.clone()))),
-            _ => None,
-        })
+        .filter_map(|item| item.function())
+        .map(|(_, _, _, body, _)| Expr::Block(Box::new(body.clone())))
         .collect()
 }
 
@@ -1098,7 +1111,7 @@ pub(super) fn exact_expr(expr: &Expr) -> Option<Run> {
 }
 
 /// A defect planted in the source and the root whose differential catches it.
-const PLANTS: [super::Plant; 13] = [
+const PLANTS: [super::Plant; 15] = [
     super::Plant {
         label: "the quote is not escaped",
         site: "(if (code =? 34) then (putS (second state) \"\\\\\\\"\")",
@@ -1174,6 +1187,18 @@ const PLANTS: [super::Plant; 13] = [
         label: "a type parameter is written P<n>",
         site: "(putNat (putS out \"T\") n)",
         replacement: "(putNat (putS out \"P\") n)",
+        root: "printCrate",
+    },
+    super::Plant {
+        label: "a constant's cell is not thread-local",
+        site: "\"    thread_local! { static CELL: \"",
+        replacement: "\"    static CELL: \"",
+        root: "printCrate",
+    },
+    super::Plant {
+        label: "a constant's value is printed at the depth of a function body",
+        site: "\" = \") body 1 100 0)",
+        replacement: "\" = \") body 0 100 0)",
         root: "printCrate",
     },
 ];

@@ -1201,8 +1201,11 @@ impl Found {
 }
 
 /// Whether an expression is built from literals alone: scalars, constructors,
-/// pairs, and boxes of literals.
-pub(super) fn literal(expr: &Expr) -> bool {
+/// pairs, and boxes of literals. Public because the bootstrap's moves pass is
+/// held to the lowering's test of a constant body after the moves, which is
+/// this predicate (SPEC.md §17.16 *Constants*).
+#[must_use]
+pub fn literal(expr: &Expr) -> bool {
     match expr {
         Expr::Lit(..) => true,
         Expr::Construct { args, .. } => args.iter().all(literal),
