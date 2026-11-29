@@ -34,7 +34,10 @@ class Source(unittest.TestCase):
         self.assertIn('source "$(dirname "${BASH_SOURCE[0]}")/scripts/ci-provider-read.sh"', text)
         self.assertIn('ci_provider_read "repos/$repo/actions/runs/$1/jobs?per_page=50" --paginate', text)
         self.assertNotIn('gh api "repos/$repo/actions/', text)
-        plan =(ROOT / ".github/ci-plan.sh").read_text()
+        # The plan reads runs through the functions of ci-impact.sh, which it
+        # sources (the documentation route, #598).
+        plan = (ROOT / ".github/ci-plan.sh").read_text() + (ROOT / ".github/ci-impact.sh").read_text()
+        self.assertIn('source "$(dirname "${BASH_SOURCE[0]}")/ci-impact.sh"', plan)
         self.assertNotIn("for part in $(jq", plan, "an empty or failed legs read accepts any run")
         self.assertEqual(plan.count('[ -n "$parts" ] || return 1'), 2)
 

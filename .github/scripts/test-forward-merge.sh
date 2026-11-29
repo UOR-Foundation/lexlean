@@ -12,6 +12,9 @@
 #   lock        a listing of the conflicts that holds `index.lock` after its
 #               output (what porcelain `git diff` does when it refreshes) is
 #               finished before the index is written (#600)
+#   docs        a merge that differs from the next line only in documentation
+#               paths is `docs` to forward.yml's step (no regeneration), and
+#               one that also carries code is not
 #
 # FORWARD_MERGE names the script under test (default: the one beside this
 # file), so a planted copy can be run against these cases (VERIFICATION.md).
@@ -120,6 +123,11 @@ setup() {
   printf 'base\n' >compiler/rust/pkg/src/lib.rs
   printf 'base\n' >tests/case/expected/out.json
   for i in $(seq 1 40); do printf 'base\n' >"compiler/rust/pkg/src/m$i.rs"; done
+  # The classifier forward.yml asks, as the next line's head commits it.
+  mkdir -p .github docs
+  cp "$here/../ci-impact.sh" .github/ci-impact.sh
+  printf '# Base\n' >README.md
+  printf '# Guide\n' >docs/guide.md
   commit_all base
   git branch release/v0.4
   git branch release/v0.5
@@ -265,12 +273,52 @@ lock_checks() {
   [ ! -e "$dir/work/.git/index.lock" ] || fail "index.lock is left behind"
 }
 
+# --- docs ------------------------------------------------------------------
+# The step of forward.yml that decides the regeneration, run on the merge the
+# script pushed: exactly its command.
+impact_of() {
+  local commit=$1
+  (
+    cd "$dir/work"
+    git fetch --quiet origin "refs/heads/$branch"
+    git checkout --quiet --detach "$commit"
+    if [ -f .github/ci-impact.sh ] \
+      && [ "$(bash .github/ci-impact.sh classify-as "$commit^1" "$commit")" = docs ]; then
+      echo true
+    else
+      echo false
+    fi
+  )
+}
+case_docs() {
+  setup docs
+  on release/v0.4 "v0.4 documentation" sh -c 'printf "# Base\nfrom v0.4\n" >README.md; printf "# Guide\nmore\n" >docs/guide.md'
+  on release/v0.5 "v0.5 main" sh -c 'printf "fn main() { v05() }\n" >src/main.rs'
+  run
+  report docs_checks
+  setup docs-and-code
+  on release/v0.4 "v0.4 documentation and code" sh -c 'printf "# Base\nfrom v0.4\n" >README.md; printf "fn main() { v04() }\n" >src/dropped.rs'
+  on release/v0.5 "v0.5 main" sh -c 'printf "fn main() { v05() }\n" >src/main.rs'
+  run
+  report docs_and_code_checks
+}
+docs_checks() {
+  pushed >/dev/null || { fail "no forward branch was pushed"; return; }
+  [ "$(output clean)" = true ] || fail "a documentation merge is not clean"
+  [ "$(impact_of "$(output commit)")" = true ] || fail "a documentation-only merge is regenerated"
+}
+docs_and_code_checks() {
+  pushed >/dev/null || { fail "no forward branch was pushed"; return; }
+  [ "$(impact_of "$(output commit)")" = false ] || fail "a merge that carries code skips its regeneration"
+}
+
 case_clean
 case_generated
 case_source
 case_lock
+case_docs
 if [ "$failures" -ne 0 ]; then
   printf '%s failure(s) in forward-merge.sh\n' "$failures"
   exit 1
 fi
-echo "forward-merge.sh: 4 cases passed"
+echo "forward-merge.sh: 6 cases passed"
