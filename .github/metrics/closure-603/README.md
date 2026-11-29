@@ -6,6 +6,7 @@ Evidence package for #603's DOD-8, DOD-9 and DOD-10. It is advisory only: no wor
 | --- | --- |
 | `CASE-STUDY.md` | The case study and the criterion-by-criterion closure table |
 | `CI-GUARD-LESSONS.md` | Anonymized transferable lessons (draft, not posted) |
+| `UPSTREAM-TRANSFER.md` | The consolidated, anonymized upstream transfer (lessons, requirements and scenarios), checked by `tools/check_anonymized.py` |
 | `CI-GUARD-REQUIREMENTS.md` | Repository-agnostic functional requirements and acceptance scenarios (draft, not posted) |
 | `before/` | 128-run BEFORE reconstruction: fetch index, per-run ledger, compact per-job extract (4,389 rows), pinned `expected.json`, and `baselines.json` (frozen beside corrected) |
 | `lifecycle-624/` | #624 full hosted lifecycle: 41 runs, ledger, fetch index, compact per-job extract (556 rows), pinned `expected.json` |

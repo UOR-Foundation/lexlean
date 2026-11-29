@@ -91,7 +91,7 @@ Event type, commit identity, obligation mapping and temporal boundary are separa
 ## Lane health
 
 **FR-13 Warnings.** Warn when:
-- a lane's duration reaches the configured fraction of its timeout (the consumer's own policy; one consumer sets 80%);
+- a lane's duration reaches the configured fraction of its timeout (each consumer's own policy, for example 80%);
 - minimum available memory falls to the configured floor;
 - peak swap reaches the configured ceiling.
 
@@ -117,7 +117,7 @@ Recommend reopening the lane's design on a correctness, timeout or OOM failure, 
 | AS-7 | A row whose SKU has no dated rate | replay runs | replay fails at `sku`, and the cost is not computed with that SKU as zero |
 | AS-8 | No TCO is supplied | the self-hosted model runs | TCO is reported as unknown |
 | AS-9 | The failure probabilities are cohort proxies | the batching assessment runs | the output carries the proxy caveat and a conditional recommendation |
-| AS-10 | A lane at 85% of its timeout, against an 80% policy | the health check runs | a warning is emitted with "profile the dominant case" |
+| AS-10 | A lane whose duration exceeds its configured timeout-warning fraction | the health check runs | a warning is emitted with "profile the dominant case" |
 | AS-11 | Two lanes swap one test each, so the aggregate count is unchanged | the inventory join runs | the join fails |
 | AS-12 | A per-case interval from completion times | the report renders | it is labelled inferred |
 | AS-13 | A carried success already present in attempt 2, plus a distinct-ID copy in attempt 2 | replay runs | replay fails at `carry` |
