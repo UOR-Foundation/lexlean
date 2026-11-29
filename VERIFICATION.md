@@ -41,6 +41,157 @@ Outside `vv`:
 
 ## Falsifiability records
 
+### The documentation route can be wrong (RP-14, #598)
+
+A README-only pull request ran the whole gate: #646 (`README.md` +33/-1) allocated 90 job
+records in run 46230247642 (42 passed, 45 cancelled, 3 skipped; 1,843.7 job-minutes of wall
+time before its cancellation, 1,152.0 of them on `ubuntu-24.04`), and its reproducibility run
+46230247592 took 7.1 minutes, 6.5 of them `just repro`; #595 did the same on 2026-11-21. The
+route (SPEC.md §9.4) replaces that with honesty, `documentation` and `qualification` for a
+change whose tree differs from a fully qualified tree only by an in-place edit of `README.md`.
+
+*The readers of each documentation path* (an inventory of every path-naming reader and every
+repository-wide walker: what it reads, under which extension filter, and in which part):
+
+| Path | Readers | Where they run |
+| --- | --- | --- |
+| `README.md` | `audit-deferral`, the R2 vocabulary (`crates/conformance/src/meta.rs`), `audit-documentation`; RP-11 (capability claims); RP-12 (the crate package ships it as `readme`) | honesty; `documentation` |
+| `docs/**/*.md`, a file Git already tracks, edited in place | `audit-documentation`; RP-03 (the names Git tracks) | honesty; `documentation` |
+| `assets/lexlean-logo.png`, `.svg` | `audit-documentation` (README.md's image names the PNG; each logo keeps its type: the PNG signature, an SVG of UTF-8 text with an `<svg>` element and no script); RP-03 (the §7 tree names the SVG; the names Git tracks) | honesty; `documentation` |
+
+No writer, example, golden file, oracle, export package or Lean module reads any of them, and
+every other repository-wide walker (the bootstrap, authoring, runtime, verification and
+lexicon cases, and the remaining audits) filters to `.rs`, `.toml`, `.json`, `.lex.tex`, `.lean`
+or `.tex`, or starts below the root. `SPEC.md`, `AGENTS.md` (pinned authority; RP-02 reads its
+template commit), `CHANGELOG.md` (the release and the version bump read it), `VERIFICATION.md`
+(a dozen conformance cases in the bootstrap and other parts read it), the generated
+`CONFORMANCE.md` and `ERRORS.md`, and the Markdown of `bootstrap/` (BS-01 reads its README),
+`examples/`, `tests/` and `model/` (cases, fixtures and `audit-errors` read them) are not
+documentation paths, and nor is any other Markdown file or asset. RP-14 records every workspace source, workflow and script that
+names a documentation path (`README.md`, `docs/`, `lexlean-logo`) and fails on a new one. A reader that selects files by extension rather than by name is not found by it; each
+is in honesty or reaches the next full gate of the line, and every release cut runs the whole
+gate. Results that depend on the time rather than the tree (the advisories `deny` reads, a
+toolchain fetched at run time) are not read again on the route; the next full gate of the line
+reads them.
+
+*Independent review.* A separate review of the first candidate, given the code and the
+requirements and not these conclusions, found that only the inner classification ran from the
+baseline: the reading of the evidence, the walk and the test of the verdict ran from the
+candidate, so a plan changed in one character (`= docs` to `!= full`) routed itself, and the
+final qualification accepted it. The evidence functions now live in `.github/ci-impact.sh`,
+`admit-as` runs the baseline's copy of both the evidence and the classification, the plan
+requires it, and the final qualification requires it again (and `reused-as` for a reused run),
+so the plan only proposes a baseline. The review also found that a README test ran outside the
+route, that no plant edited in place a path merely named like `README.md`, that links resolved
+against the file system (so an ignored `target/` passed), and that the route is sound only while
+`qualification` is a required check; each is answered below or in SPEC.md §9.4. It found the
+classifier's tree diff, the shallow-checkout walk, the refusal of stale and in-progress
+evidence, and every consumer of whole-gate evidence sound. Its second pass confirmed those
+fixes (the one-character plan is refused) and found that the qualification still trusted the
+plan's route: a plan that took a release line for a stacked base (`release/*` misspelt) earned
+`DEVELOPMENT_SIGNAL` for a code change, and a `reuse` naming any run earned
+`VERIFIED_TREE_REUSE`. The qualification now binds the receipt to the event GitHub names and
+reads the run a reuse or an Intel completion rests on itself; the reproducibility route is
+admitted again before it packages, and the link audit refuses a Git checkout whose index it
+cannot list rather than reading the disk. A deliberate rewrite of the code that consumes the
+verdict (its plant changed three functions of the classifier together) still routes; review of
+`.github/` governs that, as SPEC.md §9.4 says, and the receipt names the classifier blob that
+admitted the run so a review can check it. A third pass, on the widening to `docs/` and the
+logos, tried classifier bypasses (case, suffix, sibling trees, CRLF blobs, names Git cannot hold)
+and readers outside the inventory (scripts, workflows, the Justfile, the Dockerfile, release
+paths, every walker without an extension filter) and found none; it noted that the reuse check
+reads job names with the baseline's code, so a later rename of the `documentation` job makes a
+reuse across it fail closed (the route is run again by the next push) rather than pass.
+
+*Additional diff-custody control.* A process substitution can hide `git diff-tree`'s exit
+status after a partial listing. A disposable Git repository with both README and Rust source
+changes reproduced the old false `docs` verdict when a wrapper emitted only the README
+record and exited 1. The corrected classifier captures the NUL-delimited listing in a temporary
+file, checks Git's success before reading it, and refuses incomplete records. Six focused
+shell assertions passed, including the old false admission, corrected refusal, positive README,
+mixed change, identical tree and truncated record. The extracted corrected function matches
+Git blob `055c3cfc0ec346e7601f59e4c5721e14b691ec49`. The new RP-14 regression is authored;
+its complete native execution remains pending. No broader path admission is claimed.
+
+*Plants, each refused by RP-14* (`cargo test -p repo-conformance --all-features --test
+conformance -- --exact conformance_rp_14`, the scripts read at run time, restored after each):
+
+| Plant | Refused by |
+| --- | --- |
+| the classifier ignores modes | a README made executable |
+| the classifier reads only the new mode | a README whose mode was 100755 |
+| the classifier accepts any status | a deleted README |
+| the classifier matches a path by its end | an in-place edit of `bootstrap/README.md` |
+| a release cut may take the route | a release cut is never routed |
+| `main` may take the route | a pull request into main is never routed |
+| the classifier runs the candidate's copy | the widened classifier is refused |
+| the admission runs the candidate's copy | a change to the classifier is the gate |
+| the plan takes any verdict but `full` (the review's plant) | documentation and code together |
+| the qualification does not admit the run again | a plan that routed a change of itself |
+| the admission reads no evidence | a route against a baseline no run qualified |
+| a reuse rests on any run of the head | a reuse of a run that is not the head's route |
+| the qualification ignores an unexpected job | an unexpected job that ran |
+| a route run with an unexpected passed job is reused | no reuse |
+| the walk reaches eight commits, not four | no qualified tree within four commits |
+| the reproducibility baseline needs no full step | a documentation-route run is no baseline |
+| identical trees are not refused | an identical tree |
+| a run of a fork is evidence | a run of a fork qualifies no baseline |
+| a failed Intel lane completes the line | Intel not completed on the line |
+| the qualification's docs route claims the whole gate | a docs route that claims the whole gate |
+| the qualification ignores the event (the second review's plant) | a release-line pull request planned as stacked |
+| the qualification does not read the run a reuse rests on | a reuse of a run that does not exist |
+| the read-back accepts a run of any tree | a reuse of a run of another tree |
+| the read-back accepts a run of any repository | a reuse of a run of a fork |
+| the reproducibility route is not admitted again | its workflow is read whole |
+| the tree rule admits any file under `docs/` | a file under docs that is not Markdown |
+| the tree is named without its slash | a Markdown file named like the tree |
+| a new source names a documentation path | every reader of a documentation path is on the route |
+| a logo is dropped from the list | the PNG logo, in place, is documentation |
+| `AGENTS.md` is admitted | AGENTS.md, which carries pinned authority |
+| a partial Git listing that fails after README's record (the owner's plant) | a partial Git listing is not evidence |
+| a listing that exits 0 but ends inside a record | a listing cut inside a record is not evidence |
+| the walk counts documentation landings | consecutive documentation landings keep the baseline in reach |
+| the walk has no cap | the lineage walks 32 commits at most |
+| any push run is lineage | no qualified tree within four commits |
+| a skipped reproducibility route step is lineage | a skipped route step is no lineage |
+
+A further plant, removing the qualification's separate check that the plan passed, was not
+refused: every route lists the plan among the jobs it expects, so the per-job loop refuses a
+failed plan by itself, and the separate check was removed rather than kept as a line that
+cannot fail. `audit-documentation` refuses, in `xtask/src/audit/tests.rs`, a missing file, a
+file named as a directory, a missing image, a link out of the repository, an absolute link, an
+unknown anchor, a missing `src`, a missing reference definition and a malformed escape, each by
+line, and in a Git checkout an ignored directory, an ignored file and an untracked file, and a
+document with no link; on #646's README it resolves every link, and a typo planted in one of
+#646's new links is refused by line.
+
+*The baseline in reach.* A line that lands documentation after documentation would leave its
+last fully qualified commit more than four first-parent commits below, and every later run would
+be the full gate. A commit whose own push run passed the route (or reused one) is now walked
+through without counting, at most 32 commits are walked, and every other commit counts toward the
+four. The walk only proposes the baseline; the difference is taken from that baseline's whole
+tree by its own code, so a route run recorded on a commit that changed code launders nothing
+(RP-14 plants one): its code is in the difference.
+
+*#646 replayed.* Its tree differs from its base `8d43b174` only by an in-place edit of
+`README.md` (`classify` says `docs`). The route needs that base to be qualified in full, and at
+05:41Z, when #646 was opened, the push run of `8d43b174` (46229633206) had passed honesty and
+the Intel construction and was still running its Intel lanes; the route would then have refused
+and run the gate, as it must. Once a base is qualified and carries the classifier, the same
+change runs four jobs of `ci.yml` (plan, honesty, `documentation`, qualification; the others are
+skipped and take no runner) and one of `reproducibility.yml`. Projected from the measured jobs:
+plan 0.4 and honesty 3.9 minutes (run 46230247642), `documentation` 4.6 minutes (278 s from a
+clean target directory on four local cores; not a hosted measurement) and the qualification
+under a minute, about 10 job-minutes on `ubuntu-24.04` against the 1,843.7 the cancelled run
+had used, and a reproducibility job of under a minute (checkout and toolchain 0.5 minutes
+measured, two packages 4 s locally) against 7.1. The push that lands it reuses the route
+(plan and qualification), where today it runs honesty and the Intel lanes, and its forward
+merge is not regenerated. These are projections; no hosted run of the route has happened.
+
+*What this is not.* These are local runs on Linux with a stand-in for `gh` that serves fixtures
+and applies the real `--jq` filters; the route starts only once a qualified commit of a line
+carries the classifier, and is sound only on a line whose rules require `qualification`.
+
 ### Regression shell execution is not command presence (RP-14, #609/#607)
 
 Independent offline review of the combined tree `96f35dce` found a
