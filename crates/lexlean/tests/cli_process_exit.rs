@@ -14,8 +14,7 @@ fn lean_rejection_has_a_failing_process_exit() {
         .output()
         .ok()
         .is_some_and(|output| {
-            output.status.success()
-                && String::from_utf8_lossy(&output.stdout).contains("4.32.2")
+            output.status.success() && String::from_utf8_lossy(&output.stdout).contains("4.32.2")
         });
     if !pinned_lean {
         assert!(
@@ -53,8 +52,8 @@ fn lean_rejection_has_a_failing_process_exit() {
             .unwrap_or_else(|error| panic!("copy fixture {file}: {error}"));
     }
     std::fs::create_dir(project.join("src")).expect("source directory");
-    let source = std::fs::read_to_string(original.join("src/Main.lex.tex"))
-        .expect("committed proof source");
+    let source =
+        std::fs::read_to_string(original.join("src/Main.lex.tex")).expect("committed proof source");
     let true_statement = r"\(n + 0 = n\)";
     let false_statement = r"\(n + 0 = 0\)";
     assert_eq!(
@@ -116,7 +115,10 @@ fn lean_rejection_has_a_failing_process_exit() {
         String::from_utf8_lossy(&verify.stdout),
         String::from_utf8_lossy(&verify.stderr)
     );
-    assert!(verify.stderr.is_empty(), "JSON diagnostics belong on stdout, not stderr");
+    assert!(
+        verify.stderr.is_empty(),
+        "JSON diagnostics belong on stdout, not stderr"
+    );
     let result: serde_json::Value =
         serde_json::from_slice(&verify.stdout).expect("one command-result JSON document");
     assert_eq!(result["command"], "verify");
@@ -127,7 +129,10 @@ fn lean_rejection_has_a_failing_process_exit() {
         .expect("diagnostics array")
         .iter()
         .any(|diagnostic| diagnostic["code"] == "LLV7002");
-    assert!(has_rejection, "the failure must be the registered Lean rejection: {result}");
+    assert!(
+        has_rejection,
+        "the failure must be the registered Lean rejection: {result}"
+    );
     assert!(
         result.get("attestation_id").is_none(),
         "a rejected proof cannot report a successful attestation"
