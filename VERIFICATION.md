@@ -103,6 +103,16 @@ paths, every walker without an extension filter) and found none; it noted that t
 reads job names with the baseline's code, so a later rename of the `documentation` job makes a
 reuse across it fail closed (the route is run again by the next push) rather than pass.
 
+*Additional diff-custody control.* A process substitution can hide `git diff-tree`'s exit
+status after a partial listing. A disposable Git repository with both README and Rust source
+changes reproduced the old false `docs` verdict when a wrapper emitted only the README
+record and exited 1. The corrected classifier captures the NUL-delimited listing in a temporary
+file, checks Git's success before reading it, and refuses incomplete records. Six focused
+shell assertions passed, including the old false admission, corrected refusal, positive README,
+mixed change, identical tree and truncated record. The extracted corrected function matches
+Git blob `055c3cfc0ec346e7601f59e4c5721e14b691ec49`. The new RP-14 regression is authored;
+its complete native execution remains pending. No broader path admission is claimed.
+
 *Plants, each refused by RP-14* (`cargo test -p repo-conformance --all-features --test
 conformance -- --exact conformance_rp_14`, the scripts read at run time, restored after each):
 

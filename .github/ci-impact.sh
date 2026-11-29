@@ -78,8 +78,8 @@ is_documentation_path() {
 }
 
 # The verdict for BASELINE and CANDIDATE, as described above.
-classify() {
-  local baseline=$1 candidate=$2 base_tree head_tree meta path old_mode new_mode status count=0
+classify() (
+  local baseline=$1 candidate=$2 base_tree head_tree meta path old_mode new_mode status count=0 listing
   base_tree=$(git rev-parse --verify --quiet "$baseline^{tree}") || {
     printf 'full\tthe baseline %s is not a commit here\n' "$baseline"
     return 0
@@ -94,7 +94,23 @@ classify() {
   fi
   # `-z` keeps every byte of a path, so a name with a newline, a tab or a
   # quote is compared as it is and never as Git would quote it.
-  while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+  # Capture the complete NUL-delimited listing before making a decision.
+  # Process substitution hides git's exit status, so a partial listing
+  # followed by a failure could otherwise admit a mixed change.
+  listing=$(mktemp) || {
+    printf 'full\tthe difference of the two trees could not be listed\n'
+    return 0
+  }
+  trap 'rm -f -- "$listing"' EXIT
+  if ! git diff-tree -r -z --no-renames --raw "$base_tree" "$head_tree" > "$listing"; then
+    printf 'full\tthe difference of the two trees could not be listed\n'
+    return 0
+  fi
+  while IFS= read -r -d '' meta; do
+    if ! IFS= read -r -d '' path; then
+      printf 'full\tthe difference of the two trees is incomplete\n'
+      return 0
+    fi
     count=$((count + 1))
     # `:<old mode> <new mode> <old blob> <new blob> <status>`
     read -r old_mode new_mode _ _ status <<< "${meta#:}"
@@ -111,14 +127,18 @@ classify() {
       printf 'full\t%q is not a documentation path\n' "$path"
       return 0
     fi
-  done < <(git diff-tree -r -z --no-renames --raw "$base_tree" "$head_tree")
-  # A failed or empty listing of two different trees decides nothing.
+  done < "$listing"
+  # A truncated record or an empty listing of different trees decides nothing.
+  if [ -n "$meta" ]; then
+    printf 'full\tthe difference of the two trees is incomplete\n'
+    return 0
+  fi
   if [ "$count" -eq 0 ]; then
     printf 'full\tthe difference of the two trees could not be listed\n'
     return 0
   fi
   printf 'docs\n'
-}
+)
 
 # The verdict of the classifier as BASELINE commits it, on BASELINE and
 # CANDIDATE: a baseline without this file is `full`, so the route starts only

@@ -665,6 +665,38 @@ pub(crate) fn impact_decisions() {
         classify("0000000000000000000000000000000000000000", &readme).starts_with("full\t"),
         "a baseline that is no commit decides nothing"
     );
+    // A Git failure after a valid README record must not hide the rest of
+    // the diff. The wrapper emits only README's record and then fails.
+    let partial = s.commit_on(&base, |s| {
+        s.write("README.md", "# Sample\n\nChanged.\n");
+        s.write("src/lib.rs", "pub fn hidden() {}\n");
+    });
+    let failing_git = s.stub.join("partial-git");
+    std::fs::create_dir(&failing_git).expect("partial git directory");
+    let git = failing_git.join("git");
+    std::fs::write(
+        &git,
+        "#!/usr/bin/env bash\nif [ \"$1\" = diff-tree ]; then\n  command -p git \"$@\" -- README.md\n  exit 1\nfi\ncommand -p git \"$@\"\n",
+    )
+    .expect("partial git");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    let partial_result = Command::new("bash")
+        .current_dir(&s.dir)
+        .arg(classifier.as_std_path())
+        .args(["classify", &base, &partial])
+        .env("PATH", format!("{}:{}", failing_git.display(), s.path))
+        .output()
+        .expect("classifier runs");
+    assert!(partial_result.status.success());
+    let partial_verdict = String::from_utf8(partial_result.stdout).expect("utf8");
+    assert!(
+        partial_verdict.starts_with("full\t") && partial_verdict.contains("could not be listed"),
+        "§9.4: a partial Git listing is not evidence: {partial_verdict}"
+    );
     // A change to the classifier never decides its own route: the candidate's
     // copy, widened to its own path, would say `docs`; the baseline's says
     // `full`, and every caller asks the baseline's (`classify-as`).
