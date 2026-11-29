@@ -3,12 +3,12 @@
 # compiler executable (presence only). SPEC.md §28.2, §28.4.
 
 [platform_independent]
-".lexlean/build/15e662af76765485690a0e2106a8e012ad06cb7b092bffd6fe54ad8622a4d360/coverage/LexLeanExample/Main.coverage.json" = "4abf227a0dda00e1aab533e71b3c537a90c029dc0d019ba378bca4be58ab8d50"
-".lexlean/build/15e662af76765485690a0e2106a8e012ad06cb7b092bffd6fe54ad8622a4d360/lexicons/Main.closure.json" = "f26eaf823185618e7499acd5904bcb83c59ce7c93b299fa7d8eb5938857c7ec4"
-".lexlean/build/15e662af76765485690a0e2106a8e012ad06cb7b092bffd6fe54ad8622a4d360/manifest.json" = "8ef3b99d8144d9fea9462aa72f4eb506a23c2dcbbcc3c49aadc19718dde10c39"
-".lexlean/build/15e662af76765485690a0e2106a8e012ad06cb7b092bffd6fe54ad8622a4d360/maps/LexLeanExample/Main.map.json" = "02c85a90382794d8cd1b6eebb0320bc846344217072e8ead720640316c214edc"
-".lexlean/build/15e662af76765485690a0e2106a8e012ad06cb7b092bffd6fe54ad8622a4d360/modules/LexLeanExample/Main.lean" = "c0cd6ef5d1918281517cdee5e4635665498b3e5f758fd3dea5a9d6ae142fd85f"
-".lexlean/build/15e662af76765485690a0e2106a8e012ad06cb7b092bffd6fe54ad8622a4d360/modules/LexLeanExample/Main.tex" = "c8c772b0e613cd25500b569e99fbbb32a14ae446d8db573e9caacbb679030888"
+".lexlean/build/887cab0c3995b4a8a37d352837be4a3bca419a8bbc75f66d59c79044eef3df4e/coverage/LexLeanExample/Main.coverage.json" = "blake3:53e6ce707d03f4dc4cb4ca61e588a755c6263da15e6be05c77ccfeeccd199aca"
+".lexlean/build/887cab0c3995b4a8a37d352837be4a3bca419a8bbc75f66d59c79044eef3df4e/lexicons/Main.closure.json" = "blake3:b76feb6879d472e706590622338673a885dfd0e7b47ac43d5d2f81238ddc8452"
+".lexlean/build/887cab0c3995b4a8a37d352837be4a3bca419a8bbc75f66d59c79044eef3df4e/manifest.json" = "blake3:68e8ee158238bc17d1ac264b694328a361cbd93387483fa75f60e2e8d7326749"
+".lexlean/build/887cab0c3995b4a8a37d352837be4a3bca419a8bbc75f66d59c79044eef3df4e/maps/LexLeanExample/Main.map.json" = "blake3:d44559c424fc41377b6bba5f54f4cbe4936ce7e4ee40811e4aa48e6378d5fca2"
+".lexlean/build/887cab0c3995b4a8a37d352837be4a3bca419a8bbc75f66d59c79044eef3df4e/modules/LexLeanExample/Main.lean" = "blake3:ed2c1b679d9cae703a2d8c81d8572e75d1492912bfa683d567933d0ac32e73b4"
+".lexlean/build/887cab0c3995b4a8a37d352837be4a3bca419a8bbc75f66d59c79044eef3df4e/modules/LexLeanExample/Main.tex" = "blake3:7dfddff3f7f8f1436c64f4765619809872265edafe224c8c565eb07a8793fca3"
 
 [process_bound]
 files = []

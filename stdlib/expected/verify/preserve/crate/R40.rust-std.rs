@@ -666,7 +666,6 @@ pub struct Bytes(Rc<[u8]>);
 impl Bytes {
     pub fn lit(octets: &[u8]) -> Bytes { Bytes(Rc::from(octets)) }
     pub fn octets(&self) -> &[u8] { &self.0 }
-    pub fn update(mut a: Bytes, i: u64, byte: u8) -> Option<Bytes> { let at = match usize::try_from(i) { Ok(at) => at, Err(_) => return None, }; if at >= a.0.len() { return None; }; tick(1); match Rc::get_mut(&mut a.0) { Some(cells) => { let slot: &mut [u8] = cells; slot[at] = byte; Some(a) }, None => { tick(a.0.len() as u64); let mut out = Vec::with_capacity(a.0.len()); out.extend_from_slice(&a.0); out[at] = byte; Some(Bytes(Rc::from(out))) }, } }
     pub fn append(a: Bytes, b: Bytes) -> Bytes { tick((a.0.len() + b.0.len()) as u64); let mut out = Vec::with_capacity(a.0.len() + b.0.len()); out.extend_from_slice(&a.0); out.extend_from_slice(&b.0); Bytes(Rc::from(out)) }
     pub fn length(&self) -> u64 { self.0.len() as u64 }
     pub fn index(&self, i: u64) -> Option<u8> { match usize::try_from(i) { Ok(at) => self.0.get(at).copied(), Err(_) => None, } }
@@ -856,43 +855,24 @@ pub fn format_int(p0: i64) -> Str {
     Str::format_i64(p0)
 }
 
-pub fn update_bytes(p0: Bytes, p1: u64, p2: u8) -> Option<Bytes> {
-    Bytes::update(p0, p1, p2)
-}
-
 pub fn f0(v0: Bytes, v1: Bytes) -> bool {
-    let v2: u64 = {
-        let a1 = v0.clone();
-        length_bytes(a1)
-    };
-    let v3: u64 = {
-        let a2 = v1.clone();
-        length_bytes(a2)
-    };
-    let a3 = v3;
-    let a4 = v2;
-    if nat_le(a3, a4) {
-        let m10 = {
-            let a7 = v0;
-            let a8 = {
-                let a5 = v2;
-                let a6 = v3;
-                nat_sub(a5, a6)
-            };
-            let a9 = v3;
-            slice_bytes(a7, a8, a9)
+    let m5 = {
+        let a2 = v0;
+        let a3 = 0u64;
+        let a4 = {
+            let a1 = v1.clone();
+            length_bytes(a1)
         };
-        match m10 {
-            None => {
-                false
-            }
-            Some(v4) => {
-                let a11 = v4;
-                let a12 = v1;
-                equal(a11, a12)
-            }
+        slice_bytes(a2, a3, a4)
+    };
+    match m5 {
+        None => {
+            false
         }
-    } else {
-        false
+        Some(v2) => {
+            let a6 = v2;
+            let a7 = v1;
+            equal(a6, a7)
+        }
     }
 }

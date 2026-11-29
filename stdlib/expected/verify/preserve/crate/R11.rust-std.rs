@@ -666,7 +666,6 @@ pub struct Bytes(Rc<[u8]>);
 impl Bytes {
     pub fn lit(octets: &[u8]) -> Bytes { Bytes(Rc::from(octets)) }
     pub fn octets(&self) -> &[u8] { &self.0 }
-    pub fn update(mut a: Bytes, i: u64, byte: u8) -> Option<Bytes> { let at = match usize::try_from(i) { Ok(at) => at, Err(_) => return None, }; if at >= a.0.len() { return None; }; tick(1); match Rc::get_mut(&mut a.0) { Some(cells) => { let slot: &mut [u8] = cells; slot[at] = byte; Some(a) }, None => { tick(a.0.len() as u64); let mut out = Vec::with_capacity(a.0.len()); out.extend_from_slice(&a.0); out[at] = byte; Some(Bytes(Rc::from(out))) }, } }
     pub fn append(a: Bytes, b: Bytes) -> Bytes { tick((a.0.len() + b.0.len()) as u64); let mut out = Vec::with_capacity(a.0.len() + b.0.len()); out.extend_from_slice(&a.0); out.extend_from_slice(&b.0); Bytes(Rc::from(out)) }
     pub fn length(&self) -> u64 { self.0.len() as u64 }
     pub fn index(&self, i: u64) -> Option<u8> { match usize::try_from(i) { Ok(at) => self.0.get(at).copied(), Err(_) => None, } }
@@ -856,34 +855,24 @@ pub fn format_int(p0: i64) -> Str {
     Str::format_i64(p0)
 }
 
-pub fn update_bytes(p0: Bytes, p1: u64, p2: u8) -> Option<Bytes> {
-    Bytes::update(p0, p1, p2)
-}
-
 #[derive(Clone)]
 pub enum Fn0 {
-    F3(Bytes),
-    F4,
+    F2(Bytes),
 }
 
 impl Fn0 {
-    pub fn apply(&self, p0: List<(Bytes, Bytes)>, p1: (Bytes, Bytes)) -> List<(Bytes, Bytes)> {
+    pub fn apply(&self, p0: Option<Bytes>, p1: (Bytes, Bytes)) -> Option<Bytes> {
         match self {
-            Fn0::F3(k0) => f3(k0.clone(), p0, p1),
-            Fn0::F4 => f4(p0, p1),
+            Fn0::F2(k0) => f2(k0.clone(), p0, p1),
         }
     }
 }
 
-pub fn f0(v0: List<(Bytes, Bytes)>, v1: Bytes) -> List<(Bytes, Bytes)> {
-    f1(f2(Fn0::F3(v1), List::<(Bytes, Bytes)>::nil(), v0))
+pub fn f0(v0: List<(Bytes, Bytes)>, v1: Bytes) -> Option<Bytes> {
+    f1(Fn0::F2(v1), None::<Bytes>, v0)
 }
 
-pub fn f1(v0: List<(Bytes, Bytes)>) -> List<(Bytes, Bytes)> {
-    f2(Fn0::F4, List::<(Bytes, Bytes)>::nil(), v0)
-}
-
-pub fn f2(v0: Fn0, p4: List<(Bytes, Bytes)>, p5: List<(Bytes, Bytes)>) -> List<(Bytes, Bytes)> {
+pub fn f1(v0: Fn0, p4: Option<Bytes>, p5: List<(Bytes, Bytes)>) -> Option<Bytes> {
     let m3 = (p4, p5);
     {
         let mut m3 = m3;
@@ -893,10 +882,10 @@ pub fn f2(v0: Fn0, p4: List<(Bytes, Bytes)>, p5: List<(Bytes, Bytes)>) -> List<(
                 let m1 = v2;
                 match m1.uncons() {
                     None => {
-                        Err::<(List<(Bytes, Bytes)>, List<(Bytes, Bytes)>), List<(Bytes, Bytes)>>(v1)
+                        Err::<(Option<Bytes>, List<(Bytes, Bytes)>), Option<Bytes>>(v1)
                     }
                     Some((v3, v4)) => {
-                        Ok::<(List<(Bytes, Bytes)>, List<(Bytes, Bytes)>), List<(Bytes, Bytes)>>(({
+                        Ok::<(Option<Bytes>, List<(Bytes, Bytes)>), Option<Bytes>>(({
                             let c2: Fn0 = v0.clone();
                             c2.apply(v1, v3)
                         }, v4))
@@ -911,23 +900,22 @@ pub fn f2(v0: Fn0, p4: List<(Bytes, Bytes)>, p5: List<(Bytes, Bytes)>) -> List<(
     }
 }
 
-pub fn f3(v0: Bytes, v1: List<(Bytes, Bytes)>, v2: (Bytes, Bytes)) -> List<(Bytes, Bytes)> {
-    f5(v0, v1, v2)
+pub fn f2(v0: Bytes, v1: Option<Bytes>, v2: (Bytes, Bytes)) -> Option<Bytes> {
+    f3(v0, v1, v2)
 }
 
-pub fn f4(v0: List<(Bytes, Bytes)>, v1: (Bytes, Bytes)) -> List<(Bytes, Bytes)> {
-    List::cons(v1, v0)
-}
-
-pub fn f5(v0: Bytes, v1: List<(Bytes, Bytes)>, v2: (Bytes, Bytes)) -> List<(Bytes, Bytes)> {
+pub fn f3(v0: Bytes, v1: Option<Bytes>, v2: (Bytes, Bytes)) -> Option<Bytes> {
     let a7 = v0;
     let a8 = {
-        let (h6, _) = v2.clone();
+        let (h6, _) = v2;
         h6
     };
     if equal(a7, a8) {
-        v1
+        Some({
+            let (_, h9) = v2;
+            h9
+        })
     } else {
-        List::cons(v2, v1)
+        v1
     }
 }

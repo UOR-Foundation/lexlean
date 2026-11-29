@@ -666,7 +666,6 @@ pub struct Bytes(Rc<[u8]>);
 impl Bytes {
     pub fn lit(octets: &[u8]) -> Bytes { Bytes(Rc::from(octets)) }
     pub fn octets(&self) -> &[u8] { &self.0 }
-    pub fn update(mut a: Bytes, i: u64, byte: u8) -> Option<Bytes> { let at = match usize::try_from(i) { Ok(at) => at, Err(_) => return None, }; if at >= a.0.len() { return None; }; tick(1); match Rc::get_mut(&mut a.0) { Some(cells) => { let slot: &mut [u8] = cells; slot[at] = byte; Some(a) }, None => { tick(a.0.len() as u64); let mut out = Vec::with_capacity(a.0.len()); out.extend_from_slice(&a.0); out[at] = byte; Some(Bytes(Rc::from(out))) }, } }
     pub fn append(a: Bytes, b: Bytes) -> Bytes { tick((a.0.len() + b.0.len()) as u64); let mut out = Vec::with_capacity(a.0.len() + b.0.len()); out.extend_from_slice(&a.0); out.extend_from_slice(&b.0); Bytes(Rc::from(out)) }
     pub fn length(&self) -> u64 { self.0.len() as u64 }
     pub fn index(&self, i: u64) -> Option<u8> { match usize::try_from(i) { Ok(at) => self.0.get(at).copied(), Err(_) => None, } }
@@ -856,10 +855,6 @@ pub fn format_int(p0: i64) -> Str {
     Str::format_i64(p0)
 }
 
-pub fn update_bytes(p0: Bytes, p1: u64, p2: u8) -> Option<Bytes> {
-    Bytes::update(p0, p1, p2)
-}
-
 #[derive(Clone)]
 pub enum Adt0 {
     C0,
@@ -1012,7 +1007,6 @@ pub enum Adt6 {
     C39,
     C40(Adt1),
     C41(std::rc::Rc<Adt0>),
-    C42,
 }
 
 #[derive(Clone)]
@@ -2115,148 +2109,180 @@ pub fn f15(v0: Adt7, v1: Adt5, v2: Adt0) -> R<Result<Adt0, Bytes>> {
     let m199 = v1.clone();
     match m199 {
         Adt5::C0 => {
-            let a200 = f30(v2.clone());
+            let v3: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v4: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a200 = f30(v2);
             let a201 = 8u64;
             if nat_eq(a200, a201) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v3)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v4)
             }
         }
         Adt5::C1 => {
-            let a202 = f30(v2.clone());
+            let v5: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2.clone())), std::rc::Rc::new(Adt0::C14)));
+            let v6: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a202 = f30(v2);
             let a203 = 8u64;
             if nat_eq(a202, a203) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2)), std::rc::Rc::new(Adt0::C14))))
+                Ok(v5)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v6)
             }
         }
         Adt5::C2 => {
-            let a204 = f30(v2.clone());
+            let v7: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2.clone())), std::rc::Rc::new(Adt0::C14)));
+            let v8: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a204 = f30(v2);
             let a205 = 9u64;
             if nat_eq(a204, a205) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2)), std::rc::Rc::new(Adt0::C14))))
+                Ok(v7)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v8)
             }
         }
         Adt5::C3 => {
-            let a206 = f30(v2.clone());
+            let v9: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f10(v2.clone())), std::rc::Rc::new(Adt0::C14)));
+            let v10: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a206 = f30(v2);
             let a207 = 9u64;
             if nat_eq(a206, a207) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f10(v2)), std::rc::Rc::new(Adt0::C14))))
+                Ok(v9)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v10)
             }
         }
         Adt5::C4 => {
-            let a208 = f30(v2.clone());
+            let v11: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v12: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a208 = f30(v2);
             let a209 = 10u64;
             if nat_eq(a208, a209) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v11)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v12)
             }
         }
         Adt5::C5 => {
-            let a210 = f30(v2.clone());
+            let v13: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2.clone())), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v2.clone()), std::rc::Rc::new(Adt0::C14)))));
+            let v14: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a210 = f30(v2);
             let a211 = 10u64;
             if nat_eq(a210, a211) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2.clone())), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v2), std::rc::Rc::new(Adt0::C14))))))
+                Ok(v13)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v14)
             }
         }
         Adt5::C6 => {
-            let a212 = f30(v2.clone());
+            let v15: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v16: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a212 = f30(v2);
             let a213 = 2u64;
             if nat_eq(a212, a213) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v15)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v16)
             }
         }
         Adt5::C7 => {
-            let a214 = f30(v2.clone());
+            let v17: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14)));
+            let v18: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a214 = f30(v2);
             let a215 = 2u64;
             if nat_eq(a214, a215) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14))))
+                Ok(v17)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v18)
             }
         }
         Adt5::C8 => {
-            let a216 = f30(v2.clone());
+            let v19: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2.clone())), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(f10(v2.clone())), std::rc::Rc::new(Adt0::C14)))));
+            let v20: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a216 = f30(v2);
             let a217 = 11u64;
             if nat_eq(a216, a217) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C15(std::rc::Rc::new(f11(v2.clone())), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(f10(v2)), std::rc::Rc::new(Adt0::C14))))))
+                Ok(v19)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v20)
             }
         }
         Adt5::C9 => {
-            let a218 = f30(v2.clone());
+            let v21: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v22: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a218 = f30(v2);
             let a219 = 1u64;
             if nat_eq(a218, a219) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v21)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v22)
             }
         }
         Adt5::C10 => {
-            let a220 = f30(v2.clone());
+            let v23: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v24: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a220 = f30(v2);
             let a221 = 1u64;
             if nat_eq(a220, a221) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v23)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v24)
             }
         }
         Adt5::C11 => {
-            let a222 = f30(v2.clone());
+            let v25: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v26: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a222 = f30(v2);
             let a223 = 0u64;
             if nat_eq(a222, a223) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v25)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v26)
             }
         }
         Adt5::C12 => {
-            let a224 = f30(v2.clone());
+            let v27: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v28: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a224 = f30(v2);
             let a225 = 7u64;
             if nat_eq(a224, a225) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v27)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v28)
             }
         }
         Adt5::C13 => {
-            let a226 = f30(v2.clone());
+            let v29: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v30: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a226 = f30(v2);
             let a227 = 7u64;
             if nat_eq(a226, a227) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v29)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v30)
             }
         }
         Adt5::C14 => {
-            let a228 = f30(v2.clone());
+            let v31: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(Adt0::C14);
+            let v32: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a228 = f30(v2);
             let a229 = 7u64;
             if nat_eq(a228, a229) {
-                Ok(Ok::<Adt0, Bytes>(Adt0::C14))
+                Ok(v31)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v32)
             }
         }
-        Adt5::C15(v3) => {
-            let v4: Result<Adt0, Bytes> = f44(v0, f33(v2.clone()), v3)?;
-            let a230 = f30(v2.clone());
+        Adt5::C15(v33) => {
+            let v34: Result<Adt0, Bytes> = f44(v0, f33(v2.clone()), v33)?;
+            let v35: Result<Adt0, Bytes> = v34;
+            let v36: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2.clone())?))));
+            let a230 = f30(v2);
             let a231 = 12u64;
             if nat_eq(a230, a231) {
-                Ok(v4)
+                Ok(v35)
             } else {
-                Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("shape ")), f19(f24(v1)?, f19(f9(Str::lit(" does not belong to type ")), f32(v2)?)))))
+                Ok(v36)
             }
         }
     }
@@ -2374,281 +2400,331 @@ pub fn f17(v0: Adt7, v1: Adt3, v2: Adt0, v3: u64) -> R<Result<(), Bytes>> {
     let m248 = v1;
     match m248 {
         Adt3::C0 => {
-            let a249 = f30(v2.clone());
+            let v4: Result<(), Bytes> = Ok::<(), Bytes>(());
+            let v5: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C0)?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a249 = f30(v2);
             let a250 = 0u64;
             if nat_eq(a249, a250) {
-                Ok(Ok::<(), Bytes>(()))
+                Ok(v4)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C0)?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v5)
             }
         }
-        Adt3::C1(v4) => {
-            let a251 = f30(v2.clone());
+        Adt3::C1(v6) => {
+            let v7: Result<(), Bytes> = Ok::<(), Bytes>(());
+            let v8: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C1(v6))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a251 = f30(v2);
             let a252 = 1u64;
             if nat_eq(a251, a252) {
-                Ok(Ok::<(), Bytes>(()))
+                Ok(v7)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C1(v4))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v8)
             }
         }
-        Adt3::C2(v5) => {
-            let a253 = f30(v2.clone());
+        Adt3::C2(v9) => {
+            let v10: Result<(), Bytes> = f46(v9.clone())?;
+            let v11: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C2(v9))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a253 = f30(v2);
             let a254 = 2u64;
             if nat_eq(a253, a254) {
-                f46(v5)
+                Ok(v10)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C2(v5))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v11)
             }
         }
-        Adt3::C3(v6) => {
-            let a255 = f30(v2.clone());
+        Adt3::C3(v12) => {
+            let v13: Result<(), Bytes> = f47(v12.clone(), Adt1::C7)?;
+            let v14: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C3(v12))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a255 = f30(v2);
             let a256 = 3u64;
             if nat_eq(a255, a256) {
-                f47(v6, Adt1::C7)
+                Ok(v13)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C3(v6))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v14)
             }
         }
-        Adt3::C4(v7) => {
+        Adt3::C4(v15) => {
+            let v16: Result<(), Bytes> = f47(v15.clone(), Adt1::C0)?;
+            let v17: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C4(v15))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a257 = f30(v2.clone());
             let a258 = 4u64;
             if if nat_eq(a257, a258) {
-                let a259 = f48(f49(v2.clone()));
+                let a259 = f48(f49(v2));
                 let a260 = 0u64;
                 nat_eq(a259, a260)
             } else {
                 false
             } {
-                f47(v7, Adt1::C0)
+                Ok(v16)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C4(v7))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v17)
             }
         }
-        Adt3::C5(v8) => {
+        Adt3::C5(v18) => {
+            let v19: Result<(), Bytes> = f47(v18.clone(), Adt1::C1)?;
+            let v20: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C5(v18))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a261 = f30(v2.clone());
             let a262 = 4u64;
             if if nat_eq(a261, a262) {
-                let a263 = f48(f49(v2.clone()));
+                let a263 = f48(f49(v2));
                 let a264 = 1u64;
                 nat_eq(a263, a264)
             } else {
                 false
             } {
-                f47(v8, Adt1::C1)
+                Ok(v19)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C5(v8))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v20)
             }
         }
-        Adt3::C6(v9) => {
+        Adt3::C6(v21) => {
+            let v22: Result<(), Bytes> = f47(v21.clone(), Adt1::C2)?;
+            let v23: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C6(v21))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a265 = f30(v2.clone());
             let a266 = 4u64;
             if if nat_eq(a265, a266) {
-                let a267 = f48(f49(v2.clone()));
+                let a267 = f48(f49(v2));
                 let a268 = 2u64;
                 nat_eq(a267, a268)
             } else {
                 false
             } {
-                f47(v9, Adt1::C2)
+                Ok(v22)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C6(v9))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v23)
             }
         }
-        Adt3::C7(v10) => {
+        Adt3::C7(v24) => {
+            let v25: Result<(), Bytes> = f47(v24.clone(), Adt1::C3)?;
+            let v26: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C7(v24))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a269 = f30(v2.clone());
             let a270 = 4u64;
             if if nat_eq(a269, a270) {
-                let a271 = f48(f49(v2.clone()));
+                let a271 = f48(f49(v2));
                 let a272 = 3u64;
                 nat_eq(a271, a272)
             } else {
                 false
             } {
-                f47(v10, Adt1::C3)
+                Ok(v25)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C7(v10))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v26)
             }
         }
-        Adt3::C8(v11) => {
+        Adt3::C8(v27) => {
+            let v28: Result<(), Bytes> = f47(v27.clone(), Adt1::C4)?;
+            let v29: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C8(v27))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a273 = f30(v2.clone());
             let a274 = 4u64;
             if if nat_eq(a273, a274) {
-                let a275 = f48(f49(v2.clone()));
+                let a275 = f48(f49(v2));
                 let a276 = 4u64;
                 nat_eq(a275, a276)
             } else {
                 false
             } {
-                f47(v11, Adt1::C4)
+                Ok(v28)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C8(v11))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v29)
             }
         }
-        Adt3::C9(v12) => {
+        Adt3::C9(v30) => {
+            let v31: Result<(), Bytes> = f47(v30.clone(), Adt1::C5)?;
+            let v32: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C9(v30))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a277 = f30(v2.clone());
             let a278 = 4u64;
             if if nat_eq(a277, a278) {
-                let a279 = f48(f49(v2.clone()));
+                let a279 = f48(f49(v2));
                 let a280 = 5u64;
                 nat_eq(a279, a280)
             } else {
                 false
             } {
-                f47(v12, Adt1::C5)
+                Ok(v31)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C9(v12))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v32)
             }
         }
-        Adt3::C10(v13) => {
+        Adt3::C10(v33) => {
+            let v34: Result<(), Bytes> = f47(v33.clone(), Adt1::C6)?;
+            let v35: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C10(v33))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a281 = f30(v2.clone());
             let a282 = 4u64;
             if if nat_eq(a281, a282) {
-                let a283 = f48(f49(v2.clone()));
+                let a283 = f48(f49(v2));
                 let a284 = 6u64;
                 nat_eq(a283, a284)
             } else {
                 false
             } {
-                f47(v13, Adt1::C6)
+                Ok(v34)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C10(v13))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v35)
             }
         }
-        Adt3::C11(v14) => {
+        Adt3::C11(v36) => {
+            let v37: Result<(), Bytes> = f47(v36.clone(), Adt1::C7)?;
+            let v38: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C11(v36))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
             let a285 = f30(v2.clone());
             let a286 = 4u64;
             if if nat_eq(a285, a286) {
-                let a287 = f48(f49(v2.clone()));
+                let a287 = f48(f49(v2));
                 let a288 = 7u64;
                 nat_eq(a287, a288)
             } else {
                 false
             } {
-                f47(v14, Adt1::C7)
+                Ok(v37)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C11(v14))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v38)
             }
         }
-        Adt3::C12(v15) => {
-            let a289 = f30(v2.clone());
+        Adt3::C12(v39) => {
+            let v40: Result<(), Bytes> = Ok::<(), Bytes>(());
+            let v41: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C12(v39))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a289 = f30(v2);
             let a290 = 5u64;
             if nat_eq(a289, a290) {
-                Ok(Ok::<(), Bytes>(()))
+                Ok(v40)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C12(v15))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v41)
             }
         }
-        Adt3::C13(v16) => {
-            let a291 = f30(v2.clone());
+        Adt3::C13(v42) => {
+            let v43: Result<(), Bytes> = f50(v42.clone())?;
+            let v44: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C13(v42))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a291 = f30(v2);
             let a292 = 6u64;
             if nat_eq(a291, a292) {
-                f50(v16)
+                Ok(v43)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C13(v16))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v44)
             }
         }
-        Adt3::C14(v17) => {
-            let a293 = f30(v2.clone());
+        Adt3::C14(v45) => {
+            let v46: Result<(), Bytes> = Ok::<(), Bytes>(());
+            let v47: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C14(v45))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a293 = f30(v2);
             let a294 = 7u64;
             if nat_eq(a293, a294) {
-                Ok(Ok::<(), Bytes>(()))
+                Ok(v46)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C14(v17))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v47)
             }
         }
         Adt3::C15 => {
-            let a295 = f30(v2.clone());
+            let v48: Result<(), Bytes> = Ok::<(), Bytes>(());
+            let v49: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C15)?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a295 = f30(v2);
             let a296 = 8u64;
             if nat_eq(a295, a296) {
-                Ok(Ok::<(), Bytes>(()))
+                Ok(v48)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C15)?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v49)
             }
         }
         Adt3::C16(r322) => {
-            let v18 = (*r322).clone();
-            let a297 = f30(v2.clone());
+            let v50 = (*r322).clone();
+            let v51: Result<(), Bytes> = f17(v0, v50.clone(), f11(v2.clone()), 0u64)?;
+            let v52: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C16(std::rc::Rc::new(v50)))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a297 = f30(v2);
             let a298 = 8u64;
             if nat_eq(a297, a298) {
-                f17(v0, v18, f11(v2), 0u64)
+                Ok(v51)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C16(std::rc::Rc::new(v18)))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v52)
             }
         }
         Adt3::C17(r323) => {
-            let v19 = (*r323).clone();
-            let a299 = f30(v2.clone());
+            let v53 = (*r323).clone();
+            let v54: Result<(), Bytes> = f17(v0, v53.clone(), f11(v2.clone()), 0u64)?;
+            let v55: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C17(std::rc::Rc::new(v53)))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a299 = f30(v2);
             let a300 = 9u64;
             if nat_eq(a299, a300) {
-                f17(v0, v19, f11(v2), 0u64)
+                Ok(v54)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C17(std::rc::Rc::new(v19)))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v55)
             }
         }
         Adt3::C18(r324) => {
-            let v20 = (*r324).clone();
-            let a301 = f30(v2.clone());
+            let v56 = (*r324).clone();
+            let v57: Result<(), Bytes> = f17(v0, v56.clone(), f10(v2.clone()), 0u64)?;
+            let v58: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C18(std::rc::Rc::new(v56)))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a301 = f30(v2);
             let a302 = 9u64;
             if nat_eq(a301, a302) {
-                f17(v0, v20, f10(v2), 0u64)
+                Ok(v57)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C18(std::rc::Rc::new(v20)))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v58)
             }
         }
         Adt3::C19(r325) => {
-            let v21 = (*r325).clone();
-            let a303 = f30(v2.clone());
+            let v59 = (*r325).clone();
+            let v60: Result<(), Bytes> = f17(v0, v59.clone(), f11(v2.clone()), 1u64)?;
+            let v61: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C19(std::rc::Rc::new(v59)))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a303 = f30(v2);
             let a304 = 10u64;
             if nat_eq(a303, a304) {
-                f17(v0, v21, f11(v2), 1u64)
+                Ok(v60)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C19(std::rc::Rc::new(v21)))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v61)
             }
         }
         Adt3::C20(r326, r327) => {
-            let v22 = (*r326).clone();
-            let v23 = (*r327).clone();
-            let v24: Result<(), Bytes> = f17(v0.clone(), v22.clone(), f11(v2.clone()), 0u64)?;
-            let v25: Result<(), Bytes> = f17(v0, v23.clone(), f10(v2.clone()), 0u64)?;
-            let a305 = f30(v2.clone());
-            let a306 = 11u64;
-            if nat_eq(a305, a306) {
-                let m307 = v24;
-                match m307 {
+            let v62 = (*r326).clone();
+            let v63 = (*r327).clone();
+            let v64: Result<(), Bytes> = f17(v0.clone(), v62.clone(), f11(v2.clone()), 0u64)?;
+            let v65: Result<(), Bytes> = f17(v0, v63.clone(), f10(v2.clone()), 0u64)?;
+            let v68: Result<(), Bytes> = {
+                let m305 = v64;
+                match m305 {
                     Ok(_) => {
-                        Ok(v25)
+                        v65
                     }
-                    Err(v27) => {
-                        Ok(Err::<(), Bytes>(v27))
+                    Err(v67) => {
+                        Err::<(), Bytes>(v67)
                     }
                 }
+            };
+            let v69: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C20(std::rc::Rc::new(v62), std::rc::Rc::new(v63)))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a306 = f30(v2);
+            let a307 = 11u64;
+            if nat_eq(a306, a307) {
+                Ok(v68)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C20(std::rc::Rc::new(v22), std::rc::Rc::new(v23)))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v69)
             }
         }
-        Adt3::C21(v28, r328) => {
-            let v29 = (*r328).clone();
-            let a308 = f30(v2.clone());
-            let a309 = 12u64;
-            if nat_eq(a308, a309) {
-                let m310 = f44(v0.clone(), f33(v2.clone()), v28)?;
-                match m310 {
-                    Ok(v31) => {
-                        let v32: Result<(), Bytes> = f17(v0, v29.clone(), v31.clone(), 2u64)?;
-                        let a311 = f51(v29.clone())?;
-                        let a312 = f26(v31.clone())?;
-                        if nat_eq(a311, a312) {
-                            Ok(v32)
+        Adt3::C21(v70, r328) => {
+            let v71 = (*r328).clone();
+            let v77: Result<(), Bytes> = {
+                let m308 = f44(v0.clone(), f33(v2.clone()), v70)?;
+                match m308 {
+                    Ok(v73) => {
+                        let v74: Result<(), Bytes> = f17(v0, v71.clone(), v73.clone(), 2u64)?;
+                        let v75: Result<(), Bytes> = v74;
+                        let v76: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("constructor ")), f19(f20(v70)?, f19(f9(Str::lit(" of ADT ")), f19(f20(f33(v2.clone()))?, f19(f9(Str::lit(" takes ")), f19(f20(f26(v73.clone())?)?, f19(f9(Str::lit(" fields, the literal has ")), f20(f51(v71.clone())?)?))))))));
+                        let a309 = f51(v71.clone())?;
+                        let a310 = f26(v73)?;
+                        if nat_eq(a309, a310) {
+                            v75
                         } else {
-                            Ok(Err::<(), Bytes>(f19(f9(Str::lit("constructor ")), f19(f20(v28)?, f19(f9(Str::lit(" of ADT ")), f19(f20(f33(v2))?, f19(f9(Str::lit(" takes ")), f19(f20(f26(v31)?)?, f19(f9(Str::lit(" fields, the literal has ")), f20(f51(v29)?)?)))))))))
+                            v76
                         }
                     }
-                    Err(v30) => {
-                        Ok(Err::<(), Bytes>(v30))
+                    Err(v72) => {
+                        Err::<(), Bytes>(v72)
                     }
                 }
+            };
+            let v78: Result<(), Bytes> = Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C21(v70, std::rc::Rc::new(v71)))?, f19(f9(Str::lit(" does not have type ")), f32(v2.clone())?))));
+            let a311 = f30(v2);
+            let a312 = 12u64;
+            if nat_eq(a311, a312) {
+                Ok(v77)
             } else {
-                Ok(Err::<(), Bytes>(f19(f9(Str::lit("the literal ")), f19(f45(Adt3::C21(v28, std::rc::Rc::new(v29)))?, f19(f9(Str::lit(" does not have type ")), f32(v2)?)))))
+                Ok(v78)
             }
         }
         Adt3::C22(_, _) => {
@@ -2658,9 +2734,9 @@ pub fn f17(v0: Adt7, v1: Adt3, v2: Adt0, v3: u64) -> R<Result<(), Bytes>> {
             Ok(Ok::<(), Bytes>(()))
         }
         Adt3::C24(r329, r330) => {
-            let v35 = (*r329).clone();
-            let v36 = (*r330).clone();
-            let v37: Adt0 = {
+            let v81 = (*r329).clone();
+            let v82 = (*r330).clone();
+            let v83: Adt0 = {
                 let a313 = v3;
                 let a314 = 2u64;
                 if nat_eq(a313, a314) {
@@ -2669,7 +2745,7 @@ pub fn f17(v0: Adt7, v1: Adt3, v2: Adt0, v3: u64) -> R<Result<(), Bytes>> {
                     v2.clone()
                 }
             };
-            let v38: Adt0 = {
+            let v84: Adt0 = {
                 let a315 = v3;
                 let a316 = 2u64;
                 if nat_eq(a315, a316) {
@@ -2678,8 +2754,8 @@ pub fn f17(v0: Adt7, v1: Adt3, v2: Adt0, v3: u64) -> R<Result<(), Bytes>> {
                     v2.clone()
                 }
             };
-            let v39: Result<(), Bytes> = f17(v0.clone(), v35, v37, 0u64)?;
-            let v40: Result<(), Bytes> = f17(v0, v36, v38, v3)?;
+            let v85: Result<(), Bytes> = f17(v0.clone(), v81, v83, 0u64)?;
+            let v86: Result<(), Bytes> = f17(v0, v82, v84, v3)?;
             let a317 = v3;
             let a318 = 0u64;
             if nat_eq(a317, a318) {
@@ -2694,13 +2770,13 @@ pub fn f17(v0: Adt7, v1: Adt3, v2: Adt0, v3: u64) -> R<Result<(), Bytes>> {
                 } {
                     Ok(Ok::<(), Bytes>(()))
                 } else {
-                    let m321 = v39;
+                    let m321 = v85;
                     match m321 {
                         Ok(_) => {
-                            Ok(v40)
+                            Ok(v86)
                         }
-                        Err(v42) => {
-                            Ok(Err::<(), Bytes>(v42))
+                        Err(v88) => {
+                            Ok(Err::<(), Bytes>(v88))
                         }
                     }
                 }
@@ -2829,10 +2905,12 @@ pub fn f20(v0: u64) -> R<Bytes> {
 }
 
 pub fn f21(v0: Adt0, v1: Adt0, v2: Bytes) -> R<Result<(), Bytes>> {
-    if f54(v0.clone(), v1.clone()) {
-        Ok(Ok::<(), Bytes>(()))
+    let v3: Result<(), Bytes> = Ok::<(), Bytes>(());
+    let v4: Result<(), Bytes> = Err::<(), Bytes>(f19(v2, f19(f9(Str::lit(" has type ")), f19(f32(v0.clone())?, f19(f9(Str::lit(", expected ")), f32(v1.clone())?)))));
+    if f54(v0, v1) {
+        Ok(v3)
     } else {
-        Ok(Err::<(), Bytes>(f19(v2, f19(f9(Str::lit(" has type ")), f19(f32(v0)?, f19(f9(Str::lit(", expected ")), f32(v1)?))))))
+        Ok(v4)
     }
 }
 
@@ -2906,10 +2984,12 @@ pub fn f23(v0: List<Adt5>, v1: List<Adt5>) -> Option<Adt5> {
         }
         Some((v2, v3)) => {
             let v4: Option<Adt5> = f23(v3, v1.clone());
-            if f40(v1, v2.clone()) {
-                v4
+            let v5: Option<Adt5> = v4;
+            let v6: Option<Adt5> = Some(v2.clone());
+            if f40(v1, v2) {
+                v5
             } else {
-                Some(v2)
+                v6
             }
         }
     }
@@ -3215,109 +3295,133 @@ pub fn f31(v0: Adt6, v1: Adt0) -> R<Result<Adt0, Bytes>> {
             f56(v0, Adt0::C15(std::rc::Rc::new(Adt0::C3), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C3), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C3), std::rc::Rc::new(Adt0::C14)))))), v1, Adt0::C3)
         }
         Adt6::C14 => {
-            let a394 = f30(v3.clone());
+            let v4: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v5: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a394 = f30(v3);
             let a395 = 4u64;
             if nat_eq(a394, a395) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v4)
             } else {
-                f57(v0, v1)
+                Ok(v5)
             }
         }
         Adt6::C15 => {
-            let a396 = f30(v3.clone());
+            let v6: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v7: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a396 = f30(v3);
             let a397 = 4u64;
             if nat_eq(a396, a397) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v6)
             } else {
-                f57(v0, v1)
+                Ok(v7)
             }
         }
         Adt6::C16 => {
-            let a398 = f30(v3.clone());
+            let v8: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v9: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a398 = f30(v3);
             let a399 = 4u64;
             if nat_eq(a398, a399) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v8)
             } else {
-                f57(v0, v1)
+                Ok(v9)
             }
         }
         Adt6::C17 => {
+            let v12: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v13: Result<Adt0, Bytes> = f57(v0, v1)?;
             let a402 = f30(v3.clone());
             let a403 = 4u64;
             if if nat_eq(a402, a403) {
-                f58(f49(v3.clone()))
+                f58(f49(v3))
             } else {
                 false
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v12)
             } else {
-                f57(v0, v1)
+                Ok(v13)
             }
         }
         Adt6::C18 => {
-            let a400 = f30(v3.clone());
+            let v10: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v11: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a400 = f30(v3);
             let a401 = 4u64;
             if nat_eq(a400, a401) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v10)
             } else {
-                f57(v0, v1)
+                Ok(v11)
             }
         }
         Adt6::C19 => {
-            let a404 = f30(v3.clone());
+            let v14: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), v3.clone())?;
+            let v15: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a404 = f30(v3);
             let a405 = 4u64;
             if nat_eq(a404, a405) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, v3)
+                Ok(v14)
             } else {
-                f57(v0, v1)
+                Ok(v15)
             }
         }
         Adt6::C20 => {
-            let a406 = f30(v3.clone());
+            let v16: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), v3.clone())?;
+            let v17: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a406 = f30(v3);
             let a407 = 4u64;
             if nat_eq(a406, a407) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, v3)
+                Ok(v16)
             } else {
-                f57(v0, v1)
+                Ok(v17)
             }
         }
         Adt6::C21 => {
-            let a408 = f30(v3.clone());
+            let v18: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), v3.clone())?;
+            let v19: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a408 = f30(v3);
             let a409 = 4u64;
             if nat_eq(a408, a409) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, v3)
+                Ok(v18)
             } else {
-                f57(v0, v1)
+                Ok(v19)
             }
         }
         Adt6::C22 => {
-            let a410 = f30(v3.clone());
+            let v20: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)), v1.clone(), v3.clone())?;
+            let v21: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a410 = f30(v3);
             let a411 = 4u64;
             if nat_eq(a410, a411) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)), v1, v3)
+                Ok(v20)
             } else {
-                f57(v0, v1)
+                Ok(v21)
             }
         }
         Adt6::C23 => {
-            let a412 = f30(v3.clone());
+            let v22: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C4(Adt1::C2)), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v23: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a412 = f30(v3);
             let a413 = 4u64;
             if nat_eq(a412, a413) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C4(Adt1::C2)), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v22)
             } else {
-                f57(v0, v1)
+                Ok(v23)
             }
         }
         Adt6::C24 => {
-            let a414 = f30(v3.clone());
+            let v24: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C4(Adt1::C2)), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v25: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a414 = f30(v3);
             let a415 = 4u64;
             if nat_eq(a414, a415) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C4(Adt1::C2)), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v24)
             } else {
-                f57(v0, v1)
+                Ok(v25)
             }
         }
         Adt6::C25 => {
+            let v26: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C1)?;
+            let v27: Result<Adt0, Bytes> = f57(v0, v1)?;
             let a416 = f30(v3.clone());
             let a417 = 2u64;
             if if nat_eq(a416, a417) {
@@ -3343,7 +3447,7 @@ pub fn f31(v0: Adt6, v1: Adt0) -> R<Result<Adt0, Bytes>> {
                             if nat_eq(a424, a425) {
                                 true
                             } else {
-                                let a426 = f30(v3.clone());
+                                let a426 = f30(v3);
                                 let a427 = 7u64;
                                 nat_eq(a426, a427)
                             }
@@ -3351,9 +3455,9 @@ pub fn f31(v0: Adt6, v1: Adt0) -> R<Result<Adt0, Bytes>> {
                     }
                 }
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C1)
+                Ok(v26)
             } else {
-                f57(v0, v1)
+                Ok(v27)
             }
         }
         Adt6::C26 => {
@@ -3366,21 +3470,25 @@ pub fn f31(v0: Adt6, v1: Adt0) -> R<Result<Adt0, Bytes>> {
             f56(v0, Adt0::C15(std::rc::Rc::new(Adt0::C1), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C1), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C1)
         }
         Adt6::C29 => {
+            let v28: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), v3.clone())?;
+            let v29: Result<Adt0, Bytes> = f57(v0, v1)?;
             let a428 = f30(v3.clone());
             let a429 = 10u64;
             if if nat_eq(a428, a429) {
                 true
             } else {
-                let a430 = f30(v3.clone());
+                let a430 = f30(v3);
                 let a431 = 6u64;
                 nat_eq(a430, a431)
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1, v3)
+                Ok(v28)
             } else {
-                f57(v0, v1)
+                Ok(v29)
             }
         }
         Adt6::C30 => {
+            let v30: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)), v1.clone(), Adt0::C2)?;
+            let v31: Result<Adt0, Bytes> = f57(v0, v1)?;
             let a432 = f30(v3.clone());
             let a433 = 10u64;
             if if nat_eq(a432, a433) {
@@ -3391,46 +3499,48 @@ pub fn f31(v0: Adt6, v1: Adt0) -> R<Result<Adt0, Bytes>> {
                 if nat_eq(a434, a435) {
                     true
                 } else {
-                    let a436 = f30(v3.clone());
+                    let a436 = f30(v3);
                     let a437 = 5u64;
                     nat_eq(a436, a437)
                 }
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3), std::rc::Rc::new(Adt0::C14)), v1, Adt0::C2)
+                Ok(v30)
             } else {
-                f57(v0, v1)
+                Ok(v31)
             }
         }
         Adt6::C31 => {
-            let v4: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(f11(v3.clone()))))?;
-            let v5: Result<Adt0, Bytes> = f56(v0, Adt0::C15(std::rc::Rc::new(Adt0::C6), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(Adt0::C4(Adt1::C0))))?;
+            let v32: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C8(std::rc::Rc::new(f11(v3.clone()))))?;
+            let v33: Result<Adt0, Bytes> = f56(v0, Adt0::C15(std::rc::Rc::new(Adt0::C6), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C8(std::rc::Rc::new(Adt0::C4(Adt1::C0))))?;
             let a438 = f30(v3.clone());
             let a439 = 10u64;
             if nat_eq(a438, a439) {
-                Ok(v4)
+                Ok(v32)
             } else {
                 let a440 = f30(v3.clone());
                 let a441 = 6u64;
                 if nat_eq(a440, a441) {
-                    Ok(v5)
+                    Ok(v33)
                 } else {
                     Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("primitive Index of ")), f32(v3)?)))
                 }
             }
         }
         Adt6::C32 => {
+            let v34: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14)))))), v1.clone(), Adt0::C8(std::rc::Rc::new(v3.clone())))?;
+            let v35: Result<Adt0, Bytes> = f57(v0, v1)?;
             let a442 = f30(v3.clone());
             let a443 = 10u64;
             if if nat_eq(a442, a443) {
                 true
             } else {
-                let a444 = f30(v3.clone());
+                let a444 = f30(v3);
                 let a445 = 6u64;
                 nat_eq(a444, a445)
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C14)))))), v1, Adt0::C8(std::rc::Rc::new(v3)))
+                Ok(v34)
             } else {
-                f57(v0, v1)
+                Ok(v35)
             }
         }
         Adt6::C33 => {
@@ -3449,61 +3559,66 @@ pub fn f31(v0: Adt6, v1: Adt0) -> R<Result<Adt0, Bytes>> {
             f56(v0, Adt0::C15(std::rc::Rc::new(Adt0::C10(std::rc::Rc::new(Adt0::C5))), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C5), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C5)
         }
         Adt6::C38 => {
+            let v36: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)), v1.clone(), Adt0::C5)?;
+            let v37: Result<Adt0, Bytes> = f57(v0, v1)?;
             let a446 = f30(v3.clone());
             let a447 = 3u64;
             if if nat_eq(a446, a447) {
                 true
             } else {
-                let a448 = f30(v3.clone());
+                let a448 = f30(v3);
                 let a449 = 4u64;
                 nat_eq(a448, a449)
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3), std::rc::Rc::new(Adt0::C14)), v1, Adt0::C5)
+                Ok(v36)
             } else {
-                f57(v0, v1)
+                Ok(v37)
             }
         }
         Adt6::C39 => {
-            if f59(v3.clone()) {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3), std::rc::Rc::new(Adt0::C14)))), v1, Adt0::C7)
+            let v38: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)))), v1.clone(), Adt0::C7)?;
+            let v39: Result<Adt0, Bytes> = f57(v0, v1)?;
+            if f59(v3) {
+                Ok(v38)
             } else {
-                f57(v0, v1)
+                Ok(v39)
             }
         }
-        Adt6::C40(v6) => {
+        Adt6::C40(v40) => {
+            let v41: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(v3.clone()), std::rc::Rc::new(Adt0::C14)), v1.clone(), Adt0::C8(std::rc::Rc::new(Adt0::C4(v40))))?;
+            let v42: Result<Adt0, Bytes> = f57(v0, v1)?;
             let a450 = f30(v3.clone());
             let a451 = 3u64;
             if if nat_eq(a450, a451) {
                 true
             } else {
-                let a452 = f30(v3.clone());
+                let a452 = f30(v3);
                 let a453 = 4u64;
                 nat_eq(a452, a453)
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(v3), std::rc::Rc::new(Adt0::C14)), v1, Adt0::C8(std::rc::Rc::new(Adt0::C4(v6))))
+                Ok(v41)
             } else {
-                f57(v0, v1)
+                Ok(v42)
             }
         }
         Adt6::C41(r458) => {
-            let v7 = (*r458).clone();
-            let v8: u64 = f30(v7.clone());
-            let a454 = v8;
+            let v43 = (*r458).clone();
+            let v44: u64 = f30(v43.clone());
+            let v45: Result<Adt0, Bytes> = f56(v0.clone(), Adt0::C15(std::rc::Rc::new(Adt0::C5), std::rc::Rc::new(Adt0::C14)), v1.clone(), Adt0::C8(std::rc::Rc::new(v43)))?;
+            let v46: Result<Adt0, Bytes> = f57(v0, v1)?;
+            let a454 = v44;
             let a455 = 3u64;
             if if nat_eq(a454, a455) {
                 true
             } else {
-                let a456 = v8;
+                let a456 = v44;
                 let a457 = 4u64;
                 nat_eq(a456, a457)
             } {
-                f56(v0, Adt0::C15(std::rc::Rc::new(Adt0::C5), std::rc::Rc::new(Adt0::C14)), v1, Adt0::C8(std::rc::Rc::new(v7)))
+                Ok(v45)
             } else {
-                f57(v0, v1)
+                Ok(v46)
             }
-        }
-        Adt6::C42 => {
-            f56(v0, Adt0::C15(std::rc::Rc::new(Adt0::C6), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C2), std::rc::Rc::new(Adt0::C15(std::rc::Rc::new(Adt0::C4(Adt1::C0)), std::rc::Rc::new(Adt0::C14)))))), v1, Adt0::C8(std::rc::Rc::new(Adt0::C6)))
         }
     }
 }
@@ -4496,10 +4611,12 @@ pub fn f55(v0: Adt0, v1: u64) -> R<List<Adt5>> {
 }
 
 pub fn f56(v0: Adt6, v1: Adt0, v2: Adt0, v3: Adt0) -> R<Result<Adt0, Bytes>> {
-    if f54(v2.clone(), v1.clone()) {
-        Ok(Ok::<Adt0, Bytes>(v3))
+    let v4: Result<Adt0, Bytes> = Ok::<Adt0, Bytes>(v3);
+    let v5: Result<Adt0, Bytes> = Err::<Adt0, Bytes>(f19(f9(Str::lit("primitive ")), f19(f79(v0)?, f19(f9(Str::lit(" takes ")), f19(f80(v1.clone())?, f19(f9(Str::lit(", received ")), f80(v2.clone())?))))));
+    if f54(v2, v1) {
+        Ok(v4)
     } else {
-        Ok(Err::<Adt0, Bytes>(f19(f9(Str::lit("primitive ")), f19(f79(v0)?, f19(f9(Str::lit(" takes ")), f19(f80(v1)?, f19(f9(Str::lit(", received ")), f80(v2)?)))))))
+        Ok(v5)
     }
 }
 
@@ -5217,9 +5334,6 @@ pub fn f79(v0: Adt6) -> R<Bytes> {
         Adt6::C41(r646) => {
             let v2 = (*r646).clone();
             Ok(f19(f9(Str::lit("ParseDecimal { target: ")), f19(f32(v2)?, f9(Str::lit(" }")))))
-        }
-        Adt6::C42 => {
-            Ok(f9(Str::lit("Update")))
         }
     }
 }
