@@ -85,6 +85,16 @@ verdict (its plant changed three functions of the classifier together) still rou
 `.github/` governs that, as SPEC.md §9.4 says, and the receipt names the classifier blob that
 admitted the run so a review can check it.
 
+*Additional diff-custody control.* A process substitution can hide `git diff-tree`'s exit
+status after a partial listing. A disposable Git repository with both README and Rust source
+changes reproduced the old false `docs` verdict when a wrapper emitted only the README
+record and exited 1. The corrected classifier captures the NUL-delimited listing in a temporary
+file, checks Git's success before reading it, and refuses incomplete records. Six focused
+shell assertions passed, including the old false admission, corrected refusal, positive README,
+mixed change, identical tree and truncated record. The extracted corrected function matches
+Git blob `055c3cfc0ec346e7601f59e4c5721e14b691ec49`. The new RP-14 regression is authored;
+its complete native execution remains pending. No broader path admission is claimed.
+
 *Plants, each refused by RP-14* (`cargo test -p repo-conformance --all-features --test
 conformance -- --exact conformance_rp_14`, the scripts read at run time, restored after each):
 
