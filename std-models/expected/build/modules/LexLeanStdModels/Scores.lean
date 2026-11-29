@@ -19,7 +19,7 @@ namespace LexLeanStdModels.Scores
 
 @[expose] public def margin (scores : List (Int)) : Int := (if (Nat.blt ((LexLeanRuntime.length (scores) : Nat)) (2)) then (0 : Int) else (LexLeanRuntime.subtract ((leaders (scores)).1) ((leaders (scores)).2) : Int))
 
-@[expose] public def decideOr (threshold : Int) (scores : List (Int)) : Option (Nat) := (if (Nat.blt ((LexLeanRuntime.length (scores) : Nat)) (2)) then Option.none else (if (LexLeanCollections.lessThan (margin (scores)) (threshold) : Bool) then Option.none else Option.some (best (scores))))
+@[expose] public def decideOr (threshold : Int) (scores : List (Int)) : Option (Nat) := (if (Nat.blt ((LexLeanRuntime.length (scores) : Nat)) (2)) then (Option.none : Option (Nat)) else (if (LexLeanCollections.lessThan (margin (scores)) (threshold) : Bool) then (Option.none : Option (Nat)) else (Option.some (best (scores)) : Option (Nat))))
 
 public theorem best_first_maximal : (best (((3 : Int) :: ((9 : Int) :: ((9 : Int) :: ((4 : Int) :: ([] : List (Int))))))) = 1) := by
   decide
@@ -30,16 +30,16 @@ public theorem margin_example : (margin (((3 : Int) :: ((9 : Int) :: ((4 : Int) 
 public theorem margin_tie : (margin (((5 : Int) :: ((5 : Int) :: ([] : List (Int))))) = (0 : Int)) := by
   decide
 
-public theorem decide_or_commits : (decideOr ((2 : Int)) (((3 : Int) :: ((9 : Int) :: ((4 : Int) :: ([] : List (Int)))))) = Option.some (1)) := by
+public theorem decide_or_commits : (decideOr ((2 : Int)) (((3 : Int) :: ((9 : Int) :: ((4 : Int) :: ([] : List (Int)))))) = (Option.some (1) : Option (Nat))) := by
   decide
 
-public theorem decide_or_tie_abstains : (decideOr ((1 : Int)) (((5 : Int) :: ((5 : Int) :: ([] : List (Int))))) = Option.none) := by
+public theorem decide_or_tie_abstains : (decideOr ((1 : Int)) (((5 : Int) :: ((5 : Int) :: ([] : List (Int))))) = (Option.none : Option (Nat))) := by
   decide
 
-public theorem decide_or_single_abstains : (decideOr ((0 : Int)) (((7 : Int) :: ([] : List (Int)))) = Option.none) := by
+public theorem decide_or_single_abstains : (decideOr ((0 : Int)) (((7 : Int) :: ([] : List (Int)))) = (Option.none : Option (Nat))) := by
   decide
 
-public theorem decide_or_empty_abstains : (decideOr ((0 : Int)) (([] : List (Int))) = Option.none) := by
+public theorem decide_or_empty_abstains : (decideOr ((0 : Int)) (([] : List (Int))) = (Option.none : Option (Nat))) := by
   decide
 
 public inductive Candidate (T : Type) where
@@ -48,7 +48,7 @@ public inductive Candidate (T : Type) where
 
 @[expose] public def isConfident (T : Type) (candidate : Candidate (T)) : Bool := (match candidate with | Candidate.confident _ => true | Candidate.unsure _ => false)
 
-@[expose] public def verdictOf (T : Type) (candidate : Candidate (T)) : Option (T) := (match candidate with | Candidate.confident value => Option.some (value) | Candidate.unsure _ => Option.none)
+@[expose] public def verdictOf (T : Type) (candidate : Candidate (T)) : Option (T) := (match candidate with | Candidate.confident value => (Option.some (value) : Option (T)) | Candidate.unsure _ => (Option.none : Option (T)))
 
 @[expose] public def isCommitted (T : Type) (verdict : Option (T)) : Bool := (match verdict with | Option.some _ => true | Option.none => false)
 

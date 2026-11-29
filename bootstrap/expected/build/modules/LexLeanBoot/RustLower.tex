@@ -260,7 +260,7 @@
 \noindent Parameters: \texttt{(edges : Edges)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Edges)}.\par
-\noindent Definition: \texttt{(let wider : Edges := compose (edges) (edges) (edges); (if (Nat.beq (edgeCount (wider)) (edgeCount (edges))) then Option.none else Option.some (wider)))}.\par
+\noindent Definition: \texttt{(let wider : Edges := compose (edges) (edges) (edges); (if (Nat.beq (edgeCount (wider)) (edgeCount (edges))) then (Option.none : Option (Edges)) else (Option.some (wider) : Option (Edges))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{closeEdges}}
 \noindent Kind: \texttt{definition}.\par
@@ -317,7 +317,7 @@
 \noindent Parameters: \texttt{(program : LexLeanBoot.CalculusCheck.Program) (known : LexLeanBoot.CalculusCheck.Ty) (closures : Clos) (edges : Edges) (owners : LexLeanBoot.CalculusCheck.Ty) (inhabited : LexLeanBoot.CalculusCheck.Ty)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (LexLeanBoot.CalculusCheck.Ty)}.\par
-\noindent Definition: \texttt{(let next : LexLeanBoot.CalculusCheck.Ty := inhabitRound (program) (known) (closures) (edges) (owners) (inhabited); (if (Nat.beq (LexLeanBoot.CalculusCheck.tyChainLength (next)) (LexLeanBoot.CalculusCheck.tyChainLength (inhabited))) then Option.none else Option.some (next)))}.\par
+\noindent Definition: \texttt{(let next : LexLeanBoot.CalculusCheck.Ty := inhabitRound (program) (known) (closures) (edges) (owners) (inhabited); (if (Nat.beq (LexLeanBoot.CalculusCheck.tyChainLength (next)) (LexLeanBoot.CalculusCheck.tyChainLength (inhabited))) then (Option.none : Option (LexLeanBoot.CalculusCheck.Ty)) else (Option.some (next) : Option (LexLeanBoot.CalculusCheck.Ty))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{inhabitation}}
 \noindent Kind: \texttt{definition}.\par
@@ -357,7 +357,7 @@
 \noindent Parameters: \texttt{(program : LexLeanBoot.CalculusCheck.Program) (bodies : LexLeanBoot.CalculusCheck.Expr) (known : LexLeanBoot.CalculusCheck.Ty) (edges : Edges) (owners : LexLeanBoot.CalculusCheck.Ty) (sites : LexLeanBoot.CalculusCheck.Ty) (state : Liveness)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Liveness)}.\par
-\noindent Definition: \texttt{(let inhabited : LexLeanBoot.CalculusCheck.Ty := inhabitation (program) (known) ((state).closures) (edges) (owners); (let dead : List (Bool) := deadFlags ((program).types) (inhabited); (if boolsEq (dead) ((state).dead) then Option.none else Option.some ((\{ dead := dead, closures := (collectFunctions (program) ((\{ known := known, closures := Clos.ClNil \} : Collect)) (bodies) (0) (dead) (sites)).closures \} : Liveness)))))}.\par
+\noindent Definition: \texttt{(let inhabited : LexLeanBoot.CalculusCheck.Ty := inhabitation (program) (known) ((state).closures) (edges) (owners); (let dead : List (Bool) := deadFlags ((program).types) (inhabited); (if boolsEq (dead) ((state).dead) then (Option.none : Option (Liveness)) else (Option.some ((\{ dead := dead, closures := (collectFunctions (program) ((\{ known := known, closures := Clos.ClNil \} : Collect)) (bodies) (0) (dead) (sites)).closures \} : Liveness)) : Option (Liveness)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{falses}}
 \noindent Kind: \texttt{definition}.\par
@@ -406,7 +406,7 @@
 \noindent Parameters: \texttt{(facts : Facts) (closures : Clos) (flags : List (Bool))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (List (Bool))}.\par
-\noindent Definition: \texttt{(let next : List (Bool) := failStep (facts) (closures) (flags) (0); (if boolsEq (next) (flags) then Option.none else Option.some (next)))}.\par
+\noindent Definition: \texttt{(let next : List (Bool) := failStep (facts) (closures) (flags) (0); (if boolsEq (next) (flags) then (Option.none : Option (List (Bool))) else (Option.some (next) : Option (List (Bool)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{deadFunctions}}
 \noindent Kind: \texttt{definition}.\par
@@ -522,7 +522,7 @@
 \noindent Parameters: \texttt{(closed : Bool)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{LexLeanBoot.RustValidate.Origin}.\par
-\noindent Definition: \texttt{(if closed then (\{ element := (LexLeanRuntime.utf8Encode ("expr:closure") : ByteArray), width := Option.none \} : LexLeanBoot.RustValidate.Origin) else (\{ element := (LexLeanRuntime.utf8Encode ("type:fn") : ByteArray), width := Option.none \} : LexLeanBoot.RustValidate.Origin))}.\par
+\noindent Definition: \texttt{(if closed then (\{ element := (LexLeanRuntime.utf8Encode ("expr:closure") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) \} : LexLeanBoot.RustValidate.Origin) else (\{ element := (LexLeanRuntime.utf8Encode ("type:fn") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) \} : LexLeanBoot.RustValidate.Origin))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{adtRows}}
 \noindent Kind: \texttt{definition}.\par
@@ -536,7 +536,7 @@
 \noindent Parameters: \texttt{(known : LexLeanBoot.CalculusCheck.Ty) (edges : Edges) (adts : LexLeanBoot.CalculusCheck.Ty) (position : Nat) (tail : LexLeanBoot.RustAst.Def)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{LexLeanBoot.RustAst.Def}.\par
-\noindent Definition: \texttt{(match adts with | LexLeanBoot.CalculusCheck.Ty.TUnit => tail | LexLeanBoot.CalculusCheck.Ty.TBool => tail | LexLeanBoot.CalculusCheck.Ty.TNat => tail | LexLeanBoot.CalculusCheck.Ty.TInt => tail | LexLeanBoot.CalculusCheck.Ty.TFixed \_ => tail | LexLeanBoot.CalculusCheck.Ty.TString => tail | LexLeanBoot.CalculusCheck.Ty.TBytes => tail | LexLeanBoot.CalculusCheck.Ty.TOrdering => tail | LexLeanBoot.CalculusCheck.Ty.TOption \_ => tail | LexLeanBoot.CalculusCheck.Ty.TResult \_ \_ => tail | LexLeanBoot.CalculusCheck.Ty.TList \_ => tail | LexLeanBoot.CalculusCheck.Ty.TPair \_ \_ => tail | LexLeanBoot.CalculusCheck.Ty.TAdt \_ => tail | LexLeanBoot.CalculusCheck.Ty.TFn \_ \_ => tail | LexLeanBoot.CalculusCheck.Ty.TNil => tail | LexLeanBoot.CalculusCheck.Ty.TCons constructors rest => LexLeanBoot.RustAst.Def.DCons (LexLeanBoot.RustAst.Def.DEnum (LexLeanBoot.RustValidate.Ty.TyNamed (LexLeanBoot.RustValidate.NameKind.NkAdt) (position)) (adtRows (known) (edges) (LexLeanBoot.CalculusCheck.Ty.TAdt (position)) (constructors) (0)) ((\{ element := (LexLeanRuntime.utf8Encode ("type:adt") : ByteArray), width := Option.none \} : LexLeanBoot.RustValidate.Origin))) (adtDefs (known) (edges) (rest) ((position + 1)) (tail)))}.\par
+\noindent Definition: \texttt{(match adts with | LexLeanBoot.CalculusCheck.Ty.TUnit => tail | LexLeanBoot.CalculusCheck.Ty.TBool => tail | LexLeanBoot.CalculusCheck.Ty.TNat => tail | LexLeanBoot.CalculusCheck.Ty.TInt => tail | LexLeanBoot.CalculusCheck.Ty.TFixed \_ => tail | LexLeanBoot.CalculusCheck.Ty.TString => tail | LexLeanBoot.CalculusCheck.Ty.TBytes => tail | LexLeanBoot.CalculusCheck.Ty.TOrdering => tail | LexLeanBoot.CalculusCheck.Ty.TOption \_ => tail | LexLeanBoot.CalculusCheck.Ty.TResult \_ \_ => tail | LexLeanBoot.CalculusCheck.Ty.TList \_ => tail | LexLeanBoot.CalculusCheck.Ty.TPair \_ \_ => tail | LexLeanBoot.CalculusCheck.Ty.TAdt \_ => tail | LexLeanBoot.CalculusCheck.Ty.TFn \_ \_ => tail | LexLeanBoot.CalculusCheck.Ty.TNil => tail | LexLeanBoot.CalculusCheck.Ty.TCons constructors rest => LexLeanBoot.RustAst.Def.DCons (LexLeanBoot.RustAst.Def.DEnum (LexLeanBoot.RustValidate.Ty.TyNamed (LexLeanBoot.RustValidate.NameKind.NkAdt) (position)) (adtRows (known) (edges) (LexLeanBoot.CalculusCheck.Ty.TAdt (position)) (constructors) (0)) ((\{ element := (LexLeanRuntime.utf8Encode ("type:adt") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) \} : LexLeanBoot.RustValidate.Origin))) (adtDefs (known) (edges) (rest) ((position + 1)) (tail)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{fnDefs}}
 \noindent Kind: \texttt{definition}.\par
