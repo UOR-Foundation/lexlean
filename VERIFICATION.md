@@ -23732,7 +23732,10 @@ of 50; one read per run decides `linux` or `whole` (#633); and each refusal
 is named. The qualification needs release/v0.5's 23 jobs, and a stacked
 run's leg is `vv`. release/v0.5 adds two readers of `README.md`, both covered
 on the route: `audit-source-authority` in `validate-model` (honesty), and
-NS-06, which plants into a scratch copy to see that audit refuse.
+NS-06, which plants into a scratch copy to see that audit refuse. #644,
+carried with this merge, adds a third, which RP-14 found:
+`test_relock_behavior.py` writes the `README.md` of its own temporary
+repository and never reads this one's.
 
 | Planted defect | Caught by |
 | --- | --- |

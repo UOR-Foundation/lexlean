@@ -1767,7 +1767,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     // route that runs it, or the path taken off the route, before it lands.
     // A reader that selects files by extension rather than by name is not
     // found this way; the audit records each.
-    let readers: [(&str, &str, &str); 24] = [
+    let readers: [(&str, &str, &str); 25] = [
         (
             "lexlean-logo",
             "xtask/src/audit/tests.rs",
@@ -1880,6 +1880,14 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
             "README.md",
             "crates/conformance/src/cases/normative_source.rs",
             "NS-06: a plant in a scratch copy; the audit itself runs in honesty",
+        ),
+        // #629's relocker test (#644) writes a tracked `README.md` of its own
+        // temporary repository to see the relocker put it back; it never
+        // reads this repository's.
+        (
+            "README.md",
+            ".github/scripts/test_relock_behavior.py",
+            "a file of the test's temporary repository, not this one's",
         ),
     ];
     let mut files = Vec::new();
