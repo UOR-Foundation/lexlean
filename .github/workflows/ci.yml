@@ -129,6 +129,10 @@ jobs:
       fanout_fast: ${{ steps.plan.outputs.fanout_fast }}
       fanout_export: ${{ steps.plan.outputs.fanout_export }}
       intel: ${{ steps.plan.outputs.intel }}
+      route: ${{ steps.plan.outputs.route }}
+      docs: ${{ steps.plan.outputs.docs }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+      verified: ${{ steps.plan.outputs.verified }}
     steps:
       # Regeneration dispatches this workflow on PR heads. A dispatch cannot
       # trust its event to tell us whether the head is still a draft.
@@ -1680,3 +1684,86 @@ jobs:
         run: |
           set -euo pipefail
           test "$PART_RESULT" = success
+
+  # The documentation route (SPEC.md §9.4, #598): the plan found, with the
+  # classifier the qualified baseline commits (`.github/ci-impact.sh`), that
+  # the tree differs from a tree the whole gate qualified only in
+  # documentation paths. Every reader of those paths runs on the route,
+  # honesty (`validate-model` with the deferral audit, the README link audit
+  # and the R2 vocabulary, and the rest of the honesty leg) before this job,
+  # and here the two cases outside honesty that read README.md, RP-11 (its
+  # capability claims) and RP-12 (the crate package, whose `readme` it is).
+  # The case list is exact and its count is checked, so a filter that matched
+  # nothing could not pass. The whole gate runs it too: every reader of a
+  # whole-gate run (the plan, `release-gate.sh`) requires every job of it to
+  # have passed, and a job skipped there would read as one that did not.
+  docs:
+    name: docs (README)
+    needs: [plan, honesty]
+    if: ${{ (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') && needs.honesty.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Run the README cases outside honesty
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-evidence
+          cargo test --locked -p repo-conformance --all-features --test conformance -- \
+            --exact conformance_rp_11 conformance_rp_12 --test-threads=1 2>&1 | tee ci-evidence/docs.txt
+          grep -E '^test result: ok\. 2 passed; 0 failed; 0 ignored' ci-evidence/docs.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: acceptance-gate-evidence-docs
+          path: ci-evidence
+          if-no-files-found: error
+          retention-days: 14
+
+  # What the run is evidence of (SPEC.md §9.4, #598). A required check that
+  # is skipped reads as passed, so this job runs always but on a draft, which
+  # allocates nothing: it refuses unless every job the plan's route expects
+  # passed and every other job was skipped, and it writes the receipt the run
+  # earned (`.github/scripts/qualify-run.sh`). It needs every other job of the
+  # file, which RP-14 reads, so a job added without it fails the case.
+  qualification:
+    name: qualification
+    needs: [plan, honesty, bootstrap-export, vv-fast, vv, atlas-prefix, atlas-cert4, atlas-l1, atlas-census-tail, atlas-cert4-replay, atlas-closure, atlas-l3, atlas-join, host-matrix, intel-construction, intel-part, intel-join, windows-part, windows-join, macos-part, macos-join, docs]
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Qualify the run by its route
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          REF: ${{ github.ref_name }}
+          NEEDS: ${{ toJSON(needs) }}
+          ROUTE: ${{ needs.plan.outputs.route }}
+          FULL: ${{ needs.plan.outputs.full }}
+          INTEL: ${{ needs.plan.outputs.intel }}
+          DOCS: ${{ needs.plan.outputs.docs }}
+          BASELINE: ${{ needs.plan.outputs.baseline }}
+          VERIFIED: ${{ needs.plan.outputs.verified }}
+        run: .github/scripts/qualify-run.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: qualification-receipt
+          path: ci-evidence
+          if-no-files-found: error
+          retention-days: 14

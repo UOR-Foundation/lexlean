@@ -188,7 +188,7 @@ done < <(gh pr list --repo "$repo" --base "$next" --state open --json number,hea
 
 title="Forward-merge $line (${source:0:8}) into $next"
 if [ "$clean" = true ]; then
-  body="Merges \`$line\` at \`$source\` into \`$next\` (SPEC.md §9.4; opened by \`forward.yml\`). \`regenerate.yml\` writes the generated projections and locks from the merged tree, delivers them here, and dispatches the gate. Land it with a merge commit."
+  body="Merges \`$line\` at \`$source\` into \`$next\` (SPEC.md §9.4; opened by \`forward.yml\`). \`regenerate.yml\` writes the generated projections and locks from the merged tree, delivers them here, and dispatches the gate; a merge that differs from \`$next\` only in documentation paths moves no generated file, and \`forward.yml\` dispatches the gate on it directly. Land it with a merge commit."
   draft=()
 else
   body="Merges \`$line\` at \`$source\` into \`$next\` (SPEC.md §9.4; opened by \`forward.yml\`). These paths are committed as \`$next\`'s side and are finished by hand before this is ready; then push the head to \`regenerate/<name>\`:"$'\n\n'"$(printf -- '- `%s`\n' "${unresolved[@]}")"

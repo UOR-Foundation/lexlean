@@ -993,7 +993,9 @@ fn plan_decisions() {
         );
     }
     // A run of another repository's pull request is not one of this one's.
-    let script_text = root_file(".github/ci-plan.sh");
+    // The plan reads the runs through the functions of `.github/ci-impact.sh`,
+    // which it sources.
+    let script_text = root_file(".github/ci-plan.sh") + &root_file(".github/ci-impact.sh");
     assert!(
         script_text.contains(".head_repository.full_name == \\\"$repo\\\"")
             && script_text.contains("runs?head_sha=$commit&status=success")
@@ -2054,9 +2056,13 @@ pub(crate) fn run(id: &str) {
                     );
                     continue;
                 }
+                // The documentation route's job runs two cases and the final
+                // qualification reads results: neither has a proof job's six
+                // hours.
                 let limit = match key.as_str() {
-                    "plan" => 10,
+                    "plan" | "qualification" => 10,
                     "honesty" => 30,
+                    "docs" => 60,
                     _ => 360,
                 };
                 assert!(
@@ -2568,7 +2574,7 @@ pub(crate) fn run(id: &str) {
                 repro.contains("types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]")
                     && repro.contains("    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}\n")
                     && !repro.contains("Hold draft PR before checkout")
-                    && repro.contains("      - run: just repro\n"),
+                    && repro.contains("      - name: Reproduce every example\n        if: ${{ steps.route.outputs.route != 'docs' }}\n        run: just repro\n"),
                 "draft reproducibility is skipped without allocating a runner; ready head retains the real gate"
             );
             assert!(
@@ -2690,6 +2696,7 @@ pub(crate) fn run(id: &str) {
             let mut honesty_conditions = 0;
             let mut draft_conditions = 0;
             let mut dispatch_conditions = 0;
+            let mut route_conditions = 0;
             for (index, line) in jobs
                 .iter()
                 .filter(|(key, _)| {
@@ -2708,6 +2715,11 @@ pub(crate) fn run(id: &str) {
                         "    if: ${{ needs.plan.result == 'success' && needs.plan.outputs.honesty != '[]' }}" => honesty_conditions += 1,
                         "    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}" => draft_conditions += 1,
                         "        if: ${{ github.event_name == 'workflow_dispatch' }}" => dispatch_conditions += 1,
+                        // The documentation route's job and the final
+                        // qualification (§9.4, #598), each read whole by
+                        // `ci_impact::impact_workflows`.
+                        "    if: ${{ (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') && needs.honesty.result == 'success' }}"
+                        | "    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}" => route_conditions += 1,
                         other => panic!(
                             "ci.yml:{}: a condition other than a step's `!cancelled()` or a job's condition on the plan: {other}",
                             index + 1
@@ -2717,7 +2729,7 @@ pub(crate) fn run(id: &str) {
             }
             assert_eq!(
                 step_conditions,
-                8 + 2 * atlas_jobs.len(),
+                10 + 2 * atlas_jobs.len(),
                 "the summary step and the evidence upload of every gate job carry it"
             );
             assert_eq!(
@@ -2731,6 +2743,10 @@ pub(crate) fn run(id: &str) {
             );
             assert_eq!(honesty_conditions, 1, "honesty runs when the plan names it");
             assert_eq!(draft_conditions, 1, "drafts skip all runner-backed CI");
+            assert_eq!(
+                route_conditions, 2,
+                "the documentation route and the qualification, once each"
+            );
             assert_eq!(
                 dispatch_conditions, 1,
                 "the dispatch guard checks open draft PR status before checkout"
@@ -3110,6 +3126,11 @@ pub(crate) fn run(id: &str) {
                 assert!(mode & 0o111 != 0, "§9.4: .github/ci-plan.sh is executable");
             }
             plan_decisions();
+            // The documentation route (§9.4, #598): its classifier, routes,
+            // final qualification and reproducibility route against plants,
+            // and what the workflows say about it.
+            super::ci_impact::impact_decisions();
+            super::ci_impact::impact_workflows(&ci, &jobs);
             let gate_step = &ci[ci
                 .find("      - name: Run the normative acceptance gate")
                 .expect("the gate step")..];
@@ -3165,7 +3186,8 @@ pub(crate) fn run(id: &str) {
                     && !honesty.contains("elan"),
                 "the initial part needs no Lean"
             );
-            assert!(root_file(".github/workflows/reproducibility.yml").contains("run: just repro"));
+            assert!(root_file(".github/workflows/reproducibility.yml")
+                .contains("        run: just repro\n"));
         }
         // R8: a `match` that names several variants of a closed enum names
         // them all, in every consumer of the IR, the calculus, and its Rust AST.

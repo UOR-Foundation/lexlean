@@ -1807,3 +1807,342 @@ pub fn audit_production_exhaustive(root: &Path) -> Result<(), Fail> {
     );
     Ok(())
 }
+
+/// The documents whose relative links and images `audit-documentation`
+/// resolves: the documentation paths of the documentation route (SPEC.md
+/// §9.4, `.github/ci-impact.sh`), whose pull requests run no other gate that
+/// would notice a link to a file that is not there.
+pub const LINKED_DOCUMENTS: [&str; 1] = ["README.md"];
+
+/// `audit-documentation` (SPEC.md §27.10): every relative link and image of
+/// each linked document names a file or directory Git tracks, inside the
+/// repository, and every in-page anchor names a heading of the document.
+/// Links and images in Markdown code spans and fenced code are text, not
+/// links. A document with no link is refused: the audit would read nothing
+/// of it, and a README stripped of its links would pass.
+pub fn audit_documentation(root: &Path) -> Result<(), Fail> {
+    let mut violations = Vec::new();
+    let mut checked = 0;
+    let tracked = tracked_paths(root)?;
+    for document in LINKED_DOCUMENTS {
+        let text = std::fs::read_to_string(root.join(document))
+            .map_err(|error| format!("audit-documentation: {document}: {error}"))?;
+        let (count, found) = documentation_violations_in(root, tracked.as_ref(), document, &text);
+        if count == 0 {
+            violations.push(format!(
+                "{document}: has no link, so nothing of it is resolved"
+            ));
+        }
+        checked += count;
+        violations.extend(found);
+    }
+    if !violations.is_empty() {
+        return Err(format!(
+            "audit-documentation (§9.4, §27.10):\n{}",
+            violations.join("\n")
+        )
+        .into());
+    }
+    println!(
+        "audit-documentation: {checked} links of {} resolve",
+        LINKED_DOCUMENTS.join(", ")
+    );
+    Ok(())
+}
+
+/// The files Git tracks under `root`, and every directory that holds one, as
+/// `/`-separated relative paths; nothing when `root` is no Git checkout, and
+/// then the file system decides. An ignored or untracked file, such as a
+/// build directory, is no target of a link in the tree others read. A
+/// checkout whose index Git cannot list is refused, never read from disk.
+fn tracked_paths(root: &Path) -> Result<Option<BTreeSet<String>>, Fail> {
+    if !root.join(".git").exists() {
+        return Ok(None);
+    }
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z"])
+        .output()
+        .map_err(|error| format!("audit-documentation: git ls-files: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "audit-documentation: git ls-files failed in a Git checkout: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+        .into());
+    }
+    let mut paths = BTreeSet::new();
+    for file in output
+        .stdout
+        .split(|byte| *byte == 0)
+        .filter(|file| !file.is_empty())
+    {
+        let file = String::from_utf8_lossy(file).into_owned();
+        let mut prefix = String::new();
+        for component in file
+            .split('/')
+            .collect::<Vec<_>>()
+            .split_last()
+            .map_or(&[][..], |(_, dirs)| dirs)
+        {
+            if !prefix.is_empty() {
+                prefix.push('/');
+            }
+            prefix.push_str(component);
+            paths.insert(format!("{prefix}/"));
+        }
+        paths.insert(file);
+    }
+    Ok(Some(paths))
+}
+
+/// The number of links of `text` checked, and every violation, by line,
+/// against the file system.
+#[cfg(test)]
+pub(crate) fn documentation_violations(
+    root: &Path,
+    document: &str,
+    text: &str,
+) -> (usize, Vec<String>) {
+    documentation_violations_in(root, None, document, text)
+}
+
+/// As `documentation_violations`, against the tracked paths when given.
+pub(crate) fn documentation_violations_in(
+    root: &Path,
+    tracked: Option<&BTreeSet<String>>,
+    document: &str,
+    text: &str,
+) -> (usize, Vec<String>) {
+    let mut anchors = BTreeSet::new();
+    let mut fenced = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            fenced = !fenced;
+            continue;
+        }
+        if !fenced && trimmed.starts_with('#') {
+            let heading = trimmed.trim_start_matches('#');
+            if heading.starts_with(' ') {
+                anchors.insert(heading_anchor(heading.trim()));
+            }
+        }
+    }
+    let mut violations = Vec::new();
+    let mut checked = 0;
+    fenced = false;
+    for (index, line) in text.lines().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced {
+            continue;
+        }
+        for target in link_targets(&outside_code(line)) {
+            checked += 1;
+            if let Some(problem) = link_problem(root, tracked, &target, &anchors) {
+                violations.push(format!("{document}:{}: `{target}` {problem}", index + 1));
+            }
+        }
+    }
+    (checked, violations)
+}
+
+/// The line with every backtick-delimited code span blanked out.
+fn outside_code(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '`' {
+            out.push(c);
+            continue;
+        }
+        let mut ticks = 1;
+        while chars.peek() == Some(&'`') {
+            chars.next();
+            ticks += 1;
+        }
+        // Skip to the closing run of the same length; an unclosed span is
+        // left as text, as Markdown leaves it.
+        let rest: String = chars.clone().collect();
+        let fence = "`".repeat(ticks);
+        if let Some(end) = rest.find(&fence) {
+            out.push(' ');
+            for _ in 0..end + ticks {
+                chars.next();
+            }
+        } else {
+            out.push_str(&fence);
+        }
+    }
+    out
+}
+
+/// The targets of the inline links and images (`[text](target "title")`),
+/// the reference definitions (`[label]: target`), and the `src` and `href`
+/// attributes of the line.
+fn link_targets(line: &str) -> Vec<String> {
+    let mut targets = Vec::new();
+    let bytes = line.as_bytes();
+    let mut index = 0;
+    while let Some(offset) = line[index..].find("](") {
+        let start = index + offset + 2;
+        let mut depth = 0usize;
+        let mut end = start;
+        while end < bytes.len() {
+            match bytes[end] {
+                b'(' => depth += 1,
+                b')' if depth == 0 => break,
+                b')' => depth -= 1,
+                _ => {}
+            }
+            end += 1;
+        }
+        let inner = line[start..end].trim();
+        let inner = inner.strip_prefix('<').map_or(inner, |rest| {
+            rest.split_once('>').map_or(rest, |(target, _)| target)
+        });
+        if let Some(target) = inner.split_whitespace().next() {
+            targets.push(target.to_owned());
+        }
+        index = end.min(line.len());
+        if index >= line.len() {
+            break;
+        }
+    }
+    let trimmed = line.trim_start();
+    if trimmed.starts_with('[') {
+        if let Some((label, rest)) = trimmed.split_once("]:") {
+            if !label.contains(']') {
+                if let Some(target) = rest.split_whitespace().next() {
+                    targets.push(target.trim_matches(['<', '>']).to_owned());
+                }
+            }
+        }
+    }
+    for attribute in ["src=\"", "href=\""] {
+        let mut rest = line;
+        while let Some(offset) = rest.find(attribute) {
+            rest = &rest[offset + attribute.len()..];
+            if let Some(end) = rest.find('"') {
+                targets.push(rest[..end].to_owned());
+                rest = &rest[end..];
+            }
+        }
+    }
+    targets
+}
+
+/// GitHub's anchor of a heading: lowercase, punctuation but `-` and `_`
+/// dropped, each space a `-`.
+fn heading_anchor(heading: &str) -> String {
+    heading
+        .to_lowercase()
+        .chars()
+        .filter_map(|c| match c {
+            ' ' => Some('-'),
+            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Why `target` does not resolve, or nothing when it does.
+fn link_problem(
+    root: &Path,
+    tracked: Option<&BTreeSet<String>>,
+    target: &str,
+    anchors: &BTreeSet<String>,
+) -> Option<String> {
+    let is_scheme = target.split_once(':').is_some_and(|(scheme, _)| {
+        !scheme.is_empty()
+            && scheme
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    });
+    if is_scheme || target.starts_with("//") {
+        return None;
+    }
+    if let Some(anchor) = target.strip_prefix('#') {
+        return (!anchors.contains(anchor)).then(|| "names no heading of the document".to_owned());
+    }
+    let path = target.split(['#', '?']).next().unwrap_or_default();
+    if path.is_empty() {
+        return Some("is empty".to_owned());
+    }
+    if path.starts_with('/') || path.starts_with('\\') {
+        return Some("is absolute; a relative link names a path inside the repository".to_owned());
+    }
+    let Some(decoded) = percent_decoded(path) else {
+        return Some("has a malformed percent escape".to_owned());
+    };
+    let mut depth = 0i32;
+    for component in decoded.split('/') {
+        match component {
+            "" | "." => {}
+            ".." => {
+                depth -= 1;
+                if depth < 0 {
+                    return Some("leaves the repository".to_owned());
+                }
+            }
+            _ => depth += 1,
+        }
+    }
+    if let Some(tracked) = tracked {
+        let normal: Vec<&str> = decoded
+            .split('/')
+            .filter(|component| !component.is_empty() && *component != ".")
+            .collect();
+        let mut stack: Vec<&str> = Vec::new();
+        for component in normal {
+            if component == ".." {
+                stack.pop();
+            } else {
+                stack.push(component);
+            }
+        }
+        let joined = stack.join("/");
+        if decoded.ends_with('/') {
+            return (!tracked.contains(&format!("{joined}/")))
+                .then(|| "names no directory Git tracks".to_owned());
+        }
+        return (!tracked.contains(&joined) && !tracked.contains(&format!("{joined}/")))
+            .then(|| "names no file Git tracks".to_owned());
+    }
+    let resolved = root.join(decoded.trim_end_matches('/'));
+    if decoded.ends_with('/') {
+        if !resolved.is_dir() {
+            return Some("names no directory of the repository".to_owned());
+        }
+    } else if !resolved.exists() {
+        return Some("names no file of the repository".to_owned());
+    }
+    None
+}
+
+/// `path` with each `%XX` escape decoded, or nothing when an escape is bad.
+fn percent_decoded(path: &str) -> Option<String> {
+    let bytes = path.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let hex = path.get(index + 1..index + 3)?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            index += 3;
+        } else {
+            out.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}

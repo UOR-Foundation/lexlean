@@ -43,6 +43,7 @@ jobs:
       branch: ${{ steps.merge.outputs.branch }}
       commit: ${{ steps.merge.outputs.commit }}
       clean: ${{ steps.merge.outputs.clean }}
+      docs: ${{ steps.impact.outputs.docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,11 +58,30 @@ jobs:
           REPO: ${{ github.repository }}
           LINE: ${{ inputs.line || github.ref_name }}
         run: .github/scripts/forward-merge.sh
+      # A merge whose tree differs from the next line's head only in
+      # documentation paths moves no generated file: no writer reads them
+      # (SPEC.md §9.4, the documentation route). It is not regenerated, and
+      # the gate is dispatched on it directly; the gate's plan then decides
+      # its route against a qualified baseline, as for any pull request.
+      - name: Decide whether the merge needs its regeneration
+        id: impact
+        if: ${{ steps.merge.outputs.clean == 'true' }}
+        shell: bash
+        env:
+          COMMIT: ${{ steps.merge.outputs.commit }}
+        run: |
+          set -euo pipefail
+          docs=false
+          if [ -f .github/ci-impact.sh ] \
+            && [ "$(bash .github/ci-impact.sh classify-as "$COMMIT^1" "$COMMIT")" = docs ]; then
+            docs=true
+          fi
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
 
   regenerate:
     name: regenerate
     needs: merge
-    if: needs.merge.outputs.clean == 'true'
+    if: needs.merge.outputs.clean == 'true' && needs.merge.outputs.docs != 'true'
     uses: ./.github/workflows/regenerate.yml
     # A reusable workflow is validated against what its caller grants before
     # any of its jobs starts: `deliver` pushes and dispatches.
@@ -72,3 +92,22 @@ jobs:
     with:
       ref: ${{ needs.merge.outputs.commit }}
       branch: ${{ needs.merge.outputs.branch }}
+
+  # The documentation-only forward merge: nothing to regenerate, so the gate
+  # is dispatched here, as `regenerate.yml` would after delivering (a pull
+  # request the workflow token opened starts no `pull_request` run).
+  gate:
+    name: dispatch the gate
+    needs: merge
+    if: needs.merge.outputs.clean == 'true' && needs.merge.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch ci.yml on the forward branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.merge.outputs.branch }}
+        run: gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"

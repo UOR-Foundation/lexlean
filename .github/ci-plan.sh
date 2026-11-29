@@ -38,12 +38,32 @@
 # into `main`, run them as part of their own gate, so the run a tag's evidence
 # names (`release-gate.sh`) is still one run with every host.
 #
+# The documentation route (§9.4, #598). A ready pull request into a release
+# line that is no release cut, a dispatch planned as one, and a push to a
+# release line run honesty, the `docs` job and nothing else of the gate when
+# `.github/ci-impact.sh`, as the qualified baseline commits it, finds that the
+# tree differs from that baseline's only in documentation paths. The baseline
+# is the first of the four first-parent commits below the one the run is for
+# whose tree a run of this workflow qualified in full: the whole gate passed
+# on it, or the whole gate but its Intel jobs passed on a pull request head of
+# that tree and a push run of the commit passed honesty and the Intel jobs. A
+# push that merges a head whose tree it equals, where that head passed the
+# documentation route and the route still holds, runs nothing. `main`, a
+# release cut, and every other change run the gate as above; the final
+# `qualification` job names which receipt the run is, and a documentation
+# route is never the whole gate for the plan, a dispatch or a release.
+#
 # Inputs, all from the environment: EVENT, DRAFT, BASE (the base branch of a
 # pull request), HEAD (the head branch of a pull request), REPO, and REF (the
 # branch a dispatch names). The jobs read `full`, `rows` and `intel` from
-# GITHUB_OUTPUT. `LEXLEAN_CI_ROWS` names the legs file
+# GITHUB_OUTPUT, and `qualification` reads `route` (the receipt the run
+# must earn), `docs`, `baseline` and `verified`. `LEXLEAN_CI_ROWS` names the legs file
 # when a test runs the script elsewhere.
 set -euo pipefail
+
+# The walk to the qualified baseline and the call of the classifier the
+# baseline commits; sourced, the file decides nothing.
+source "$(dirname "${BASH_SOURCE[0]}")/ci-impact.sh"
 
 rows_file=${LEXLEAN_CI_ROWS:-.github/vv-rows.json}
 bdd_parts_file=${LEXLEAN_CI_BDD_PARTS:-.github/bdd-parts.json}
@@ -56,7 +76,9 @@ head=${HEAD:-}
 out=${GITHUB_OUTPUT:-/dev/stdout}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 
-# full, rows, and whether the Intel macOS jobs run (default: with the whole gate).
+# full, rows, whether the Intel macOS jobs run (default: with the whole
+# gate), the route, and for a route that rests on another run, that run or the
+# qualified baseline.
 emit() {
   local classified fast export_rows
   # Classify from the committed BDD case manifest, never from a fixed prefix
@@ -86,6 +108,16 @@ emit() {
     "$(jq -c '[.[] | select(.part == "honesty")]' <<< "$2")" \
     "$(jq -c '[.[] | select(.part != "honesty")]' <<< "$2")" \
     "$fast" "$export_rows" "${3:-$1}" >> "$out"
+  local route=${4:-}
+  if [ -z "$route" ]; then
+    if [ "$1" = true ]; then
+      if [ "${3:-$1}" = true ]; then route=full; else route=linux; fi
+    else
+      route=none
+    fi
+  fi
+  printf 'route=%s\ndocs=%s\nbaseline=%s\nverified=%s\n' "$route" \
+    "$([ "$route" = docs ] && echo true || echo false)" "${5:-}" "${6:-}" >> "$out"
 }
 
 # The whole gate; INTEL (default true) says whether its Intel macOS jobs run.
@@ -101,126 +133,6 @@ intel_pull_request() {
   [ "$base" = main ]
 }
 
-# These are the four auxiliary §8.3 contexts, not the number of matrix rows.
-# Linux x86-64 is the normative gate; Intel macOS is a static aggregate. Every
-# required context must occur exactly once, so a duplicate or foreign context
-# cannot replace a missing host even when the total count remains four.
-hosts_passed() {
-  awk -F'\t' '
-    BEGIN {
-      expected["build and non-Lean tests (aarch64-unknown-linux-gnu)"] = 1
-      expected["build and non-Lean tests (x86_64-apple-darwin)"] = 1
-      expected["build and non-Lean tests (aarch64-apple-darwin)"] = 1
-      expected["build and non-Lean tests (x86_64-pc-windows-msvc)"] = 1
-    }
-    /^build and non-Lean tests \(/ {
-      if (!($1 in expected) || ++seen[$1] != 1 || $2 != "success") bad = 1
-    }
-    END {
-      for (host in expected) if (seen[host] != 1) bad = 1
-      exit bad
-    }'
-}
-
-# Whether a jobs listing (`name<TAB>conclusion`) is the whole gate without its
-# Intel macOS jobs, passed: every job concluded `success` but those Intel jobs,
-# which were skipped, and the run holds the Intel context exactly once and
-# skipped, the join of Atlas, the three other supported-host contexts exactly
-# once, and every leg of the rows file.
-linux_passed() {
-  local names=$1 part parts job
-  printf '%s\n' "$names" | awk -F'\t' '
-    $1 == "build and non-Lean tests (x86_64-apple-darwin)" { intel++ }
-    $1 == "Intel test construction and local targets" || $1 ~ /^Intel conformance \(/ \
-      || $1 == "build and non-Lean tests (x86_64-apple-darwin)" {
-      if ($2 != "skipped") bad = 1
-      next
-    }
-    $2 != "success" { bad = 1 }
-    END { exit bad || intel != 1 }' || return 1
-  printf '%s\n' "$names" | grep -xF $'atlas (join)\tsuccess' >/dev/null || return 1
-  printf '%s\n' "$names" | awk -F'\t' '
-    BEGIN {
-      expected["build and non-Lean tests (aarch64-unknown-linux-gnu)"] = 1
-      expected["build and non-Lean tests (aarch64-apple-darwin)"] = 1
-      expected["build and non-Lean tests (x86_64-pc-windows-msvc)"] = 1
-    }
-    /^build and non-Lean tests \(/ {
-      if ($1 == "build and non-Lean tests (x86_64-apple-darwin)") next
-      if (!($1 in expected) || ++seen[$1] != 1 || $2 != "success") bad = 1
-    }
-    END {
-      for (host in expected) if (seen[host] != 1) bad = 1
-      exit bad
-    }' || return 1
-  # The legs every run must hold. A failed or empty read would make the loop
-  # below check nothing and accept any run, so it is no verified run (#603).
-  parts=$(jq -r '.[].part' "$rows_file") && [ -n "$parts" ] || return 1
-  for part in $parts; do
-    job="just vv ($part)"
-    [ "$part" != honesty ] || job=honesty
-    printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || return 1
-  done
-}
-
-# The id of a pull request run, or a dispatched run, of this workflow on
-# COMMIT that ran every job of the gate and passed every one. A draft run has
-# honesty and the `rest` leg, so it is never one: the run must hold the join of
-# Atlas, every exact supported-host context, and every leg of the rows file,
-# and no job that did not conclude `success`. With MODE `linux`, a run that
-# passed every job but the Intel macOS jobs it skipped counts as well.
-full_run_of() {
-  local commit=$1 mode=${2:-whole} runs id names part parts job
-  runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&status=success&per_page=30" \
-    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"pull_request\" or .event == \"workflow_dispatch\") | .id") || return 1
-  for id in $runs; do
-    names=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" --paginate \
-      --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || continue
-    if [ "$mode" = linux ] && linux_passed "$names"; then
-      printf '%s\n' "$id"
-      return 0
-    fi
-    if printf '%s\n' "$names" | awk -F'\t' '$2 != "success" { bad = 1 } END { exit bad }' \
-      && printf '%s\n' "$names" | grep -xF $'atlas (join)\tsuccess' >/dev/null \
-      && printf '%s\n' "$names" | hosts_passed; then
-      # The legs every run must hold. A failed or empty read would make the loop
-      # below check nothing and accept any run, so it is no verified run (#603).
-      parts=$(jq -r '.[].part' "$rows_file") && [ -n "$parts" ] || return 1
-      for part in $parts; do
-        job="just vv ($part)"
-        [ "$part" != honesty ] || job=honesty
-        printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || continue 2
-      done
-      printf '%s\n' "$id"
-      return 0
-    fi
-  done
-  return 1
-}
-
-# The full run (above) that verified the tree of COMMIT: one of COMMIT itself,
-# or, while the commit is a merge whose tree is the tree of its second parent,
-# one of that parent, at most four merges below the commit the run is for
-# (DEPTH counts merges already walked), as `release-gate.sh` walks. A cut lands this way: the
-# release merge lands the regenerated head's tree, and the pull request that
-# carries the line to `main` lands the release merge's.
-verified_tree_run() {
-  local commit=$1 depth=${2:-0} mode=${3:-whole}
-  while :; do
-    if full_run_of "$commit" "$mode"; then
-      return 0
-    fi
-    [ "$depth" -lt 4 ] || return 1
-    # The plan's checkout is shallow; deepen it for the commit it walks.
-    git rev-parse --verify --quiet "$commit^2" >/dev/null \
-      || git fetch --quiet --depth=2 origin "$commit" 2>/dev/null || return 1
-    git rev-parse --verify --quiet "$commit^2" >/dev/null || return 1
-    [ "$(git rev-parse "$commit^{tree}")" = "$(git rev-parse "$commit^2^{tree}")" ] || return 1
-    commit=$(git rev-parse "$commit^2")
-    depth=$((depth + 1))
-  done
-}
-
 # The verified run of the second parent of HEAD, when HEAD is a merge of that
 # parent with the same tree (MODE as for `full_run_of`).
 verified_parent_run() {
@@ -230,6 +142,42 @@ verified_parent_run() {
   # HEAD to its parent is the first of the four merges `release-gate.sh`
   # walks from the tagged commit.
   verified_tree_run "$parent" 1 "${1:-whole}"
+}
+
+# Whether the documentation route holds for HEAD: the classifier, as the
+# qualified baseline commits it, says so (`.github/ci-impact.sh`). The
+# baseline is kept in `impact_baseline`, and why the route does not hold in
+# `impact_reason`; it is called directly, never in a subshell, to keep them.
+impact_baseline=''
+impact_reason=''
+documentation_baseline() {
+  local baseline verdict
+  baseline=$(first_qualified_ancestor qualified_tree) || {
+    impact_reason='no commit of the four below this one has a tree the whole gate qualified'
+    return 1
+  }
+  verdict=$(admit_as ci "$baseline" HEAD)
+  if [ "$verdict" = docs ]; then
+    impact_baseline=$baseline
+    return 0
+  fi
+  impact_reason="against $baseline: ${verdict#full$'\t'}"
+  return 1
+}
+
+# The documentation route, with its summary.
+documentation_route() {
+  emit false "$(jq -c '[.[] | select(.part == "honesty")]' "$rows_file")" false docs "$1"
+  printf 'Documentation route (DOCS_ROUTE): the tree differs from the tree of %s, which the whole gate qualified, only in documentation paths (.github/ci-impact.sh as %s commits it). Honesty and the README cases run; no other gate job. This run is not the whole gate, and never stands for it.\n' "$1" "$1" >> "$summary"
+}
+
+# Whether this run's event may take the documentation route: a pull request
+# into a release line that is no release cut, or a push to a release line.
+# `main` and a cut run the whole gate (§9.4, §30.3).
+routable() {
+  case "$head" in cut/v*) return 1 ;; esac
+  case "$1" in release/*) return 0 ;; esac
+  return 1
 }
 
 # A pull request's plan: no rows for a draft (the workflow itself skips
@@ -243,14 +191,20 @@ pull_request_plan() {
     case "$base" in
       # An unknown base is not known to be stacked: the whole gate.
       main | release/* | '')
-        if intel_pull_request; then
+        if routable "$base" && documentation_baseline; then
+          documentation_route "$impact_baseline"
+        elif intel_pull_request; then
           whole_gate 'Pull request ready for review: the whole gate.'
         else
           whole_gate 'Pull request ready for review: the whole gate but its Intel macOS jobs, which the push that lands it runs.' false
         fi
+        if [ -n "$impact_reason" ]; then
+          printf 'Not the documentation route: %s.
+' "$impact_reason" >> "$summary"
+        fi
         ;;
       *)
-        emit false "$(jq -c '[.[] | select(.part == "honesty" or .part == "rest")]' "$rows_file")"
+        emit false "$(jq -c '[.[] | select(.part == "honesty" or .part == "rest")]' "$rows_file")" false stacked
         printf 'Pull request into `%s`, which is neither `main` nor a release line: honesty then the `rest` leg only. A stacked pull request cannot land on a line; the pull request into `main` or a release line runs the whole gate.\n' "$base" >> "$summary"
         ;;
     esac
@@ -275,13 +229,29 @@ case "$event" in
     ;;
   push)
     if run=$(verified_parent_run); then
-      emit false '[]'
+      emit false '[]' false reuse '' "$run"
       printf 'This push merges a head whose tree it equals, and the whole gate passed on that head: run %s of %s. Nothing is run again.\n' "$run" "$repo" >> "$summary"
     elif run=$(verified_parent_run linux); then
-      emit false "$(jq -c '[.[] | select(.part == "honesty")]' "$rows_file")" true
+      emit false "$(jq -c '[.[] | select(.part == "honesty")]' "$rows_file")" true intel '' "$run"
       printf 'This push merges a head whose tree it equals, and run %s of %s passed the whole gate on it but the Intel macOS jobs: honesty and the Intel jobs only.\n' "$run" "$repo" >> "$summary"
+    elif routable "$ref" && documentation_baseline; then
+      baseline=$impact_baseline
+      # The head this push merges passed the documentation route on the tree
+      # the push lands, and the route still holds against a qualified
+      # baseline: nothing is run again.
+      if parent=$(git rev-parse --verify --quiet 'HEAD^2') \
+        && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$parent^{tree}")" ] \
+        && run=$(docs_run_of "$parent"); then
+        emit false '[]' false docs-reuse "$baseline" "$run"
+        printf 'This push merges a head whose tree it equals, and run %s of %s passed the documentation route on it against %s, which still holds (DOCS_TREE_REUSE). Nothing is run again; this is not the whole gate.\n' "$run" "$repo" "$baseline" >> "$summary"
+      else
+        documentation_route "$baseline"
+      fi
     else
       whole_gate 'Push: the whole gate.'
+      if [ -n "$impact_reason" ]; then
+        printf 'Not the documentation route: %s.\n' "$impact_reason" >> "$summary"
+      fi
     fi
     ;;
   workflow_dispatch)
@@ -293,7 +263,7 @@ case "$event" in
       # A ready head whose tree a full run already verified (the line a cut
       # carries to `main`) is not verified again.
       if [ "$draft" != true ] && run=$(verified_tree_run "$(git rev-parse HEAD)"); then
-        emit false '[]'
+        emit false '[]' false reuse '' "$run"
         printf 'The tree of this head is the tree run %s of %s verified as the whole gate. Nothing is run again.\n' "$run" "$repo" >> "$summary"
       else
         pull_request_plan

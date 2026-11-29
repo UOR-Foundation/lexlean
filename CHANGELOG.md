@@ -17,6 +17,24 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- The gate has a documentation route (SPEC.md §9.4, `RP-14`, #598). A README-only pull
+  request ran the whole gate, about ninety jobs on four operating systems, for a file no proof,
+  example or host test reads: #595 and #646 each started it. `.github/ci-impact.sh` now
+  compares the exact tree of a run with the tree of its qualified baseline, the first of the
+  four first-parent commits below whose tree the whole gate passed, and when the two differ
+  only by an in-place edit of `README.md` a ready pull request into a release line, a dispatch
+  planned as one, and a push to a release line run honesty and the job `docs (README)` (RP-11
+  and RP-12, the other readers of the file) and nothing else. The evidence and the trees are
+  read by the code the baseline commits, never the candidate's, so a change to the classifier
+  or the plan never routes itself; a release cut and `main` never take the route. Every run now
+  ends with `qualification`, which admits a route again by the baseline's code, fails unless
+  each job its route expects passed and every other was skipped, and names the receipt the run
+  earned; only `FULL_GATE` is the whole gate, and the route is sound only on a line whose rules
+  require `qualification`. `reproducibility.yml` packages the crate twice instead
+  of rebuilding every example on the route, and a documentation-only forward merge is not
+  regenerated. `validate-model` gains `audit-documentation`, which resolves every relative
+  link and image of the README. No branch protection, release evidence or diagnostic code
+  changes; the register stays 524.
 - The standard library has a balanced ordered map (SPEC.md §17.22): `SL-15`, the module
   `OrdMap`, an AVL tree keyed by `Bytes` and generic in its value, whose lookup, insertion, and
   removal are logarithmic. `Map` keeps a map as an ascending list, which is quadratic for the
