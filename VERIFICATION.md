@@ -41,6 +41,146 @@ Outside `vv`:
 
 ## Falsifiability records
 
+### Regression shell execution is not command presence (RP-14, #609/#607)
+
+Independent offline review of the combined tree `96f35dce` found a
+rustfmt mismatch, a writer guard accepting a trailing `|| true`, and an
+honesty step accepting an early `exit 0`. The same review reported the
+build, writer/custody/tag/host-lane tests, three evaluator-budget tests,
+RP-14 and R4/R5 passing on that earlier tree; it is not acceptance of
+this changed tree.
+
+Pin the writer step to its exact single command and explicit Bash shell.
+Pin the small honesty step to its complete ordered five-test shell
+program, explicit Bash and `set -euo pipefail`. Refuse omission of any
+of the five tests, step conditions, ignored errors, early success,
+disabled errexit, appended success masking and shell overrides. The
+structural assertions are intentionally narrow; they are not general
+YAML or shell semantic analysis. An offline JavaScript equivalent of
+the two source guards passed against the actual edited workflow texts
+and refused 11 honesty and 5 writer-step mutations. Full Python
+workflow tests, actual RP-14, rustfmt, build and Clippy on the new
+commit remain to be run before promotion. No hosted gate was started
+for these edits.
+
+A local Bash process also executed the exact five-command program with a
+stub `python3` executable: all five ran and exit 0 was observed when
+all succeeded; independently failing each position with exit 7 produced
+exit 7 and stopped after that position (six experiments). This exercises
+shell failure propagation, not the real test suites or GitHub's runner.
+The formatting changes are source adjustments, not a rustfmt receipt.
+
+
+### Delayed successful CI is not release qualification (RP-14)
+
+The tag workflow waits for a push run only when the initial exact-tree
+release gate refuses and there is a push run to wait for. A provider's
+successful workflow conclusion is not evidence that every required
+obligation ran. After delayed success the workflow must invoke the same
+`.github/release-gate.sh` again before allowing the tag step.
+
+Local verification for [#607](https://github.com/UOR-Foundation/lexlean/pull/607)
+at `844bc0ce` matched the Python test blob
+`dff38f6537cf8273aafc3849e940786c3f304de2`. The command
+`python3 -m unittest discover -s .github/scripts -p 'test_tag_gate_poll.py' -v`
+passed all eight tests (0.090 s) in an isolated fixture containing the
+retrieved wait-step excerpt, with stubbed provider and gate results. The
+positive controls cover an already-qualified receipt and a delayed
+qualified receipt. Negative controls cover apparent provider success
+without qualifying receipts, provider failure/cancellation, a called
+workflow without proof, and unavailable provider responses under a
+test-only shortened polling horizon. The previous unconditional-success
+branch was separately planted in the local shell simulation and accepted
+the false-green outcome; the corrected branch refused it. No real tag,
+release, provider mutation or complete hosted release rehearsal ran.
+
+At `350938fe` the test is invoked by the existing CI honesty job; RP-14
+requires the command and rejects removal or bypass of its step. Equivalent
+source checks against the retrieved workflow passed and refused three
+plants (command removal, continue-on-error, and a false step condition).
+These are source checks, not a compiled RP-14 result. Exact-head compiled
+and hosted acceptance remains required, and a test-only receipt cannot
+authorize a release.
+
+### Early freshness refusal and regeneration ownership (RP-14)
+
+The early `cargo xtask check-freshness` check rejects stale committed inputs,
+locks, and export provenance before costly acceptance work. The original
+implementation's owner evidence is preserved in
+[#478](https://github.com/UOR-Foundation/lexlean/pull/478), and the
+documentation omission was retained in
+[review 5867944910](https://github.com/UOR-Foundation/lexlean/pull/478#pullrequestreview-5867944910)
+and [#489](https://github.com/UOR-Foundation/lexlean/issues/489).
+The owner reported the clean command on WSL at release/v0.4 base
+`7eb816284`: 23 build oracles, 262 recorded inputs, their locks, and 139
+committed export packages current in 2.5 s with Lean removed from PATH.
+The same detector refused these three direct plants (owner-reported):
+
+| Planted defect | Observed refusal |
+| --- | --- |
+| Append a line to `bootstrap/src/TokenAudit.lex.tex` | Recorded oracle input changed; 37 bootstrap packages lost their semantic ID |
+| Replace one stdlib export package's `sources` | Export provenance refused |
+| Alter the stdlib lock's compiler semantics | Input digest changed and `lock --check` refused |
+
+Command: `cargo xtask check-freshness`. The owner separately reported clean
+execution and the individual negative controls. Exact per-plant shell edits,
+stderr, exit numbers and restoration transcript were not included in the
+retained public evidence and are not reconstructed here. This is recorded
+historical owner evidence, not a repeat on this head. Hosted draft run
+[43142198451](https://github.com/UOR-Foundation/lexlean/actions/runs/43142198451)
+confirmed the clean detector on `834522b91`; no hosted stale-slice plant
+was reported. Existing full golden, example, PX and bootstrap checks retain
+authority over newly discovered inputs, completeness and output bytes.
+
+Regeneration ownership: the original local demonstration in
+[#609](https://github.com/UOR-Foundation/lexlean/pull/609) applied two Git
+patches touching separate hunks of the same file; Git accepted both, but
+the new preflight refused the overlapping path. The prior review at
+`7c8a17b7` also detected a working-directory dependency and missing
+negative controls. On a local Git 2.47.3 fixture, `git apply --numstat -z`
+from a nested checkout returned an empty path inventory for a real
+root-level file change. The new isolated scratch-directory invocation
+returned `1<TAB>1<TAB>unique.txt<NUL>` for the same patch. This focused
+reproduction verifies the invocation strategy, not a complete execution of
+the updated Python test modules.
+
+The updated draft adds source checks for bypassing the writer guard,
+removing either rename-source capture flag, and explicitly dropping the
+shared environment guard before replay. The environment checks inspect
+source placement and explicit binding use, not arbitrary Rust lifetimes
+or an observed production race. The caller-inclusive evaluator permit
+pool adds accounting, single-processor waiting and panic-return tests.
+These new tests and real export replay require execution at the resulting
+head before acceptance; no runtime or performance result is asserted here.
+
+Additional local validation of the draft at `d79bbd64` (2026-11-24):
+with Git 2.47.3, the checker blob
+`ed0fb7941da8a1784d3f069ed497f8f6c1f3b3d1` and test blob
+`71de2dcd8c9c1df0f682974f81068a52a1421aa6` were independently matched
+with `git hash-object`. Command from the scripts directory:
+`python -m unittest -v test_check_regen_writers.py`. Of 18 tests, 16
+passed and 2 workflow-dependent tests were skipped in the isolated local
+copy (0.583 s). On the actual retrieved workflow blob
+`9eae7e0c931b36bb1e53b4ffb9249f9b61514a14`, equivalent source assertions
+passed and all four bypass/rename mutations were refused; this was a
+separate source evaluation, not execution of the two skipped Python tests.
+
+For the nested-checkout regression, replaced the scratch-directory Git
+invocation with the previous invocation that inherits the caller's working
+directory. Command:
+`python -B -m unittest -v test_check_regen_writers.WriterCollisionTests.test_inspection_from_nested_checkout_preserves_root_paths`.
+The plant exited 1 with `ValueError: records: patch and declared file inventory disagree`.
+Restoring the original file yielded exit 0 (one test passed), and
+`git hash-object` again matched the checker blob above.
+
+The exact custody test blob `44ac4b9742f95ba82d5f6ede3f54fb37914ba175`
+passed six tests against the retrieved 2,935-byte `take()` function excerpt
+from Rust blob `a889651022f58202dc5a68fd8dab96887a78ef8d`, including the
+explicit early-drop plant. Command: `python -m unittest -v test_export_custody_guard.py`.
+This is source-level evidence, not a Rust compilation or replay. No hosted
+qualification, compiled evaluator test or performance measurement is
+claimed by these local receipts.
+
 ### browser prover assets can differ, fail to build, or go unpublished (RP-20)
 
 `RP-20` holds the assets a browser prover loads (§7, §30.3).
@@ -12127,6 +12267,41 @@ The root's signature identity follows #581: the oracle computes
 `LexLeanStd.Sha256::sha256Hex`, and the case encodes the oracle's identity by
 `label()`.
 
+### the axiom policy of a declaration is source (BS-74)
+
+`BS-74` holds the four production roots of `LexLeanBoot.AxiomPolicy`
+(`bootstrap/src/AxiomPolicy.lex.tex`) to `verify::policy`: `policyKind` to `Policy::kind`,
+`policyAxioms` to `Policy::axioms`, `policyPermits` to `Policy::permits`, and `ruleToken` to
+`Rule::token`. None of the roots admits `recursion`.
+
+The module was not written by hand. It is the output of a Rust-to-LexLean translator run over
+the whole of `crates/lexlean/src`, cut to these four roots and the ten declarations they reach,
+with only the roots renamed; the other names (`Policy`, `RuleVerifyPolicy`,
+`memListOfBytesEnd`, `eqListOfBytesEnd`, `insertsortedListOfBytesEnd`, `dedupListOfBytesEnd`)
+are the translator's own. Two steps of the cut are recorded here because they are not in the
+translation itself: each definition states the union of the axioms its callees state, which
+puts `propext` on `insertsortedListOfBytesEnd` and `policyPermits` through
+`AxiomOutput::lessBytes`; and the list helpers over a non-recursive element type are folds, not
+structural recursion, so no root realizes `recursion`. The translator is not part of this
+repository; where it lives is an open decision of the maintainer (#92).
+
+The case holds the roots to the oracle on hand-built vectors that reach every kind and every
+rule, an empty, unsorted, repeated, and byte-ordered axiom set, and both outcomes of each kind of
+policy, including an `exact` policy written out of order or with a repeat, which the oracle
+permits nothing under; on every distinct axiom list the committed `.lex.tex` sources declare, each
+held as an `allow` and an `exact` policy against each of them; and on seeded policies and
+observed sets. Each of the 6 planted defects names the one vector that catches it, and the case
+asserts that the site of each plant occurs once. The row's statement carries no counts.
+
+The case was first compiled and run on the normative host over `release/v0.4` at `fa2280e226`
+(`cargo test -p repo-conformance --test conformance -- conformance_bs_74`). Its corpus is 28
+named vectors and 5 committed axiom lists (70 committed runs), and 300 and 2,000 seeded runs.
+The evaluator agrees with the oracle on 398 runs across the four roots, the rendered packages
+under the pinned rustc on 2,098 runs, and each of the 6 planted defects is detected by its own
+vector. The case then stops at the stack-bound step, `bootstrap/policy_kind is no package of the
+committed exports`, as each bootstrap member does before its regeneration, which produces the
+packages.
+
 ### the lexer of the authoring notation is source (BS-22)
 
 `BS-22` holds the two production roots of `LexLeanBoot.SurfaceLex`
@@ -15282,6 +15457,44 @@ the crates and vectors those evaluators are given is unchanged, as are the
 verify records move the mutant draws of `BS-12` (-4), `BS-13` (+2) and
 `BS-14` (+5).
 
+## A balanced ordered map is source (`SL-15`)
+
+`SL-15` holds the two production roots of `LexLeanStd.OrdMap`
+(`stdlib/src/OrdMap.lex.tex`), an AVL tree keyed by `Bytes`, to the
+`BTreeMap<Vec<u8>, Vec<u8>>` the compiler keeps its tables in. `Map` (`SL-14`)
+keeps a map as an ascending list, so each operation walks it; the compiler's
+own tables, the hash-consed kernel terms of a certificate among them, hold
+entries by the hundred thousand, and translated onto `Map` they would cost a
+quadratic walk. `OrdMap` is the structure they need once they are source: a
+lookup, an insertion, or a removal descends one path and rebalances it.
+
+`ordMapRun` applies a sequence of insertions, removals, and lookups and
+returns what the map holds at each operation's key before it acts and the
+entries left at the end; its oracle is the same sequence on a `BTreeMap`.
+`ordMapBalanced` applies the sequence and checks the tree it leaves (each
+stored height right, the sides of every node within one in height, the keys
+strictly ascending); its oracle is `true`, so a defect that keeps every answer
+right but lets the tree degrade is caught. Three of the six plants are of that
+kind: a left-heavy node never rotated, a left-right zigzag rotated once rather
+than twice, and a stored height one too many.
+
+The case was first compiled and run on the normative host (WSL Ubuntu, Rust
+1.97.1) over `release/v0.4` at `9ed24d4e3a`
+(`cargo test -p repo-conformance --test conformance -- conformance_sl_15`).
+Its corpus is 16 named sequences, among them forty ascending and forty
+descending insertions, forty insertions then forty removals, and both
+zigzags, and seeded sequences of up to 32 operations over keys that repeat and
+are prefixes of one another. The evaluator agrees with the oracle on 300 runs
+of each root, the rendered packages under the pinned rustc on 600 runs of
+each, and each of the 6 planted defects is detected by its own sequence. The
+rustc corpus is smaller than a `Map` member's 2,000 runs because each run is a
+literal of the harness rustc compiles: at 2,000 sequences of up to 48
+operations, rustc ran out of the 13 GiB host's memory. The case then stops at
+the stack-bound step, `stdlib/ord_map_balanced is no package of the committed
+exports`, as each new member does before its regeneration, which produces the
+two packages, measures their stack bounds, and moves the package counts of the
+bootstrap cases.
+
 ## PR394 after actual393 landing: observed producer results (2026-11-05)
 
 The integration retains contributor d80997cf050ac70319a9517fff6a93f98e227712 (including d34/1170/0a36 history) and actual accepted393 landing55be5514cf4fe377c186059260d7666c7c9c2304, whose tested/reviewed/landed tree is3065516167862533e0594427c28be8fe74406aae. Only the exact admitted TokenAudit/PERFORMANCE source was adopted; source-compatible original frozen CLI/xtask and archived selected905 inputs/errors were reused. Physical review393 remained detached atc613 with its original raw index/logical0328 tree. No new identity, model, blanket-lock, fixture or calculus wave was run.
@@ -15590,3 +15803,71 @@ own; no case's assertion changes. The part runs in the Intel and Windows
 `moves` lane, which held them as part of `rest`, so no host lane's work
 changes, and `check-test-inventory` still requires the parts to be disjoint
 and complete (RP-13).
+
+## The forward merge listed its conflicts while it resolved them (#600, 2026-11-24)
+
+Every `forward.yml` run on `release/v0.4` since run 45087014994 failed
+before it committed or opened a pull request; run 45461480494 (v0.4
+`d553cbf4` into v0.5 `471237b3`, 4,136 conflicted paths) ended 71 s after
+the merge with `fatal: Unable to create '.git/index.lock': File exists`
+(exit 128). The conflict loop read porcelain `git diff --name-only
+--diff-filter=U` through a process substitution and wrote the index once per
+path while that `git diff` was still running. Porcelain `git diff` refreshes
+the index when it finds stat-dirty entries whose content is unchanged, which
+the entries a merge smudges as racily clean are, and takes `index.lock` to do
+it after its last output: once the loop had read all but the last pipe buffer
+of names, the refresh held the lock and the loop's next `git checkout` was
+refused. The lock is the listing's own and is gone when it exits, which is
+why a replay found none. `GIT_OPTIONAL_LOCKS=0` does not suppress the
+refresh (observed with Git 2.55); plumbing `git diff-files` never writes the
+index. Reproduced on this host with 3,000 conflicted paths and 300 stat-dirty
+2 MB files: the original loop failed at path 2,038 with the same message
+and left no lock.
+
+The script now lists the conflicts with `git diff-files -z` into a file,
+read whole before the index is written (a failed listing stops the run
+instead of reading as no conflicts), and restores each side with one
+`git checkout --pathspec-from-file` and one `git rm --pathspec-from-file`.
+The directories `calculus::GENERATED_DIRECTORIES` names
+(`compiler/{certificates,fixtures,gnaf,rust}`, `language/lcnf-1.2/tooling`)
+take the next line's side: `calculus-write`, which regenerate's `oracles`
+writer runs with the pinned Lean, writes every file in them and deletes any
+other. In that run 351 conflicts were under `compiler/rust/`.
+
+`.github/scripts/test-forward-merge.sh` runs the script against a scratch
+origin with `gh` and `cargo` recorded, in the honesty job, and `RP-14`
+requires that step, the plumbing listing, no porcelain listing read through
+a pipe, and a pattern for every generated directory. Its four cases, with
+the defect each was seen to catch (`FORWARD_MERGE=<plant>`):
+
+| Case | Plant | Observed |
+| --- | --- | --- |
+| `clean` | `git checkout HEAD -- .` before `git add --all` (the line's side dropped) | `v0.4's change is not carried` |
+| `generated` | the `compiler/...` pattern removed | `generated-only conflicts are not clean`, opened as a draft; `RP-14`: `forward-merge.sh has compiler/rust/*` |
+| `source` | `draft=()` for an unclean merge | `an authored conflict was not opened as a draft` |
+| `source` | every path generated (`*) return 0`) | reported clean, not a draft, `src/main.rs` and `src/dropped.rs` not named |
+| `lock` | the listing read by `while read … < <(git diff -z …)` while writing | exit 128, `Unable to create '…/index.lock': File exists`; `RP-14`: `forward-merge.sh has git diff-files …` |
+| all | the script as it was at `d553cbf4` | `generated` and `lock` fail as above, the latter with the message of run 45461480494 |
+| (RP-14) | the honesty step removed from `ci.yml` | `the honesty job runs the forward merge's behavioral tests` |
+
+The `lock` case's `git` holds `index.lock` for two seconds after a listing
+(`diff`, `diff-files`) prints, as the refresh does, and fails closed if that
+never happened (`the listing never held index.lock: the case tested
+nothing`).
+## The release gate reads provider evidence whole or not at all (§30.3, #603; backport of #620)
+
+`release-gate.sh` read a run's jobs as `gh api …/jobs?per_page=100 --paginate … || true`.
+A request that printed a success-shaped partial listing and then failed was
+taken as the run's whole roster, so it could authorize a tag; reproduced on
+synthetic provider output (advisory #606 @ `a752992f`, which runs once its two
+function definitions gain `()`). It now reads through `ci-provider-read.sh` as
+release/v0.5 does: each read is retried whole up to three times (30 s each) and
+its output is used only from a read that succeeded; jobs are read in pages of
+50; and a rows file naming no leg is refused. The planner's two legs loops
+treat an empty or failed legs read as no verified run (the whole gate).
+
+| Planted defect | Refused by |
+| --- | --- |
+| release/v0.4's original `release-gate.sh` (partial output accepted) | `test_release_gate_partial_read.py`: partial, transient, no-leg and source cases fail |
+| release/v0.4's original `ci-plan.sh` (`for part in $(jq …)`) | `test_release_gate_partial_read.py` (`Source`) |
+| either test removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |

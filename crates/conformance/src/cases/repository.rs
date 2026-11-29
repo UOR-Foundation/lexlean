@@ -1365,7 +1365,7 @@ pub(crate) fn run(id: &str) {
             let model = repo_model::Model::load(&root.join("model").into_std_path_buf())
                 .expect("the model loads");
             let table = spec_table();
-            assert_eq!(table.len(), 522, "§31 has 522 rows");
+            assert_eq!(table.len(), 524, "§31 has 524 rows");
             assert_eq!(model.ids.id.len(), table.len(), "register row count");
             for ((spec_id, spec_suite, spec_statement), row) in
                 table.iter().zip(model.ids.id.iter())
@@ -2626,10 +2626,47 @@ pub(crate) fn run(id: &str) {
                 // The delete of a superseded branch is leased to the head
                 // inspected, and its pull request closes only after it.
                 "--force-with-lease=\"refs/heads/$ref:$sha\" origin \":refs/heads/$ref\"",
+                // Every directory `calculus-write` owns whole takes the next
+                // line's side, for regenerate's `oracles` writer (#600).
+                "compiler/rust/*",
+                // The conflicts are listed whole, by plumbing that never
+                // takes `index.lock`, before the index is written (#600).
+                "git diff-files -z --name-only --diff-filter=U >\"$listing\"",
             ] {
                 assert!(
                     merge.contains(needed),
                     "§9.4: forward-merge.sh has `{needed}`"
+                );
+            }
+            // A porcelain listing read through a pipe while the index is
+            // written is the race of #600.
+            assert!(
+                !merge.contains("< <(git diff "),
+                "§9.4: forward-merge.sh writes the index only after its listing"
+            );
+            for directory in crate::calculus::GENERATED_DIRECTORIES {
+                assert!(
+                    merge.contains(&format!("{directory}/*")),
+                    "§9.4: forward-merge.sh takes the next line's side of `{directory}`, which calculus-write owns"
+                );
+            }
+            // The script's behavioral tests (clean, generated-only and
+            // authored conflicts, index-lock contention) run in honesty.
+            assert!(
+                ci.contains("        run: bash .github/scripts/test-forward-merge.sh\n"),
+                "§9.4: the honesty job runs the forward merge's behavioral tests"
+            );
+            let tests = root_file(".github/scripts/test-forward-merge.sh");
+            for case in [
+                "case_clean\n",
+                "case_generated\n",
+                "case_source\n",
+                "case_lock\n",
+            ] {
+                assert!(
+                    tests.contains(case),
+                    "§9.4: test-forward-merge.sh runs `{}`",
+                    case.trim()
                 );
             }
             for forbidden in [
@@ -2938,6 +2975,50 @@ pub(crate) fn run(id: &str) {
             );
             bootstrap_custody_decisions();
             honesty_dependencies(&ci).expect("expensive roots require successful same-run honesty");
+            for script in [
+                "test_check_regen_writers.py",
+                "test_export_custody_guard.py",
+                "test_intel_host_tests.py",
+                "test_host_lanes.py",
+                "test_tag_gate_poll.py",
+                "test_ci_provider_read.py",
+                "test_release_gate_partial_read.py",
+            ] {
+                let command =
+                    format!("python3 -m unittest discover -s .github/scripts -p '{script}'");
+                assert!(
+                    ci.contains(&command),
+                    "the plant must remove a real command"
+                );
+                assert!(
+                    regression_honesty(&ci.replacen(&command, "echo bypass", 1)).is_err(),
+                    "RP-14 must refuse removal of {script}"
+                );
+            }
+            let step = "- name: Test the Intel construction and inventory checks";
+            for bypass in ["continue-on-error: true", "if: false"] {
+                let planted = ci.replacen(step, &format!("{step}\n        {bypass}"), 1);
+                assert_ne!(planted, ci, "the plant must change the workflow");
+                assert!(
+                    regression_honesty(&planted).is_err(),
+                    "RP-14 must refuse bypassing the regression checks"
+                );
+            }
+            let first =
+                "python3 -m unittest discover -s .github/scripts -p 'test_check_regen_writers.py'";
+            for bypass in [
+                format!("exit 0\n          {first}"),
+                format!("set +e\n          {first}"),
+                format!("{first} || true"),
+                format!("{first}; exit 0"),
+            ] {
+                let planted = ci.replacen(first, &bypass, 1);
+                assert_ne!(planted, ci, "the plant must change the workflow");
+                assert!(
+                    regression_honesty(&planted).is_err(),
+                    "RP-14 must refuse altered regression shell commands"
+                );
+            }
             assert!(
                 honesty_dependencies(&ci.replacen("name: ${{ matrix.part }}", "name: honesty", 1))
                     .is_err(),
@@ -4831,8 +4912,47 @@ fn lane_host_workflow(ci: &str, host: &LaneHost) -> Result<(), String> {
     Ok(())
 }
 
+/// The regeneration ownership, custody and tag controls must execute in the
+/// existing honesty job before it authorizes costly roots.
+fn regression_honesty(ci: &str) -> Result<(), String> {
+    let initial = workflow_job(ci, "honesty")?;
+    let mut steps = initial.split("\n      - ").filter(|step| {
+        step.starts_with("name: Test the Intel construction and inventory checks\n")
+    });
+    let checks = steps
+        .next()
+        .ok_or("RP-14: the regression step is missing")?;
+    let expected = concat!(
+        "name: Test the Intel construction and inventory checks\n",
+        "        env:\n",
+        "          PYTHONDONTWRITEBYTECODE: \"1\"\n",
+        "        shell: bash\n",
+        "        run: |\n",
+        "          set -euo pipefail\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_check_regen_writers.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_export_custody_guard.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_intel_host_tests.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_host_lanes.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_tag_gate_poll.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_ci_provider_read.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'",
+    );
+    // Pin this small shell program, not mere command presence: earlier exits,
+    // masked failures, shell overrides and omitted tests must all be refused.
+    if steps.next().is_some()
+        || !checks
+            .lines()
+            .filter(|line| !line.trim().is_empty() && !line.starts_with("      #"))
+            .eq(expected.lines())
+    {
+        return Err("RP-14: regression controls cannot be bypassed".to_owned());
+    }
+    Ok(())
+}
+
 /// Claim drift must finish successfully before a costly root can start.
 fn honesty_dependencies(ci: &str) -> Result<(), String> {
+    regression_honesty(ci)?;
     let initial = workflow_job(ci, "honesty")?;
     if !initial.contains("name: ${{ matrix.part }}\n")
         || !initial.contains("needs: [plan]\n")

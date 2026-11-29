@@ -2316,6 +2316,11 @@ fn conformance_sl_14() {
 }
 
 #[test]
+fn conformance_sl_15() {
+    repo_conformance::cases::run("SL-15");
+}
+
+#[test]
 fn conformance_bs_01() {
     repo_conformance::cases::run("BS-01");
 }
@@ -2538,6 +2543,11 @@ fn conformance_bs_54() {
 #[test]
 fn conformance_bs_55() {
     repo_conformance::cases::run("BS-55");
+}
+
+#[test]
+fn conformance_bs_74() {
+    repo_conformance::cases::run("BS-74");
 }
 
 #[test]
