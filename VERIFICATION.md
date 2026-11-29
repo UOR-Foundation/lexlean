@@ -102,6 +102,43 @@ These are source checks, not a compiled RP-14 result. Exact-head compiled
 and hosted acceptance remains required, and a test-only receipt cannot
 authorize a release.
 
+### An identity relock that relocks nothing (RP-14)
+
+`.github/scripts/relock-identity.sh` (`just relock-identity`, the `identity`
+job of `regenerate.yml`) read a lock's compiler-semantics ID with the pattern
+`[0-9a-f]*`, while every lock on `release/v0.5` writes the ID as a kappa,
+`blake3:<64 hex>`. The pattern never matched: no language had a head ID, every
+relock was put back as "its relock moves more than the ID", and
+`LANGUAGE_1_2_SEMANTICS_ID` was never rewritten, while
+`semantics-records --write` and the request repins still ran, leaving a
+half-moved identity. Observed on a tree that moves the language-1.2 ID:
+`relock-identity: relocked 0 lock(s), kept 342`.
+
+All three reads now use one pattern, `<algorithm>:<hex>`. A bare-hex
+`compiler_semantics` is a negative fixture's deliberate legacy pin (five on
+this line), so the census never picks it as the head ID, and a relock away
+from it is put back. On this line's tree the census reads the 1.0, 1.1 and 1.2
+head IDs as `blake3:07b35b36…`, `blake3:6109325c…` and `blake3:70995069…`; the
+last is `LANGUAGE_1_2_SEMANTICS_ID`. The script now fails closed in two
+places. The census runs before anything is built or written, and it stops
+the run when a language has locks but no ID read from them. A relock whose
+new `compiler_semantics` line the pattern cannot read also stops the run:
+that is a change of form for the script to follow, not a lock to put back.
+
+`test_relock_identity.py` runs the script on real Git repositories. It
+replaces `cargo` and `lexlean` with stand-ins, and the stand-in `lexlean lock`
+maps each lock's ID. The test runs in the honesty job's regression step, and
+RP-14 pins that step.
+
+| Planted defect | Refused by |
+| --- | --- |
+| a moved kappa ID: the identity-only locks must relock, `lib.rs` must move | `test_relock_identity.py` (`test_a_moved_kappa_id_relocks_and_moves_lib_rs`): with the script of `2603b6c9` it reports `relocked 0 lock(s), kept 6` and fails |
+| the bare-hex pattern restored in the script | `test_relock_identity.py` (`test_the_bare_hex_pattern_of_before_is_refused_not_silently_kept`): the run stops with `carry no compiler-semantics ID`, and `lib.rs` is unchanged |
+| the locks of a language carry no readable ID | `test_relock_identity.py` (`…stops_before_writing`): stopped before any `cargo` call, tree clean; the script of `2603b6c9` exits 0 |
+| the compiler writes an ID of another form | `test_relock_identity.py` (`…another_form_stops_the_run`); the script of `2603b6c9` exits 0 |
+| a fixture's deliberate kappa or bare-hex pin relocked, or a lock that moves more than the ID | `test_relock_identity.py` (`test_deliberate_pins_and_drifting_locks_are_put_back`) |
+| `test_relock_identity.py` removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |
+
 ### Early freshness refusal and regeneration ownership (RP-14)
 
 The early `cargo xtask check-freshness` check rejects stale committed inputs,

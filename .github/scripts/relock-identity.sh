@@ -49,6 +49,36 @@ while read -r existing; do
     [ -e "$existing.lock" ] || [ -L "$existing.lock" ] || printf '%s\n' "$existing"
 done < "$before_roots" > "$without_helper"
 
+lib=crates/lexlean/src/lib.rs
+mapfile -t locks < <(git ls-files -- '*lexlean.lock' 'lexlean.lock')
+
+# A compiler-semantics ID as a lock writes it: a kappa, `<algorithm>:<hex>`
+# (§21.2). Every pattern below reads this one form; a bare digest is a
+# fixture's deliberate legacy pin, never the ID its language has at HEAD.
+kappa='[a-z0-9]\{1,\}:[0-9a-f]\{1,\}'
+
+# The ID each language's locks carry at HEAD: the most common value. It is
+# read before anything is written, and a language that has locks but no ID
+# read from them stops the run: every relock of it would otherwise be put
+# back as moving more than the ID, and the identity would half move.
+declare -A head_id
+for language in 1.0 1.1 1.2; do
+    count=0
+    for lock in "${locks[@]}"; do
+        if grep -qx "language = \"$language\"" "$lock"; then count=$((count + 1)); fi
+    done
+    head_id[$language]=$(for lock in "${locks[@]}"; do
+        if grep -qx "language = \"$language\"" "$lock"; then
+            sed -n "s/^compiler_semantics = \"\($kappa\)\"\$/\1/p" "$lock"
+        fi
+    done | sort | uniq -c | sort -rn | awk 'NR == 1 { print $2 }')
+    if [ "$count" -gt 0 ] && [ -z "${head_id[$language]}" ]; then
+        printf 'relock-identity: %d lock(s) of language %s carry no compiler-semantics ID of the form %s; nothing written\n' \
+            "$count" "$language" "<algorithm>:<hex>" >&2
+        exit 1
+    fi
+done
+
 target_dir=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 lexlean="$target_dir/debug/lexlean"
 head_targets=$(mktemp)
@@ -58,19 +88,6 @@ cargo build --quiet -p lexlean --bin lexlean
 cargo xtask semantics-records --write
 cargo build --quiet -p lexlean --bin lexlean
 "$lexlean" production targets > "$new_targets"
-
-lib=crates/lexlean/src/lib.rs
-mapfile -t locks < <(git ls-files -- '*lexlean.lock' 'lexlean.lock')
-
-# The ID each language's locks carry at HEAD: the most common value.
-declare -A head_id
-for language in 1.0 1.1 1.2; do
-    head_id[$language]=$(for lock in "${locks[@]}"; do
-        if grep -qx "language = \"$language\"" "$lock"; then
-            sed -n 's/^compiler_semantics = "\([0-9a-f]*\)"$/\1/p' "$lock"
-        fi
-    done | sort | uniq -c | sort -rn | awk 'NR == 1 { print $2 }')
-done
 
 relocked=0
 kept_back=0
@@ -91,8 +108,14 @@ for lock in "${locks[@]}"; do
     fi
     changed=$(git diff -U0 -- "$lock" | grep '^[-+]' | grep -v '^\(---\|+++\)' || true)
     language=$(sed -n 's/^language = "\(.*\)"$/\1/p' "$lock")
-    old=$(printf '%s\n' "$changed" | sed -n 's/^-compiler_semantics = "\([0-9a-f]*\)"$/\1/p')
-    new=$(printf '%s\n' "$changed" | sed -n 's/^+compiler_semantics = "\([0-9a-f]*\)"$/\1/p')
+    old=$(printf '%s\n' "$changed" | sed -n "s/^-compiler_semantics = \"\($kappa\)\"\$/\1/p")
+    new=$(printf '%s\n' "$changed" | sed -n "s/^+compiler_semantics = \"\($kappa\)\"\$/\1/p")
+    # The compiler writes the ID; one this script cannot read is a change of
+    # form to follow here, not a lock to put back.
+    if printf '%s\n' "$changed" | grep -q '^+compiler_semantics = ' && [ -z "$new" ]; then
+        printf 'relock-identity: %s: the compiler wrote a compiler-semantics ID of a form this script does not read\n%s\n' "$lock" "$changed" >&2
+        exit 1
+    fi
     if [ "$(printf '%s\n' "$changed" | wc -l)" -eq 2 ] && [ -n "$old" ] && [ -n "$new" ] \
         && [ "$old" = "${head_id[$language]:-}" ]; then
         relocked=$((relocked + 1))

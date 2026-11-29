@@ -3049,6 +3049,7 @@ pub(crate) fn run(id: &str) {
                 "test_ci_provider_read.py",
                 "test_ci_plan_provider_retry.py",
                 "test_ci_read_trace.py",
+                "test_relock_identity.py",
             ] {
                 let command =
                     format!("python3 -m unittest discover -s .github/scripts -p '{script}'");
@@ -5412,7 +5413,8 @@ fn regression_honesty(ci: &str) -> Result<(), String> {
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_provider_read.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_plan_provider_retry.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_summarize_host_samples.py'\n",
-        "          python3 -m unittest discover -s .github/scripts -p 'test_ci_read_trace.py'",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_ci_read_trace.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_relock_identity.py'",
     );
     // Pin this small shell program, not mere command presence: earlier exits,
     // masked failures, shell overrides and omitted tests must all be refused.
