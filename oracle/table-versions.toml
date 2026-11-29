@@ -31,4 +31,5 @@ history = [
   { version = 3, rows_sha256 = "af5c29d1187b1efd96b25aa55722f7d476e8913ad3bd08f3caba09cc68381803" },
   { version = 4, rows_sha256 = "f873b0725c4adc1581aa24495df9c07c41f3268c8c2239344119f1c4b940ac43" },
   { version = 5, rows_sha256 = "fdd3eea7ad31673d4f0c3c3c3df9e0080db90c9a3007b8a5d6847861f563f0e9" },
+  { version = 6, rows_sha256 = "f9c988376dce91b5ae6f134fe408fd5f1108d9b214044ffc1debf992cbc4b464" },
 ]

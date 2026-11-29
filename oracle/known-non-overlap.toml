@@ -12,7 +12,7 @@
 # version disagree.
 
 spec = "lexlean/oracle-overlap/1"
-version = 5
+version = 6
 
 [[construct]]
 key = "type.type"
