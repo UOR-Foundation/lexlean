@@ -2668,6 +2668,7 @@ pub(crate) fn run(id: &str) {
                 "case_generated\n",
                 "case_source\n",
                 "case_lock\n",
+                "case_docs\n",
             ] {
                 assert!(
                     tests.contains(case),
@@ -2718,7 +2719,7 @@ pub(crate) fn run(id: &str) {
                         // The documentation route's job and the final
                         // qualification (§9.4, #598), each read whole by
                         // `ci_impact::impact_workflows`.
-                        "    if: ${{ (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') && needs.honesty.result == 'success' }}"
+                        "    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}"
                         | "    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}" => route_conditions += 1,
                         other => panic!(
                             "ci.yml:{}: a condition other than a step's `!cancelled()` or a job's condition on the plan: {other}",

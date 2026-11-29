@@ -338,7 +338,7 @@ fn gate_jobs(kind: &str, legs: &[String]) -> Vec<(String, String)> {
         put(name, intel);
     }
     put(
-        "docs (README)",
+        "documentation",
         if matches!(kind, "whole" | "linux" | "docs") {
             pass
         } else {
@@ -379,8 +379,23 @@ pub(crate) fn impact_decisions() {
     s.write(".github/ci-impact.sh", &classifier_text);
     // Paths that end like, or begin like, the documentation path.
     s.write("bootstrap/README.md", "# Bootstrap\n");
-    s.write("docs/README.md", "# Docs\n");
+    s.write("src/README.md", "# Source\n");
     s.write("README.md.bak", "# Old\n");
+    // The other documentation classes, and paths beside them that are not.
+    s.write("AGENTS.md", "# Agents\n");
+    s.write("docs/guide.md", "# Guide\n");
+    s.write("docs/sub/deep.md", "# Deep\n");
+    s.write("docs/notes.txt", "notes\n");
+    s.write("docs.md", "# Not under docs\n");
+    s.write("mydocs/x.md", "# Another tree\n");
+    s.write("assets/lexlean-logo.svg", "<svg/>\n");
+    s.write("assets/other.png", "other\n");
+    std::fs::create_dir_all(s.dir.join("assets")).expect("assets");
+    std::fs::write(
+        s.dir.join("assets/lexlean-logo.png"),
+        [0x89, b'P', b'N', b'G', 0, 1],
+    )
+    .expect("png");
     // The executable is executable on disk too: every later commit adds the
     // working tree whole, and would read its mode from the file.
     #[cfg(unix)]
@@ -416,6 +431,72 @@ pub(crate) fn impact_decisions() {
         "docs\n",
         "§9.4: a README edit is documentation"
     );
+    // Each audited class, alone and together, is documentation.
+    for (what, change) in [
+        (
+            "a Markdown file under docs",
+            Box::new(|s: &Scratch| s.write("docs/guide.md", "# Guide\n\nMore.\n"))
+                as Box<dyn Fn(&Scratch)>,
+        ),
+        (
+            "a Markdown file deep under docs",
+            Box::new(|s: &Scratch| s.write("docs/sub/deep.md", "# Deep\n\nMore.\n")),
+        ),
+        (
+            "the PNG logo, in place",
+            Box::new(|s: &Scratch| {
+                std::fs::write(
+                    s.dir.join("assets/lexlean-logo.png"),
+                    [0x89, b'P', b'N', b'G', 0, 2],
+                )
+                .expect("png")
+            }),
+        ),
+        (
+            "the SVG logo, in place",
+            Box::new(|s: &Scratch| s.write("assets/lexlean-logo.svg", "<svg>2</svg>\n")),
+        ),
+        (
+            "every class at once",
+            Box::new(|s: &Scratch| {
+                s.write("README.md", "# Sample\n\nAll.\n");
+                s.write("docs/guide.md", "# Guide\n\nAll.\n");
+                s.write("assets/lexlean-logo.svg", "<svg>all</svg>\n");
+            }),
+        ),
+    ] {
+        let candidate = s.commit_on(&base, |s| change(s));
+        assert_eq!(
+            classify(&base, &candidate),
+            "docs\n",
+            "§9.4: {what} is documentation"
+        );
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let executable = s.commit_on(&base, |s| {
+            s.write("docs/guide.md", "#!/bin/sh\n");
+            std::fs::set_permissions(
+                s.dir.join("docs/guide.md"),
+                std::fs::Permissions::from_mode(0o755),
+            )
+            .expect("chmod");
+        });
+        assert!(
+            classify(&base, &executable)
+                .contains("docs/guide.md is not a regular file of mode 100644"),
+            "§9.4: an executable under docs is the gate"
+        );
+        let linked = s.commit_on(&base, |s| {
+            std::fs::remove_file(s.dir.join("docs/guide.md")).expect("rm");
+            std::os::unix::fs::symlink("../src/lib.rs", s.dir.join("docs/guide.md")).expect("ln");
+        });
+        assert!(
+            classify(&base, &linked).starts_with("full\t"),
+            "§9.4: a link under docs is the gate"
+        );
+    }
     let plants: Vec<(&str, String, &str)> = vec![
         (
             "documentation and code together",
@@ -458,7 +539,7 @@ pub(crate) fn impact_decisions() {
         (
             "an executable renamed under docs",
             s.commit_on(&base, |s| {
-                s.git(&["mv", "tool.sh", "docs.md"]);
+                s.git(&["mv", "tool.sh", "docs/tool.md"]);
             }),
             "not modified in place",
         ),
@@ -494,8 +575,40 @@ pub(crate) fn impact_decisions() {
         ),
         (
             "an in-place edit of README.md under a directory",
-            s.commit_on(&base, |s| s.write("docs/README.md", "# Docs\n\nMore.\n")),
-            "docs/README.md is not a documentation path",
+            s.commit_on(&base, |s| s.write("src/README.md", "# Source\n\nMore.\n")),
+            "src/README.md is not a documentation path",
+        ),
+        (
+            "a Markdown file added under docs",
+            s.commit_on(&base, |s| s.write("docs/new.md", "# New\n")),
+            "docs/new.md is not modified in place (status A)",
+        ),
+        (
+            "a file under docs that is not Markdown",
+            s.commit_on(&base, |s| s.write("docs/notes.txt", "notes\nmore\n")),
+            "docs/notes.txt is not a documentation path",
+        ),
+        (
+            "a Markdown file named like the tree",
+            s.commit_on(&base, |s| s.write("docs.md", "# Not under docs\n\nMore.\n")),
+            "docs.md is not a documentation path",
+        ),
+        (
+            "a Markdown file of another tree",
+            s.commit_on(&base, |s| {
+                s.write("mydocs/x.md", "# Another tree\n\nMore.\n")
+            }),
+            "mydocs/x.md is not a documentation path",
+        ),
+        (
+            "AGENTS.md, which carries pinned authority",
+            s.commit_on(&base, |s| s.write("AGENTS.md", "# Agents\n\nMore.\n")),
+            "AGENTS.md is not a documentation path",
+        ),
+        (
+            "another asset",
+            s.commit_on(&base, |s| s.write("assets/other.png", "changed\n")),
+            "assets/other.png is not a documentation path",
         ),
         (
             "an in-place edit of a path that begins like README.md",
@@ -556,8 +669,8 @@ pub(crate) fn impact_decisions() {
     // copy, widened to its own path, would say `docs`; the baseline's says
     // `full`, and every caller asks the baseline's (`classify-as`).
     let widened = classifier_text.replace(
-        "documentation_paths=(README.md)",
-        "documentation_paths=(README.md CHANGELOG.md .github/ci-impact.sh)",
+        "documentation_paths=(README.md assets",
+        "documentation_paths=(README.md CHANGELOG.md .github/ci-impact.sh assets",
     );
     assert_ne!(widened, classifier_text, "the planted widening applies");
     let tampered = s.commit_on(&base, |s| {
@@ -821,7 +934,7 @@ pub(crate) fn impact_decisions() {
     assert!(summary.contains("DOCS_TREE_REUSE") && summary.contains("not the whole gate"));
     let mut docs_failed = gate_jobs("docs", &legs);
     for job in &mut docs_failed {
-        if job.0 == "docs (README)" {
+        if job.0 == "documentation" {
             job.1 = "failure".to_owned();
         }
     }
@@ -1379,12 +1492,12 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     // run still passes every job.
     let docs = job("docs");
     assert!(
-        docs.contains("    name: docs (README)\n")
-            && docs.contains("    needs: [plan, honesty]\n")
-            && docs.contains("    if: ${{ (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') && needs.honesty.result == 'success' }}\n")
-            && docs.contains("--exact conformance_rp_11 conformance_rp_12")
-            && docs.contains("grep -E '^test result: ok\\. 2 passed; 0 failed; 0 ignored' ci-evidence/docs.txt"),
-        "§9.4: the documentation route runs RP-11 and RP-12 and proves both ran"
+        docs.contains("    name: documentation\n")
+            && docs.contains("    needs: [plan]\n")
+            && docs.contains("    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}\n")
+            && docs.contains("--exact conformance_rp_03 conformance_rp_11 conformance_rp_12 \\\n")
+            && docs.contains("grep -E '^test result: ok\\. 3 passed; 0 failed; 0 ignored' ci-evidence/docs.txt"),
+        "§9.4: the documentation route runs RP-03, RP-11 and RP-12 and proves all three ran"
     );
     // The final qualification needs every other job of the file, runs always
     // but on a draft, and reads the plan's route; its own list of jobs is the
@@ -1462,85 +1575,179 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     // the link audit reads each of them.
     let classifier = read(".github/ci-impact.sh");
     assert!(
-        classifier.contains("\ndocumentation_paths=(README.md)\n"),
-        "§9.4: README.md is the only documentation path; another needs its audit"
+        classifier.contains(
+            "\ndocumentation_paths=(README.md assets/lexlean-logo.png assets/lexlean-logo.svg)\n"
+        ) && classifier.contains("\ndocumentation_trees=(docs/)\n"),
+        "§9.4: the documentation paths are the audited ones; another needs its audit"
     );
     let audit = read("xtask/src/audit.rs");
     assert!(
         audit.contains("pub const LINKED_DOCUMENTS: [&str; 1] = [\"README.md\"];")
+            && audit.contains("(\"assets/lexlean-logo.png\", \"png\"),")
+            && audit.contains("(\"assets/lexlean-logo.svg\", \"svg\"),")
+            && audit.contains("pub const LINKED_TREES: [&str; 1] = [\"docs/\"];")
             && read("xtask/src/codegen.rs").contains("crate::audit::audit_documentation(root)?;"),
         "§9.4: validate-model audits the links of every documentation path"
     );
-    // The readers of README.md, as the route's audit found them: a new reader
-    // must be placed on the route (or the path taken off it) before it lands.
-    // Each entry names the file and the job of the route that runs it.
-    let readers: [(&str, &str); 7] = [
+    // The readers of each documentation path, as the route's audit found
+    // them (VERIFICATION.md): every source of the workspace, the workflows
+    // and the scripts that names one must be listed here with the job of the
+    // route that runs it, or the path taken off the route, before it lands.
+    // A reader that selects files by extension rather than by name is not
+    // found this way; the audit records each.
+    let readers: [(&str, &str, &str); 22] = [
         (
-            "crates/conformance/src/meta.rs",
-            "honesty: the R2 vocabulary of the meta-gate",
+            "lexlean-logo",
+            "xtask/src/audit/tests.rs",
+            "the audits' plants",
         ),
         (
-            "crates/conformance/src/cases/repository.rs",
-            "docs: RP-11 and RP-12",
+            "README.md",
+            ".github/scripts/test-forward-merge.sh",
+            "the forward merge's documentation cases",
         ),
         (
+            "docs/",
+            ".github/scripts/test-forward-merge.sh",
+            "the forward merge's documentation cases",
+        ),
+        ("README.md", ".github/ci-impact.sh", "the classifier's list"),
+        (
+            "README.md",
+            ".github/workflows/ci.yml",
+            "the route's description",
+        ),
+        (
+            "README.md",
+            ".github/workflows/reproducibility.yml",
+            "the route's description",
+        ),
+        (
+            "README.md",
             "crates/conformance/src/cases/ci_impact.rs",
-            "this case's plants",
+            "this case",
         ),
         (
+            "README.md",
+            "crates/conformance/src/cases/repository.rs",
+            "documentation: RP-11, RP-12",
+        ),
+        (
+            "README.md",
+            "crates/conformance/src/meta.rs",
+            "honesty: the R2 vocabulary",
+        ),
+        (
+            "README.md",
             "crates/conformance/src/oracle.rs",
-            "its own scratch README, not the repository's",
+            "its own scratch README",
         ),
         (
+            "README.md",
             "crates/lexlean/Cargo.toml",
-            "docs: RP-12 packages it as the readme",
+            "documentation: RP-12 packages it",
         ),
         (
+            "README.md",
             "xtask/src/audit.rs",
-            "honesty: audit-documentation and audit-deferral",
+            "honesty: audit-documentation",
         ),
-        ("xtask/src/audit/tests.rs", "the audits' plants"),
+        (
+            "README.md",
+            "xtask/src/audit/tests.rs",
+            "the audits' plants",
+        ),
+        ("docs/", ".github/ci-impact.sh", "the classifier's list"),
+        (
+            "docs/",
+            "crates/conformance/src/cases/ci_impact.rs",
+            "this case",
+        ),
+        (
+            "docs/",
+            "crates/conformance/src/cases/oracle.rs",
+            "a scratch project's docs/",
+        ),
+        (
+            "docs/",
+            "crates/conformance/src/cases/security.rs",
+            "a scratch project's docs/",
+        ),
+        (
+            "docs/",
+            "xtask/src/audit.rs",
+            "honesty: audit-documentation",
+        ),
+        ("docs/", "xtask/src/audit/tests.rs", "the audits' plants"),
+        (
+            "lexlean-logo",
+            ".github/ci-impact.sh",
+            "the classifier's list",
+        ),
+        (
+            "lexlean-logo",
+            "xtask/src/audit.rs",
+            "honesty: audit-documentation holds each logo to its type",
+        ),
+        (
+            "lexlean-logo",
+            "crates/conformance/src/cases/ci_impact.rs",
+            "this case",
+        ),
     ];
-    let mut found = Vec::new();
-    for directory in ["crates", "xtask"] {
+    let mut files = Vec::new();
+    for directory in ["crates", "xtask", ".github"] {
         for entry in walkdir::WalkDir::new(root.join(directory).as_std_path())
             .into_iter()
             .filter_entry(|entry| {
                 let name = entry.file_name().to_string_lossy();
-                name != "target" && name != "fixtures" && name != "expected"
+                name != "target"
+                    && name != "fixtures"
+                    && name != "expected"
+                    && name != "__pycache__"
             })
             .flatten()
         {
-            let path = entry.path();
-            let is_source = path
-                .extension()
-                .is_some_and(|extension| extension == "rs" || extension == "toml");
-            if !entry.file_type().is_file() || !is_source {
-                continue;
-            }
-            let text = std::fs::read_to_string(path).unwrap_or_default();
-            let reads = text.match_indices("README.md").any(|(index, _)| {
-                let before = text[..index].chars().next_back();
-                // `bootstrap/README.md` and other nested documents are not the
-                // documentation path.
-                !matches!(before, Some(c) if c.is_alphanumeric() || c == '_' || c == '-')
-                    && !text[..index].ends_with("bootstrap/")
+            let is_source = entry.path().extension().is_some_and(|extension| {
+                ["rs", "toml", "sh", "py", "yml"]
+                    .iter()
+                    .any(|e| extension == *e)
             });
-            if reads {
+            if entry.file_type().is_file() && is_source {
+                files.push(entry.path().to_path_buf());
+            }
+        }
+    }
+    files.push(root.join("Justfile").into_std_path_buf());
+    let mut found: Vec<(String, String)> = Vec::new();
+    for needle in ["README.md", "docs/", "lexlean-logo"] {
+        for path in &files {
+            let text = std::fs::read_to_string(path).unwrap_or_default();
+            let names = text.match_indices(needle).any(|(index, _)| {
+                let before = text[..index].chars().next_back();
+                // A longer name (`bootstrap/README.md`, `mydocs/`) is another
+                // document.
+                !matches!(before, Some(c) if c.is_alphanumeric() || c == '_' || c == '-' || (c == '/' && needle == "docs/"))
+                    && !(needle == "README.md" && text[..index].ends_with("bootstrap/"))
+            });
+            if names {
                 let relative = path
                     .strip_prefix(root.as_std_path())
                     .expect("inside the root")
                     .to_string_lossy()
                     .replace('\\', "/");
-                found.push(relative);
+                found.push((needle.to_owned(), relative));
             }
         }
     }
     found.sort();
-    let mut known: Vec<String> = readers.iter().map(|(path, _)| (*path).to_owned()).collect();
+    let mut known: Vec<(String, String)> = readers
+        .iter()
+        .map(|(needle, path, _)| ((*needle).to_owned(), (*path).to_owned()))
+        .collect();
     known.sort();
     assert_eq!(
         found, known,
-        "§9.4: every reader of README.md is on the documentation route (and is listed here with the job that runs it)"
+        "§9.4: every reader of a documentation path is on the documentation route (and is listed here with the job that runs it)"
     );
 }

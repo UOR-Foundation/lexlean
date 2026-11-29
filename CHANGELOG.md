@@ -22,9 +22,12 @@ workspace carried at those versions without a tag.
   example or host test reads: #595 and #646 each started it. `.github/ci-impact.sh` now
   compares the exact tree of a run with the tree of its qualified baseline, the first of the
   four first-parent commits below whose tree the whole gate passed, and when the two differ
-  only by an in-place edit of `README.md` a ready pull request into a release line, a dispatch
-  planned as one, and a push to a release line run honesty and the job `docs (README)` (RP-11
-  and RP-12, the other readers of the file) and nothing else. The evidence and the trees are
+  only by in-place edits of the audited documentation paths (`README.md`, Markdown Git tracks
+  under `docs/`, and the two logos) a ready pull request into a release line, a dispatch planned
+  as one, and a push to a release line run honesty and, beside it, the job `documentation`
+  (RP-03, RP-11 and RP-12, the other readers of those paths) and nothing else. `SPEC.md`,
+  `AGENTS.md`, `CHANGELOG.md`, `VERIFICATION.md`, the generated documents, and the Markdown of
+  `bootstrap/`, `examples/`, `tests/` and `model/` are not documentation paths. The evidence and the trees are
   read by the code the baseline commits, never the candidate's, so a change to the classifier
   or the plan never routes itself; a release cut and `main` never take the route. Every run now
   ends with `qualification`, which admits a route again by the baseline's code, fails unless
@@ -33,7 +36,8 @@ workspace carried at those versions without a tag.
   require `qualification`. `reproducibility.yml` packages the crate twice instead
   of rebuilding every example on the route, and a documentation-only forward merge is not
   regenerated. `validate-model` gains `audit-documentation`, which resolves every relative
-  link and image of the README. No branch protection, release evidence or diagnostic code
+  link and image of each Markdown documentation path, from its own directory, against what Git
+  tracks, and holds each logo to its type. No branch protection, release evidence or diagnostic code
   changes; the register stays 524.
 - The standard library has a balanced ordered map (SPEC.md §17.22): `SL-15`, the module
   `OrdMap`, an AVL tree keyed by `Bytes` and generic in its value, whose lookup, insertion, and

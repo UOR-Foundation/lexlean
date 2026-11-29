@@ -47,19 +47,32 @@ A README-only pull request ran the whole gate: #646 (`README.md` +33/-1) allocat
 records in run 46230247642 (42 passed, 45 cancelled, 3 skipped; 1,843.7 job-minutes of wall
 time before its cancellation, 1,152.0 of them on `ubuntu-24.04`), and its reproducibility run
 46230247592 took 7.1 minutes, 6.5 of them `just repro`; #595 did the same on 2026-11-21. The
-route (SPEC.md §9.4) replaces that with honesty, `docs (README)` and `qualification` for a
+route (SPEC.md §9.4) replaces that with honesty, `documentation` and `qualification` for a
 change whose tree differs from a fully qualified tree only by an in-place edit of `README.md`.
 
-*The readers of `README.md`.* `validate-model` (`audit-deferral`, the R2 vocabulary of the
-meta-gate in `crates/conformance/src/meta.rs`, and the new `audit-documentation`) with the rest
-of honesty; `RP-11` (its capability claims) and `RP-12` (the crate package, which ships it as
-`readme`, `crates/lexlean/Cargo.toml`). No writer, example, golden file, oracle, export package
-or Lean module reads it. RP-14 records every workspace source that names `README.md` and fails
-on a new one. The census reads Rust and TOML sources for the name; a reader that selects files
-by extension (as `audit-deferral` does) is not found by it, and is in honesty or reaches the
-next full gate of the line, and every release cut runs the whole gate. Results that depend on
-the time rather than the tree (the advisories `deny` reads, a toolchain fetched at run time) are
-not read again on the route; the next full gate of the line reads them.
+*The readers of each documentation path* (an inventory of every path-naming reader and every
+repository-wide walker: what it reads, under which extension filter, and in which part):
+
+| Path | Readers | Where they run |
+| --- | --- | --- |
+| `README.md` | `audit-deferral`, the R2 vocabulary (`crates/conformance/src/meta.rs`), `audit-documentation`; RP-11 (capability claims); RP-12 (the crate package ships it as `readme`) | honesty; `documentation` |
+| `docs/**/*.md`, a file Git already tracks, edited in place | `audit-documentation`; RP-03 (the names Git tracks) | honesty; `documentation` |
+| `assets/lexlean-logo.png`, `.svg` | `audit-documentation` (README.md's image names the PNG; each logo keeps its type: the PNG signature, an SVG of UTF-8 text with an `<svg>` element and no script); RP-03 (the §7 tree names the SVG; the names Git tracks) | honesty; `documentation` |
+
+No writer, example, golden file, oracle, export package or Lean module reads any of them, and
+every other repository-wide walker (the bootstrap, authoring, runtime, verification and
+lexicon cases, and the remaining audits) filters to `.rs`, `.toml`, `.json`, `.lex.tex`, `.lean`
+or `.tex`, or starts below the root. `SPEC.md`, `AGENTS.md` (pinned authority; RP-02 reads its
+template commit), `CHANGELOG.md` (the release and the version bump read it), `VERIFICATION.md`
+(a dozen conformance cases in the bootstrap and other parts read it), the generated
+`CONFORMANCE.md` and `ERRORS.md`, and the Markdown of `bootstrap/` (BS-01 reads its README),
+`examples/`, `tests/` and `model/` (cases, fixtures and `audit-errors` read them) are not
+documentation paths, and nor is any other Markdown file or asset. RP-14 records every workspace source, workflow and script that
+names a documentation path (`README.md`, `docs/`, `lexlean-logo`) and fails on a new one. A reader that selects files by extension rather than by name is not found by it; each
+is in honesty or reaches the next full gate of the line, and every release cut runs the whole
+gate. Results that depend on the time rather than the tree (the advisories `deny` reads, a
+toolchain fetched at run time) are not read again on the route; the next full gate of the line
+reads them.
 
 *Independent review.* A separate review of the first candidate, given the code and the
 requirements and not these conclusions, found that only the inner classification ran from the
@@ -83,7 +96,12 @@ admitted again before it packages, and the link audit refuses a Git checkout who
 cannot list rather than reading the disk. A deliberate rewrite of the code that consumes the
 verdict (its plant changed three functions of the classifier together) still routes; review of
 `.github/` governs that, as SPEC.md §9.4 says, and the receipt names the classifier blob that
-admitted the run so a review can check it.
+admitted the run so a review can check it. A third pass, on the widening to `docs/` and the
+logos, tried classifier bypasses (case, suffix, sibling trees, CRLF blobs, names Git cannot hold)
+and readers outside the inventory (scripts, workflows, the Justfile, the Dockerfile, release
+paths, every walker without an extension filter) and found none; it noted that the reuse check
+reads job names with the baseline's code, so a later rename of the `documentation` job makes a
+reuse across it fail closed (the route is run again by the next push) rather than pass.
 
 *Plants, each refused by RP-14* (`cargo test -p repo-conformance --all-features --test
 conformance -- --exact conformance_rp_14`, the scripts read at run time, restored after each):
@@ -115,6 +133,11 @@ conformance -- --exact conformance_rp_14`, the scripts read at run time, restore
 | the read-back accepts a run of any tree | a reuse of a run of another tree |
 | the read-back accepts a run of any repository | a reuse of a run of a fork |
 | the reproducibility route is not admitted again | its workflow is read whole |
+| the tree rule admits any file under `docs/` | a file under docs that is not Markdown |
+| the tree is named without its slash | a Markdown file named like the tree |
+| a new source names a documentation path | every reader of a documentation path is on the route |
+| a logo is dropped from the list | the PNG logo, in place, is documentation |
+| `AGENTS.md` is admitted | AGENTS.md, which carries pinned authority |
 
 A further plant, removing the qualification's separate check that the plan passed, was not
 refused: every route lists the plan among the jobs it expects, so the per-job loop refuses a
@@ -131,9 +154,9 @@ document with no link; on #646's README it resolves every link, and a typo plant
 05:41Z, when #646 was opened, the push run of `8d43b174` (46229633206) had passed honesty and
 the Intel construction and was still running its Intel lanes; the route would then have refused
 and run the gate, as it must. Once a base is qualified and carries the classifier, the same
-change runs four jobs of `ci.yml` (plan, honesty, `docs (README)`, qualification; the others are
+change runs four jobs of `ci.yml` (plan, honesty, `documentation`, qualification; the others are
 skipped and take no runner) and one of `reproducibility.yml`. Projected from the measured jobs:
-plan 0.4 and honesty 3.9 minutes (run 46230247642), `docs (README)` 4.6 minutes (278 s from a
+plan 0.4 and honesty 3.9 minutes (run 46230247642), `documentation` 4.6 minutes (278 s from a
 clean target directory on four local cores; not a hosted measurement) and the qualification
 under a minute, about 10 job-minutes on `ubuntu-24.04` against the 1,843.7 the cancelled run
 had used, and a reproducibility job of under a minute (checkout and toolchain 0.5 minutes

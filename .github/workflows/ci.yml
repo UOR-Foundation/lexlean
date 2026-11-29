@@ -1689,32 +1689,36 @@ jobs:
   # classifier the qualified baseline commits (`.github/ci-impact.sh`), that
   # the tree differs from a tree the whole gate qualified only in
   # documentation paths. Every reader of those paths runs on the route,
-  # honesty (`validate-model` with the deferral audit, the README link audit
-  # and the R2 vocabulary, and the rest of the honesty leg) before this job,
-  # and here the two cases outside honesty that read README.md, RP-11 (its
-  # capability claims) and RP-12 (the crate package, whose `readme` it is).
-  # The case list is exact and its count is checked, so a filter that matched
-  # nothing could not pass. The whole gate runs it too: every reader of a
+  # honesty (`validate-model` with audit-deferral, audit-documentation and
+  # the R2 vocabulary, and the rest of the honesty leg) beside this job, and
+  # here the cases outside honesty that read them, RP-03 (the §7 tree and the
+  # names Git tracks), RP-11 (README.md's capability claims) and RP-12 (the
+  # crate package, whose `readme` is README.md). The case list is exact and
+  # its count is checked, so a filter that matched nothing could not pass. It
+  # needs only the plan, beside honesty rather than after it: it is three
+  # cases, not an expensive root, and the route's verdict waits for the
+  # slower of the two. The whole gate runs it too: every reader of a
   # whole-gate run (the plan, `release-gate.sh`) requires every job of it to
   # have passed, and a job skipped there would read as one that did not.
   docs:
-    name: docs (README)
-    needs: [plan, honesty]
-    if: ${{ (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') && needs.honesty.result == 'success' }}
+    name: documentation
+    needs: [plan]
+    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
-      - name: Run the README cases outside honesty
+      - name: Run the documentation cases outside honesty
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p ci-evidence
           cargo test --locked -p repo-conformance --all-features --test conformance -- \
-            --exact conformance_rp_11 conformance_rp_12 --test-threads=1 2>&1 | tee ci-evidence/docs.txt
-          grep -E '^test result: ok\. 2 passed; 0 failed; 0 ignored' ci-evidence/docs.txt
+            --exact conformance_rp_03 conformance_rp_11 conformance_rp_12 \
+            --test-threads=1 2>&1 | tee ci-evidence/docs.txt
+          grep -E '^test result: ok\. 3 passed; 0 failed; 0 ignored' ci-evidence/docs.txt
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ !cancelled() }}
         with:

@@ -29,17 +29,26 @@
 #       what the `repro` job of `reproducibility.yml` runs (below), written
 #       to GITHUB_OUTPUT as `route` (`full` or `docs`) and `baseline`.
 #
-# Why these paths and no others: every reader of README.md was audited and
-# runs on the documentation route (§9.4): `validate-model` (the deferral
-# audit, the R2 vocabulary of the meta-gate, and the README link audit) and
-# the rest of honesty, then RP-11 (the capability claims) and RP-12 (the
-# crate package, which ships README.md as its `readme`). No writer reads it,
-# and no example, golden file, oracle, export package or Lean module is built
-# from it, so its bytes reach no artifact the full gate compares. A path is
-# added here only with the same audit, recorded in VERIFICATION.md, and by a
-# change that is itself qualified by the full gate: this file is not a
-# documentation path, and the caller runs the copy of the qualified baseline,
-# so a change to this list never decides its own route.
+# Why these paths and no others: every reader of each was audited and runs
+# on the documentation route (§9.4, VERIFICATION.md):
+#   README.md       validate-model (audit-deferral, the R2 vocabulary of the
+#                   meta-gate, audit-documentation), RP-11 (its capability
+#                   claims), RP-12 (the crate package ships it as `readme`)
+#   docs/**/*.md    audit-documentation, RP-03 (the names Git tracks); only a
+#                   file Git already tracks there, edited in place
+#   the two logos   audit-documentation (README.md's image, and each logo's
+#                   type), RP-03 (the §7 tree, the names Git tracks)
+# all in honesty or the `documentation` job. No writer reads them, and no
+# example, golden file, oracle, export package or Lean module is built from
+# them, so their bytes reach no artifact the full gate compares. SPEC.md,
+# AGENTS.md, CHANGELOG.md, VERIFICATION.md, CONFORMANCE.md and ERRORS.md are
+# not documentation paths: they are normative, carry pinned authority, are
+# read by the release, or are written; nor are the Markdown files of
+# bootstrap/, examples/, tests/ or model/, which cases and fixtures read.
+# A path is added here only with the same audit, recorded in VERIFICATION.md,
+# and by a change that is itself qualified by the full gate: this file is not
+# a documentation path, and the caller runs the copy of the qualified
+# baseline, so a change to this list never decides its own route.
 #
 # Renames are not detected (`--no-renames`): a renamed file is the deletion
 # of one path and the addition of another, and neither is a modification of a
@@ -48,7 +57,9 @@
 # list are each `full`.
 set -euo pipefail
 
-documentation_paths=(README.md)
+documentation_paths=(README.md assets/lexlean-logo.png assets/lexlean-logo.svg)
+# A Markdown file (`.md`) at any depth under one of these directories.
+documentation_trees=(docs/)
 rows_file=${LEXLEAN_CI_ROWS:-.github/vv-rows.json}
 repo=${REPO:-}
 
@@ -56,6 +67,12 @@ is_documentation_path() {
   local path=$1 allowed
   for allowed in "${documentation_paths[@]}"; do
     [ "$path" = "$allowed" ] && return 0
+  done
+  for allowed in "${documentation_trees[@]}"; do
+    # Git names no path with a `.` or `..` component, so a prefix is a tree.
+    case "$path" in
+      "$allowed"*.md) return 0 ;;
+    esac
   done
   return 1
 }
@@ -298,12 +315,12 @@ verified_tree_run() {
 # the whole gate (it holds no leg but honesty, no Atlas join and no host).
 docs_passed() {
   local names=$1 job
-  for job in plan honesty 'docs (README)' qualification; do
+  for job in plan honesty 'documentation' qualification; do
     [ "$(printf '%s\n' "$names" | awk -F'\t' -v job="$job" '$1 == job' | wc -l)" -eq 1 ] || return 1
     printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || return 1
   done
   printf '%s\n' "$names" | awk -F'\t' '
-    $1 == "plan" || $1 == "honesty" || $1 == "docs (README)" || $1 == "qualification" { next }
+    $1 == "plan" || $1 == "honesty" || $1 == "documentation" || $1 == "qualification" { next }
     $2 != "skipped" { bad = 1 }
     END { exit bad }'
 }

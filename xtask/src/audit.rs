@@ -1809,32 +1809,106 @@ pub fn audit_production_exhaustive(root: &Path) -> Result<(), Fail> {
 }
 
 /// The documents whose relative links and images `audit-documentation`
-/// resolves: the documentation paths of the documentation route (SPEC.md
-/// §9.4, `.github/ci-impact.sh`), whose pull requests run no other gate that
-/// would notice a link to a file that is not there.
+/// resolves: the Markdown documentation paths of the documentation route
+/// (SPEC.md §9.4, `.github/ci-impact.sh`), whose pull requests run no other
+/// gate that would notice a link to a file that is not there. These root
+/// documents, and every Markdown file under each of `LINKED_TREES`.
 pub const LINKED_DOCUMENTS: [&str; 1] = ["README.md"];
+
+/// The images of the documentation route and the type each must keep: an
+/// edit in place may change their bytes, never what they are.
+pub const DOCUMENTATION_IMAGES: [(&str, &str); 2] = [
+    ("assets/lexlean-logo.png", "png"),
+    ("assets/lexlean-logo.svg", "svg"),
+];
+
+/// Why the image at `path` is not of `kind`, or nothing when it is: a PNG
+/// begins with the eight bytes of the PNG signature; an SVG is UTF-8 text
+/// with an `<svg` element and no script.
+pub(crate) fn image_problem(bytes: &[u8], kind: &str) -> Option<String> {
+    match kind {
+        "png" => (!bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]))
+            .then(|| "does not begin with the PNG signature".to_owned()),
+        "svg" => match std::str::from_utf8(bytes) {
+            Err(_) => Some("is not UTF-8 text".to_owned()),
+            Ok(text) if !text.contains("<svg") => Some("has no <svg> element".to_owned()),
+            Ok(text) if text.to_ascii_lowercase().contains("<script") => {
+                Some("holds a script".to_owned())
+            }
+            Ok(_) => None,
+        },
+        other => Some(format!("has no known type `{other}`")),
+    }
+}
+
+/// The directories whose Markdown files are documentation paths.
+pub const LINKED_TREES: [&str; 1] = ["docs/"];
+
+/// The linked documents of `root`: `LINKED_DOCUMENTS`, then every Markdown
+/// file under `LINKED_TREES`, as Git tracks them (or, outside a checkout, as
+/// they are on disk), sorted.
+fn linked_documents(root: &Path, tracked: Option<&BTreeSet<String>>) -> Vec<String> {
+    let mut documents: Vec<String> = LINKED_DOCUMENTS.iter().map(|d| (*d).to_owned()).collect();
+    let mut under: Vec<String> = Vec::new();
+    for tree in LINKED_TREES {
+        match tracked {
+            Some(tracked) => under.extend(
+                tracked
+                    .iter()
+                    .filter(|path| path.starts_with(tree) && path.ends_with(".md"))
+                    .cloned(),
+            ),
+            None => {
+                for entry in walkdir::WalkDir::new(root.join(tree)).into_iter().flatten() {
+                    if entry.file_type().is_file()
+                        && entry.path().extension().is_some_and(|e| e == "md")
+                    {
+                        if let Ok(relative) = entry.path().strip_prefix(root) {
+                            under.push(relative.to_string_lossy().replace('\\', "/"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    under.sort();
+    documents.extend(under);
+    documents
+}
 
 /// `audit-documentation` (SPEC.md §27.10): every relative link and image of
 /// each linked document names a file or directory Git tracks, inside the
 /// repository, and every in-page anchor names a heading of the document.
 /// Links and images in Markdown code spans and fenced code are text, not
-/// links. A document with no link is refused: the audit would read nothing
+/// links. A link resolves from the document's own directory, as Markdown
+/// reads it. A README with no link is refused: the audit would read nothing
 /// of it, and a README stripped of its links would pass.
 pub fn audit_documentation(root: &Path) -> Result<(), Fail> {
     let mut violations = Vec::new();
     let mut checked = 0;
     let tracked = tracked_paths(root)?;
-    for document in LINKED_DOCUMENTS {
+    let documents = linked_documents(root, tracked.as_ref());
+    for document in &documents {
         let text = std::fs::read_to_string(root.join(document))
             .map_err(|error| format!("audit-documentation: {document}: {error}"))?;
         let (count, found) = documentation_violations_in(root, tracked.as_ref(), document, &text);
-        if count == 0 {
+        if count == 0 && document == "README.md" {
             violations.push(format!(
                 "{document}: has no link, so nothing of it is resolved"
             ));
         }
         checked += count;
         violations.extend(found);
+    }
+    for (image, kind) in DOCUMENTATION_IMAGES {
+        match std::fs::read(root.join(image)) {
+            Ok(bytes) => {
+                if let Some(problem) = image_problem(&bytes, kind) {
+                    violations.push(format!("{image}: {problem}"));
+                }
+            }
+            Err(error) => violations.push(format!("{image}: {error}")),
+        }
     }
     if !violations.is_empty() {
         return Err(format!(
@@ -1844,8 +1918,9 @@ pub fn audit_documentation(root: &Path) -> Result<(), Fail> {
         .into());
     }
     println!(
-        "audit-documentation: {checked} links of {} resolve",
-        LINKED_DOCUMENTS.join(", ")
+        "audit-documentation: {checked} links of {} documents resolve ({})",
+        documents.len(),
+        documents.join(", ")
     );
     Ok(())
 }
@@ -1944,7 +2019,8 @@ pub(crate) fn documentation_violations_in(
         }
         for target in link_targets(&outside_code(line)) {
             checked += 1;
-            if let Some(problem) = link_problem(root, tracked, &target, &anchors) {
+            let base = document.rsplit_once('/').map_or("", |(dir, _)| dir);
+            if let Some(problem) = link_problem(root, tracked, base, &target, &anchors) {
                 violations.push(format!("{document}:{}: `{target}` {problem}", index + 1));
             }
         }
@@ -2055,6 +2131,7 @@ fn heading_anchor(heading: &str) -> String {
 fn link_problem(
     root: &Path,
     tracked: Option<&BTreeSet<String>>,
+    base: &str,
     target: &str,
     anchors: &BTreeSet<String>,
 ) -> Option<String> {
@@ -2081,8 +2158,14 @@ fn link_problem(
     if path.starts_with('/') || path.starts_with('\\') {
         return Some("is absolute; a relative link names a path inside the repository".to_owned());
     }
-    let Some(decoded) = percent_decoded(path) else {
+    let Some(relative) = percent_decoded(path) else {
         return Some("has a malformed percent escape".to_owned());
+    };
+    // From the document's directory: `../x` in `docs/a.md` is `x`.
+    let decoded = if base.is_empty() {
+        relative
+    } else {
+        format!("{base}/{relative}")
     };
     let mut depth = 0i32;
     for component in decoded.split('/') {
