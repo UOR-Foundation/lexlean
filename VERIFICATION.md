@@ -15871,3 +15871,29 @@ treat an empty or failed legs read as no verified run (the whole gate).
 | release/v0.4's original `release-gate.sh` (partial output accepted) | `test_release_gate_partial_read.py`: partial, transient, no-leg and source cases fail |
 | release/v0.4's original `ci-plan.sh` (`for part in $(jq …)`) | `test_release_gate_partial_read.py` (`Source`) |
 | either test removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |
+
+### BS-15's run total as a checked count (#412, #423, #424, #425)
+
+BS-15's register row, scenario and §31 row stated that the rendered packages
+agree with the oracle under the pinned rustc "on all 3,190 runs". That total
+was prose. Nothing checked it, so it went stale while every count it is
+made of was kept current by `cargo xtask counts`. On this line the case gives
+rustc 385 + 186 + 2,000 = 2,571 header runs and 366 + 137 + 366 = 869 render
+runs, 3,440 in all. #412's final-head review recorded an earlier version of
+the same gap: 3,238 actual against 3,190 described.
+
+The total is now the case's constant `RUSTC_RUNS`, checked with the other
+counts before any run, as `header.len() + compiled.len()`. The writer moved it
+and its three statements:
+
+| counts | before | after |
+| --- | --- | --- |
+| `BS-15` RUSTC_RUNS | 3,190 | 3,440 |
+
+| Plant | Refused by |
+| --- | --- |
+| `RUSTC_RUNS` set to 3,439 | `conformance_bs_15`: "BS-15: the runs the rustc differential is given … observed: [3440]", before any run |
+
+BS-07's stated counts (446 vectors, 315 within the evaluator's bound, 22 rule
+programs) equal what the case observes under `LEXLEAN_COUNTS=fast`, and no
+other BS-07 total is stated in prose.

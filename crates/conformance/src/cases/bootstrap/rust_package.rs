@@ -41,6 +41,10 @@ const RENDER_RULES: usize = 137;
 const HEADER_MUTANTS: usize = 2_000;
 const RENDER_MUTANTS: usize = 366;
 const EVALUATOR_RENDERS: usize = 241;
+/// The runs the rustc differential is given: every header input and every
+/// render. The statements give this total, and a total nothing checked went
+/// stale while its parts were kept current (#412).
+const RUSTC_RUNS: usize = 3_440;
 
 fn nat(value: usize) -> Value {
     Value::Nat {
@@ -922,6 +926,13 @@ pub(super) fn case() {
             HEADER_MUTANTS: mutants.len(),
             RENDER_MUTANTS: render_mutants.len(),
             EVALUATOR_RENDERS: within.len(),
+        }
+    );
+    crate::counts!(
+        "BS-15",
+        "the runs the rustc differential is given",
+        {
+            RUSTC_RUNS: header.len() + compiled.len(),
         }
     );
     if crate::counts::stop_before_runs("BS-15") {
