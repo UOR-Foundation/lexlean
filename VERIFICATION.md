@@ -15929,3 +15929,29 @@ byte-identical to it and which apply in a scratch index to the tree of
 | `test_patch_set.py` removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |
 | in `deliver-regenerated.sh`, with every required line still present and in order (review 6077939760): the coverage branch's `exit 1` deleted; `listed=$present` before the coverage comparison; the apply wrapped in `if false; then … fi`; the base-commit branch's `exit 1` replaced by `:`. The roster check accepted all four | `test_check_regen_writers.py`: the delivery script is now pinned whole (`regen_lifecycle.DELIVERY`, `not the reviewed script`), and a pin edited to a weakened script still fails its shape check. In a real run, the skipped apply exits 0 and dispatches the gate on the unregenerated commit (`test_a_skipped_apply_would_dispatch_the_gate_and_is_refused`) |
 | `if: false` on any producer of the regenerated tree: the lock refresh, the write recipes, the counts, the model documents, the stack bounds (and, on release/v0.5, the identity relock) | `test_check_regen_writers.py` (`test_workflow_refuses_weakened_writer_guards`): every step of every job is now pinned whole, not only the patch-set steps |
+
+### BS-15's run total as a checked count (#412, #423, #424, #425)
+
+BS-15's register row, scenario and §31 row stated that the rendered packages
+agree with the oracle under the pinned rustc "on all 3,190 runs". That total
+was prose. Nothing checked it, so it went stale while every count it is
+made of was kept current by `cargo xtask counts`. On this line the case gives
+rustc 385 + 186 + 2,000 = 2,571 header runs and 366 + 137 + 366 = 869 render
+runs, 3,440 in all. #412's final-head review recorded an earlier version of
+the same gap: 3,238 actual against 3,190 described.
+
+The total is now the case's constant `RUSTC_RUNS`, checked with the other
+counts before any run, as `header.len() + compiled.len()`. The writer moved it
+and its three statements:
+
+| counts | before | after |
+| --- | --- | --- |
+| `BS-15` RUSTC_RUNS | 3,190 | 3,440 |
+
+| Plant | Refused by |
+| --- | --- |
+| `RUSTC_RUNS` set to 3,439 | `conformance_bs_15`: "BS-15: the runs the rustc differential is given … observed: [3440]", before any run |
+
+BS-07's stated counts (446 vectors, 315 within the evaluator's bound, 22 rule
+programs) equal what the case observes under `LEXLEAN_COUNTS=fast`, and no
+other BS-07 total is stated in prose.
