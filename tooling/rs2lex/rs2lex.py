@@ -464,6 +464,8 @@ class Translator(Core):
             for (fname, ft), (v, vt) in zip(fts, vs): T.unify(ft, vt, f'field {fname}')
             if self.as_inductive(st): return k(f'(ctor {st}.mk {" ".join(a)})', ('Named', st), env)
             return k(f'(record {st} {{{", ".join(f"{fn_} := {v}" for (fn_, _), v in zip(fts, a))}}})', ('Named', st), env)
+        if name in ('std::slice::from_ref', 'core::slice::from_ref', 'slice::from_ref') and len(vs) == 1:
+            return k(f'(cons {a[0]} (nil {show(vs[0][1])}))', ('List', vs[0][1]), env)     # the slice of that one item
         if name in ('u64::try_from', 'u32::try_from', 'usize::try_from', 'u16::try_from') and len(vs) == 1:
             T.unify(vs[0][1], NAT, name)
             return k(f'(ctor Result.ok [Nat, Unit] {a[0]})', ('Result', NAT, UNIT), env)

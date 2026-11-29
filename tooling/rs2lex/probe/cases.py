@@ -312,6 +312,7 @@ for t, xs, keep in chunk_cases:
     kept = sorted({w for w in t.split('a') if w in keep}, key=lambda w: w.encode())
     shelf = sorted(set(keep), key=lambda w: w.encode())
     kept += [f'{w}{len(w.encode())}' for w in shelf] + [f'{w}{len(w.encode()) + 1}' for w in shelf]
+    pairs += [10 + min(len(xs), 2)] + xs[2:]
     out.append('chunk ' + hx('_y' + t[2:]) + ';' + ','.join(map(str, pairs)) + ';' + ','.join(hx(w) for w in kept))
 for n in convert_cases: out.append('into ' + (f'{n};0;' if 0 < n <= 3 else '0;7;' + hx('zero' if n == 0 else f'big {n}')))
 # writeback_probe: writes through a `&mut` to an element, on every way out of the body

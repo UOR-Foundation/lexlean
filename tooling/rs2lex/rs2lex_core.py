@@ -811,7 +811,7 @@ KEYWORDS |= _lean_reserved()
 KEYWORDS |= {'axiom', 'opaque', 'partial', 'unsafe', 'noncomputable', 'termination_by', 'sorry', 'admit'}
 # and `rec`, which LexLean accepts as a binder but which Lean reads in `let rec : T := ..` as a recursive let
 KEYWORDS |= {'rec'}
-MUTATORS = {'write_str', 'write_char', 'push', 'push_str', 'insert', 'sort', 'next', 'pop', 'truncate', 'extend', 'remove', 'retain', 'clear', 'dedup', 'sort_unstable', 'sort_by', 'sort_by_key', 'sort_unstable_by', 'extend_from_slice', 'append', 'swap', 'reverse', 'take', 'insert_str', 'push_back', 'push_front', 'pop_front', 'pop_back', 'drain'}
+MUTATORS = {'write_str', 'write_char', 'push', 'push_str', 'insert', 'sort', 'next', 'pop', 'truncate', 'extend', 'remove', 'retain', 'clear', 'dedup', 'sort_unstable', 'sort_by', 'sort_by_key', 'sort_unstable_by', 'extend_from_slice', 'append', 'swap', 'reverse', 'take', 'insert_str', 'push_back', 'push_front', 'pop_front', 'pop_back', 'drain', 'split_off'}
 FRESH_ITERATORS = {'chars', 'bytes', 'char_indices', 'iter', 'into_iter', 'lines', 'split', 'split_whitespace', 'rev', 'skip',
                    'take', 'peekable', 'enumerate', 'map', 'filter', 'zip', 'chain', 'rsplit', 'splitn', 'windows', 'chunks'}
 IDENTITY = {'__entries', 'to_owned', 'clone', 'cloned', 'copied', 'to_string', 'into', 'into_iter', 'iter', 'as_str', 'as_ref', 'to_vec'}
@@ -2689,6 +2689,8 @@ class Translator:
                         o = T.var(); T.unify(vs[0][1], ('List', o), 'zip'); return done(f'(RustStd::zip [{show(el)}, {show(o)}] {r} {a[0]})', ('List', ('Prod', el, o)))
                     if m == 'push': T.unify(el, vs[0][1], 'push'); return rebind(f'(RustStd::push [{show(el)}] {r} {a[0]})', '()', UNIT)
                     if m == 'extend': T.unify(('List', el), vs[0][1], 'extend'); return rebind(f'(RustStd::appendList [{show(el)}] {r} {a[0]})', '()', UNIT)
+                    # `xs.split_off(n)`: the vector keeps its first n items and the call gives the rest
+                    if m == 'split_off' and len(vs) == 1: T.unify(vs[0][1], NAT, 'split_off'); return rebind(f'(RustStd::takeN [{show(el)}] {r} {a[0]})', f'(RustStd::dropN [{show(el)}] {r} {a[0]})', rt)
                     if m == 'reverse' and not vs: return rebind(f'(AxiomOutput::reversed [{show(el)}] {r})', '()', UNIT)
                     if m == 'truncate': T.unify(vs[0][1], NAT, 'truncate'); return rebind(f'(RustStd::takeN [{show(el)}] {r} {a[0]})', '()', UNIT)
                     if m == 'pop': return rebind(f'(RustStd::dropLast [{show(el)}] {r})', f'(RustStd::lastOf [{show(el)}] {r})', ('Option', el))

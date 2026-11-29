@@ -867,6 +867,13 @@ pub fn chunk_probe(name: String, xs: Vec<usize>, keep: Vec<String>) -> (String, 
     let mut back = xs.clone();
     back.reverse();
     pairs.extend(back);
+    // split_off keeps the front and gives the rest; from_ref is the slice of one item
+    let mut front = xs.clone();
+    let rest = if front.len() >= 2 { front.split_off(2) } else { Vec::new() };
+    let kept = front.len();
+    let single = std::slice::from_ref(&kept);
+    pairs.push(single.len() * 10 + single[0]);
+    pairs.extend(rest);
     let mut set: BTreeSet<String> = BTreeSet::new();
     for w in name.split('a') {
         set.insert(w.to_string());
