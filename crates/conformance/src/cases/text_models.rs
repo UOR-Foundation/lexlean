@@ -847,16 +847,20 @@ fn lm_11() {
     std::fs::write(path.as_std_path(), &bad).expect("write");
     artifact.edit(
         "lexlean.toml",
-        "c2a671b13cf191d6570a3a59b6b8b016ecf2ae5d5d80f247756f5887f67eb8bd",
-        &lexlean::artifact::content_id::Sha256Digest::of(&bad).to_hex(),
+        "blake3:e553535ddfd34b478953c97762a6b49baff0d3c3a55f86180cc33f35771f579e",
+        &lexlean::artifact::content_id::Kappa::of(&bad).label(),
     );
     let source = artifact.read_raw("src/Main.lex.tex");
     artifact.write_raw(
         "src/Main.lex.tex",
-        &source.replacen("length: 25", "length: 3", 1),
+        &source.replacen("length: 25", "length: 3", 1).replace(
+            "blake3:e553535ddfd34b478953c97762a6b49baff0d3c3a55f86180cc33f35771f579e",
+            lexlean::artifact::content_id::Kappa::of(&bad).as_str(),
+        ),
     );
     artifact.relock();
-    artifact.check_err();
+    artifact.check_fails_with("LLR3008");
+    artifact.assert_no_backend_output_with("LLR3008");
     // A changed byte of the vocabulary is a digest mismatch.
     let tampered = P::workspace_project(EXAMPLE, &MEMBERS);
     let pieces = tampered.root.join("artifacts/pieces.txt");

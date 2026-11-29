@@ -45,7 +45,7 @@ Feature: production-export
     And binding evidence is recorded with the verdict the host checker recomputes
 
   @PX-07 @build
-  Scenario: verify_artifact accepts an untouched bundle with status bindings-verified and names the four stages it does not re-run, and rejects with LLV7102 a bundle in which one byte of a package, crate, program, certificate, attestation, compiler input, or preservation record, one binding or certification field of the result with its identity recomputed, or one added or removed file differs, and with LLS8001 a bundle holding a symlink.
+  Scenario: verify_artifact accepts an untouched bundle, including an exported list of 65 elements whose program nests beyond 128 JSON levels, with status bindings-verified and names the four stages it does not re-run, and rejects with LLV7102 a bundle in which one byte of a package, crate, program, certificate, attestation, compiler input, or preservation record, one binding or certification field of the result with its identity recomputed, or one added or removed file differs, and with LLS8001 a bundle holding a symlink.
     Given a published production bundle
     When the bundle is replayed untouched and then with each single tamper
     Then the untouched bundle replays with status bindings-verified and the stages it does not re-run
@@ -80,7 +80,7 @@ Feature: production-export
     And each injection fails with LLC0201 or as a malformed GNAF document
 
   @PX-12 @build
-  Scenario: Each production export schema under api/schemas validates the values the façade produces and refuses an unknown field, and its SHA-256 is recorded under its exact spec version in api/schemas/versions.toml, so that a schema changed without a new version fails the gate.
+  Scenario: Each production export schema under api/schemas validates the values the façade produces and refuses an unknown field, and its κ-label is recorded under its exact spec version in api/schemas/versions.toml, so that a schema changed without a new version fails the gate.
     Given the production export schemas, their recorded versions, and the values the façade produces
     When each value is validated, an unknown field is added, and a schema is changed under its recorded version
     Then every value validates and every unknown field is refused

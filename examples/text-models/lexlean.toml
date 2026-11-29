@@ -1,4 +1,4 @@
-spec = "lexlean/project/1"
+spec = "lexlean/project/2"
 name = "text-models"
 language = "1.2"
 module_prefix = "TextModels"
@@ -7,7 +7,7 @@ entrypoints = ["src/Main.lex.tex"]
 build_root = ".lexlean"
 lockfile = "lexlean.lock"
 lean_workspace = "."
-lean_toolchain = "leanprover/lean4:v4.32.1"
+lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[lexicon_source]]
 package = "lexlean.std.nat"
@@ -19,7 +19,7 @@ kind = "path"
 path = "glossary/textmodels.titles"
 
 [[artifact_source]]
-sha256 = "c2a671b13cf191d6570a3a59b6b8b016ecf2ae5d5d80f247756f5887f67eb8bd"
+kappa = "blake3:e553535ddfd34b478953c97762a6b49baff0d3c3a55f86180cc33f35771f579e"
 path = "artifacts/pieces.txt"
 
 [[source_package]]

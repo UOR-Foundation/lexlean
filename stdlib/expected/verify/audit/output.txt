@@ -261,6 +261,36 @@
 'LexLeanRuntime.subtract' does not depend on any axioms
 'LexLeanRuntime.utf8Decode' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanRuntime.utf8Encode' does not depend on any axioms
+'LexLeanStd.Blake3.Block' does not depend on any axioms
+'LexLeanStd.Blake3.Cv' does not depend on any axioms
+'LexLeanStd.Blake3.Merge' does not depend on any axioms
+'LexLeanStd.Blake3.Quad' does not depend on any axioms
+'LexLeanStd.Blake3.State' does not depend on any axioms
+'LexLeanStd.Blake3.available' does not depend on any axioms
+'LexLeanStd.Blake3.blake3Hex' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.blake3Label' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.blocks' does not depend on any axioms
+'LexLeanStd.Blake3.byteAt' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.chunk' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.columns' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.compress' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.diagonals' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.foldStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.fullChunks' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.g' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.hexLittle' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.initial' does not depend on any axioms
+'LexLeanStd.Blake3.load' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.mergeStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.nibble' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.parent' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.parentBlock' does not depend on any axioms
+'LexLeanStd.Blake3.permute' does not depend on any axioms
+'LexLeanStd.Blake3.prefix' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.push' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.roundStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.treeRoot' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Blake3.wordAt' depends on axioms: [propext, Quot.sound]
 'LexLeanStd.Buffer.Buffer' does not depend on any axioms
 'LexLeanStd.Buffer.byteStep' depends on axioms: [propext, Quot.sound]
 'LexLeanStd.Buffer.decimal' does not depend on any axioms
@@ -281,6 +311,140 @@
 'LexLeanStd.Buffer.writeEach' depends on axioms: [propext, Quot.sound]
 'LexLeanStd.Buffer.writeNumbers' does not depend on any axioms
 'LexLeanStd.Buffer.zeroStep' does not depend on any axioms
+'LexLeanStd.Host.Child' does not depend on any axioms
+'LexLeanStd.Host.Entry' does not depend on any axioms
+'LexLeanStd.Host.EntryKind' does not depend on any axioms
+'LexLeanStd.Host.Event' does not depend on any axioms
+'LexLeanStd.Host.Failure' does not depend on any axioms
+'LexLeanStd.Host.FailureKind' does not depend on any axioms
+'LexLeanStd.Host.Request' does not depend on any axioms
+'LexLeanStd.Host.Start' does not depend on any axioms
+'LexLeanStd.Host.Waited' does not depend on any axioms
+'LexLeanStd.Json.Json' does not depend on any axioms
+'LexLeanStd.Json.arrayText' does not depend on any axioms
+'LexLeanStd.Json.escapeStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.escapeString' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.escapedPiece' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.integerText' does not depend on any axioms
+'LexLeanStd.Json.keepLast' does not depend on any axioms
+'LexLeanStd.Json.memberText' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.objectText' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.quoted' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.renderItems' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.renderMembers' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.writeJson' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.writeJsonFile' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Json.writeValue' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.Frame' does not depend on any axioms
+'LexLeanStd.JsonRead.Reading' does not depend on any axioms
+'LexLeanStd.JsonRead.advance' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.afterAt' does not depend on any axioms
+'LexLeanStd.JsonRead.broken' does not depend on any axioms
+'LexLeanStd.JsonRead.byteOf' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.close' does not depend on any axioms
+'LexLeanStd.JsonRead.complete' does not depend on any axioms
+'LexLeanStd.JsonRead.controlEscape' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.digitStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.digitsEnd' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.escapeStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.inRange' does not depend on any axioms
+'LexLeanStd.JsonRead.keyAdmitted' depends on axioms: [propext]
+'LexLeanStd.JsonRead.keyAt' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.readInteger' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.readJson' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.readJsonFile' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.readStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.readValue' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.reverseSpine' does not depend on any axioms
+'LexLeanStd.JsonRead.reverseStep' does not depend on any axioms
+'LexLeanStd.JsonRead.scanString' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.shortForm' does not depend on any axioms
+'LexLeanStd.JsonRead.simpleEscape' does not depend on any axioms
+'LexLeanStd.JsonRead.stringStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.JsonRead.valueAt' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Map.containsStep' does not depend on any axioms
+'LexLeanStd.Map.dropStep' does not depend on any axioms
+'LexLeanStd.Map.getStep' does not depend on any axioms
+'LexLeanStd.Map.insertEntryStep' depends on axioms: [propext]
+'LexLeanStd.Map.keepIfIn' does not depend on any axioms
+'LexLeanStd.Map.keepIfOut' does not depend on any axioms
+'LexLeanStd.Map.lastWins' does not depend on any axioms
+'LexLeanStd.Map.mapExtend' depends on axioms: [propext]
+'LexLeanStd.Map.mapFromEntries' depends on axioms: [propext]
+'LexLeanStd.Map.mapGet' does not depend on any axioms
+'LexLeanStd.Map.mapInsert' depends on axioms: [propext]
+'LexLeanStd.Map.mapRemove' does not depend on any axioms
+'LexLeanStd.Map.removeEntryStep' does not depend on any axioms
+'LexLeanStd.Map.reverseEntries' does not depend on any axioms
+'LexLeanStd.Map.reverseKeys' does not depend on any axioms
+'LexLeanStd.Map.setContains' does not depend on any axioms
+'LexLeanStd.Map.setDifference' does not depend on any axioms
+'LexLeanStd.Map.setIntersection' does not depend on any axioms
+'LexLeanStd.Map.setRemove' does not depend on any axioms
+'LexLeanStd.Map.setUnion' depends on axioms: [propext]
+'LexLeanStd.Numeral.accumulate' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.byteValues' does not depend on any axioms
+'LexLeanStd.Numeral.canonicalDecimal' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.decimal' does not depend on any axioms
+'LexLeanStd.Numeral.decimalDigits' does not depend on any axioms
+'LexLeanStd.Numeral.decimalEnd' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.decimalValue' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.digitStep' does not depend on any axioms
+'LexLeanStd.Numeral.digits' does not depend on any axioms
+'LexLeanStd.Numeral.hex' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.hexByte' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.hexDigits' does not depend on any axioms
+'LexLeanStd.Numeral.hexNat' does not depend on any axioms
+'LexLeanStd.Numeral.hexStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.hexValue' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.isDecimal' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.isHex' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.pairStep' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.parseDecimal' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.parseHex' depends on axioms: [propext, Quot.sound]
+'LexLeanStd.Numeral.pick' does not depend on any axioms
+'LexLeanStd.OrdMap.OrdMap' does not depend on any axioms
+'LexLeanStd.OrdMap.ascendingKeys' depends on axioms: [propext]
+'LexLeanStd.OrdMap.balanced' does not depend on any axioms
+'LexLeanStd.OrdMap.emptyMap' does not depend on any axioms
+'LexLeanStd.OrdMap.entriesInto' does not depend on any axioms
+'LexLeanStd.OrdMap.heightOf' does not depend on any axioms
+'LexLeanStd.OrdMap.isOrdMap' depends on axioms: [propext]
+'LexLeanStd.OrdMap.joinNode' does not depend on any axioms
+'LexLeanStd.OrdMap.joinSides' does not depend on any axioms
+'LexLeanStd.OrdMap.larger' does not depend on any axioms
+'LexLeanStd.OrdMap.mapEntries' does not depend on any axioms
+'LexLeanStd.OrdMap.mapFromList' depends on axioms: [propext]
+'LexLeanStd.OrdMap.mapGet' depends on axioms: [propext]
+'LexLeanStd.OrdMap.mapInsert' depends on axioms: [propext]
+'LexLeanStd.OrdMap.mapRemove' depends on axioms: [propext]
+'LexLeanStd.OrdMap.mapSize' does not depend on any axioms
+'LexLeanStd.OrdMap.ordMapBalanced' depends on axioms: [propext]
+'LexLeanStd.OrdMap.ordMapRun' depends on axioms: [propext]
+'LexLeanStd.OrdMap.rotateFromLeft' does not depend on any axioms
+'LexLeanStd.OrdMap.rotateFromRight' does not depend on any axioms
+'LexLeanStd.OrdMap.runOps' depends on axioms: [propext]
+'LexLeanStd.OrdMap.runStep' depends on axioms: [propext]
+'LexLeanStd.OrdMap.shapeOf' does not depend on any axioms
+'LexLeanStd.OrdMap.takeLeast' does not depend on any axioms
+'LexLeanStd.Order.ascendStep' depends on axioms: [propext]
+'LexLeanStd.Order.dedupStep' does not depend on any axioms
+'LexLeanStd.Order.insertSorted' depends on axioms: [propext]
+'LexLeanStd.Order.insertStep' depends on axioms: [propext]
+'LexLeanStd.Order.isAscending' depends on axioms: [propext]
+'LexLeanStd.Order.keysOf' does not depend on any axioms
+'LexLeanStd.Order.lessBytes' depends on axioms: [propext]
+'LexLeanStd.Order.mergeEntries' depends on axioms: [propext]
+'LexLeanStd.Order.mergePass' depends on axioms: [propext]
+'LexLeanStd.Order.mergeStep' depends on axioms: [propext]
+'LexLeanStd.Order.passStep' depends on axioms: [propext]
+'LexLeanStd.Order.reverseList' does not depend on any axioms
+'LexLeanStd.Order.sortByKey' depends on axioms: [propext]
+'LexLeanStd.Order.sortBytes' depends on axioms: [propext]
+'LexLeanStd.Order.sortEntries' depends on axioms: [propext]
+'LexLeanStd.Order.sortStep' depends on axioms: [propext]
+'LexLeanStd.Order.sortedSet' depends on axioms: [propext]
+'LexLeanStd.Order.withUnit' does not depend on any axioms
 'LexLeanStd.Sha256.Digest' does not depend on any axioms
 'LexLeanStd.Sha256.Schedule' does not depend on any axioms
 'LexLeanStd.Sha256.Working' does not depend on any axioms

@@ -129,6 +129,20 @@ fn spec_table() -> Vec<(String, String, String)> {
     rows
 }
 
+/// The auxiliary §8.3 contexts are evidence identities, not a matrix size.
+/// Linux x86-64 is covered by the normative gate rather than this list.
+fn supported_host_contexts() -> Vec<String> {
+    [
+        "aarch64-unknown-linux-gnu",
+        "x86_64-apple-darwin",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc",
+    ]
+    .into_iter()
+    .map(|target| format!("build and non-Lean tests ({target})"))
+    .collect()
+}
+
 /// What `.github/ci-plan.sh` decides for planted events (§9.4, RP-14): the
 /// script runs in a scratch repository with a stand-in for the `gh` command,
 /// so that each decision is shown, and each way of being wrong is refused.
@@ -145,35 +159,24 @@ fn plan_decisions() {
     let root = support::repo_root();
     let script = root.join(".github/ci-plan.sh");
     let rows_file = root.join(".github/vv-rows.json");
-    let workflow = root.join(".github/workflows/ci.yml");
     let rows: Vec<serde_json::Value> =
         serde_json::from_str(&root_file(".github/vv-rows.json")).expect("the legs");
     let parts: Vec<String> = rows
         .iter()
         .map(|row| row["part"].as_str().expect("a part").to_owned())
         .collect();
-    let ci = root_file(".github/workflows/ci.yml");
-    let hosts: Vec<String> = ci
-        .lines()
-        .filter(|line| line.starts_with("          - { os: "))
-        .map(|line| {
-            let target = line.split("target: ").nth(1).expect("a target");
-            format!(
-                "build and non-Lean tests ({})",
-                target.trim_end_matches(" }")
-            )
-        })
-        .collect();
-    assert_eq!(hosts.len(), 4, "§8.3: the four hosts of the matrix");
+    let hosts = supported_host_contexts();
     // The jobs of a run of the whole gate that passed: the plan, every leg,
     // the Atlas join, and every host. The shards do not matter to the plan:
     // the join needs them all.
     let mut green: Vec<String> = vec!["plan\tsuccess".to_owned()];
-    green.extend(
-        parts
-            .iter()
-            .map(|part| format!("just vv ({part})\tsuccess")),
-    );
+    green.extend(parts.iter().map(|part| {
+        if part == "honesty" {
+            "honesty\tsuccess".to_owned()
+        } else {
+            format!("just vv ({part})\tsuccess")
+        }
+    }));
     green.push("atlas (prefix)\tsuccess".to_owned());
     green.push("atlas (join)\tsuccess".to_owned());
     green.extend(hosts.iter().map(|host| format!("{host}\tsuccess")));
@@ -253,6 +256,28 @@ fn plan_decisions() {
     git(&["add", "."]);
     git(&["commit", "-q", "-m", "direct"]);
     let direct = git(&["rev-parse", "HEAD"]);
+    // A merge whose second parent is the equal-tree merge above: the release
+    // merge of a cut carried to `main`, whose tree is the regenerated head's.
+    let regenerated = git(&["rev-parse", "head-contains-main"]);
+    git(&["checkout", "-q", "-b", "carried", &base]);
+    git(&["merge", "-q", "--no-ff", "-m", "carry", &merge_equal]);
+    let carried = git(&["rev-parse", "HEAD"]);
+    // Carried again, to four and five equal-tree merges above that head.
+    let mut deeper = carried.clone();
+    let mut chain = Vec::new();
+    for hop in 3..=5 {
+        git(&["checkout", "-q", "-b", &format!("carried-{hop}"), &base]);
+        git(&["merge", "-q", "--no-ff", "-m", "carry", &deeper]);
+        deeper = git(&["rev-parse", "HEAD"]);
+        chain.push(deeper.clone());
+    }
+    let (four_down, five_down) = (chain[1].clone(), chain[2].clone());
+    git(&["checkout", "-q", &carried]);
+    assert_eq!(
+        git(&["rev-parse", "HEAD^{tree}"]),
+        git(&["rev-parse", &format!("{regenerated}^{{tree}}")]),
+        "the planted carry lands the regenerated head's tree"
+    );
 
     // `gh`: the runs of the second parent, and the jobs of a run, as the
     // environment names them; `STUB_FAIL` makes the call fail.
@@ -264,8 +289,13 @@ fn plan_decisions() {
         "#!/usr/bin/env bash\n\
          [ -z \"${STUB_FAIL:-}\" ] || exit 1\n\
          case \"$2\" in\n\
-           */workflows/ci.yml/runs\\?*) printf '%s\\n' \"${STUB_RUNS:-}\" ;;\n\
+           */workflows/ci.yml/runs\\?*)\n\
+             case \"${STUB_RUNS:-}\" in\n\
+               *@*) [[ \"$2\" != *\"head_sha=${STUB_RUNS#*@}&\"* ]] || printf '%s\\n' \"${STUB_RUNS%@*}\" ;;\n\
+               *) printf '%s\\n' \"${STUB_RUNS:-}\" ;;\n\
+             esac ;;\n\
            */runs/*/jobs\\?*) printf '%s\\n' \"${STUB_JOBS:-}\" ;;\n\
+           */pulls\\?*) printf '%s\\n' \"${STUB_PULLS:-}\" ;;\n\
            *) exit 2 ;;\n\
          esac\n",
     )
@@ -276,80 +306,390 @@ fn plan_decisions() {
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).expect("chmod");
     }
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").expect("PATH"));
-    // (full, rows' parts) for one planted event.
-    let decide =
-        |event: &str, draft: &str, commit: &str, runs: &str, jobs: &[String], fail: bool| {
-            git(&["checkout", "-q", "--detach", commit]);
-            let out = dir.join("out");
-            let _ = std::fs::remove_file(&out);
-            let mut command = Command::new("bash");
-            command
-                .current_dir(dir)
-                .arg(script.as_std_path())
-                .env("PATH", &path)
-                .env("EVENT", event)
-                .env("DRAFT", draft)
-                .env("REPO", "owner/repo")
-                .env("LEXLEAN_CI_ROWS", rows_file.as_std_path())
-                .env("LEXLEAN_CI_WORKFLOW", workflow.as_std_path())
-                .env("GITHUB_OUTPUT", &out)
-                .env("GITHUB_STEP_SUMMARY", dir.join("summary"))
-                .env("STUB_RUNS", runs)
-                .env("STUB_JOBS", jobs.join("\n"));
-            if fail {
-                command.env("STUB_FAIL", "1");
-            }
-            let output = command.output().expect("the plan script runs");
-            assert!(
-                output.status.success(),
-                "the plan script fails closed to the whole gate and never itself: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            let text = std::fs::read_to_string(&out).expect("outputs");
-            let value = |name: &str| -> String {
-                text.lines()
-                    .find_map(|line| line.strip_prefix(&format!("{name}=")))
-                    .unwrap_or_else(|| panic!("the plan writes `{name}`: {text}"))
-                    .to_owned()
-            };
-            let planned: Vec<serde_json::Value> =
-                serde_json::from_str(&value("rows")).expect("rows are JSON");
-            (
-                value("full"),
-                planned
-                    .iter()
-                    .map(|row| row["part"].as_str().expect("a part").to_owned())
-                    .collect::<Vec<_>>(),
+    // (full, rows' parts) for one planted event; a dispatch names its branch
+    // and the open pull requests `gh` lists for it, as `draft<TAB>base` lines.
+    // `plan_full` also names the pull request's head branch and returns
+    // whether the Intel macOS jobs run (`intel`).
+    let plan_full = |event: &str,
+                     draft: &str,
+                     base: &str,
+                     head: &str,
+                     commit: &str,
+                     runs: &str,
+                     jobs: &[String],
+                     fail: bool,
+                     branch: &str,
+                     pulls: &str| {
+        git(&["checkout", "-q", "--detach", commit]);
+        let out = dir.join("out");
+        let _ = std::fs::remove_file(&out);
+        let mut command = Command::new("bash");
+        command
+            .current_dir(dir)
+            .arg(script.as_std_path())
+            .env("PATH", &path)
+            .env("EVENT", event)
+            .env("DRAFT", draft)
+            .env("BASE", base)
+            .env("HEAD", head)
+            .env("REPO", "owner/repo")
+            .env("LEXLEAN_CI_ROWS", rows_file.as_std_path())
+            .env(
+                "LEXLEAN_CI_BDD_PARTS",
+                root.join(".github/bdd-parts.json").as_std_path(),
             )
+            .env("GITHUB_OUTPUT", &out)
+            .env("GITHUB_STEP_SUMMARY", dir.join("summary"))
+            .env("STUB_RUNS", runs)
+            .env("STUB_JOBS", jobs.join("\n"))
+            .env("REF", branch)
+            .env("STUB_PULLS", pulls);
+        if fail {
+            command.env("STUB_FAIL", "1");
+        }
+        let output = command.output().expect("the plan script runs");
+        assert!(
+            output.status.success(),
+            "the plan script fails closed to the whole gate and never itself: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let text = std::fs::read_to_string(&out).expect("outputs");
+        let value = |name: &str| -> String {
+            text.lines()
+                .find_map(|line| line.strip_prefix(&format!("{name}=")))
+                .unwrap_or_else(|| panic!("the plan writes `{name}`: {text}"))
+                .to_owned()
         };
+        let planned: Vec<serde_json::Value> =
+            serde_json::from_str(&value("rows")).expect("rows are JSON");
+        let honesty: Vec<serde_json::Value> =
+            serde_json::from_str(&value("honesty")).expect("honesty is JSON");
+        let fanout: Vec<serde_json::Value> =
+            serde_json::from_str(&value("fanout")).expect("fanout is JSON");
+        assert!(honesty.iter().all(|row| row["part"] == "honesty"));
+        assert!(fanout.iter().all(|row| row["part"] != "honesty"));
+        let fast: Vec<serde_json::Value> =
+            serde_json::from_str(&value("fanout_fast")).expect("fast rows");
+        let export: Vec<serde_json::Value> =
+            serde_json::from_str(&value("fanout_export")).expect("export rows");
+        // A complete partition is not enough: the planner must also put
+        // every bootstrap-consuming case behind its producer and leave
+        // unrelated verification on the independent lane.
+        let bdd_manifest: serde_json::Value =
+            serde_json::from_str(&root_file(".github/bdd-parts.json"))
+                .expect("the committed BDD partition manifest");
+        let requires_export = |row: &serde_json::Value| {
+            if row["part"] == "examples" || row["part"] == "rest" {
+                return false;
+            }
+            let part = row["bdd_part"].as_str().expect("a BDD part");
+            let ids = bdd_manifest["parts"][part]
+                .as_array()
+                .expect("a registered BDD part");
+            ids.iter()
+                .any(|id| id.as_str().is_some_and(|id| id.starts_with("BS-")))
+        };
+        assert!(
+            fast.iter().all(|row| !requires_export(row)),
+            "the independent lane cannot contain a bootstrap-consuming BDD part"
+        );
+        assert!(
+            export.iter().all(requires_export),
+            "the exporter lane contains only bootstrap-consuming BDD parts"
+        );
+        let mut dispatched = fast;
+        dispatched.extend(export);
+        let mut expected = fanout.clone();
+        dispatched.sort_by_key(|row| row["part"].as_str().unwrap_or_default().to_owned());
+        expected.sort_by_key(|row| row["part"].as_str().unwrap_or_default().to_owned());
+        assert_eq!(
+            dispatched, expected,
+            "independent and export-dependent jobs exhaust all planned verification rows"
+        );
+        let mut combined = honesty;
+        combined.extend(fanout);
+        assert_eq!(
+            combined, planned,
+            "honesty and fanout partition the planned rows"
+        );
+
+        (
+            value("full"),
+            planned
+                .iter()
+                .map(|row| row["part"].as_str().expect("a part").to_owned())
+                .collect::<Vec<_>>(),
+            value("intel"),
+        )
+    };
+    let decide_with = |event: &str,
+                       draft: &str,
+                       base: &str,
+                       commit: &str,
+                       runs: &str,
+                       jobs: &[String],
+                       fail: bool,
+                       branch: &str,
+                       pulls: &str| {
+        let (full, parts, _) = plan_full(
+            event, draft, base, "", commit, runs, jobs, fail, branch, pulls,
+        );
+        (full, parts)
+    };
+    let decide =
+        |event: &str,
+         draft: &str,
+         base: &str,
+         commit: &str,
+         runs: &str,
+         jobs: &[String],
+         fail: bool| { decide_with(event, draft, base, commit, runs, jobs, fail, "", "") };
     let whole = ("true".to_owned(), parts.clone());
-    let draft = ("false".to_owned(), vec!["rest".to_owned()]);
+    let stacked = (
+        "false".to_owned(),
+        vec!["honesty".to_owned(), "rest".to_owned()],
+    );
     let nothing = ("false".to_owned(), Vec::<String>::new());
-    // A draft pull request is the `rest` leg; a ready one, a request, and a
-    // push are the whole gate when no run is known.
+    let draft = nothing.clone();
+    // A draft pull request plans no work; a ready one stacked on another
+    // feature branch runs honesty and `rest`, without qualifying the landing.
+    // A ready pull request into `main`
+    // or a release line, a request, and a push are the whole gate when no run
+    // is known. A base the event does not name is not known to be stacked.
+    for (what, draft_flag, base, expected) in [
+        (
+            "a draft into a feature branch",
+            "true",
+            "claude/issue-91-h6",
+            &draft,
+        ),
+        (
+            "a ready pull request into a feature branch",
+            "false",
+            "claude/issue-91-h6",
+            &stacked,
+        ),
+        (
+            "a ready pull request into a release line",
+            "false",
+            "release/v0.5",
+            &whole,
+        ),
+        ("a ready pull request into main", "false", "main", &whole),
+        (
+            "a ready pull request with no base named",
+            "false",
+            "",
+            &whole,
+        ),
+        (
+            "a ready pull request into a branch that only starts like main",
+            "false",
+            "main-2",
+            &stacked,
+        ),
+    ] {
+        assert_eq!(
+            &decide("pull_request", draft_flag, base, &direct, "", &[], false),
+            expected,
+            "§9.4: {what}"
+        );
+    }
     assert_eq!(
-        decide("pull_request", "true", &direct, "", &[], false),
+        decide("pull_request", "true", "main", &direct, "", &[], false),
         draft
     );
     assert_eq!(
-        decide("pull_request", "false", &direct, "", &[], false),
+        decide("pull_request", "false", "main", &direct, "", &[], false),
         whole
     );
     assert_eq!(
-        decide("workflow_dispatch", "", &direct, "", &[], false),
+        decide("workflow_dispatch", "", "main", &direct, "", &[], false),
         whole
     );
-    assert_eq!(decide("push", "", &direct, "", &[], false), whole);
+    // A dispatch on the head branch of one open pull request of this
+    // repository is planned as that pull request (`regenerate.yml` commits
+    // to the head with the workflow token, which starts no pull request run);
+    // no pull request, several, or an unreadable list is the whole gate.
+    for (what, pulls, fail, expected) in [
+        ("a draft's head", "true\trelease/v0.4", false, &draft),
+        (
+            "a stacked head",
+            "false\tclaude/issue-91-h6",
+            false,
+            &stacked,
+        ),
+        (
+            "a ready head into a line",
+            "false\trelease/v0.4",
+            false,
+            &whole,
+        ),
+        ("a branch with no pull request", "", false, &whole),
+        (
+            "a branch that heads two pull requests",
+            "true\trelease/v0.4\ntrue\tmain",
+            false,
+            &whole,
+        ),
+        ("an unreadable list", "true\trelease/v0.4", true, &whole),
+    ] {
+        assert_eq!(
+            &decide_with(
+                "workflow_dispatch",
+                "",
+                "",
+                &direct,
+                "",
+                &[],
+                fail,
+                "claude/issue-91-h7",
+                pulls
+            ),
+            expected,
+            "§9.4: a dispatch on {what}"
+        );
+    }
+    assert_eq!(
+        decide_with(
+            "workflow_dispatch",
+            "",
+            "",
+            &direct,
+            "",
+            &[],
+            false,
+            "",
+            "true\tmain"
+        ),
+        whole,
+        "§9.4: a dispatch that names no branch is the whole gate"
+    );
+    // The tree a full run verified is not verified again when it is carried
+    // down equal-tree merges: a push of the carry, and a dispatch on a ready
+    // head that is the carry, find the run of the regenerated head two merges
+    // down; a run of another commit, or a draft, does not count.
+    let on_regenerated = format!("4242@{regenerated}");
+    assert_eq!(
+        decide("push", "", "main", &carried, &on_regenerated, &green, false),
+        nothing,
+        "§9.4: a push carrying a verified tree down two equal-tree merges"
+    );
+    assert_eq!(
+        decide(
+            "push",
+            "",
+            "main",
+            &carried,
+            &format!("4242@{direct}"),
+            &green,
+            false
+        ),
+        whole,
+        "§9.4: a run of a commit the carry does not reach"
+    );
+    // The walk is bounded as `release-gate.sh` bounds it: four merges below
+    // the pushed commit, and no fifth.
+    assert_eq!(
+        decide(
+            "push",
+            "",
+            "main",
+            &four_down,
+            &on_regenerated,
+            &green,
+            false
+        ),
+        nothing,
+        "§9.4: a verified tree four equal-tree merges below the push"
+    );
+    assert_eq!(
+        decide(
+            "push",
+            "",
+            "main",
+            &five_down,
+            &on_regenerated,
+            &green,
+            false
+        ),
+        whole,
+        "§9.4: a verified tree five merges below the push is beyond the release evidence's walk"
+    );
+    assert_eq!(
+        decide_with(
+            "workflow_dispatch",
+            "",
+            "",
+            &carried,
+            &on_regenerated,
+            &green,
+            false,
+            "release/v0.4",
+            "false\tmain"
+        ),
+        nothing,
+        "§9.4: a dispatch on a ready head whose tree a full run verified"
+    );
+    assert_eq!(
+        decide_with(
+            "workflow_dispatch",
+            "",
+            "",
+            &carried,
+            &format!("4242@{direct}"),
+            &green,
+            false,
+            "release/v0.4",
+            "false\tmain"
+        ),
+        whole,
+        "§9.4: a dispatch on a ready head no full run verified"
+    );
+    assert_eq!(
+        decide_with(
+            "workflow_dispatch",
+            "",
+            "",
+            &carried,
+            &on_regenerated,
+            &green,
+            false,
+            "release/v0.4",
+            "true\tmain"
+        ),
+        draft,
+        "§9.4: a draft head is planned as a draft whatever verified its tree"
+    );
+    assert_eq!(decide("push", "", "main", &direct, "", &[], false), whole);
     // A merge of its head's tree whose whole gate passed runs nothing.
     assert_eq!(
-        decide("push", "", &merge_equal, "4242", &green, false),
+        decide("push", "", "main", &merge_equal, "4242", &green, false),
         nothing
+    );
+    // A complete jobs listing can exceed a pipe buffer. Matching the join
+    // and required rows must consume it without a producer SIGPIPE.
+    let mut large = green.clone();
+    large.extend((0..2500).map(|index| format!("additional successful job {index}\tsuccess")));
+    assert_eq!(
+        decide("push", "", "main", &merge_equal, "4242", &large, false),
+        nothing,
+        "a large successful parent gate still avoids repeating the gate"
+    );
+    large.push("a late failed parent job\tfailure".to_owned());
+    assert_eq!(
+        decide("push", "", "main", &merge_equal, "4242", &large, false),
+        whole,
+        "a late failure never establishes successful parent evidence"
     );
     // Every way the evidence can fall short runs the whole gate: no run, a
     // run that skipped or failed a job, a run without the Atlas join, one
     // host or one leg missing, the gate unreadable, and a merge that changed
     // the tree, however good the run of its head.
-    assert_eq!(decide("push", "", &merge_equal, "", &green, false), whole);
+    assert_eq!(
+        decide("push", "", "main", &merge_equal, "", &green, false),
+        whole
+    );
     let without = |name: &str| -> Vec<String> {
         green
             .iter()
@@ -368,6 +708,33 @@ fn plan_decisions() {
         ("no Atlas join", without("atlas (join)")),
         ("no host", without(&hosts[0])),
         ("no leg", without("just vv (rest)")),
+        ("no honesty", without("honesty")),
+        (
+            "suffixed honesty",
+            green
+                .iter()
+                .map(|job| {
+                    job.replace(
+                        "honesty\tsuccess",
+                        "honesty (honesty, fmt-check model spec-links bdd, honesty)\tsuccess",
+                    )
+                })
+                .collect(),
+        ),
+        (
+            "failed honesty",
+            green
+                .iter()
+                .map(|job| job.replace("honesty\tsuccess", "honesty\tfailure"))
+                .collect(),
+        ),
+        (
+            "skipped honesty",
+            green
+                .iter()
+                .map(|job| job.replace("honesty\tsuccess", "honesty\tskipped"))
+                .collect(),
+        ),
         (
             "a draft run",
             vec![
@@ -377,26 +744,264 @@ fn plan_decisions() {
         ),
     ] {
         assert_eq!(
-            decide("push", "", &merge_equal, "4242", &jobs, false),
+            decide("push", "", "main", &merge_equal, "4242", &jobs, false),
             whole,
             "§9.4: {what} is not the whole gate passing"
         );
     }
+    for host in &hosts {
+        let absent = without(host);
+        let mut duplicate = green.clone();
+        duplicate.push(format!("{host}\tsuccess"));
+        let foreign: Vec<String> = green
+            .iter()
+            .map(|job| job.replace(host, "build and non-Lean tests (foreign-target)"))
+            .collect();
+        let suffixed: Vec<String> = green
+            .iter()
+            .map(|job| job.replace(host, &format!("{host} (partition)")))
+            .collect();
+        for (defect, jobs) in [
+            ("absent", absent),
+            ("duplicate", duplicate),
+            ("foreign replacement", foreign),
+            ("suffixed", suffixed),
+        ] {
+            assert_eq!(
+                decide("push", "", "main", &merge_equal, "4242", &jobs, false),
+                whole,
+                "§9.4: {defect} host context `{host}` is not complete evidence"
+            );
+        }
+    }
     assert_eq!(
-        decide("push", "", &merge_equal, "4242", &green, true),
+        decide("push", "", "main", &merge_equal, "4242", &green, true),
         whole
     );
     assert_eq!(
-        decide("push", "", &merge_different, "4242", &green, false),
+        decide("push", "", "main", &merge_different, "4242", &green, false),
         whole
     );
-    assert_eq!(decide("push", "", &direct, "4242", &green, false), whole);
+    assert_eq!(
+        decide("push", "", "main", &direct, "4242", &green, false),
+        whole
+    );
+    // Intel macOS (§8.3, §9.4): a ready pull request into a release line runs
+    // the whole gate without the Intel jobs, unless its head is a release cut
+    // or its base is `main`; a draft never runs them; a push and a request do.
+    // A push that lands a tree a run verified without Intel runs honesty and
+    // the Intel jobs only, and a run without Intel never stands in for the
+    // whole gate.
+    let intel = |event: &str,
+                 draft: &str,
+                 base: &str,
+                 head: &str,
+                 commit: &str,
+                 runs: &str,
+                 jobs: &[String],
+                 branch: &str,
+                 pulls: &str| {
+        plan_full(
+            event, draft, base, head, commit, runs, jobs, false, branch, pulls,
+        )
+    };
+    let with_intel = |(full, parts): (String, Vec<String>), on: &str| (full, parts, on.to_owned());
+    for (what, base, head, expected) in [
+        (
+            "a pull request into a release line",
+            "release/v0.4",
+            "claude/x",
+            with_intel(whole.clone(), "false"),
+        ),
+        (
+            "a release cut",
+            "release/v0.4",
+            "cut/v0.4.1",
+            with_intel(whole.clone(), "true"),
+        ),
+        (
+            "a pull request into main",
+            "main",
+            "release/v0.4",
+            with_intel(whole.clone(), "true"),
+        ),
+        (
+            "a branch that only starts like a cut",
+            "release/v0.4",
+            "cutv0.4.1",
+            with_intel(whole.clone(), "false"),
+        ),
+    ] {
+        assert_eq!(
+            intel(
+                "pull_request",
+                "false",
+                base,
+                head,
+                &direct,
+                "",
+                &[],
+                "",
+                ""
+            ),
+            expected,
+            "§9.4: Intel on {what}"
+        );
+    }
+    assert_eq!(
+        intel(
+            "pull_request",
+            "true",
+            "release/v0.4",
+            "cut/v0.4.1",
+            &direct,
+            "",
+            &[],
+            "",
+            ""
+        ),
+        with_intel(draft.clone(), "false"),
+        "§9.4: a draft runs no Intel job"
+    );
+    assert_eq!(
+        intel("push", "", "main", "", &direct, "", &[], "", ""),
+        with_intel(whole.clone(), "true"),
+        "§9.4: a push runs the Intel jobs"
+    );
+    assert_eq!(
+        intel("workflow_dispatch", "", "", "", &direct, "", &[], "", ""),
+        with_intel(whole.clone(), "true"),
+        "§9.4: a request runs the Intel jobs"
+    );
+    for (what, pulls, branch, on) in [
+        (
+            "a ready head into a line",
+            "false\trelease/v0.4",
+            "claude/issue-91-h7",
+            "false",
+        ),
+        ("a cut's head", "false\trelease/v0.4", "cut/v0.4.1", "true"),
+    ] {
+        assert_eq!(
+            intel(
+                "workflow_dispatch",
+                "",
+                "",
+                "",
+                &direct,
+                "",
+                &[],
+                branch,
+                pulls
+            ),
+            with_intel(whole.clone(), on),
+            "§9.4: Intel on a dispatch on {what}"
+        );
+    }
+    // The jobs of a run that skipped the Intel jobs and passed every other.
+    let intel_job = |job: &String| {
+        job.starts_with("Intel ")
+            || job.starts_with("build and non-Lean tests (x86_64-apple-darwin)")
+    };
+    let mut linux: Vec<String> = green
+        .iter()
+        .filter(|job| !intel_job(job))
+        .cloned()
+        .collect();
+    linux.extend([
+        "Intel test construction and local targets\tskipped".to_owned(),
+        "Intel conformance (${{ matrix.lane }})\tskipped".to_owned(),
+        "build and non-Lean tests (x86_64-apple-darwin)\tskipped".to_owned(),
+    ]);
+    let honesty_only = (
+        "false".to_owned(),
+        vec!["honesty".to_owned()],
+        "true".to_owned(),
+    );
+    assert_eq!(
+        intel("push", "", "main", "", &merge_equal, "4242", &linux, "", ""),
+        honesty_only,
+        "§9.4: a push landing a tree verified without Intel runs honesty and the Intel jobs"
+    );
+    assert_eq!(
+        intel("push", "", "main", "", &merge_equal, "4242", &green, "", ""),
+        with_intel(nothing.clone(), "false"),
+        "§9.4: a push landing a tree verified with Intel runs nothing"
+    );
+    assert_eq!(
+        decide_with(
+            "workflow_dispatch",
+            "",
+            "",
+            &carried,
+            &on_regenerated,
+            &linux,
+            false,
+            "release/v0.4",
+            "false\tmain"
+        ),
+        whole,
+        "§9.4: a run without Intel never stands in for the whole gate of a head"
+    );
+    for (what, jobs) in [
+        (
+            "an Intel job that ran and failed",
+            linux
+                .iter()
+                .map(|job| {
+                    job.replace(
+                        "Intel test construction and local targets\tskipped",
+                        "Intel test construction and local targets\tfailure",
+                    )
+                })
+                .collect::<Vec<_>>(),
+        ),
+        ("a skipped job other than Intel", {
+            let mut jobs = linux.clone();
+            jobs.push("atlas (closure)\tskipped".to_owned());
+            jobs
+        }),
+        (
+            "another host missing",
+            linux
+                .iter()
+                .filter(|job| !job.starts_with("build and non-Lean tests (aarch64-apple-darwin)"))
+                .cloned()
+                .collect(),
+        ),
+        (
+            "no Intel context",
+            linux
+                .iter()
+                .filter(|job| !job.starts_with("build and non-Lean tests (x86_64-apple-darwin)"))
+                .cloned()
+                .collect(),
+        ),
+        (
+            "a leg missing",
+            linux
+                .iter()
+                .filter(|job| !job.starts_with("just vv (rest)"))
+                .cloned()
+                .collect(),
+        ),
+    ] {
+        assert_eq!(
+            intel("push", "", "main", "", &merge_equal, "4242", &jobs, "", ""),
+            with_intel(whole.clone(), "true"),
+            "§9.4: {what} is not the gate without Intel passing"
+        );
+    }
     // A run of another repository's pull request is not one of this one's.
     let script_text = root_file(".github/ci-plan.sh");
     assert!(
         script_text.contains(".head_repository.full_name == \\\"$repo\\\"")
-            && script_text.contains("event=pull_request&status=success"),
-        "§9.4: only a passed pull request run of this repository counts"
+            && script_text.contains("runs?head_sha=$commit&status=success")
+            && script_text.contains(
+                "select(.event == \\\"pull_request\\\" or .event == \\\"workflow_dispatch\\\")"
+            )
+            && script_text.contains("select(.head.repo.full_name == \\\"$repo\\\")"),
+        "§9.4: only a passed pull request or dispatched run of this repository counts, and only this repository's pull request plans a dispatch"
     );
 }
 
@@ -407,7 +1012,7 @@ pub(crate) fn run(id: &str) {
         "RP-01" => {
             let workspace = root_file("Cargo.toml");
             for required in [
-                "version = \"0.4.0\"",
+                "version = \"0.4.5\"",
                 "edition = \"2021\"",
                 "rust-version = \"1.97\"",
                 "license = \"MIT OR Apache-2.0\"",
@@ -440,7 +1045,7 @@ pub(crate) fn run(id: &str) {
             let (exit, stdout, _) = support::cli_in(&root, &["--version"]);
             assert_eq!(exit, 0);
             assert!(
-                stdout.starts_with("lexlean 0.4.0\n"),
+                stdout.starts_with("lexlean 0.4.5\n"),
                 "§30.3: the binary reports the lexlean identity, got {stdout:?}"
             );
         }
@@ -760,7 +1365,7 @@ pub(crate) fn run(id: &str) {
             let model = repo_model::Model::load(&root.join("model").into_std_path_buf())
                 .expect("the model loads");
             let table = spec_table();
-            assert_eq!(table.len(), 460, "§31 has 460 rows");
+            assert_eq!(table.len(), 527, "§31 has 527 rows");
             assert_eq!(model.ids.id.len(), table.len(), "register row count");
             for ((spec_id, spec_suite, spec_statement), row) in
                 table.iter().zip(model.ids.id.iter())
@@ -899,6 +1504,15 @@ pub(crate) fn run(id: &str) {
             let (only_1_2, only_1_1) = support::introduced_later();
             let (ten, eleven, twelve) = support::semantics_ids(&borrowed);
             assert_eq!(twelve, recomputed, "RP-10: the 1.2 ID");
+            // §8.4: a build without production-data reports this constant in
+            // place of the ID it cannot compute. Nothing else would notice a
+            // stale one: that build locks and checks with it consistently.
+            assert_eq!(
+                lexlean::LANGUAGE_1_2_SEMANTICS_ID,
+                twelve.label(),
+                "RP-10: lexlean::LANGUAGE_1_2_SEMANTICS_ID is stale; the tree's language-1.2 ID is {}",
+                twelve.label()
+            );
             assert_eq!(
                 eleven,
                 lexlean::compiler_semantics_id_for("1.1"),
@@ -1033,7 +1647,7 @@ pub(crate) fn run(id: &str) {
                 "no workspace test is ignored or cfg-hidden: {hidden_tests:?}"
             );
             let unmet = repo_model::release::check(root.as_std_path(), &hidden_tests)
-                .expect_err("a 0.4.0 tree must refuse release (§2.3, §30.4)");
+                .expect_err("a 0.4.5 tree must refuse release (§2.3, §30.4)");
             // The criterion reads the attribute-block scan, so a hidden test
             // is unmet whatever attribute form hides it (§30.4).
             let planted: BTreeSet<String> = ["conformance_rp_12".to_owned()].into_iter().collect();
@@ -1289,6 +1903,38 @@ pub(crate) fn run(id: &str) {
             };
             crate::inventory::compare_parts(&owned, &parts(&first, &remainder), &plants)
                 .expect("parts that partition bdd are accepted");
+            let target_plan = crate::bdd_parts::Plan::parse(
+                r#"{"remainder":"rest","parts":{},"targets":{"honesty":["bdd"]}}"#,
+            )
+            .expect("complete-target ownership");
+            let target_parts = |honesty: crate::inventory::Parsed,
+                                rest: crate::inventory::Parsed| {
+                vec![("honesty".to_owned(), honesty), ("rest".to_owned(), rest)]
+            };
+            crate::inventory::compare_parts(
+                &owned,
+                &target_parts(list(&[bdd_target]), list(&[conformance])),
+                &target_plan,
+            )
+            .expect("the complete target moves to honesty");
+            assert!(
+                crate::inventory::compare_parts(
+                    &owned,
+                    &target_parts(list(&[bdd_target]), owned.clone()),
+                    &target_plan
+                )
+                .is_err(),
+                "the remainder cannot repeat honesty tests"
+            );
+            assert!(
+                crate::inventory::compare_parts(
+                    &owned,
+                    &target_parts(Default::default(), owned.clone()),
+                    &target_plan
+                )
+                .is_err(),
+                "moving tests back to rest cannot silently empty honesty"
+            );
             let twice = crate::inventory::compare_parts(&owned, &parts(&first, &owned), &plants)
                 .expect_err("a test two parts run");
             assert!(twice.contains("parts `first` and `rest`"), "{twice}");
@@ -1308,7 +1954,9 @@ pub(crate) fn run(id: &str) {
                     && task.contains("std::env::var(PART_VARIABLE)")
                     && task.contains("plan.harness_filters(part)")
                     && task.contains("plan.harness_filters(&name)")
-                    && task.contains("inventory::compare_parts("),
+                    && task.contains("inventory::compare_parts(")
+                    && task.contains("plan.cargo_targets(part,")
+                    && task.contains("plan.cargo_targets(&name,"),
                 "the bdd task and the inventory select a part through the plan's filters"
             );
 
@@ -1328,10 +1976,13 @@ pub(crate) fn run(id: &str) {
                     "SPEC.md names `{recipe_command}`"
                 );
             }
-            // The honesty workflow keeps its own signal, and the host matrix
-            // (not part of vv) keeps the whole workspace on every host.
-            assert!(root_file(".github/workflows/honesty.yml")
-                .contains("cargo test --locked -p repo-conformance --test bdd"));
+            // The initial honesty job keeps its own signal. Ordinary hosts run
+            // the whole workspace; Intel's construction and partitions own the
+            // same complete inventory, including library/meta tests and doctests.
+            assert!(root_file(".github/workflows/ci.yml").contains("  honesty:\n"));
+            assert!(!support::repo_root()
+                .join(".github/workflows/honesty.yml")
+                .exists());
             assert!(root_file(".github/workflows/ci.yml")
                 .contains("cargo test --locked --workspace --all-features"));
         }
@@ -1372,10 +2023,17 @@ pub(crate) fn run(id: &str) {
                 .filter(|(key, _)| key.starts_with("atlas-"))
                 .collect();
             assert!(!atlas_jobs.is_empty(), "§9.4: the Atlas jobs");
-            // Every gate job runs on the standard runner (§9.4); only the host
-            // matrix runs elsewhere, on the hosts of §8.3.
+            // Normative gate jobs and the Intel receipt join run on the
+            // standard runner. Only host execution runs elsewhere (§8.3).
             for (key, body) in &jobs {
-                if key == "host-matrix" {
+                if matches!(
+                    key.as_str(),
+                    "host-matrix"
+                        | "intel-construction"
+                        | "intel-part"
+                        | "windows-part"
+                        | "macos-part"
+                ) {
                     continue;
                 }
                 assert!(
@@ -1384,7 +2042,23 @@ pub(crate) fn run(id: &str) {
                 );
                 // The plan decides what the run is and runs no recipe: it has
                 // ten minutes, not the six hours of the proof jobs.
-                let limit = if key == "plan" { 10 } else { 360 };
+                if key == "intel-join" || key == "windows-join" || key == "macos-join" {
+                    let limit = body
+                        .lines()
+                        .find_map(|line| line.trim().strip_prefix("timeout-minutes: "))
+                        .and_then(|value| value.parse::<u32>().ok())
+                        .expect("§8.3: the Intel aggregate has a bounded timeout");
+                    assert!(
+                        (1..=240).contains(&limit),
+                        "the aggregate raises no host timeout"
+                    );
+                    continue;
+                }
+                let limit = match key.as_str() {
+                    "plan" => 10,
+                    "honesty" => 30,
+                    _ => 360,
+                };
                 assert!(
                     body.contains(&format!("\n    timeout-minutes: {limit}\n")),
                     "§9.4: the job `{key}` has its limit of {limit} minutes"
@@ -1395,6 +2069,7 @@ pub(crate) fn run(id: &str) {
             // from the row. An Atlas job names the examples profile itself,
             // once, the same on every shard.
             let vv = job("vv");
+            let vv_fast = job("vv-fast");
             for (variable, line) in [
                 ("LEXLEAN_VERIFY_WIDTH", "      LEXLEAN_VERIFY_WIDTH: ${{ matrix.width }}\n"),
                 (
@@ -1414,8 +2089,17 @@ pub(crate) fn run(id: &str) {
                     "      LEXLEAN_BDD_PART: ${{ matrix.bdd_part }}\n",
                 ),
             ] {
-                assert_eq!(vv.matches(variable).count(), 1, "§9.4: `{variable}` is set once on the gate job");
-                assert!(vv.contains(line), "§9.4: `{variable}` is read from the matrix row");
+                for lane in [vv, vv_fast] {
+                    assert_eq!(
+                        lane.matches(variable).count(),
+                        1,
+                        "§9.4: each lane sets its profile once"
+                    );
+                    assert!(
+                        lane.contains(line),
+                        "§9.4: each lane uses the matrix resource profile"
+                    );
+                }
             }
             for (key, body) in &atlas_jobs {
                 for line in [
@@ -1474,6 +2158,16 @@ pub(crate) fn run(id: &str) {
                     "§9.4: a leg names exactly its part, recipes, and profile: {row}"
                 );
             }
+            let initial: Vec<_> = rows
+                .iter()
+                .filter(|row| field(row, "part").as_deref() == Some("honesty"))
+                .collect();
+            assert_eq!(initial.len(), 1, "one initial honesty row");
+            assert_eq!(
+                field(initial[0], "recipes").as_deref(),
+                Some("fmt-check model spec-links bdd")
+            );
+            assert_eq!(field(initial[0], "bdd_part").as_deref(), Some("honesty"));
             assert_eq!(
                 rows.iter()
                     .filter(|row| field(row, "part").as_deref() == Some("rest"))
@@ -1496,7 +2190,8 @@ pub(crate) fn run(id: &str) {
             assert!(legs.len() >= 2, "the gate runs in legs: {legs:?}");
             // The leg that runs `examples` verifies at width 2 with the
             // committed hints and a 12 GiB budget, and every example but the
-            // one the Atlas jobs verify as parts; every other leg names no
+            // one the Atlas jobs verify as parts and the bootstrap project,
+            // which the bootstrap export verifies; every other leg names no
             // profile and no part (§9.4, §22.11). The values are the
             // verifier's to accept: a width it refuses, or hints it cannot
             // read, would fail the gate as `LLV7017` before any stage ran, so
@@ -1512,7 +2207,7 @@ pub(crate) fn run(id: &str) {
                             "2",
                             "12582912",
                             ".github/verify-hints.json",
-                            "without:uor-atlas"
+                            "without:uor-atlas,bootstrap"
                         ]
                         .map(str::to_owned),
                         "§9.4: the examples leg's profile and part"
@@ -1623,8 +2318,8 @@ pub(crate) fn run(id: &str) {
                     "just --timestamp --timestamp-format '%s%.3f' ${{ matrix.recipes }} 2>&1 | tee ci-evidence/vv.txt"
                 )
                 .count(),
-                1,
-                "every leg runs its recipes through the one gate command"
+                3,
+                "honesty and both matrix lanes run the same normative command"
             );
             assert!(
                 ci.contains(&format!(
@@ -1637,9 +2332,9 @@ pub(crate) fn run(id: &str) {
             // log happens to hold, and it refuses a leg that verified Atlas,
             // which the join verifies.
             assert!(
-                vv.contains("case \" ${{ matrix.recipes }} \" in")
-                    && vv.contains("*\" examples \"*)")
-                    && vv.contains(
+                vv_fast.contains("case \" ${{ matrix.recipes }} \" in")
+                    && vv_fast.contains("*\" examples \"*)")
+                    && vv_fast.contains(
                         "if grep -F \"verify-examples: uor-atlas\" ci-evidence/vv.txt; then"
                     ),
                 "the leg that runs examples asserts that it verified the examples and not Atlas"
@@ -1805,6 +2500,12 @@ pub(crate) fn run(id: &str) {
                     !body.contains("run-id") && !body.contains("github-token"),
                     "§9.4: `{key}` reads the artifacts of this run only"
                 );
+                assert!(
+                    body.contains(
+                        "            shard:*) rm -rf \"ci-parts/${LEXLEAN_EXAMPLES_PART##*:}\" ;;\n"
+                    ),
+                    "§9.4: `{key}` drops its own part from an earlier attempt before it runs"
+                );
             }
             for (shard, job_key) in &runs {
                 if shard == crate::shards::JOIN {
@@ -1832,17 +2533,140 @@ pub(crate) fn run(id: &str) {
                 "the join asserts that Atlas verified"
             );
             assert!(
-                ci.contains("  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n"),
+                ci.contains("  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]\n"),
                 "§9.4: a pull request marked ready runs the jobs the draft did not"
+            );
+            // CI Guard v1.5.1: draft PRs consume NO runner and no
+            // acceptance obligation. Skipped work is not merge evidence.
+            // A ready_for_review transition starts a fresh exact-HEAD run.
+            let plan_draft = job("plan");
+            assert!(
+                plan_draft.contains("    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}\n")
+                    && !plan_draft.contains("Hold draft PR before checkout"),
+                "draft acceptance planner is skipped at job dispatch, not after checkout"
+            );
+            // Regeneration may dispatch CI manually; draft PRs are blocked
+            // before checkout on this separate path, including API failure.
+            let dispatch_guard = plan_draft
+                .find("      - name: Hold dispatch on an open draft before checkout")
+                .expect("manual/regen dispatch checks draft status");
+            let plan_checkout = plan_draft
+                .find("      - uses: actions/checkout@")
+                .expect("a real checkout follows the dispatch guard");
+            assert!(
+                dispatch_guard < plan_checkout
+                    && plan_draft[dispatch_guard..plan_checkout]
+                        .contains("DRAFT_DEFERRED_NOT_QUALIFIED")
+                    && plan_draft[dispatch_guard..plan_checkout].contains("exit 1")
+                    && plan_draft[dispatch_guard..plan_checkout].contains("gh api -X GET")
+                    && plan_draft[dispatch_guard..plan_checkout]
+                        .contains("Draft status unavailable"),
+                "draft regeneration dispatch refuses qualification before checkout"
+            );
+            let repro = root_file(".github/workflows/reproducibility.yml");
+            assert!(
+                repro.contains("types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]")
+                    && repro.contains("    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}\n")
+                    && !repro.contains("Hold draft PR before checkout")
+                    && repro.contains("      - run: just repro\n"),
+                "draft reproducibility is skipped without allocating a runner; ready head retains the real gate"
+            );
+            assert!(
+                ci.contains("if: ${{ needs.plan.result == 'success' && needs.plan.outputs.honesty != '[]' }}")
+                    && ci.contains(VV_EXPORT_GUARD)
+                    && ci.contains(VV_FAST_GUARD),
+                "skipped draft planner cannot expand expensive matrices"
             );
             // §9.4: a release line is held to the same gate as `main`, so the
             // push trigger of every workflow names both; a workflow that named
             // `main` alone would leave a release line's pushes unverified.
-            for workflow in ["ci.yml", "honesty.yml", "reproducibility.yml"] {
+            for workflow in ["ci.yml", "reproducibility.yml"] {
                 let text = root_file(&format!(".github/workflows/{workflow}"));
                 assert!(
                     text.contains("  push: { branches: [main, \"release/**\"] }\n"),
                     "§9.4: {workflow} runs on a push to `main` and to a release line"
+                );
+            }
+            // §9.4: the forward merge runs on every push to a release line,
+            // superseded by a newer one, and hands its merge to the
+            // regeneration on the forward branch, whose `deliver` commits there.
+            let forward = root_file(".github/workflows/forward.yml");
+            for needed in [
+                "  push:\n    branches: [\"release/**\"]\n",
+                "      group: forward-${{ inputs.line || github.ref_name }}\n      cancel-in-progress: true\n",
+                "  workflow_call:\n",
+                "run: .github/scripts/forward-merge.sh",
+                "uses: ./.github/workflows/regenerate.yml",
+                "ref: ${{ needs.merge.outputs.commit }}",
+                "branch: ${{ needs.merge.outputs.branch }}",
+            ] {
+                assert!(forward.contains(needed), "§9.4: forward.yml has `{needed}`");
+            }
+            let merge = root_file(".github/scripts/forward-merge.sh");
+            // An authored writer input is never taken from one side unread.
+            for forbidden in [
+                "tests/production-export/* ",
+                "tests/production-export/*)",
+                "tests/stack-bounds.json)",
+            ] {
+                assert!(
+                    !merge.contains(forbidden),
+                    "§9.4: forward-merge.sh takes no side of an authored input: `{forbidden}`"
+                );
+            }
+            for needed in [
+                "git merge --quiet --no-ff --no-commit",
+                "cargo xtask spec port",
+                "--register",
+                "--draft",
+                "compare/$next...$branch",
+                "tests/production-export/*/packages/*)",
+                "Regenerate the written outputs of",
+                "superseded=()",
+                // The delete of a superseded branch is leased to the head
+                // inspected, and its pull request closes only after it.
+                "--force-with-lease=\"refs/heads/$ref:$sha\" origin \":refs/heads/$ref\"",
+                // Every directory `calculus-write` owns whole takes the next
+                // line's side, for regenerate's `oracles` writer (#600).
+                "compiler/rust/*",
+                // The conflicts are listed whole, by plumbing that never
+                // takes `index.lock`, before the index is written (#600).
+                "git diff-files -z --name-only --diff-filter=U >\"$listing\"",
+            ] {
+                assert!(
+                    merge.contains(needed),
+                    "§9.4: forward-merge.sh has `{needed}`"
+                );
+            }
+            // A porcelain listing read through a pipe while the index is
+            // written is the race of #600.
+            assert!(
+                !merge.contains("< <(git diff "),
+                "§9.4: forward-merge.sh writes the index only after its listing"
+            );
+            for directory in crate::calculus::GENERATED_DIRECTORIES {
+                assert!(
+                    merge.contains(&format!("{directory}/*")),
+                    "§9.4: forward-merge.sh takes the next line's side of `{directory}`, which calculus-write owns"
+                );
+            }
+            // The script's behavioral tests (clean, generated-only and
+            // authored conflicts, index-lock contention) run in honesty.
+            assert!(
+                ci.contains("        run: bash .github/scripts/test-forward-merge.sh\n"),
+                "§9.4: the honesty job runs the forward merge's behavioral tests"
+            );
+            let tests = root_file(".github/scripts/test-forward-merge.sh");
+            for case in [
+                "case_clean\n",
+                "case_generated\n",
+                "case_source\n",
+                "case_lock\n",
+            ] {
+                assert!(
+                    tests.contains(case),
+                    "§9.4: test-forward-merge.sh runs `{}`",
+                    case.trim()
                 );
             }
             for forbidden in [
@@ -1855,24 +2679,35 @@ pub(crate) fn run(id: &str) {
             ] {
                 assert!(!ci.contains(forbidden), "ci.yml has no `{forbidden}`");
             }
-            // A condition appears in three forms and nowhere else: a step's
-            // `if: ${{ !cancelled() }}` on the summary and evidence steps, so
-            // that a failed run still reports; a job's `full` condition on the
-            // Atlas jobs and the host matrix, which run only when the plan says
-            // the run is the whole gate; and the legs' condition on `vv`, which
-            // runs when the plan names a leg. Never on the gate step, and never
-            // a condition on the event or the pull request itself: what a run
-            // is, is decided once, by the plan (a gate skipped by a condition
-            // written elsewhere is the weaker PR-only gate).
+            // The only event-level conditions are the pre-runner draft guard
+            // and the dispatch-status probe. Honesty and both verification
+            // lanes may start only on the plan's selected paths. An export
+            // failure blocks its dependent matrix without blocking unrelated
+            // test feedback. No acceptance recipe has its own skip condition.
             let mut step_conditions = 0;
             let mut full_conditions = 0;
             let mut rows_conditions = 0;
-            for (index, line) in ci.lines().enumerate() {
+            let mut honesty_conditions = 0;
+            let mut draft_conditions = 0;
+            let mut dispatch_conditions = 0;
+            for (index, line) in jobs
+                .iter()
+                .filter(|(key, _)| {
+                    !key.starts_with("intel-")
+                        && !key.starts_with("windows-")
+                        && !key.starts_with("macos-")
+                })
+                .flat_map(|(_, body)| body.lines())
+                .enumerate()
+            {
                 if line.trim_start().starts_with("if:") {
                     match line {
                         "        if: ${{ !cancelled() }}" => step_conditions += 1,
                         "    if: ${{ needs.plan.outputs.full == 'true' }}" => full_conditions += 1,
-                        "    if: ${{ needs.plan.outputs.rows != '[]' }}" => rows_conditions += 1,
+                        VV_EXPORT_GUARD | VV_FAST_GUARD => rows_conditions += 1,
+                        "    if: ${{ needs.plan.result == 'success' && needs.plan.outputs.honesty != '[]' }}" => honesty_conditions += 1,
+                        "    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}" => draft_conditions += 1,
+                        "        if: ${{ github.event_name == 'workflow_dispatch' }}" => dispatch_conditions += 1,
                         other => panic!(
                             "ci.yml:{}: a condition other than a step's `!cancelled()` or a job's condition on the plan: {other}",
                             index + 1
@@ -1882,25 +2717,359 @@ pub(crate) fn run(id: &str) {
             }
             assert_eq!(
                 step_conditions,
-                2 + 2 * atlas_jobs.len(),
+                8 + 2 * atlas_jobs.len(),
                 "the summary step and the evidence upload of every gate job carry it"
             );
             assert_eq!(
                 full_conditions,
-                atlas_jobs.len() + 1,
-                "every Atlas job and the host matrix, and no other job, wait for the plan to name the whole gate"
+                atlas_jobs.len() + 2,
+                "every Atlas job, the bootstrap export, and the host matrix, and no other job, wait for the plan to name the whole gate"
             );
-            assert_eq!(rows_conditions, 1, "the legs run when the plan names a leg");
+            assert_eq!(
+                rows_conditions, 2,
+                "each matrix lane runs only its plan-selected rows"
+            );
+            assert_eq!(honesty_conditions, 1, "honesty runs when the plan names it");
+            assert_eq!(draft_conditions, 1, "drafts skip all runner-backed CI");
+            assert_eq!(
+                dispatch_conditions, 1,
+                "the dispatch guard checks open draft PR status before checkout"
+            );
+            intel_host_workflow(&ci).expect("§8.3: the host inventory and Intel custody graph");
+            for host in &LANE_HOSTS {
+                lane_host_workflow(&ci, host).unwrap_or_else(|error| {
+                    panic!("§8.3: the {} lanes and their join: {error}", host.label)
+                });
+                let target = host.target;
+                let part = host.part;
+                let pattern = format!(
+                    "    if: ${{{{ !cancelled() && needs.plan.outputs.full == 'true' }}}}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n        with:\n          pattern: host-{target}-*"
+                );
+                let result = format!(
+                    "{part}.result }}}}\n        run: |\n          set -euo pipefail\n          test \"$PART_RESULT\" = success"
+                );
+                for (from, to) in [
+                    (
+                        format!(
+                            "lane: [producer, lower, print, validate, moves]\n    runs-on: {}\n",
+                            host.runner
+                        ),
+                        format!(
+                            "lane: [producer, lower, print, validate]\n    runs-on: {}\n",
+                            host.runner
+                        ),
+                    ),
+                    (
+                        format!("    needs: [plan, {part}]"),
+                        "    needs: [plan]".to_owned(),
+                    ),
+                    (pattern.clone(), pattern.replace("!cancelled() && ", "")),
+                    (
+                        format!("host_lanes.py join --target {target}"),
+                        format!("host_lanes.py execute --target {target}"),
+                    ),
+                    (result.clone(), result.replace("= success", "!= cancelled")),
+                    (
+                        format!("    runs-on: {}\n", host.runner),
+                        "    runs-on: ubuntu-24.04\n".to_owned(),
+                    ),
+                    (
+                        format!("    name: build and non-Lean tests ({target})\n"),
+                        format!("    name: {} tests (join)\n", host.label),
+                    ),
+                    (
+                        "python3 -m unittest discover -s .github/scripts -p 'test_host_lanes.py'"
+                            .to_owned(),
+                        "echo lane checks".to_owned(),
+                    ),
+                ] {
+                    assert!(
+                        ci.contains(&from),
+                        "the plant must change the workflow: {from}"
+                    );
+                    assert!(
+                        lane_host_workflow(&ci.replacen(&from, &to, 1), host).is_err(),
+                        "the {} lanes must refuse `{from}` replaced by `{to}`",
+                        host.label
+                    );
+                }
+            }
+            for (from, to) in [
+                (
+                    "name: build and non-Lean tests (x86_64-apple-darwin)",
+                    "name: Intel aggregate",
+                ),
+                ("needs: [plan, intel-construction]", "needs: [plan]"),
+                (
+                    "needs: [plan, intel-construction, intel-part]",
+                    "needs: [plan, intel-construction]",
+                ),
+                (
+                    "if: ${{ !cancelled() && needs.plan.outputs.intel == 'true' }}",
+                    "if: ${{ needs.plan.outputs.intel == 'true' }}",
+                ),
+                (
+                    "if: ${{ needs.plan.outputs.intel == 'true' }}",
+                    "if: ${{ needs.plan.outputs.full == 'true' }}",
+                ),
+                ("runs-on: macos-15-intel", "runs-on: macos-15"),
+                (
+                    "lane: ${{ fromJSON(needs.intel-construction.outputs.lanes) }}",
+                    "lane: [lower]",
+                ),
+                (
+                    "intel_host_tests.py execute --construction",
+                    "intel_host_tests.py build --output",
+                ),
+                (
+                    "test \"$PART_RESULT\" = success",
+                    "test \"$PART_RESULT\" != cancelled",
+                ),
+                (
+                    "python3 -m unittest discover -s .github/scripts -p 'test_intel_host_tests.py'",
+                    "echo factory checks",
+                ),
+            ] {
+                assert!(
+                    ci.contains(from),
+                    "the plant must change the workflow: {from}"
+                );
+                assert!(
+                    intel_host_workflow(&ci.replacen(from, to, 1)).is_err(),
+                    "the Intel graph must refuse `{from}` replaced by `{to}`"
+                );
+            }
+            let take = root_file(TAKE_EXPORT);
+            bootstrap_export_workflow(&ci, &take)
+                .expect("§9.4: the run's one bootstrap export and its same-run custody");
+            let vv_job = workflow_job(&ci, "vv").expect("the gate legs");
+            for (from, to) in [
+                (
+                    "needs: [plan, honesty, bootstrap-export]",
+                    "needs: [plan, honesty]",
+                ),
+                ("needs.bootstrap-export.result == 'success'", "true"),
+                ("needs.plan.outputs.full == 'true'", "true"),
+            ] {
+                assert!(vv_job.contains(from), "the plant must change vv: {from}");
+                let planted = ci.replacen(&vv_job, &vv_job.replacen(from, to, 1), 1);
+                assert!(
+                    bootstrap_export_workflow(&planted, &take).is_err(),
+                    "a vv leg cannot bypass export readiness or invent a non-full signal: {from}"
+                );
+            }
+            let fast_job = workflow_job(&ci, "vv-fast").expect("independent lane");
+            for (from, to) in [
+                (
+                    "needs: [plan, honesty]",
+                    "needs: [plan, honesty, bootstrap-export]",
+                ),
+                ("needs.plan.outputs.fanout_fast != '[]'", "true"),
+                (
+                    "LEXLEAN_CI_INDEPENDENT_LANE: \"1\"",
+                    "LEXLEAN_CI_INDEPENDENT_LANE: \"0\"",
+                ),
+                (
+                    "fromJSON(needs.plan.outputs.fanout_fast)",
+                    "fromJSON(needs.plan.outputs.fanout_export)",
+                ),
+            ] {
+                assert!(fast_job.contains(from), "the fast lane has {from}");
+                let planted = ci.replacen(&fast_job, &fast_job.replacen(from, to, 1), 1);
+                assert!(
+                    bootstrap_export_workflow(&planted, &take).is_err(),
+                    "the independent lane must never depend on the shared export or use export rows"
+                );
+            }
+            let export_job = workflow_job(&ci, "bootstrap-export").expect("the export job");
+            for (from, to) in [
+                ("    needs: [plan, honesty]", "    needs: [plan]"),
+                (
+                    "cargo xtask export-bootstrap --output \"$RUNNER_TEMP/bootstrap-export\"",
+                    "echo exported",
+                ),
+                (
+                    "      LEXLEAN_VERIFY_WIDTH: \"2\"",
+                    "      LEXLEAN_VERIFY_WIDTH: \"4\"",
+                ),
+                (
+                    "          name: bootstrap-export\n",
+                    "          name: bootstrap-bundle\n",
+                ),
+                ("    name: bootstrap export\n", "    name: export\n"),
+                (
+                    "grep -F \"verify-examples: bootstrap verified (attestation \" ci-evidence/vv.txt\n",
+                    "true\n",
+                ),
+                (
+                    "grep -E \"^verify-examples: bootstrap: [0-9]+ normalized verification records equal expected/verify \" ci-evidence/vv.txt\n",
+                    "true\n",
+                ),
+            ] {
+                assert!(
+                    export_job.contains(from),
+                    "the plant must change the export job: {from}"
+                );
+                let planted = ci.replacen(&export_job, &export_job.replacen(from, to, 1), 1);
+                assert!(
+                    bootstrap_export_workflow(&planted, &take).is_err(),
+                    "the bootstrap export's custody must refuse `{from}` replaced by `{to}`"
+                );
+            }
+            for (from, to) in [
+                (
+                    "          FULL_GATE: ${{ needs.plan.outputs.full }}\n",
+                    "          FULL_GATE: true\n",
+                ),
+                (
+                    "    permissions:\n      contents: read\n      actions: read\n    # Complete proof",
+                    "    permissions:\n      contents: read\n    # Complete proof",
+                ),
+                (
+                    "            export LEXLEAN_BOOTSTRAP_EXPORT=\"$RUNNER_TEMP/bootstrap-export\"\n",
+                    "            export LEXLEAN_BOOTSTRAP_EXPORT=\"$RUNNER_TEMP/elsewhere\"\n",
+                ),
+                (
+                    "              if grep -F \"verify-examples: bootstrap\" ci-evidence/vv.txt; then\n",
+                    "              if false; then\n",
+                ),
+            ] {
+                assert!(
+                    vv_job.contains(from),
+                    "the plant must change the export-dependent vv job: {from}"
+                );
+                let planted = ci.replacen(&vv_job, &vv_job.replacen(from, to, 1), 1);
+                assert!(
+                    bootstrap_export_workflow(&planted, &take).is_err(),
+                    "the bootstrap export's custody must refuse `{from}` replaced by `{to}`"
+                );
+            }
+            for (from, to) in [
+                ("run=${GITHUB_RUN_ID:?}", "run=${OTHER_RUN_ID:?}"),
+                (
+                    "artifacts?name=bootstrap-export",
+                    "artifacts?name=bootstrap-bundle",
+                ),
+                (
+                    "select(.name == \"bootstrap export\")",
+                    "select(.name == \"export\")",
+                ),
+                ("until [ -e \"$dir/wanted\" ]", "until true"),
+            ] {
+                assert!(
+                    take.contains(from),
+                    "the plant must change the fetcher: {from}"
+                );
+                assert!(
+                    bootstrap_export_workflow(&ci, &take.replacen(from, to, 1)).is_err(),
+                    "the fetcher's custody must refuse `{from}` replaced by `{to}`"
+                );
+            }
+            let production_export = root_file("crates/conformance/src/production_export.rs");
+            assert_eq!(
+                production_export
+                    .matches("LEXLEAN_CI_INDEPENDENT_LANE")
+                    .count(),
+                2,
+                "§9.4: both direct and cached bootstrap export paths reject independent CI lanes"
+            );
+            bootstrap_custody_decisions();
+            honesty_dependencies(&ci).expect("expensive roots require successful same-run honesty");
+            for script in [
+                "test_check_regen_writers.py",
+                "test_export_custody_guard.py",
+                "test_intel_host_tests.py",
+                "test_host_lanes.py",
+                "test_tag_gate_poll.py",
+                "test_ci_provider_read.py",
+                "test_release_gate_partial_read.py",
+            ] {
+                let command =
+                    format!("python3 -m unittest discover -s .github/scripts -p '{script}'");
+                assert!(
+                    ci.contains(&command),
+                    "the plant must remove a real command"
+                );
+                assert!(
+                    regression_honesty(&ci.replacen(&command, "echo bypass", 1)).is_err(),
+                    "RP-14 must refuse removal of {script}"
+                );
+            }
+            let step = "- name: Test the Intel construction and inventory checks";
+            for bypass in ["continue-on-error: true", "if: false"] {
+                let planted = ci.replacen(step, &format!("{step}\n        {bypass}"), 1);
+                assert_ne!(planted, ci, "the plant must change the workflow");
+                assert!(
+                    regression_honesty(&planted).is_err(),
+                    "RP-14 must refuse bypassing the regression checks"
+                );
+            }
+            let first =
+                "python3 -m unittest discover -s .github/scripts -p 'test_check_regen_writers.py'";
+            for bypass in [
+                format!("exit 0\n          {first}"),
+                format!("set +e\n          {first}"),
+                format!("{first} || true"),
+                format!("{first}; exit 0"),
+            ] {
+                let planted = ci.replacen(first, &bypass, 1);
+                assert_ne!(planted, ci, "the plant must change the workflow");
+                assert!(
+                    regression_honesty(&planted).is_err(),
+                    "RP-14 must refuse altered regression shell commands"
+                );
+            }
             assert!(
-                job("host-matrix").contains("    needs: [plan]\n")
+                honesty_dependencies(&ci.replacen("name: ${{ matrix.part }}", "name: honesty", 1))
+                    .is_err(),
+                "a static matrix name acquires a suffix instead of the exact honesty context"
+            );
+            for root in [
+                "bootstrap-export",
+                "vv",
+                "vv-fast",
+                "atlas-prefix",
+                "host-matrix",
+                "intel-construction",
+                "windows-part",
+                "macos-part",
+            ] {
+                let original = format!("  {root}:\n");
+                let pos = ci.find(&original).expect("the root");
+                let end = ci[pos + original.len()..]
+                    .find("\n  #")
+                    .map_or(ci.len(), |next| pos + original.len() + next);
+                let mut planted = ci.clone();
+                let before = if root == "vv" {
+                    "needs: [plan, honesty, bootstrap-export]"
+                } else {
+                    "needs: [plan, honesty]"
+                };
+                let body = ci[pos..end].replace(before, "needs: [plan]");
+                planted.replace_range(pos..end, &body);
+                assert!(
+                    honesty_dependencies(&planted).is_err(),
+                    "{root} cannot bypass honesty"
+                );
+            }
+            assert!(
+                job("host-matrix").contains("    needs: [plan, honesty]\n")
                     && job("host-matrix")
                         .contains("    if: ${{ needs.plan.outputs.full == 'true' }}\n"),
                 "§8.3: the hosts are checked when the plan says the run is the whole gate"
             );
             assert!(
-                vv.contains("    needs: [plan]\n")
-                    && vv.contains("        include: ${{ fromJSON(needs.plan.outputs.rows) }}\n"),
-                "§9.4: the legs of vv are the rows the plan names"
+                vv.contains("    needs: [plan, honesty, bootstrap-export]\n")
+                    && vv.contains(VV_EXPORT_GUARD)
+                    && vv.contains(
+                        "        include: ${{ fromJSON(needs.plan.outputs.fanout_export) }}\n"
+                    )
+                    && vv_fast.contains("    needs: [plan, honesty]\n")
+                    && vv_fast.contains(VV_FAST_GUARD)
+                    && vv_fast.contains(
+                        "        include: ${{ fromJSON(needs.plan.outputs.fanout_fast) }}\n"
+                    ),
+                "§9.4: only export consumers wait for the shared producer"
             );
             // The plan: one job, no recipe, ten minutes, reading the event and
             // the repository and nothing else, through the one script whose
@@ -1911,8 +3080,18 @@ pub(crate) fn run(id: &str) {
                     && plan_job.contains("          fetch-depth: 2\n")
                     && plan_job.contains("        run: .github/ci-plan.sh\n")
                     && plan_job.contains("          DRAFT: ${{ github.event.pull_request.draft }}\n")
-                    && plan_job.contains("          EVENT: ${{ github.event_name }}\n"),
-                "§9.4: the plan runs the script on the event and may read the runs of the repository"
+                    && plan_job.contains("          BASE: ${{ github.event.pull_request.base.ref }}\n")
+                    && plan_job.contains("          HEAD: ${{ github.event.pull_request.head.ref }}\n")
+                    && plan_job.contains("      intel: ${{ steps.plan.outputs.intel }}\n")
+                    && plan_job.contains(
+                        "      fanout_fast: ${{ steps.plan.outputs.fanout_fast }}\n"
+                    )
+                    && plan_job.contains(
+                        "      fanout_export: ${{ steps.plan.outputs.fanout_export }}\n"
+                    )
+                    && plan_job.contains("          EVENT: ${{ github.event_name }}\n")
+                    && plan_job.contains("          REF: ${{ github.ref_name }}\n"),
+                "§9.4: the plan runs the script on the event and the base branch, and may read the runs of the repository"
             );
             // The workflow runs the file as a command: a mode that is not
             // executable fails the plan, and with it every job that needs it.
@@ -1968,7 +3147,23 @@ pub(crate) fn run(id: &str) {
                 "the host matrix runs the workspace's tests once, and reports every failing test of the host, not the first binary's"
             );
             // The honesty and reproducibility workflows stay separate.
-            assert!(root_file(".github/workflows/honesty.yml").contains("just model spec-links"));
+            let honesty = job("honesty");
+            // §9.4: stale generated files fail in honesty, before the gate
+            // command and every expensive root.
+            let fresh = honesty
+                .find("        run: cargo xtask check-freshness\n")
+                .expect("§9.4: honesty checks that the committed generated files are current");
+            assert!(
+                fresh < honesty.find("just --timestamp").expect("the gate command"),
+                "§9.4: the freshness check runs before the honesty recipes"
+            );
+            assert!(
+                honesty.contains("LEXLEAN_BDD_PART: ${{ matrix.bdd_part }}")
+                    && honesty.contains("fromJSON(needs.plan.outputs.honesty)")
+                    && honesty.contains("just --timestamp")
+                    && !honesty.contains("elan"),
+                "the initial part needs no Lean"
+            );
             assert!(root_file(".github/workflows/reproducibility.yml").contains("run: just repro"));
         }
         // R8: a `match` that names several variants of a closed enum names
@@ -2024,8 +3219,280 @@ pub(crate) fn run(id: &str) {
         // §30.3: the crate that goes to crates.io is the crate the release
         // attaches, proved on every run, and uploaded only with a credential.
         "RP-18" => rp_18(),
+        // §8.4: a build without the production data checks and locks as the
+        // default build does, and refuses the work that needs that data.
+        "RP-19" => rp_19(),
+        // §30.3: the browser prover's assets: the runtime as a Lake package
+        // that builds to the same bytes twice, and the driver that builds.
+        "RP-20" => rp_20(),
         other => panic!("no repository case is wired for {other}"),
     }
+}
+
+/// RP-19: the binary built without `production-data`, held to the default
+/// build this harness links. The language-1.2 ID it reports is a constant,
+/// which RP-10 holds to the tree; here it must also land in the lock bytes,
+/// which is what a wrong constant would change while every verdict agreed.
+/// A file of the normative tree: its repository-relative path and its bytes,
+/// as `support::normative_rows` reads them.
+type NormativeRow = (String, Vec<u8>);
+
+/// How many bytes of a file witness that an image holds it: the whole file
+/// when it is short, else a window from its middle, past the header that
+/// every file of a kind repeats (RP-19).
+const WITNESS_BYTES: usize = 64;
+
+/// The witness of one file: its own bytes, or a window of them.
+fn witness_of(bytes: &[u8]) -> Vec<u8> {
+    if bytes.len() <= WITNESS_BYTES {
+        bytes.to_vec()
+    } else {
+        bytes[bytes.len() / 2 - WITNESS_BYTES / 2..][..WITNESS_BYTES].to_vec()
+    }
+}
+
+/// Which of `witnesses`, each a path and the bytes that witness it, occur in
+/// `image`, in one pass over it: a table of first bytes names the candidates
+/// at each position and only a candidate is compared, so the cost is the
+/// image's length and not its length times the inventory's size. RP-19 reads
+/// a binary of twenty-three megabytes against an inventory of thirty-one.
+fn witnessed(image: &[u8], witnesses: &[NormativeRow]) -> BTreeSet<String> {
+    let mut by_first: Vec<Vec<usize>> = vec![Vec::new(); 256];
+    for (index, (path, bytes)) in witnesses.iter().enumerate() {
+        assert!(!bytes.is_empty(), "{path}: a witness is not empty");
+        by_first[bytes[0] as usize].push(index);
+    }
+    let mut found = BTreeSet::new();
+    for (at, byte) in image.iter().enumerate() {
+        for index in &by_first[*byte as usize] {
+            let (path, witness) = &witnesses[*index];
+            if !found.contains(path) && image[at..].starts_with(witness) {
+                found.insert(path.clone());
+            }
+        }
+    }
+    found
+}
+
+fn rp_19() {
+    use lexlean::api::production::{
+        self, Expectation, PackageName, ProductionRequest, RootRequest, TargetRef, REQUEST_SPEC,
+    };
+    let root = support::repo_root();
+    let binary =
+        support::check_only_binary(&root).expect("the crate builds without its default features");
+
+    // The whole excluded inventory is bound to the built variant, not its
+    // largest file alone: a build that left the largest out and embedded any
+    // other would pass that and still break what RP-19 states. Every file of
+    // the inventory is witnessed by bytes of its own, and the image is read
+    // once for all of them.
+    let image = std::fs::read(binary.as_std_path()).expect("the binary is readable");
+    let rows = support::normative_rows();
+    let (library, retained_rows): (Vec<&NormativeRow>, Vec<&NormativeRow>) = rows
+        .iter()
+        .partition(|(path, _)| path.starts_with("language/preservation-1.2/library/"));
+    assert!(
+        library.len() > 10,
+        "RP-19: the excluded inventory is the library's files on disk"
+    );
+    let witnesses: Vec<NormativeRow> = library
+        .iter()
+        .map(|(path, bytes)| (path.clone(), witness_of(bytes)))
+        .collect();
+    // A file whose witness the retained data carries anyway cannot be told
+    // from that data in an image. Such a file is named here with its reason
+    // rather than passing in silence, and the reason is checked: its own
+    // bytes are embedded outside the library, so an image holding them holds
+    // no library source.
+    let retained: Vec<u8> = retained_rows
+        .iter()
+        .flat_map(|(_, bytes)| bytes.iter().copied().chain(std::iter::once(0)))
+        .collect();
+    let indistinguishable = witnessed(&retained, &witnesses);
+    for path in &indistinguishable {
+        let (_, bytes) = library
+            .iter()
+            .find(|(candidate, _)| candidate == path)
+            .expect("a file of the inventory");
+        let whole = vec![(path.clone(), bytes.clone())];
+        assert!(
+            !witnessed(&retained, &whole).is_empty(),
+            "RP-19: `{path}` cannot be told from the retained data in an image, and its own bytes are not part of that data; the inventory is not bound"
+        );
+    }
+    let found = witnessed(&image, &witnesses);
+    let embedded: Vec<&String> = found.difference(&indistinguishable).collect();
+    assert!(
+        embedded.is_empty(),
+        "RP-19: the build without production-data embeds {embedded:?} of `language/preservation-1.2/library/`"
+    );
+    // The scan finds what is there: the preservation data outside `library/`,
+    // which this build does embed, is found in the same image by the same
+    // method, so an absence above is an absence and not a broken search.
+    let siblings: Vec<NormativeRow> = retained_rows
+        .iter()
+        .filter(|(path, _)| path.starts_with("language/preservation-1.2/"))
+        .map(|(path, bytes)| (path.clone(), witness_of(bytes)))
+        .collect();
+    assert!(
+        siblings.len() > 1,
+        "RP-19: the retained preservation data is more than one file"
+    );
+    assert_eq!(
+        witnessed(&image, &siblings).len(),
+        siblings.len(),
+        "RP-19: the embedded preservation data outside `library/` is in the image"
+    );
+
+    let normalized =
+        |text: &str, project: &camino::Utf8Path| text.replace(project.as_str(), "<project>");
+    let same = |what: &str, linked: &support::P, built: &support::P, arguments: &[&str]| {
+        let (exit_a, out_a, err_a) = linked.cli(arguments);
+        let (exit_b, out_b, err_b) = support::cli_binary_in(&binary, &built.root, arguments);
+        assert_eq!(
+            exit_a,
+            exit_b,
+            "RP-19: {what}: `{}` exit code",
+            arguments.join(" ")
+        );
+        assert_eq!(
+            normalized(&out_a, &linked.root),
+            normalized(&out_b, &built.root),
+            "RP-19: {what}: `{}` stdout",
+            arguments.join(" ")
+        );
+        assert_eq!(
+            normalized(&err_a, &linked.root),
+            normalized(&err_b, &built.root),
+            "RP-19: {what}: `{}` stderr",
+            arguments.join(" ")
+        );
+    };
+
+    let (_, version, _) = support::cli_in(&root, &["--version"]);
+    let (exit, built_version, _) = support::cli_binary_in(&binary, &root, &["--version"]);
+    assert_eq!(exit, 0, "RP-19: --version");
+    // The same four lines, and a fifth that keeps it from passing for a
+    // release binary, which it cannot replace (§30.3).
+    assert_eq!(
+        format!(
+            "{version}variant check-only
+"
+        ),
+        built_version,
+        "RP-19: --version"
+    );
+
+    // A lock records its language's compiler-semantics ID, so equal lock
+    // bytes for a 1.0, 1.1, and 1.2 project are equal IDs.
+    for example in ["nat-add-zero", "semantic-1.1", "language-1.2", "production"] {
+        let linked = support::P::copy_example(example);
+        let built = support::P::copy_example(example);
+        for project in [&linked, &built] {
+            std::fs::remove_file(project.root.join("lexlean.lock").as_std_path())
+                .expect("the example has a lock");
+        }
+        same(example, &linked, &built, &["lock"]);
+        let lock = |project: &support::P| {
+            std::fs::read_to_string(project.root.join("lexlean.lock").as_std_path())
+                .expect("a lock was written")
+        };
+        assert_eq!(
+            lock(&linked),
+            lock(&built),
+            "RP-19: {example}: lexlean.lock bytes"
+        );
+        same(
+            example,
+            &linked,
+            &built,
+            &["--diagnostic-format", "json", "check"],
+        );
+    }
+    for negative in [
+        "type-parameter-capture",
+        "term-cases-scrutinee-not-inductive",
+        "induction-nested-type",
+    ] {
+        let linked = support::P::negative(negative);
+        let built = support::P::negative(negative);
+        same(
+            negative,
+            &linked,
+            &built,
+            &["--diagnostic-format", "json", "check"],
+        );
+    }
+
+    // The two commands that generate certificates are refused with LLC0205
+    // before any work is published: no build, verification, or export.
+    let refused = |project: &support::P, arguments: &[&str]| {
+        let (exit, out, err) = support::cli_binary_in(&binary, &project.root, arguments);
+        assert_eq!(
+            exit,
+            2,
+            "RP-19: `{}` exits 2: {out}{err}",
+            arguments.join(" ")
+        );
+        assert!(
+            out.contains("LLC0205") || err.contains("LLC0205"),
+            "RP-19: `{}` reports LLC0205: {out}{err}",
+            arguments.join(" ")
+        );
+        for area in ["build", "verified", "production"] {
+            assert!(
+                !project
+                    .root
+                    .join(".lexlean")
+                    .join(area)
+                    .as_std_path()
+                    .exists(),
+                "RP-19: `{}` published `.lexlean/{area}`",
+                arguments.join(" ")
+            );
+        }
+    };
+    let project = support::P::copy_example("production");
+    refused(&project, &["--diagnostic-format", "json", "verify"]);
+    let digests: std::collections::BTreeMap<String, lexlean::Kappa> = production::targets()
+        .expect("targets")
+        .into_iter()
+        .map(|descriptor| (descriptor.id, descriptor.digest))
+        .collect();
+    let request = ProductionRequest {
+        spec: REQUEST_SPEC.to_owned(),
+        roots: vec![RootRequest {
+            root: "Production.Main.checkedSum".to_owned(),
+            package: PackageName {
+                name: "pkg".to_owned(),
+                version: "1.0.0".to_owned(),
+            },
+            targets: vec![TargetRef {
+                id: "rust-std".to_owned(),
+                digest: digests["rust-std"],
+            }],
+        }],
+        expect: Expectation::default(),
+        evidence: Vec::new(),
+    };
+    let project = support::P::copy_example("production");
+    std::fs::write(
+        project.root.join("request.json").as_std_path(),
+        serde_json::to_vec(&request).expect("the request serializes"),
+    )
+    .expect("write the request");
+    refused(
+        &project,
+        &[
+            "--diagnostic-format",
+            "json",
+            "production",
+            "build",
+            "--request",
+            "request.json",
+        ],
+    );
 }
 
 /// RP-16: every toolchain the Dockerfile installs is the pinned one. A Rust
@@ -2684,7 +4151,7 @@ fn rp_18() {
     let release_plants: Vec<(&str, String)> = vec![
         (
             "a tag that does not wait for the crate job",
-            replaced(&release, "needs: [identity, crate, gate, binaries, manifest]", "needs: [identity, gate, binaries, manifest]"),
+            replaced(&release, "needs: [identity, crate, gate, binaries, manifest, lean-wasm]", "needs: [identity, gate, binaries, manifest, lean-wasm]"),
         ),
         (
             "a release that does not call the crate workflow",
@@ -2800,6 +4267,730 @@ fn rp_18() {
     release_gate_decisions();
 }
 
+/// §8.3 custody is a job graph: one construction, inventory-owned
+/// executions, and the original host context only after the complete join.
+/// Behavioral plants live in the Python suite; this checks that CI runs it
+/// and connects the real build, execution and join operations to each other.
+fn intel_host_workflow(ci: &str) -> Result<(), String> {
+    let matrix = workflow_job(ci, "host-matrix")?;
+    let construction = workflow_job(ci, "intel-construction")?;
+    let part = workflow_job(ci, "intel-part")?;
+    let join = workflow_job(ci, "intel-join")?;
+    let honesty = workflow_job(ci, "honesty")?;
+    let require = |body: &str, text: &str, rule: &str| -> Result<(), String> {
+        if body.contains(text) {
+            Ok(())
+        } else {
+            Err(format!("RP-14: {rule}: missing `{text}`"))
+        }
+    };
+    let mut contexts: Vec<String> = matrix
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("- { os: "))
+        .map(|row| {
+            let target = row.split("target: ").nth(1).unwrap_or_default();
+            format!(
+                "build and non-Lean tests ({})",
+                target.trim_end_matches(" }")
+            )
+        })
+        .collect();
+    let aggregate_name = join
+        .lines()
+        .find_map(|line| line.strip_prefix("    name: "))
+        .ok_or("RP-14: the Intel aggregate has no context")?;
+    contexts.push(aggregate_name.to_owned());
+    for host in &LANE_HOSTS {
+        contexts.push(
+            workflow_job(ci, host.join)?
+                .lines()
+                .find_map(|line| line.strip_prefix("    name: "))
+                .ok_or_else(|| format!("RP-14: the {} aggregate has no context", host.label))?
+                .to_owned(),
+        );
+    }
+    contexts.sort();
+    let mut expected = supported_host_contexts();
+    expected.sort();
+    if contexts != expected {
+        return Err(
+            "RP-14: the matrix and Intel aggregate must expose each exact host context once"
+                .to_owned(),
+        );
+    }
+    require(
+        &matrix,
+        "name: build and non-Lean tests (${{ matrix.target }})",
+        "the ordinary host contexts resolve their native target",
+    )?;
+    for (key, body, dependencies, condition) in [
+        (
+            "intel-construction",
+            &construction,
+            "needs: [plan, honesty]",
+            "if: ${{ needs.plan.outputs.intel == 'true' }}",
+        ),
+        (
+            "intel-part",
+            &part,
+            "needs: [plan, intel-construction]",
+            "if: ${{ needs.plan.outputs.intel == 'true' }}",
+        ),
+        (
+            "intel-join",
+            &join,
+            "needs: [plan, intel-construction, intel-part]",
+            "if: ${{ !cancelled() && needs.plan.outputs.intel == 'true' }}",
+        ),
+    ] {
+        require(body, dependencies, key)?;
+        let conditions: Vec<&str> = body
+            .lines()
+            .filter_map(|line| line.strip_prefix("    if: "))
+            .collect();
+        if conditions != vec![condition.trim_start_matches("if: ")] {
+            return Err(format!(
+                "RP-14: {key} does not follow its Intel dependency policy"
+            ));
+        }
+        for forbidden in [
+            "run-id:",
+            "github-token:",
+            "continue-on-error",
+            "actions/cache",
+        ] {
+            if body.contains(forbidden) {
+                return Err(format!("RP-14: {key} admits `{forbidden}`"));
+            }
+        }
+        // A job's evidence upload can run after failure, but its actual
+        // operation must not be guarded by a success/skip shortcut.
+        for step in body.split("\n      - ") {
+            if step.contains(".github/scripts/intel_host_tests.py ")
+                && step
+                    .lines()
+                    .any(|line| line.trim_start().starts_with("if:"))
+            {
+                return Err(format!(
+                    "RP-14: {key} conditionally skips its factory operation"
+                ));
+            }
+        }
+    }
+    for body in [&construction, &part] {
+        require(
+            body,
+            "runs-on: macos-15-intel",
+            "Intel execution uses its native host",
+        )?;
+        require(
+            body,
+            "run: rustup toolchain install",
+            "Intel execution uses the Rust pin",
+        )?;
+        let timeout = body
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("timeout-minutes: "))
+            .and_then(|value| value.parse::<u32>().ok())
+            .ok_or("RP-14: an Intel execution job has no timeout")?;
+        if timeout == 0 || timeout > 240 {
+            return Err(
+                "RP-14: Intel execution cannot raise the prior 240-minute bound".to_owned(),
+            );
+        }
+    }
+    for (body, command) in [
+        (&construction, "build --output"),
+        (&part, "execute --construction"),
+        (&join, "join --artifacts"),
+    ] {
+        require(
+            body,
+            &format!("python3 .github/scripts/intel_host_tests.py {command}"),
+            "the job runs its factory operation",
+        )?;
+    }
+    for (body, expected) in [
+        (&construction, "lanes: ${{ steps.construct.outputs.lanes }}"),
+        (&construction, "id: construct"),
+        (&construction, "name: intel-construction"),
+        (&part, "fail-fast: false"),
+        (
+            &part,
+            "lane: ${{ fromJSON(needs.intel-construction.outputs.lanes) }}",
+        ),
+        (&part, "name: intel-construction"),
+        (&part, "name: intel-${{ matrix.lane }}"),
+        (&part, "--lane ${{ matrix.lane }}"),
+        (&join, "pattern: intel-*"),
+        (
+            &join,
+            "CONSTRUCTION_RESULT: ${{ needs.intel-construction.result }}",
+        ),
+        (&join, "PART_RESULT: ${{ needs.intel-part.result }}"),
+        (&join, "test \"$CONSTRUCTION_RESULT\" = success"),
+        (&join, "test \"$PART_RESULT\" = success"),
+    ] {
+        require(body, expected, "same-run construction and receipt custody")?;
+    }
+    let result_step = join
+        .split("\n      - ")
+        .find(|step| step.contains("test \"$PART_RESULT\" = success"))
+        .ok_or("RP-14: the aggregate does not check its prerequisite outcomes")?;
+    require(
+        result_step,
+        "if: ${{ always() }}",
+        "the aggregate cannot hide a failed or cancelled prerequisite",
+    )?;
+    require(
+        &honesty,
+        "python3 -m unittest discover -s .github/scripts -p 'test_intel_host_tests.py'",
+        "the factory's behavioral tests run before expensive roots",
+    )?;
+    Ok(())
+}
+
+/// The fetcher a leg runs beside its gate command to take the run's
+/// bootstrap export (§9.4).
+const VV_EXPORT_GUARD: &str = concat!(
+    "    if: ${{ needs.plan.outputs.full == 'true' ",
+    "&& needs.bootstrap-export.result == 'success' ",
+    "&& needs.plan.outputs.fanout_export != '[]' }}"
+);
+const VV_FAST_GUARD: &str = concat!(
+    "    if: ${{ needs.plan.result == 'success' && needs.honesty.result == 'success' ",
+    "&& needs.plan.outputs.fanout_fast != '[]' }}"
+);
+const TAKE_EXPORT: &str = ".github/scripts/take-bootstrap-export.sh";
+
+/// §9.4: one bootstrap export per run, carried to the legs of the same run.
+/// The export job follows honesty and the plan's whole-gate decision, runs
+/// the export at the profile of the `examples` leg, and uploads it under the
+/// one name the fetcher reads; a leg reads the artifacts of its own run only,
+/// takes the export only in a run that is the whole gate, and only into the
+/// directory its harness waits in; the fetcher names this run and the export
+/// job, and asks nothing before a case wants the export. The job asserts
+/// that it verified the bootstrap example for the `examples` recipe, and the
+/// `examples` leg fails when it verifies that project again.
+fn bootstrap_export_workflow(ci: &str, take: &str) -> Result<(), String> {
+    let job = workflow_job(ci, "bootstrap-export")?;
+    let legs = workflow_job(ci, "vv")?;
+    let independent = workflow_job(ci, "vv-fast")?;
+    let require = |body: &str, text: &str, rule: &str| -> Result<(), String> {
+        if body.contains(text) {
+            Ok(())
+        } else {
+            Err(format!("RP-14: {rule}: missing `{text}`"))
+        }
+    };
+    for (text, rule) in [
+        ("    name: bootstrap export\n", "the job the fetcher watches"),
+        ("    needs: [plan, honesty]\n", "the export follows honesty"),
+        (
+            "    if: ${{ needs.plan.outputs.full == 'true' }}\n",
+            "the export runs in a run that is the whole gate",
+        ),
+        ("      LEXLEAN_VERIFY_WIDTH: \"2\"\n", "the examples leg's width"),
+        (
+            "      LEXLEAN_VERIFY_MEMORY_KIB: \"12582912\"\n",
+            "the examples leg's budget",
+        ),
+        (
+            "      LEXLEAN_VERIFY_HINTS: ${{ github.workspace }}/.github/verify-hints.json\n",
+            "the committed hints",
+        ),
+        (
+            "cargo xtask export-bootstrap --output \"$RUNNER_TEMP/bootstrap-export\" 2>&1 | tee ci-evidence/vv.txt\n",
+            "the export, with the comparison and the custody record",
+        ),
+        ("          name: bootstrap-export\n", "the artifact the fetcher reads"),
+        (
+            "          path: ${{ runner.temp }}/bootstrap-export\n",
+            "the directory the export wrote",
+        ),
+        (
+            "name: acceptance-gate-evidence-bootstrap-export\n",
+            "the job's evidence",
+        ),
+        (
+            "grep -F \"verify-examples: bootstrap verified (attestation \" ci-evidence/vv.txt\n",
+            "the export verified the bootstrap example",
+        ),
+        (
+            "grep -E \"^verify-examples: bootstrap: [0-9]+ normalized verification records equal expected/verify \" ci-evidence/vv.txt\n",
+            "the export's records equal the bootstrap example's expected/verify",
+        ),
+    ] {
+        require(&job, text, rule)?;
+    }
+    for (text, rule) in [
+        (
+            "    needs: [plan, honesty, bootstrap-export]\n",
+            "full-gate legs cannot start billed runners before the shared export",
+        ),
+        (
+            VV_EXPORT_GUARD,
+            "only export-dependent rows require the successful full-gate export",
+        ),
+    ] {
+        require(&legs, text, rule)?;
+    }
+    for (text, rule) in [
+        (
+            "    needs: [plan, honesty]",
+            "the independent lane starts after honesty",
+        ),
+        (
+            VV_FAST_GUARD,
+            "the independent lane follows the trusted plan",
+        ),
+        (
+            "fromJSON(needs.plan.outputs.fanout_fast)",
+            "the independent matrix uses fast rows",
+        ),
+        (
+            "      LEXLEAN_CI_INDEPENDENT_LANE: \"1\"",
+            "independent cases refuse unexpected export calls",
+        ),
+    ] {
+        require(&independent, text, rule)?;
+    }
+    if independent.contains("take-bootstrap-export.sh") {
+        return Err("RP-14: independent rows must never wait for the export".to_owned());
+    }
+    for (text, rule) in [
+        ("      actions: read\n", "a leg lists the run's artifacts"),
+        (
+            "          FULL_GATE: ${{ needs.plan.outputs.full }}\n",
+            "a leg takes the export only in a run that is the whole gate",
+        ),
+        (
+            "          if [ \"$FULL_GATE\" = true ]; then\n            export LEXLEAN_BOOTSTRAP_EXPORT=\"$RUNNER_TEMP/bootstrap-export\"\n            .github/scripts/take-bootstrap-export.sh \"$LEXLEAN_BOOTSTRAP_EXPORT\"",
+            "the fetcher fills the directory the harness waits in",
+        ),
+        (
+            "              if grep -F \"verify-examples: bootstrap\" ci-evidence/vv.txt; then\n",
+            "the examples leg does not verify the project the export verifies",
+        ),
+    ] {
+        require(&legs, text, rule)?;
+    }
+    for body in [&job, &legs, &independent] {
+        for forbidden in [
+            "run-id:",
+            "github-token:",
+            "actions/cache",
+            "continue-on-error",
+        ] {
+            if body.contains(forbidden) {
+                return Err(format!("RP-14: the export's custody admits `{forbidden}`"));
+            }
+        }
+    }
+    for (text, rule) in [
+        ("run=${GITHUB_RUN_ID:?}", "the fetcher reads this run"),
+        (
+            "repos/$repo/actions/runs/$run/artifacts?name=bootstrap-export",
+            "the fetcher reads the export job's artifact",
+        ),
+        (
+            "select(.name == \"bootstrap export\")",
+            "the fetcher watches the export job",
+        ),
+        (
+            "until [ -e \"$dir/wanted\" ]",
+            "the fetcher asks nothing before a case wants the export",
+        ),
+    ] {
+        require(take, text, rule)?;
+    }
+    if take.matches("actions/runs/").count() != 2 || take.contains("GITHUB_RUN_ID=") {
+        return Err("RP-14: the fetcher reads the run it is in and no other".to_owned());
+    }
+    Ok(())
+}
+
+/// §9.4: a custody record names the run and checkout that take the export,
+/// and every way it can differ is refused.
+fn bootstrap_custody_decisions() {
+    use crate::export_custody::{check, Custody, Identity, SPEC};
+    use std::collections::BTreeMap;
+    let pins: BTreeMap<String, String> = [
+        ("Cargo.lock", format!("blake3:{}", "a".repeat(64))),
+        ("lean-toolchain", format!("blake3:{}", "b".repeat(64))),
+        ("rust-toolchain.toml", format!("blake3:{}", "c".repeat(64))),
+    ]
+    .into_iter()
+    .map(|(name, digest)| (name.to_owned(), digest))
+    .collect();
+    let toolchains: BTreeMap<String, String> =
+        [("lean", "Lean (version 4.32.2)"), ("rustc", "rustc 1.97.1")]
+            .into_iter()
+            .map(|(name, text)| (name.to_owned(), text.to_owned()))
+            .collect();
+    let executables: BTreeMap<String, String> = [
+        ("lake", "5"),
+        ("lean", "6"),
+        ("leanchecker", "7"),
+        ("rustc", "8"),
+    ]
+    .into_iter()
+    .map(|(name, digit)| (name.to_owned(), digit.repeat(64)))
+    .collect();
+    let here = Identity {
+        repository: "UOR-Foundation/LexLean".to_owned(),
+        run_id: "100".to_owned(),
+        run_attempt: "2".to_owned(),
+        commit: "1".repeat(40),
+        tree: "2".repeat(40),
+        pins: pins.clone(),
+        toolchains: toolchains.clone(),
+        executables: executables.clone(),
+    };
+    let bundle = ("d".repeat(64), 162);
+    let record = Custody {
+        spec: SPEC.to_owned(),
+        repository: here.repository.clone(),
+        run_id: here.run_id.clone(),
+        run_attempt: "1".to_owned(),
+        commit: here.commit.clone(),
+        tree: here.tree.clone(),
+        pins,
+        toolchains,
+        executables,
+        bundle_path: ".lexlean/production/bundle".to_owned(),
+        bundle_kappa: bundle.0.clone(),
+        bundle_files: bundle.1,
+    };
+    check(&record, &here, &bundle).expect("§9.4: the run's own export, from an earlier attempt");
+    type Plant = Box<dyn Fn(&mut Custody)>;
+    let plants: Vec<(&str, Plant)> = vec![
+        ("spec", Box::new(|record| record.spec.push('2'))),
+        (
+            "repository",
+            Box::new(|record| record.repository = "fork/LexLean".to_owned()),
+        ),
+        ("run", Box::new(|record| record.run_id = "99".to_owned())),
+        (
+            "attempt",
+            Box::new(|record| record.run_attempt = "3".to_owned()),
+        ),
+        ("commit", Box::new(|record| record.commit = "3".repeat(40))),
+        ("tree", Box::new(|record| record.tree = "4".repeat(40))),
+        (
+            "pins",
+            Box::new(|record| {
+                record
+                    .pins
+                    .insert("lean-toolchain".to_owned(), "e".repeat(64));
+            }),
+        ),
+        (
+            "toolchains",
+            Box::new(|record| {
+                record
+                    .toolchains
+                    .insert("rustc".to_owned(), "rustc 1.97.0".to_owned());
+            }),
+        ),
+        // An export whose toolchain reports the pinned versions but whose
+        // executables are other bytes: a changed `leanchecker`, or a binary
+        // built by another `rustc` (§22.11).
+        (
+            "executables",
+            Box::new(|record| {
+                record
+                    .executables
+                    .insert("leanchecker".to_owned(), "9".repeat(64));
+            }),
+        ),
+        (
+            "executables",
+            Box::new(|record| {
+                record
+                    .executables
+                    .insert("rustc".to_owned(), "0".repeat(64));
+            }),
+        ),
+        (
+            "bundle",
+            Box::new(|record| record.bundle_kappa = "f".repeat(64)),
+        ),
+        ("bundle", Box::new(|record| record.bundle_files += 1)),
+        (
+            "bundle path",
+            Box::new(|record| record.bundle_path = "../outside".to_owned()),
+        ),
+        (
+            "bundle path",
+            Box::new(|record| record.bundle_path = "/abs/bundle".to_owned()),
+        ),
+    ];
+    for (field, plant) in plants {
+        let mut planted = record.clone();
+        plant(&mut planted);
+        let refusal = check(&planted, &here, &bundle)
+            .expect_err("§9.4: a custody record that names another run, tree, pin, or bundle");
+        assert!(
+            refusal.starts_with(field) && refusal.lines().count() == 1,
+            "the refusal names the field `{field}` alone: {refusal}"
+        );
+    }
+}
+
+/// A §8.3 host that runs its complete workspace tests as lanes of one run.
+struct LaneHost {
+    /// The lanes' job and the aggregate's job in `ci.yml`.
+    part: &'static str,
+    join: &'static str,
+    /// How the host's messages name it.
+    label: &'static str,
+    runner: &'static str,
+    target: &'static str,
+    /// The interpreter the runner image provides under this name.
+    python: &'static str,
+}
+
+const LANE_HOSTS: [LaneHost; 2] = [
+    LaneHost {
+        part: "windows-part",
+        join: "windows-join",
+        label: "Windows",
+        runner: "windows-2022",
+        target: "x86_64-pc-windows-msvc",
+        python: "python",
+    },
+    LaneHost {
+        part: "macos-part",
+        join: "macos-join",
+        label: "macOS arm64",
+        runner: "macos-15",
+        target: "aarch64-apple-darwin",
+        python: "python3",
+    },
+];
+
+/// §8.3: Windows and Apple silicon macOS each run as the lanes of one run,
+/// the conformance lanes of the Intel partition and the producer, after
+/// honesty and only in a run that is the whole gate; each aggregate keeps the
+/// host's context, runs after any lane's failure, joins every lane's receipt,
+/// and fails on a missing one.
+fn lane_host_workflow(ci: &str, host: &LaneHost) -> Result<(), String> {
+    let &LaneHost {
+        part: part_key,
+        join: join_key,
+        label,
+        runner,
+        target,
+        python,
+    } = host;
+    let part = workflow_job(ci, part_key)?;
+    let join = workflow_job(ci, join_key)?;
+    let honesty = workflow_job(ci, "honesty")?;
+    let require = |body: &str, text: &str, rule: &str| -> Result<(), String> {
+        if body.contains(text) {
+            Ok(())
+        } else {
+            Err(format!("RP-14: {rule}: missing `{text}`"))
+        }
+    };
+    let plan: serde_json::Value = serde_json::from_str(&root_file(".github/intel-host-lanes.json"))
+        .map_err(|error| format!("RP-14: the lanes file: {error}"))?;
+    let mut lanes = vec!["producer".to_owned()];
+    lanes.extend(
+        plan["lanes"]
+            .as_object()
+            .ok_or("RP-14: the lanes file names its lanes")?
+            .keys()
+            .cloned(),
+    );
+    lanes.sort();
+    let mut matrix: Vec<String> = part
+        .lines()
+        .find_map(|line| line.strip_prefix("        lane: ["))
+        .and_then(|rest| rest.strip_suffix(']'))
+        .ok_or_else(|| format!("RP-14: the {label} matrix names its lanes"))?
+        .split(',')
+        .map(|lane| lane.trim().to_owned())
+        .collect();
+    matrix.sort();
+    if matrix != lanes {
+        return Err(format!(
+            "RP-14: the {label} matrix runs {matrix:?}, the producer and the lanes of the partition are {lanes:?}"
+        ));
+    }
+    for (body, text, rule) in [
+        (&part, "    needs: [plan, honesty]\n".to_owned(), "the lanes follow honesty"),
+        (
+            &part,
+            "    if: ${{ needs.plan.outputs.full == 'true' }}\n".to_owned(),
+            "the lanes run in a run that is the whole gate",
+        ),
+        (&part, "      fail-fast: false\n".to_owned(), "a failing lane stops no other"),
+        (&part, format!("    runs-on: {runner}\n"), "the lanes run on the host"),
+        (&part, "        run: rustup toolchain install\n".to_owned(), "the Rust pin"),
+        (
+            &part,
+            format!("if [ \"$host\" != {target} ]; then"),
+            "a lane checks its host triple",
+        ),
+        (
+            &part,
+            format!("{python} .github/scripts/host_lanes.py execute --target {target} --lane ${{{{ matrix.lane }}}} --output \"$RUNNER_TEMP/host-lane\""),
+            "a lane executes and records its part",
+        ),
+        (
+            &part,
+            format!("          name: host-{target}-${{{{ matrix.lane }}}}\n"),
+            "a lane uploads its receipt",
+        ),
+        (
+            &join,
+            format!("    name: build and non-Lean tests ({target})\n"),
+            "the aggregate keeps the host's context",
+        ),
+        (&join, format!("    needs: [plan, {part_key}]\n"), "the aggregate follows the lanes"),
+        (
+            &join,
+            "    if: ${{ !cancelled() && needs.plan.outputs.full == 'true' }}\n".to_owned(),
+            "the aggregate runs after a failed or cancelled lane, not after the run is cancelled",
+        ),
+        (
+            &join,
+            format!("          pattern: host-{target}-*\n"),
+            "the aggregate reads every lane's receipt",
+        ),
+        (
+            &join,
+            format!("python3 .github/scripts/host_lanes.py join --target {target} --artifacts \"$RUNNER_TEMP/host-lanes\""),
+            "the aggregate joins the receipts",
+        ),
+        (
+            &join,
+            format!("PART_RESULT: ${{{{ needs.{part_key}.result }}}}"),
+            "the aggregate reads the lanes' result",
+        ),
+        (
+            &honesty,
+            "python3 -m unittest discover -s .github/scripts -p 'test_host_lanes.py'".to_owned(),
+            "the join's behavioral tests run before expensive roots",
+        ),
+    ] {
+        require(body, &text, rule)?;
+    }
+    let result_step = join
+        .split("\n      - ")
+        .find(|step| step.contains("test \"$PART_RESULT\" = success"))
+        .ok_or_else(|| format!("RP-14: the {label} aggregate does not check its lanes' result"))?;
+    require(
+        result_step,
+        "if: ${{ always() }}",
+        "the aggregate cannot hide a failed or cancelled lane",
+    )?;
+    let timeout = part
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("timeout-minutes: "))
+        .and_then(|value| value.parse::<u32>().ok())
+        .ok_or_else(|| format!("RP-14: a {label} lane has no timeout"))?;
+    if timeout == 0 || timeout > 240 {
+        return Err(format!(
+            "RP-14: a {label} lane cannot raise the 240-minute bound"
+        ));
+    }
+    for body in [&part, &join] {
+        for forbidden in [
+            "run-id:",
+            "github-token:",
+            "continue-on-error",
+            "actions/cache",
+        ] {
+            if body.contains(forbidden) {
+                return Err(format!("RP-14: the {label} lanes admit `{forbidden}`"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The regeneration ownership, custody and tag controls must execute in the
+/// existing honesty job before it authorizes costly roots.
+fn regression_honesty(ci: &str) -> Result<(), String> {
+    let initial = workflow_job(ci, "honesty")?;
+    let mut steps = initial.split("\n      - ").filter(|step| {
+        step.starts_with("name: Test the Intel construction and inventory checks\n")
+    });
+    let checks = steps
+        .next()
+        .ok_or("RP-14: the regression step is missing")?;
+    let expected = concat!(
+        "name: Test the Intel construction and inventory checks\n",
+        "        env:\n",
+        "          PYTHONDONTWRITEBYTECODE: \"1\"\n",
+        "        shell: bash\n",
+        "        run: |\n",
+        "          set -euo pipefail\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_check_regen_writers.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_export_custody_guard.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_intel_host_tests.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_host_lanes.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_tag_gate_poll.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_ci_provider_read.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'",
+    );
+    // Pin this small shell program, not mere command presence: earlier exits,
+    // masked failures, shell overrides and omitted tests must all be refused.
+    if steps.next().is_some()
+        || !checks
+            .lines()
+            .filter(|line| !line.trim().is_empty() && !line.starts_with("      #"))
+            .eq(expected.lines())
+    {
+        return Err("RP-14: regression controls cannot be bypassed".to_owned());
+    }
+    Ok(())
+}
+
+/// Claim drift must finish successfully before a costly root can start.
+fn honesty_dependencies(ci: &str) -> Result<(), String> {
+    regression_honesty(ci)?;
+    let initial = workflow_job(ci, "honesty")?;
+    if !initial.contains("name: ${{ matrix.part }}\n")
+        || !initial.contains("needs: [plan]\n")
+        || !initial.contains(
+            "if: ${{ needs.plan.result == 'success' && needs.plan.outputs.honesty != '[]' }}",
+        )
+    {
+        return Err(
+            "RP-14: honesty must expose its matrix-resolved context and follow the plan".to_owned(),
+        );
+    }
+    for root in [
+        "bootstrap-export",
+        "vv",
+        "vv-fast",
+        "atlas-prefix",
+        "host-matrix",
+        "intel-construction",
+        "windows-part",
+        "macos-part",
+    ] {
+        let body = workflow_job(ci, root)?;
+        let dependencies = if root == "vv" {
+            "needs: [plan, honesty, bootstrap-export]\n"
+        } else {
+            "needs: [plan, honesty]\n"
+        };
+        if !body.contains(dependencies)
+            || body
+                .lines()
+                .any(|line| line.starts_with("    if:") && line.contains("always()"))
+        {
+            return Err(format!("RP-14: {root} must wait for successful honesty"));
+        }
+    }
+    Ok(())
+}
+
 /// What `.github/release-gate.sh` accepts as the release's evidence (§9.4,
 /// §30.3): the script runs in a scratch repository with a stand-in for `gh`
 /// that answers with planted runs and jobs, so that the run it names is shown
@@ -2815,28 +5006,20 @@ fn release_gate_decisions() {
     let root = support::repo_root();
     let script = root.join(".github/release-gate.sh");
     let rows_file = root.join(".github/vv-rows.json");
-    let workflow = root.join(".github/workflows/ci.yml");
     let rows: Vec<serde_json::Value> =
         serde_json::from_str(&root_file(".github/vv-rows.json")).expect("the legs");
-    let ci = root_file(".github/workflows/ci.yml");
-    let hosts: Vec<String> = ci
-        .lines()
-        .filter(|line| line.starts_with("          - { os: "))
-        .map(|line| {
-            let target = line.split("target: ").nth(1).expect("a target");
-            format!(
-                "build and non-Lean tests ({})",
-                target.trim_end_matches(" }")
-            )
-        })
-        .collect();
+    let hosts = supported_host_contexts();
     let stamp = |name: &str, conclusion: &str| {
         format!("{name}\t{conclusion}\t2026-01-01T00:00:00Z\t2026-01-01T01:00:00Z")
     };
     let mut green: Vec<String> = vec![stamp("plan", "success")];
     green.extend(rows.iter().map(|row| {
         stamp(
-            &format!("just vv ({})", row["part"].as_str().expect("a part")),
+            &if row["part"] == "honesty" {
+                "honesty".to_owned()
+            } else {
+                format!("just vv ({})", row["part"].as_str().expect("a part"))
+            },
             "success",
         )
     }));
@@ -2855,18 +5038,57 @@ fn release_gate_decisions() {
             )
         })
         .collect();
+    let without_honesty: Vec<String> = green
+        .iter()
+        .filter(|job| !job.starts_with("honesty"))
+        .cloned()
+        .collect();
+    let failed_honesty: Vec<String> = green
+        .iter()
+        .map(|job| job.replace("honesty\tsuccess", "honesty\tfailure"))
+        .collect();
+    let skipped_honesty: Vec<String> = green
+        .iter()
+        .map(|job| job.replace("honesty\tsuccess", "honesty\tskipped"))
+        .collect();
+    let suffixed_honesty: Vec<String> = green
+        .iter()
+        .map(|job| {
+            job.replace(
+                "honesty\tsuccess",
+                "honesty (honesty, fmt-check model spec-links bdd, honesty)\tsuccess",
+            )
+        })
+        .collect();
     let no_join: Vec<String> = green
         .iter()
         .filter(|job| !job.starts_with("atlas (join)"))
         .cloned()
         .collect();
     let draft: Vec<String> = vec![stamp("plan", "success"), stamp("just vv (rest)", "success")];
-    // Every job but one host: only the count of the hosts refuses it.
+    // Every job but one exact host context is incomplete evidence.
     let missing_host: Vec<String> = green
         .iter()
         .filter(|job| !job.starts_with(hosts[1].as_str()))
         .cloned()
         .collect();
+    // A pull request run into a line, which skipped the Intel macOS jobs
+    // (§9.4): every other job passed, and it is still not the release's
+    // evidence.
+    let without_intel: Vec<String> = green
+        .iter()
+        .map(|job| {
+            job.replace(
+                "build and non-Lean tests (x86_64-apple-darwin)\tsuccess",
+                "build and non-Lean tests (x86_64-apple-darwin)\tskipped",
+            )
+        })
+        .chain([
+            stamp("Intel test construction and local targets", "skipped"),
+            stamp("Intel conformance (${{ matrix.lane }})", "skipped"),
+        ])
+        .collect();
+    assert_ne!(without_intel, green, "the plant skips the Intel context");
     // Every job but one leg: only the reading of every leg refuses it.
     let missing_leg: Vec<String> = green
         .iter()
@@ -2925,6 +5147,20 @@ fn release_gate_decisions() {
     git(&["commit", "-q", "-m", "main moves"]);
     git(&["merge", "-q", "--no-ff", "-m", "merge", "behind"]);
     let merge_different = git(&["rev-parse", "HEAD"]);
+    // A merge of the equal-tree merge: a cut's release merge carried on, two
+    // merges above the head whose run verified the tree.
+    git(&["checkout", "-q", "-b", "carried", &base]);
+    git(&["merge", "-q", "--no-ff", "-m", "carry", &merge_equal]);
+    let carried = git(&["rev-parse", "HEAD"]);
+    let mut deeper = carried.clone();
+    let mut chain = Vec::new();
+    for hop in 3..=5 {
+        git(&["checkout", "-q", "-b", &format!("carried-{hop}"), &base]);
+        git(&["merge", "-q", "--no-ff", "-m", "carry", &deeper]);
+        deeper = git(&["rev-parse", "HEAD"]);
+        chain.push(deeper.clone());
+    }
+    let (four_down, five_down) = (chain[1].clone(), chain[2].clone());
 
     // `gh`: the runs of a commit (`STUB_RUNS_<sha>`), the jobs of every run
     // (`STUB_JOBS`), and a download that writes one leg's transcript.
@@ -2972,7 +5208,6 @@ fn release_gate_decisions() {
             .env("REF", "refs/tags/v0.0.0")
             .env("RELEASE_RUN", "https://example.test/release")
             .env("LEXLEAN_CI_ROWS", rows_file.as_std_path())
-            .env("LEXLEAN_CI_WORKFLOW", workflow.as_std_path())
             .env("STUB_JOBS", jobs.join("\n"));
         for (commit, lines) in runs {
             command.env(format!("STUB_RUNS_{commit}"), lines);
@@ -3004,6 +5239,26 @@ fn release_gate_decisions() {
             "the evidence carries `{needed}`:\n{evidence}"
         );
     }
+    // The release job reads the file with the §30.3 criterion: what the
+    // script writes is what `release-check` accepts, or the tag's run would
+    // refuse evidence every rehearsal passed.
+    assert_eq!(
+        repo_model::release::ci_evidence(&evidence),
+        Ok(()),
+        "the evidence satisfies the release criterion"
+    );
+    // A complete listing can exceed a pipe buffer as the workflow grows.
+    // Matching a required row must still consume the rest of the listing.
+    let mut large = green.clone();
+    large.extend(
+        (0..1500).map(|index| stamp(&format!("additional successful job {index}"), "success")),
+    );
+    let (code, _, stderr) = decide(&head, &[(head.as_str(), run_line("19"))], &large);
+    assert_eq!(code, 0, "a large complete gate is accepted: {stderr}");
+    large.push(stamp("a failed job after every required row", "failure"));
+    let (code, evidence, stderr) = decide(&head, &[(head.as_str(), run_line("20"))], &large);
+    assert_eq!(code, 1, "a late failed job is refused: {stderr}");
+    assert!(evidence.is_empty(), "a late failure writes no evidence");
     // The merge of a head whose tree it lands unchanged: the head's run.
     let (code, evidence, stderr) = decide(&merge_equal, &[(head.as_str(), run_line("12"))], &green);
     assert_eq!(
@@ -3014,6 +5269,22 @@ fn release_gate_decisions() {
         evidence.contains(&format!("gate run commit {head} (the second parent")),
         "the evidence names the parent:\n{evidence}"
     );
+    // Two equal-tree merges above the head: the head's run, as the plan finds
+    // it for the push it ran nothing for.
+    let (code, evidence, stderr) = decide(&carried, &[(head.as_str(), run_line("25"))], &green);
+    assert_eq!(
+        code, 0,
+        "the run two equal-tree merges down is the evidence: {stderr}"
+    );
+    assert!(
+        evidence.contains(&format!("gate run commit {head} (the second parent")),
+        "the evidence names the head:\n{evidence}"
+    );
+    // Four merges is the bound the plan shares; a fifth is refused.
+    let (code, _, stderr) = decide(&four_down, &[(head.as_str(), run_line("26"))], &green);
+    assert_eq!(code, 0, "four equal-tree merges down: {stderr}");
+    let (code, _, _) = decide(&five_down, &[(head.as_str(), run_line("27"))], &green);
+    assert_eq!(code, 1, "five equal-tree merges down is beyond the walk");
     // A merge whose tree no run verified: the parent's run is not evidence.
     let (code, _, stderr) = decide(
         &merge_different,
@@ -3031,6 +5302,26 @@ fn release_gate_decisions() {
     // No run, a run with a failed job, a run without the join, a draft run.
     for (why, runs, jobs) in [
         ("no run", vec![], &green),
+        (
+            "suffixed honesty",
+            vec![(head.as_str(), run_line("24"))],
+            &suffixed_honesty,
+        ),
+        (
+            "missing honesty",
+            vec![(head.as_str(), run_line("21"))],
+            &without_honesty,
+        ),
+        (
+            "failed honesty",
+            vec![(head.as_str(), run_line("22"))],
+            &failed_honesty,
+        ),
+        (
+            "skipped honesty",
+            vec![(head.as_str(), run_line("23"))],
+            &skipped_honesty,
+        ),
         (
             "a failed job",
             vec![(head.as_str(), run_line("14"))],
@@ -3052,6 +5343,11 @@ fn release_gate_decisions() {
             vec![(head.as_str(), run_line("18"))],
             &missing_host,
         ),
+        (
+            "a run without the Intel macOS jobs",
+            vec![(head.as_str(), run_line("31"))],
+            &without_intel,
+        ),
     ] {
         let (code, evidence, stderr) = decide(&head, &runs, jobs);
         assert_eq!(code, 1, "{why}: refused ({stderr})");
@@ -3061,4 +5357,243 @@ fn release_gate_decisions() {
             "{why}: {stderr}"
         );
     }
+    for host in &hosts {
+        let absent: Vec<String> = green
+            .iter()
+            .filter(|job| !job.starts_with(&format!("{host}\t")))
+            .cloned()
+            .collect();
+        let mut duplicate = green.clone();
+        duplicate.push(stamp(host, "success"));
+        let foreign: Vec<String> = green
+            .iter()
+            .map(|job| job.replace(host, "build and non-Lean tests (foreign-target)"))
+            .collect();
+        let suffixed: Vec<String> = green
+            .iter()
+            .map(|job| job.replace(host, &format!("{host} (partition)")))
+            .collect();
+        for (defect, jobs) in [
+            ("absent", absent),
+            ("duplicate", duplicate),
+            ("foreign replacement", foreign),
+            ("suffixed", suffixed),
+        ] {
+            let (code, evidence, stderr) = decide(&head, &[(head.as_str(), run_line("25"))], &jobs);
+            assert_eq!(code, 1, "{defect} host context `{host}`: {stderr}");
+            assert!(evidence.is_empty(), "{defect} host writes no evidence");
+        }
+    }
+}
+
+/// The files of a Lean build that a browser prover loads for one module:
+/// what Lean itself writes, never Lake's traces, which record the directory.
+const LEAN_OUTPUTS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ilean"];
+
+/// The driver of the WASM prover, as the release publishes it (§30.3).
+const DRIVER_FILES: [&str; 4] = [
+    "Elab.lean",
+    "SymList.lean",
+    "lakefile.toml",
+    "lean-toolchain",
+];
+
+/// `cargo xtask runtime-package --output <dir>`, run from the repository.
+fn runtime_package(output: &std::path::Path) {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    let run = std::process::Command::new(cargo)
+        .args(["xtask", "runtime-package", "--output"])
+        .arg(output)
+        .current_dir(support::repo_root().as_std_path())
+        .output()
+        .expect("cargo runs");
+    assert!(
+        run.status.success(),
+        "RP-20: runtime-package fails: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+/// `lake <args>` in `dir` with the pinned toolchain the directory names.
+fn lake(dir: &std::path::Path, args: &[&str]) {
+    let run = std::process::Command::new("lake")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("lake runs");
+    assert!(
+        run.status.success(),
+        "RP-20: `lake {}` fails in {}:\n{}{}",
+        args.join(" "),
+        dir.display(),
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+/// RP-20.
+fn rp_20() {
+    let root = support::repo_root();
+    let pinned = root_file("lean-toolchain");
+
+    // The runtime package: the compiler's own runtime Lean, byte for byte,
+    // under one Lake library, with the pinned toolchain.
+    let scratch = tempfile::Builder::new()
+        .prefix("lexlean-rp-20-")
+        .tempdir()
+        .expect("tempdir");
+    let first = scratch.path().join("a");
+    runtime_package(&first);
+    let modules = lexlean::backend::runtime::modules().expect("the runtime");
+    assert!(
+        modules.len() >= 6,
+        "RP-20: {} runtime modules",
+        modules.len()
+    );
+    for module in modules {
+        let path = first.join(format!("{}.lean", module.name.replace('.', "/")));
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("a runtime source"),
+            module.text,
+            "RP-20: {} is the compiler's runtime text",
+            module.name
+        );
+    }
+    assert_eq!(
+        std::fs::read_to_string(first.join("lean-toolchain")).expect("lean-toolchain"),
+        pinned,
+        "RP-20: the package pins the repository's Lean"
+    );
+    let listed = std::fs::read_to_string(first.join("modules.txt")).expect("modules.txt");
+    let names: Vec<&str> = modules.iter().map(|module| module.name.as_str()).collect();
+    assert_eq!(
+        listed.lines().collect::<Vec<_>>(),
+        names,
+        "RP-20: modules.txt"
+    );
+    let lakefile = std::fs::read_to_string(first.join("lakefile.toml")).expect("lakefile");
+    assert!(
+        lakefile.contains("globs = [\"LexLeanRuntime.+\"]"),
+        "RP-20: the library builds every runtime module: {lakefile}"
+    );
+    // A second package into a directory that is not empty is refused.
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    let refused = std::process::Command::new(cargo)
+        .args(["xtask", "runtime-package", "--output"])
+        .arg(&first)
+        .current_dir(root.as_std_path())
+        .output()
+        .expect("cargo runs");
+    assert!(
+        !refused.status.success(),
+        "RP-20: a non-empty output is refused"
+    );
+
+    // The driver: the four files the release publishes, on the pinned Lean,
+    // with the two executables the release builds.
+    let driver = root.join("lean/wasm-prover/driver");
+    for file in DRIVER_FILES {
+        assert!(
+            driver.join(file).is_file(),
+            "RP-20: lean/wasm-prover/driver/{file}"
+        );
+    }
+    assert_eq!(
+        std::fs::read_to_string(driver.join("lean-toolchain").as_std_path()).expect("toolchain"),
+        pinned,
+        "RP-20: the driver pins the repository's Lean"
+    );
+    let driver_lakefile =
+        std::fs::read_to_string(driver.join("lakefile.toml").as_std_path()).expect("lakefile");
+    for executable in ["name = \"elab\"", "name = \"symlist\""] {
+        assert!(
+            driver_lakefile.contains(executable),
+            "RP-20: the driver's {executable}"
+        );
+    }
+
+    // The release builds, labels, and attaches them.
+    let release = root_file(".github/workflows/release.yml");
+    let job = workflow_job(&release, "lean-wasm").expect("release.yml job `lean-wasm`");
+    for needle in [
+        "needs: identity",
+        "rustup target add wasm32-wasip1",
+        "elan\" toolchain install \"$(cat lean-toolchain)\"",
+        "b3sum",
+        ".github/lean-wasm.sh \"$VERSION\" staged/lean-wasm",
+        "name: lean-wasm",
+    ] {
+        position_of(&job, needle, "release.yml job `lean-wasm`").expect("the job");
+    }
+    let publish = workflow_job(&release, "publish").expect("release.yml job `publish`");
+    for needle in [
+        "needs: [identity, crate, gate, binaries, manifest, lean-wasm]",
+        "cp downloaded/lean-wasm/* release/",
+        "\"release/lexlean-${VERSION}-lean-wasm.tar.gz\"",
+        "\"release/lexlean-${VERSION}.wasm.gz\"",
+        "release/lean-wasm.json",
+    ] {
+        position_of(&publish, needle, "release.yml job `publish`").expect("publish");
+    }
+    let script = root_file(".github/lean-wasm.sh");
+    for needle in [
+        "cargo xtask runtime-package",
+        "cmp \"$a\" \"$b\"",
+        "lake build elab symlist",
+        "--no-default-features",
+        "gzip -9 -n",
+        "\"blake3:\"",
+        "lexlean/lean-wasm-assets/1",
+    ] {
+        position_of(&script, needle, ".github/lean-wasm.sh").expect("the script");
+    }
+
+    // With Lean: two packages in two directories build to the same bytes,
+    // and the driver builds.
+    if !support::lean_backed("RP-20") {
+        return;
+    }
+    let second = scratch.path().join("b");
+    runtime_package(&second);
+    lake(&first, &["build"]);
+    lake(&second, &["build"]);
+    let mut compared = 0usize;
+    for module in modules {
+        let relative = module.name.replace('.', "/");
+        for extension in LEAN_OUTPUTS {
+            let built = format!(".lake/build/lib/lean/{relative}.{extension}");
+            let a = first.join(&built);
+            if !a.is_file() {
+                assert!(
+                    !matches!(extension, "olean" | "ilean"),
+                    "RP-20: {built} was built"
+                );
+                continue;
+            }
+            assert!(
+                std::fs::read(&a).expect("first")
+                    == std::fs::read(second.join(&built)).expect("second"),
+                "RP-20: {built} is the same bytes from two directories"
+            );
+            compared += 1;
+        }
+    }
+    let driver_copy = scratch.path().join("driver");
+    std::fs::create_dir_all(&driver_copy).expect("driver copy");
+    for file in DRIVER_FILES {
+        std::fs::copy(driver.join(file).as_std_path(), driver_copy.join(file)).expect("copy");
+    }
+    lake(&driver_copy, &["build", "elab", "symlist"]);
+    for executable in ["elab", "symlist"] {
+        assert!(
+            driver_copy
+                .join(".lake/build/bin")
+                .join(executable)
+                .is_file(),
+            "RP-20: the driver's {executable} is built"
+        );
+    }
+    eprintln!(
+        "RP-20: {compared} runtime build files agree between two directories, and the driver builds"
+    );
 }

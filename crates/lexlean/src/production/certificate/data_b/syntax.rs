@@ -522,6 +522,10 @@ impl Writer<'_, '_> {
             Machine::BytesCompare => "bytesCompare",
             Machine::StringSplit => "stringSplit",
             Machine::StringJoin => "stringJoin",
+            Machine::FormatDecimal(_) => "formatDecimal",
+            Machine::ParseDecimal(_) => "parseDecimal",
+            Machine::ParseDecimalInt => "parseDecimalInt",
+            Machine::FormatDecimalInt => "formatDecimalInt",
         };
         match machine.width() {
             Some(width) => {
@@ -633,7 +637,7 @@ impl Writer<'_, '_> {
         self.rs_list("Parameter", &items)
     }
 
-    fn rs_item_def(&mut self, definition: &ItemDef) -> Term {
+    pub(super) fn rs_item_def(&mut self, definition: &ItemDef) -> Term {
         match definition {
             ItemDef::Enum {
                 name,

@@ -12,7 +12,10 @@ use lexlean::calculus::{self as target, interp, Value};
 use lexlean::production::lower::{linked_modules, lower_root, roots, Lowered};
 use serde_json::Value as Json;
 
+mod axiom_policy;
 mod calculus_check;
+mod content_id;
+pub mod perf;
 
 use crate::production_export as harness;
 use crate::rust_build::{cargo_in, workspace, Built};
@@ -20,10 +23,47 @@ use crate::rust_harness::{self, Calls};
 use crate::rust_packages;
 use crate::support::{self, P};
 
+mod cli_output;
+mod core_json;
+mod core_print;
+mod core_read;
+mod diagnostics;
+mod gnaf_validate;
+mod grammar_math;
+mod grammar_proof;
+mod lexicon_entry;
+mod lexicon_lre;
+mod lexicon_lse;
+mod lexicon_schema;
+mod lock_text;
+mod lse_scopes;
+mod lse_types;
+mod manifest_text;
+mod package_ref;
+mod project_text;
+mod proposition_terms;
 mod runtime_validate;
+mod rust_assemble;
+mod rust_bodies;
+mod rust_loops;
+mod rust_lower;
+mod rust_moves;
+mod rust_package;
 mod rust_print;
+mod rust_succeed;
+mod rust_terms;
 mod rust_validate;
 mod scan;
+mod semantic_print;
+mod semantic_read;
+mod structural_grammar;
+mod surface_doc;
+mod surface_generic;
+mod surface_lex;
+mod surface_module;
+mod surface_tooling;
+mod toml_read;
+mod tooling_latex;
 
 /// The module the first component lives in.
 const MODULE: &str = "LexLeanBoot.AxiomOutput";
@@ -955,30 +995,223 @@ fn readable(value: &Json) -> String {
 }
 
 /// Every run of `corpus` on which the evaluator and the oracle disagree, up
-/// to `limit`, each as the input and the two outcomes.
+/// to `limit`, each as the input and the two outcomes: the first `limit` in
+/// the corpus's order, whichever thread ran them.
+///
+/// The runs are independent, so they run on the calling thread and on as
+/// many helpers as the caller-inclusive shared budget of [`helpers`] allows,
+/// each taking the
+/// next run in order. When one has found `limit` disagreements no run is
+/// taken after it; every run before the last one taken still finishes, so
+/// the first `limit` disagreements are among those run and the answer is the
+/// sequential one. When the cases measure the evaluator's stack (`PD-08`)
+/// every run is on the calling thread, whose stack is the one measured.
 fn evaluate(lowered: &Lowered, corpus: &[Run], limit: usize) -> Vec<String> {
-    let mut out = Vec::new();
-    for (run, (arguments, expected)) in corpus.iter().enumerate() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let disagreement = |run: usize| -> Option<String> {
+        let (arguments, expected) = &corpus[run];
         let outcome = interp::run(&lowered.program, FUEL, lowered.entry(), arguments);
         let observed = rust::observable(&outcome)
             .unwrap_or_else(|| panic!("run {run} on {arguments:?}: {outcome:?}"));
-        if &observed != expected {
+        (&observed != expected).then(|| {
             let input: Vec<String> = arguments
                 .iter()
                 .map(|argument| readable(&serde_json::to_value(argument).expect("JSON")))
                 .collect();
-            out.push(format!(
+            format!(
                 "run {run} on {}: the program gives {}, the oracle {}",
                 input.join(" "),
                 readable(&observed),
                 readable(expected)
-            ));
-            if out.len() >= limit {
+            )
+        })
+    };
+    let next = AtomicUsize::new(0);
+    let found = AtomicUsize::new(0);
+    let work = || {
+        let mut out = Vec::new();
+        while found.load(Ordering::SeqCst) < limit {
+            let run = next.fetch_add(1, Ordering::SeqCst);
+            if run >= corpus.len() {
                 break;
+            }
+            if let Some(text) = disagreement(run) {
+                found.fetch_add(1, Ordering::SeqCst);
+                out.push((run, text));
+            }
+        }
+        out
+    };
+    let wanted = if crate::stack_bounds::measuring().is_some() {
+        0
+    } else {
+        corpus.len().saturating_sub(1)
+    };
+    let permits = helpers::take(wanted);
+    let mut out = std::thread::scope(|scope| {
+        let spawned: Vec<_> = (0..permits.helpers())
+            .map(|_| {
+                std::thread::Builder::new()
+                    .stack_size(EVALUATOR_STACK)
+                    .spawn_scoped(scope, work)
+                    .expect("an evaluator thread")
+            })
+            .collect();
+        let mut out = work();
+        for helper in spawned {
+            match helper.join() {
+                Ok(more) => out.extend(more),
+                Err(failure) => std::panic::resume_unwind(failure),
+            }
+        }
+        out
+    });
+    drop(permits);
+    out.sort_by_key(|(run, _)| *run);
+    out.truncate(limit);
+    out.into_iter().map(|(_, text)| text).collect()
+}
+
+/// All concurrent calls to [`evaluate`] share the host's evaluator permits.
+/// A caller reserves its own permit before running any work, then takes up
+/// to the requested number of free helper permits in the same operation.
+/// Only callers with no free permit wait; no caller holds a partial
+/// reservation while waiting. Permits live until the scoped workers join,
+/// including on panic. This bounds this evaluator, not other harness work.
+mod helpers {
+    use std::sync::{Condvar, Mutex, OnceLock};
+
+    struct Budget {
+        free: Mutex<usize>,
+        ready: Condvar,
+    }
+
+    impl Budget {
+        fn new(capacity: usize) -> Self {
+            assert!(capacity > 0);
+            Self {
+                free: Mutex::new(capacity),
+                ready: Condvar::new(),
+            }
+        }
+
+        fn take(&self, wanted: usize) -> Taken<'_> {
+            let free = self
+                .free
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut free = self
+                .ready
+                .wait_while(free, |free| *free == 0)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let total = 1 + wanted.min(*free - 1);
+            *free -= total;
+            Taken {
+                budget: self,
+                total,
             }
         }
     }
-    out
+
+    static BUDGET: OnceLock<Budget> = OnceLock::new();
+
+    /// Caller and helper reservations, returned together after all work.
+    pub(super) struct Taken<'a> {
+        budget: &'a Budget,
+        total: usize,
+    }
+
+    impl Taken<'_> {
+        pub(super) fn helpers(&self) -> usize {
+            self.total - 1
+        }
+    }
+
+    impl Drop for Taken<'_> {
+        fn drop(&mut self) {
+            let mut free = self
+                .budget
+                .free
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *free += self.total;
+            self.budget.ready.notify_all();
+        }
+    }
+
+    /// Reserve the caller and any immediately available helpers.
+    pub(super) fn take(wanted: usize) -> Taken<'static> {
+        BUDGET
+            .get_or_init(|| {
+                Budget::new(
+                    std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
+                )
+            })
+            .take(wanted)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::Budget;
+        use std::sync::{mpsc, Arc};
+        use std::time::Duration;
+
+        #[test]
+        fn evaluator_budget_counts_concurrent_callers() {
+            let budget = Budget::new(4);
+            let first = budget.take(1);
+            let second = budget.take(usize::MAX);
+            assert_eq!(first.helpers(), 1);
+            assert_eq!(second.helpers(), 1);
+            assert_eq!(first.total + second.total, 4);
+            drop(first);
+            let third = budget.take(usize::MAX);
+            assert_eq!(third.helpers(), 1);
+        }
+
+        #[test]
+        fn evaluator_budget_waits_and_releases_on_single_cpu() {
+            let budget = Arc::new(Budget::new(1));
+            let first = budget.take(usize::MAX);
+            assert_eq!(first.helpers(), 0);
+            let other = Arc::clone(&budget);
+            let (started_tx, started_rx) = mpsc::channel();
+            let (admitted_tx, admitted_rx) = mpsc::channel();
+            let worker = std::thread::spawn(move || {
+                started_tx.send(()).unwrap();
+                let permit = other.take(0);
+                admitted_tx.send(permit.helpers()).unwrap();
+            });
+            started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert!(matches!(
+                admitted_rx.recv_timeout(Duration::from_millis(100)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ));
+            drop(first);
+            assert_eq!(admitted_rx.recv_timeout(Duration::from_secs(5)).unwrap(), 0);
+            worker.join().unwrap();
+            assert_eq!(budget.take(0).helpers(), 0);
+        }
+
+        #[test]
+        fn evaluator_budget_returns_reservations_on_panic() {
+            let budget = Budget::new(4);
+            let failure = std::panic::catch_unwind(|| {
+                let _permit = budget.take(usize::MAX);
+                panic!("planted evaluator panic");
+            });
+            assert!(failure.is_err());
+            assert_eq!(budget.take(usize::MAX).helpers(), 3);
+        }
+    }
+}
+
+/// What the lowered root returns for `arguments`, as the oracle's values are
+/// written.
+fn evaluate_once(lowered: &Lowered, arguments: &[Value]) -> Json {
+    let outcome = interp::run(&lowered.program, FUEL, lowered.entry(), arguments);
+    rust::observable(&outcome).unwrap_or_else(|| panic!("the root returns no value: {outcome:?}"))
 }
 
 fn snake(root: &str) -> String {
@@ -2426,8 +2659,49 @@ fn case(id: &str) {
         "BS-04" => calculus_check::case(),
         "BS-05" => rust_validate::case(),
         "BS-06" => rust_print::case(),
+        "BS-07" => rust_lower::case(),
+        "BS-08" => rust_moves::case(),
         // §17.23, §17.16: the runtime syntax validator.
         "BS-09" => runtime_validate::case(),
+        "BS-10" => rust_terms::case(),
+        "BS-11" => rust_bodies::case(),
+        "BS-12" => rust_succeed::case(),
+        "BS-13" => rust_loops::case(),
+        "BS-14" => rust_assemble::case(),
+        "BS-15" => rust_package::case(),
+        "BS-16" => gnaf_validate::case(),
+        // §17.23, §17.20: the canonical LaTeX of a tooling module.
+        "BS-20" => tooling_latex::case(),
+        "BS-21" => structural_grammar::case(),
+        "BS-22" => surface_lex::case(),
+        "BS-23" => surface_doc::case(),
+        "BS-24" => surface_generic::case(),
+        "BS-27" => surface_tooling::case(),
+        "BS-25" => lexicon_lse::case(),
+        "BS-26" => lexicon_lre::case(),
+        "BS-28" => surface_module::case(),
+        "BS-29" => diagnostics::case(),
+        "BS-30" => cli_output::case(),
+        "BS-31" => lock_text::case(),
+        "BS-32" => content_id::case(),
+        "BS-33" => project_text::case(),
+        "BS-34" => manifest_text::case(),
+        "BS-35" => grammar_proof::case(),
+        "BS-36" => semantic_print::case(),
+        "BS-37" => semantic_read::case(),
+        "BS-38" => core_json::case(),
+        "BS-39" => core_print::case(),
+        "BS-40" => core_read::case(),
+        "BS-42" => grammar_math::case(),
+        "BS-43" => proposition_terms::case(),
+        "BS-50" => lexicon_schema::case(),
+        "BS-51" => lse_scopes::case(),
+        "BS-52" => lse_types::case(),
+        "BS-53" => toml_read::case(),
+        "BS-54" => package_ref::case(),
+        "BS-55" => lexicon_entry::case(),
+        // §17.23, §22.6: the first member translated, not written, from the Rust.
+        "BS-74" => axiom_policy::case(),
         other => panic!("no bootstrap case is wired for {other}"),
     }
 }
