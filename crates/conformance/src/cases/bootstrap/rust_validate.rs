@@ -2650,6 +2650,63 @@ fn parse_deep(line: &str) -> Result<Json, serde_json::Error> {
     Ok(value)
 }
 
+/// The most harness binaries a differential runs at once. Each binary still
+/// runs alone in its own fresh process; this bounds only how many such
+/// processes overlap. A harness is single-threaded, CPU-bound and small
+/// (tens of MiB at most, against gigabytes for the compilation that
+/// `--jobs 2` bounds), so running a few at once leaves that memory safeguard
+/// as it is.
+pub(super) const HARNESS_WORKERS: usize = 4;
+
+/// Binaries per batch: a batch's outputs are held until they are compared, in
+/// order, so this bounds the outputs held at once.
+pub(super) const HARNESS_BATCH: usize = 32;
+
+/// The host's processors, at most [`HARNESS_WORKERS`].
+fn harness_workers() -> usize {
+    std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(HARNESS_WORKERS)
+}
+
+/// Run every binary of `paths`, each with no arguments in its own process,
+/// at most `workers` at once, and return their outputs in the order of
+/// `paths`. A binary that fails is returned like any other, so the caller's
+/// in-order checks report the same first failure a serial run would.
+///
+/// # Panics
+///
+/// Panics when a binary cannot be started.
+fn run_batch(paths: &[std::path::PathBuf], workers: usize) -> Vec<std::process::Output> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Mutex, PoisonError};
+    let next = AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<std::process::Output>>> =
+        paths.iter().map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|scope| {
+        for _ in 0..workers.max(1).min(paths.len()) {
+            scope.spawn(|| loop {
+                let index = next.fetch_add(1, Ordering::Relaxed);
+                let Some(path) = paths.get(index) else {
+                    break;
+                };
+                let output = std::process::Command::new(path)
+                    .output()
+                    .expect("the differential runs");
+                *slots[index].lock().unwrap_or_else(PoisonError::into_inner) = Some(output);
+            });
+        }
+    });
+    slots
+        .into_iter()
+        .map(|slot| {
+            slot.into_inner()
+                .unwrap_or_else(PoisonError::into_inner)
+                .expect("every binary ran")
+        })
+        .collect()
+}
+
 /// The rendered `rust-std` packages of the roots, compiled by the pinned
 /// rustc, run on `runs` of each root: one outcome per run, each equal to the
 /// oracle's. Returns the number of runs.
@@ -2751,48 +2808,59 @@ pub(super) fn rustc_differential(
     );
     let mut total = 0;
     let mut bounds: Vec<(String, std::path::PathBuf)> = Vec::new();
-    for (binary, package, outcomes) in &expected {
-        let path = dir
-            .path()
-            .join("target/debug")
-            .join(format!("{binary}{}", std::env::consts::EXE_SUFFIX));
-        let ran = std::process::Command::new(&path)
-            .output()
-            .expect("the differential runs");
-        assert!(
-            ran.status.success(),
-            "{binary}: {}",
-            String::from_utf8_lossy(&ran.stderr)
-        );
-        bounds.push((package.clone(), path.clone()));
-        let stdout = String::from_utf8(ran.stdout).expect("utf8");
-        let printed: Vec<Json> = stdout
-            .lines()
-            .filter(|line| !line.starts_with("work "))
-            .map(|line| {
-                parse_deep(line).unwrap_or_else(|error| panic!("{binary}: {error}: {line}"))
-            })
-            .collect();
-        assert_eq!(
-            printed.len(),
-            outcomes.len(),
-            "{binary}: one outcome per run"
-        );
-        let disagreements: Vec<String> = printed
+    let paths: Vec<std::path::PathBuf> = expected
+        .iter()
+        .map(|(binary, _, _)| {
+            dir.path()
+                .join("target/debug")
+                .join(format!("{binary}{}", std::env::consts::EXE_SUFFIX))
+        })
+        .collect();
+    let workers = harness_workers();
+    for (batch, batch_paths) in paths.chunks(HARNESS_BATCH).enumerate() {
+        // Outcomes are compared in the original order before the next batch
+        // runs, so at most one batch of outputs is held at once.
+        let outputs = run_batch(batch_paths, workers);
+        let first = batch * HARNESS_BATCH;
+        for ((binary, package, outcomes), (path, ran)) in expected[first..first + batch_paths.len()]
             .iter()
-            .zip(outcomes)
-            .enumerate()
-            .filter(|(_, (printed, expected))| printed != expected)
-            .map(|(run, (printed, expected))| format!("run {run}: {printed} != {expected}"))
-            .collect();
-        assert!(
-            disagreements.is_empty(),
-            "{binary}: the rendering and the Rust oracle disagree on {} of {} runs: {:?}",
-            disagreements.len(),
-            outcomes.len(),
-            &disagreements[..disagreements.len().min(3)]
-        );
-        total += outcomes.len();
+            .zip(batch_paths.iter().zip(outputs))
+        {
+            assert!(
+                ran.status.success(),
+                "{binary}: {}",
+                String::from_utf8_lossy(&ran.stderr)
+            );
+            bounds.push((package.clone(), path.clone()));
+            let stdout = String::from_utf8(ran.stdout).expect("utf8");
+            let printed: Vec<Json> = stdout
+                .lines()
+                .filter(|line| !line.starts_with("work "))
+                .map(|line| {
+                    parse_deep(line).unwrap_or_else(|error| panic!("{binary}: {error}: {line}"))
+                })
+                .collect();
+            assert_eq!(
+                printed.len(),
+                outcomes.len(),
+                "{binary}: one outcome per run"
+            );
+            let disagreements: Vec<String> = printed
+                .iter()
+                .zip(outcomes)
+                .enumerate()
+                .filter(|(_, (printed, expected))| printed != expected)
+                .map(|(run, (printed, expected))| format!("run {run}: {printed} != {expected}"))
+                .collect();
+            assert!(
+                disagreements.is_empty(),
+                "{binary}: the rendering and the Rust oracle disagree on {} of {} runs: {:?}",
+                disagreements.len(),
+                outcomes.len(),
+                &disagreements[..disagreements.len().min(3)]
+            );
+            total += outcomes.len();
+        }
     }
     eprintln!(
         "{id}: {label}: {total} rustc runs agree with the oracle ({:?})",
@@ -3390,5 +3458,77 @@ mod harness_budget_tests {
             vec![vec![&runs[0]]],
             "an oversized run is kept whole"
         );
+    }
+
+    /// Executable scripts that print their index after a delay that falls
+    /// with the index, so a parallel run finishes them out of order.
+    #[cfg(unix)]
+    fn scripts(
+        dir: &std::path::Path,
+        count: usize,
+        failing: Option<usize>,
+    ) -> Vec<std::path::PathBuf> {
+        use std::os::unix::fs::PermissionsExt;
+        (0..count)
+            .map(|index| {
+                let path = dir.join(format!("h{index}"));
+                let delay = f64::from(u32::try_from(count - index).expect("small")) * 0.02;
+                let exit = if failing == Some(index) { 3 } else { 0 };
+                std::fs::write(
+                    &path,
+                    format!("#!/bin/sh\nsleep {delay}\necho {index}\nexit {exit}\n"),
+                )
+                .expect("script");
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+                    .expect("mode");
+                path
+            })
+            .collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_batch_returns_outputs_in_the_order_of_its_paths() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let paths = scripts(dir.path(), 9, None);
+        for workers in [1, 2, 4, 16] {
+            let outputs = run_batch(&paths, workers);
+            let printed: Vec<String> = outputs
+                .iter()
+                .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+                .collect();
+            assert_eq!(
+                printed,
+                (0..9).map(|i| i.to_string()).collect::<Vec<_>>(),
+                "{workers} workers"
+            );
+            assert!(outputs.iter().all(|output| output.status.success()));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failing_binary_is_returned_in_place_not_hidden() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let paths = scripts(dir.path(), 6, Some(2));
+        let outputs = run_batch(&paths, 4);
+        assert_eq!(outputs.len(), 6);
+        assert_eq!(outputs[2].status.code(), Some(3));
+        assert_eq!(
+            outputs.iter().position(|output| !output.status.success()),
+            Some(2),
+            "the first failure in order is the planted one"
+        );
+    }
+
+    #[test]
+    fn an_empty_batch_runs_nothing() {
+        assert!(run_batch(&[], 4).is_empty());
+    }
+
+    #[test]
+    fn the_worker_count_is_bounded() {
+        let workers = harness_workers();
+        assert!((1..=HARNESS_WORKERS).contains(&workers));
     }
 }
