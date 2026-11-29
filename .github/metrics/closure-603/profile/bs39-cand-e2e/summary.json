@@ -1,0 +1,13 @@
+{
+ "case": "conformance_bs_39",
+ "exit": 101,
+ "stopped_by_signal": null,
+ "wall": 1259.199,
+ "started_unix": 1795916328.054,
+ "peak_tree_rss": 7413616640,
+ "peak_tmp_bytes": 5419122688,
+ "min_mem_avail_kib": 8096464,
+ "max_swap_used_kib": 0,
+ "min_disk_free_bytes": 22172651520,
+ "samples": 1252
+}
