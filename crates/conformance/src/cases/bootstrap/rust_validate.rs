@@ -2670,18 +2670,19 @@ fn harness_workers() -> usize {
 }
 
 /// Run every binary of `paths`, each with no arguments in its own process,
-/// at most `workers` at once, and return their outputs in the order of
-/// `paths`. A binary that fails is returned like any other, so the caller's
-/// in-order checks report the same first failure a serial run would.
-///
-/// # Panics
-///
-/// Panics when a binary cannot be started.
-fn run_batch(paths: &[std::path::PathBuf], workers: usize) -> Vec<std::process::Output> {
+/// at most `workers` at once, and return their results in the order of
+/// `paths`. A binary that fails, or that cannot be started, is returned like
+/// any other result: the caller consumes them in order, so it reports the
+/// same first failure a serial run would, whether that is a failed status,
+/// an oracle disagreement, or a binary that does not start.
+fn run_batch(
+    paths: &[std::path::PathBuf],
+    workers: usize,
+) -> Vec<std::io::Result<std::process::Output>> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Mutex, PoisonError};
     let next = AtomicUsize::new(0);
-    let slots: Vec<Mutex<Option<std::process::Output>>> =
+    let slots: Vec<Mutex<Option<std::io::Result<std::process::Output>>>> =
         paths.iter().map(|_| Mutex::new(None)).collect();
     std::thread::scope(|scope| {
         for _ in 0..workers.max(1).min(paths.len()) {
@@ -2690,9 +2691,7 @@ fn run_batch(paths: &[std::path::PathBuf], workers: usize) -> Vec<std::process::
                 let Some(path) = paths.get(index) else {
                     break;
                 };
-                let output = std::process::Command::new(path)
-                    .output()
-                    .expect("the differential runs");
+                let output = std::process::Command::new(path).output();
                 *slots[index].lock().unwrap_or_else(PoisonError::into_inner) = Some(output);
             });
         }
@@ -2826,6 +2825,9 @@ pub(super) fn rustc_differential(
             .iter()
             .zip(batch_paths.iter().zip(outputs))
         {
+            // As in a serial run: a binary that does not start fails here, at
+            // its own place in the order, after every earlier binary passed.
+            let ran = ran.expect("the differential runs");
             assert!(
                 ran.status.success(),
                 "{binary}: {}",
@@ -3493,6 +3495,10 @@ mod harness_budget_tests {
         let paths = scripts(dir.path(), 9, None);
         for workers in [1, 2, 4, 16] {
             let outputs = run_batch(&paths, workers);
+            let outputs: Vec<std::process::Output> = outputs
+                .into_iter()
+                .map(|output| output.expect("every script starts"))
+                .collect();
             let printed: Vec<String> = outputs
                 .iter()
                 .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
@@ -3511,7 +3517,10 @@ mod harness_budget_tests {
     fn a_failing_binary_is_returned_in_place_not_hidden() {
         let dir = tempfile::tempdir().expect("tempdir");
         let paths = scripts(dir.path(), 6, Some(2));
-        let outputs = run_batch(&paths, 4);
+        let outputs: Vec<std::process::Output> = run_batch(&paths, 4)
+            .into_iter()
+            .map(|output| output.expect("every script starts"))
+            .collect();
         assert_eq!(outputs.len(), 6);
         assert_eq!(outputs[2].status.code(), Some(3));
         assert_eq!(
@@ -3520,6 +3529,41 @@ mod harness_budget_tests {
             "the first failure in order is the planted one"
         );
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_binary_that_does_not_start_is_reported_in_place_after_an_earlier_failure() {
+        // A later binary that cannot be started must not pre-empt an earlier
+        // binary's failure: both come back in order, nothing panics, and the
+        // first problem in order is the earlier failed status.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let mut paths = scripts(dir.path(), 5, Some(1));
+        paths[3] = dir.path().join("missing-executable");
+        let outputs = run_batch(&paths, 4);
+        assert_eq!(outputs.len(), 5);
+        assert!(
+            outputs[3].is_err(),
+            "the missing executable is an error in its own slot"
+        );
+        let first_problem = outputs.iter().position(|output| {
+            output
+                .as_ref()
+                .map_or(true, |output| !output.status.success())
+        });
+        assert_eq!(
+            first_problem,
+            Some(1),
+            "the earlier failed status comes first"
+        );
+        assert_eq!(outputs[1].as_ref().expect("starts").status.code(), Some(3));
+        for index in [0, 2, 4] {
+            assert!(outputs[index].as_ref().expect("starts").status.success());
+        }
+    }
+
+    // The ordering logic has no platform-specific part; these script-based
+    // tests run on Unix hosts, and Windows is covered by the bootstrap cases
+    // its native lanes run through the same differential.
 
     #[test]
     fn an_empty_batch_runs_nothing() {
