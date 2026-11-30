@@ -1275,7 +1275,22 @@ class Translator:
         return ''.join(lets) + body(env) + ')' * len(lets)
     def free(self, body, env, exclude=()):
         bare = re.sub(r'"(?:[^"\\]|\\.)*"', '""', body)
-        bare = re.sub(r'\(project (\S+) \w+\)', r'(project \1)', bare)       # a field name is not a variable
+        # a field name is not a variable: the last word of each `(project <term> <field>)`, whatever the term is (a
+        # pattern over one word missed `(project (project x contract) state)`, and `state` was read as a local)
+        at, cut = bare.find('(project '), []
+        while at != -1:
+            depth, end = 0, at
+            while end < len(bare):
+                if bare[end] == '(': depth += 1
+                elif bare[end] == ')':
+                    depth -= 1
+                    if depth == 0: break
+                end += 1
+            start = end
+            while start > at and (bare[start - 1].isalnum() or bare[start - 1] == '_'): start -= 1
+            if start < end: cut.append((start, end))
+            at = bare.find('(project ', at + 1)
+        for start, end in sorted(cut, reverse=True): bare = bare[:start] + bare[end:]
         bare = re.sub(r'([{,]\s*)\w+ :=', r'\1:=', bare)
         return sorted({n for n, t in env.values() if n is not None and is_atom(n) and n not in exclude and re.search(r'(?<![\w:.])' + re.escape(n) + r'(?![\w:])', bare)})
     def captures(self, body, env, params):
@@ -1340,6 +1355,15 @@ class Translator:
         if p[0] == 'pat_at': return ('pat_at', p[1], self.wrap_binds(p[2]))
         if p[0] == 'pid': return p
         return WILD
+    def tuple_parts(self, p, n):
+        """the n patterns of a tuple pattern, a `..` in it standing for as many wildcards as it leaves out
+        (`(first, ..)` of four is `(first, _, _, _)`); None where the pattern is no tuple of n."""
+        if p[0] != 'ptuple': return None
+        parts = list(p[1])
+        if ('prest',) in parts:
+            at = parts.index(('prest',))
+            parts = parts[:at] + [WILD] * (n - (len(parts) - 1)) + parts[at + 1:]
+        return parts if len(parts) == n else None
     def compile(self, occs, rows, env):
         T = self.T
         if not rows: raise Unsupported('a match is not exhaustive after translation')
@@ -1367,7 +1391,7 @@ class Translator:
             return out
         if t[0] == 'Prod':
             a, b = self.fresh('left'), self.fresh('right')
-            rest = self.compile(occs[:col] + [(a, t[1]), (b, t[2])] + occs[col + 1:], spread(2, lambda p: list(p[1]) if p[0] == 'ptuple' else None), env)
+            rest = self.compile(occs[:col] + [(a, t[1]), (b, t[2])] + occs[col + 1:], spread(2, lambda p: self.tuple_parts(p, 2)), env)
             return f'(let {a} : {T.show(t[1])} := (first {o}); (let {b} : {T.show(t[2])} := (second {o}); {rest}))'
         if t == BOOL:
             side = lambda val: self.compile(occs[:col] + occs[col + 1:], spread(0, lambda p: [] if p == ('plit', ('bool', val)) else None), env)
@@ -1375,7 +1399,7 @@ class Translator:
         if t[0] == 'Tup':
             n = len(t) - 1; names = [self.fresh('part') for _ in range(n)]
             rest = self.compile(occs[:col] + [(nm, t[1 + i]) for i, nm in enumerate(names)] + occs[col + 1:],
-                                spread(n, lambda p: list(p[1]) if p[0] == 'ptuple' and len(p[1]) == n else None), env)
+                                spread(n, lambda p: self.tuple_parts(p, n)), env)
             lets = ''.join(f'(let {nm} : {T.show(t[1 + i])} := {self.tup_get(o, t, i)}; ' for i, nm in enumerate(names))
             return lets + rest + ')' * n
         if t[0] == 'Named' and t[1] in self.structs and not self.as_inductive(t[1]):
@@ -2058,9 +2082,14 @@ class Translator:
                         for name in export: out[name] = e2[name]
                         return out
                     local = Ctx(ret=lambda v, e2: k(v, rt, leave(e2)), ret_t=rt)
-                    def tail(v, t, e2): T.unify(t, rt, 'closure result'); return k(v, rt, leave(e2))
+                    def tail(v, t, e2):
+                        if T.res(rt)[0] == 'Set' and T.res(t)[0] in ('List', 'Iter'):
+                            T.unify(T.res(rt)[1], T.res(t)[1], 'closure result'); v, t = self.dedup(v, T.res(rt)[1]), rt
+                        T.unify(t, rt, 'closure result'); return k(v, rt, leave(e2))
                     return self.block(body, cenv, local, tail) if body[0] == 'block' else self.expr(body, cenv, local, tail)
                 v, t = self.pure_block(body, cenv) if body[0] == 'block' else self.pure(body, cenv)
+                if T.res(rt)[0] == 'Set' and T.res(t)[0] in ('List', 'Iter'):
+                    T.unify(T.res(rt)[1], T.res(t)[1], 'closure result'); v, t = self.dedup(v, T.res(rt)[1]), rt
                 T.unify(t, rt, 'closure result')
                 return k(v, rt, env)
             (v, t), p = vs[i], params[i]
@@ -2069,6 +2098,8 @@ class Translator:
             if p[0] == 'pid':
                 def named(n, _env):
                     c2 = dict(cenv); c2[p[1]] = (n, t); return bound(i + 1, c2)
+                # a function is no value a `let` may hold: it stands where the parameter does, each time (it has no effect)
+                if T.res(t)[0] == 'Fn': return named(v, env)
                 return self.atom(v, t, named, env, p[1])
             return self.bind(p, v, t, cenv, lambda c2: bound(i + 1, c2))
         return bound(0, benv)
@@ -2547,6 +2578,25 @@ class Translator:
             self.spec_n += 1; v = f'__held{self.spec_n}'
             some = (('pctor', ['Some'], [(0, ('pid', v))]), None, ('call', ('path', ['Some']), [('tuple', [args[0], ('path', [v])])]))
             return self.expr(('match', ('mcall', recv, 'get', [args[0]]), [some, (('pctor', ['None'], []), None, ('path', ['None']))]), env, ctx, k)
+        if m == 'drain' and len(args) == 1 and args[0][0] == 'range' and not args[0][3]:
+            # `xs.drain(a..b)`: the items from a up to b leave the vector and are what the call gives; an end left out
+            # is the vector's (Rust panics where the range is not inside it)
+            lo, hi = args[0][1], args[0][2]
+            def drained(vs, env2):
+                T, show = self.T, self.T.show
+                r, rt = vs[0]; el = T.var(); T.unify(rt, ('List', el), 'drain'); lt = ('List', el)
+                for _, t in vs[1:]: T.unify(t, NAT, 'the range of a drain')
+                ends = [v for v, _ in vs[1:]]
+                a = ends[0] if lo is not None else '0'
+                if hi is None:
+                    gone, left = f'(RustStd::dropN [{show(el)}] {r} {a})', f'(RustStd::takeN [{show(el)}] {r} {a})'
+                else:
+                    b = ends[-1]
+                    gone = f'(RustStd::takeN [{show(el)}] (RustStd::dropN [{show(el)}] {r} {a}) (prim subtract {b} {a} : Nat))'
+                    left = f'(RustStd::appendList [{show(el)}] (RustStd::takeN [{show(el)}] {r} {a}) (RustStd::dropN [{show(el)}] {r} {b}))'
+                g = self.fresh('drained')
+                return f'(let {g} : {show(lt)} := {gone}; {self.assign_into(recv, left, lt, env2, lambda env3: k(g, lt, env3))})'
+            return self.exprs([recv] + [x for x in (lo, hi) if x is not None], env, ctx, drained)
         eff = lambda c: c[0] == 'closure' and self.effectful(c[2])
         if ctx is not None:
             if m in ('any', 'all', 'for_each', 'try_for_each', 'find_map', 'find', 'position') and len(args) == 1 and eff(args[0]) and len(args[0][1]) == 1:
@@ -2701,6 +2751,7 @@ class Translator:
                               'split_once': ('AxiomOutput::splitOnce', ('Option', ('Prod', BYTES, BYTES))), 'rsplit_once': ('AxiomOutput::splitLast', ('Option', ('Prod', BYTES, BYTES))),
                               'starts_with': ('LexLeanStd.Text::startsWith', BOOL), 'ends_with': ('LexLeanStd.Text::endsWith', BOOL),
                               'trim': ('AxiomOutput::trimmed', BYTES), 'trim_end': ('RustStd::trimEnd', BYTES),
+                              'trim_start': ('RustStd::trimStart', BYTES),
                               'lines': ('LexLeanStd.Text::lines', ('Iter', BYTES))}
                     # `parse()` with its target left to inference: an unsigned integer, the one kind of number here (a
                     # signed or other target fails to unify, and the function is refused)
@@ -2710,6 +2761,7 @@ class Translator:
                     if m == 'is_empty': return done(f'((prim length {r} : Nat) =? 0)', BOOL)
                     if m == 'len': return done(f'(prim length {r} : Nat)', NAT)
                     if m in ('push', 'push_str'): return rebind(f'(AxiomOutput::cat {r} {a[0]})', '()', UNIT)
+                    if m == 'clear' and not vs: return rebind(text(''), '()', UNIT)       # `s.clear()`: the empty string
                 if head in ('List', 'Iter'):
                     el = rt[1]
                     if m == 'len': return done(f'(AxiomOutput::listLength [{show(el)}] {r})', NAT)
@@ -2748,6 +2800,14 @@ class Translator:
                 if head == 'Set':
                     el = rt[1]
                     if m == 'contains': T.unify(el, vs[0][1], 'set contains'); return done(self.member(r, a[0], el), BOOL)
+                    if m in ('difference', 'intersection') and len(vs) == 1:
+                        # the items of this set that the other lacks, or has: a set, read in its own order as any other
+                        T.unify(rt, vs[0][1], m)
+                        def kept(acc, x, env2):
+                            taken, left = f'(cons {x} {acc})', acc
+                            if m == 'difference': taken, left = left, taken
+                            return f'(if {self.member(a[0], x, el)} then {taken} else {left})'
+                        return done(f'(AxiomOutput::reversed [{show(el)}] {self.fold(r, el, ("List", el), f"(nil {show(el)})", kept, env)})', ('Set', el))
                     if m == 'len': return done(f'(AxiomOutput::listLength [{show(el)}] {r})', NAT)
                     if m == 'is_empty': return done(f'((AxiomOutput::listLength [{show(el)}] {r}) =? 0)', BOOL)
                     if m == 'insert':

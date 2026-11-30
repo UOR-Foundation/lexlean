@@ -728,5 +728,13 @@ definition{
   executable: true
 }
 
+definition{
+  name: trimStart,
+  parameters: [subject : Bytes],
+  result: Bytes,
+  body: (let start : Nat := (AxiomOutput::skipWhite subject); (LexLeanStd.Text::sliceOr subject start (prim subtract (prim length subject : Nat) start : Nat))),
+  executable: true
+}
+
 \end{semanticmodule}
 \end{lexlean}

@@ -887,6 +887,10 @@ fn local_kind(xs: &[usize]) -> usize {
     count.odd * 100 + count.even
 }
 
+fn twice<F: Fn(usize) -> usize>(f: F, x: usize) -> usize {
+    f(f(x))
+}
+
 struct Ledger {
     seen: Vec<usize>,
 }
@@ -948,7 +952,51 @@ fn tone_mix(xs: &[usize]) -> usize {
         front.copy_from_slice(&back);
     }
     front.append(&mut back);
-    total + front.len() * 10 + back.len() + front.first().copied().unwrap_or(77) + tally(&ledger_of(xs), 3) + local_kind(xs)
+    // a string emptied; white space trimmed from the start; a set's difference and intersection, in order
+    let mut label = String::from("abc");
+    label.clear();
+    label.push_str("x");
+    let mut extra = label.len() + "  \t pad ".trim_start().len();
+    let mut evens: BTreeSet<usize> = BTreeSet::new();
+    let mut small: BTreeSet<usize> = BTreeSet::new();
+    for x in xs {
+        if *x % 2 == 0 {
+            evens.insert(*x);
+        }
+        if *x < 6 {
+            small.insert(*x);
+        }
+    }
+    for x in evens.difference(&small) {
+        extra = extra * 2 + *x;
+    }
+    for x in evens.intersection(&small) {
+        extra = extra * 2 + *x + 1;
+    }
+    // a closure whose written result is a set; a function given to a generic function
+    let thirds = |rows: &[usize]| -> BTreeSet<_> { rows.iter().map(|r| *r % 3).collect() };
+    extra += thirds(xs).len() + twice(|v| v + 3, xs.len());
+    // `..` in a tuple pattern: the elements it leaves out, in a closure's parameter and in a match
+    let quads: Vec<(usize, usize, usize, usize)> = vec![(xs.len(), 1, 2, 3)];
+    if quads.iter().any(|(count, ..)| *count == xs.len()) {
+        extra += 11;
+    }
+    match quads[0] {
+        (0, ..) => {
+            extra += 1;
+        }
+        (_, .., last) => {
+            extra += last;
+        }
+    }
+    // a range drained from a vector: what leaves it, and what stays
+    let mut pool = xs.to_vec();
+    if pool.len() >= 2 {
+        let mid: Vec<usize> = pool.drain(1..2).collect();
+        let rest: Vec<usize> = pool.drain(1..).collect();
+        extra += mid[0] + rest.len() * 3 + pool.len() * 7;
+    }
+    total + front.len() * 10 + back.len() + front.first().copied().unwrap_or(77) + tally(&ledger_of(xs), 3) + local_kind(xs) + extra
 }
 
 mod shapes {
