@@ -16282,3 +16282,70 @@ With each file restored the case passed again. This is `build` evidence of
 the repository's own checks with signing stubbed. It does not show that
 GitHub's provider issues an attestation these checks accept; nothing here
 claims that.
+
+### A bounded provider probe, not run (#583)
+
+`.github/workflows/provenance-probe.yml` is the one run that would show what
+the stubs cannot, without a tag, a release or any publication. It is written
+and checked; it has not been dispatched, and dispatching it is the owner's
+decision.
+
+- **Trigger and bounds.** `workflow_dispatch` only, with a required input
+  that must read `public-and-permanent`; the job is skipped on a tag ref. One
+  job on `ubuntu-24.04`, `timeout-minutes: 10`, a `concurrency` group that
+  never cancels a run in progress, no matrix. Expected cost: one small hosted
+  job of a few minutes.
+- **Permissions.** Workflow default `{}`; the job holds `contents: read`
+  (checkout, no persisted credentials), `id-token: write` (the OIDC token
+  Fulcio exchanges for the signing certificate) and `attestations: write`
+  (storing the attestation and reading it back). No secret, no environment,
+  no `contents: write`, no `packages: write`, no `artifact-metadata`, no
+  registry push.
+- **What it does.** It writes a throwaway file under `$RUNNER_TEMP`, attests
+  it with the `actions/attest` commit `release.yml` pins, and verifies it with
+  `gh attestation verify` under the release's policy (`--repo`,
+  `--signer-workflow`, `--source-ref`, `--source-digest`,
+  `--deny-self-hosted-runners`), once from the bundle and once from the
+  attestation API. It requires a refusal of a tampered file, of
+  `release.yml` as the signer workflow, of another source ref, of another
+  source commit and of another repository. It then reads the real bundle with
+  `release_provenance.py`'s `records`, `statement` and `judge` (its
+  command-line form admits only a release tag) and requires the subject to be
+  bound to the run and each swap to be named by its digest or ref.
+- **Disclosure.** The repository is public, so `actions/attest` signs with
+  the public-good Sigstore instance. The certificate, which names the
+  repository, the workflow, the branch, the commit and the run, goes into the
+  public Rekor transparency log, and the attestation, which names the file
+  and its SHA-256, is stored with the repository. Both are permanent and
+  cannot be withdrawn. Nothing in them is secret.
+- **Where it can run.** GitHub starts `workflow_dispatch` only for a workflow
+  present on the default branch, so the probe cannot be dispatched until the
+  file reaches `main`.
+
+One authorized run would establish what no test here can: that the hosted
+runner's OIDC token yields a Fulcio certificate for this repository, that
+`actions/attest` at that commit stores an attestation the API serves back,
+that the runner's `gh` accepts it under these exact flags from both the
+bundle and the API, that the real signature check refuses each swap above,
+and that the provenance `actions/attest` actually writes has the fields
+`release_provenance.py` expects (workflow path and ref, source URI and
+commit, builder ID, `github-hosted` runner), which the stubbed tests assume.
+It would not establish anything about a tag ref, `oci://` image attestations,
+or the release job itself, which only a release shows.
+
+`test_provenance_probe.py` checks the probe offline. It has 10 tests: the
+trigger, the permissions, the bounds, the absence of any publishing command
+or secret, and the pins equal to `release.yml`'s; then the verification step
+run in bash with a stub `gh` and a synthetic bundle, which passes when the
+provider behaves and fails when the stub accepts any one of the five swaps,
+when the bundle is of another ref, or when `--deny-self-hosted-runners` is
+dropped. It runs in honesty, and RP-14 pins it in the honesty program and
+among the removal plants. Planted in the probe, one at a time:
+
+| Plant | Refused by |
+| --- | --- |
+| a `push:` trigger | `test_only_a_dispatch_with_the_disclosure_typed_starts_it` |
+| `contents: write` | `test_it_holds_exactly_the_permissions_an_attestation_needs`, `test_it_publishes_nothing_and_reads_no_secret` |
+| the tag-ref guard removed | `test_only_a_dispatch_with_the_disclosure_typed_starts_it` |
+| `timeout-minutes: 60` | `test_it_is_one_bounded_hosted_job_that_never_overlaps_itself` |
+| the source-ref negative case dropped | `test_it_verifies_under_the_release_policy_and_names_every_swap`, `test_a_provider_that_accepts_any_one_swap_fails_the_probe`, `test_a_provider_that_behaves_passes` |
