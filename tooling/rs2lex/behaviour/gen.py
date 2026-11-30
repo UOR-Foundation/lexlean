@@ -176,6 +176,24 @@ def rust_arg(t, v):
     return v
 
 
+def owned(t):
+    """the type names no reference anywhere."""
+    if t is None: return True
+    if t[0] in ('ref', 'mut'): return False
+    if t[0] == 'tuple': return all(owned(x) for x in t[1])
+    return t[0] != 'path' or all(owned(x) for x in t[2])
+
+
+def callable_with(t):
+    """rust_arg makes an argument of this type from its owned form: a reference at the top, around a `Vec`'s or an
+    `Option`'s element, and nowhere deeper. `&[(&Vec<String>, &Option<String>)]` is not one: a tuple of references."""
+    if t[0] == 'ref': t = t[1]
+    if t[0] == 'path' and t[1] in ('Vec', 'Option') and t[2]:
+        e = t[2][0]
+        return owned(e[1] if e[0] == 'ref' else e)
+    return owned(t)
+
+
 def signature(f):
     """the function's signature as written, parsed again: the translator's has its types renamed."""
     text = open(os.path.join(src, f['file']), encoding='utf-8').read()
@@ -215,6 +233,7 @@ per_file, skipped = collections.defaultdict(list), []
 for i, f in enumerate(targets):
     sig = signature(f)
     if sig is None or (sig['params'] and sig['params'][0][0] == 'self'): skipped.append(f['key']); continue
+    if not all(callable_with(pt) for _, pt in sig['params']): skipped.append(f['key']); continue
     callee = f['orig_name']
     if f['owner']:
         owner = owner_name(f)
