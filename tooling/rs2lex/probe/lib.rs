@@ -887,6 +887,24 @@ fn local_kind(xs: &[usize]) -> usize {
     count.odd * 100 + count.even
 }
 
+struct Stack {
+    head: usize,
+    items: Vec<usize>,
+}
+
+/// locals that take a value from a parameter and are then changed: the local alone changes, since nothing binds it
+/// to the parameter's part (no `&mut`, no borrow, no cell).
+fn stack_sum(stack: Stack, carried: &mut Vec<usize>) -> usize {
+    let mut term = stack.head;
+    let mut own = stack.items;
+    own.push(term);
+    for x in carried.iter() {
+        term = term + *x;
+    }
+    carried.push(term);
+    term + own.len()
+}
+
 fn twice<F: Fn(usize) -> usize>(f: F, x: usize) -> usize {
     f(f(x))
 }
@@ -910,6 +928,64 @@ fn ledger_of(xs: &[usize]) -> Ledger {
 /// it, so it is not handed back, and a temporary may be given for it.
 fn tally(ledger: &Ledger, x: usize) -> usize {
     ledger.insert(x)
+}
+
+/// a string emptied, white space trimmed from the start, a set's difference and intersection, a closure whose written
+/// result is a set, and a function given to a generic function.
+fn tone_sets(xs: &[usize]) -> usize {
+    // a string emptied; white space trimmed from the start; a set's difference and intersection, in order
+    let mut label = String::from("abc");
+    label.clear();
+    label.push_str("x");
+    let mut extra = label.len() + "  \t pad ".trim_start().len();
+    let mut evens: BTreeSet<usize> = BTreeSet::new();
+    let mut small: BTreeSet<usize> = BTreeSet::new();
+    for x in xs {
+        if *x % 2 == 0 {
+            evens.insert(*x);
+        }
+        if *x < 6 {
+            small.insert(*x);
+        }
+    }
+    for x in evens.difference(&small) {
+        extra = extra * 2 + *x;
+    }
+    for x in evens.intersection(&small) {
+        extra = extra * 2 + *x + 1;
+    }
+    // a closure whose written result is a set; a function given to a generic function
+    let thirds = |rows: &[usize]| -> BTreeSet<_> { rows.iter().map(|r| *r % 3).collect() };
+    extra += thirds(xs).len() + twice(|v| v + 3, xs.len());
+    extra
+}
+
+/// `..` in a tuple pattern, locals that take a value from a parameter, and a range drained from a vector.
+fn tone_tail(xs: &[usize]) -> usize {
+    let mut extra = 0;
+    // `..` in a tuple pattern: the elements it leaves out, in a closure's parameter and in a match
+    let quads: Vec<(usize, usize, usize, usize)> = vec![(xs.len(), 1, 2, 3)];
+    if quads.iter().any(|(count, ..)| *count == xs.len()) {
+        extra += 11;
+    }
+    match quads[0] {
+        (0, ..) => {
+            extra += 1;
+        }
+        (_, .., last) => {
+            extra += last;
+        }
+    }
+    let mut carried = vec![1usize, 2];
+    extra += stack_sum(Stack { head: xs.len(), items: xs.to_vec() }, &mut carried) + carried.len();
+    // a range drained from a vector: what leaves it, and what stays
+    let mut pool = xs.to_vec();
+    if pool.len() >= 2 {
+        let mid: Vec<usize> = pool.drain(1..2).collect();
+        let rest: Vec<usize> = pool.drain(1..).collect();
+        extra += mid[0] + rest.len() * 3 + pool.len() * 7;
+    }
+    extra
 }
 
 /// a name a block brings in (`use shapes::Tone as T;`), a type written as a path, a `for` over a map itself, a list of
@@ -952,51 +1028,7 @@ fn tone_mix(xs: &[usize]) -> usize {
         front.copy_from_slice(&back);
     }
     front.append(&mut back);
-    // a string emptied; white space trimmed from the start; a set's difference and intersection, in order
-    let mut label = String::from("abc");
-    label.clear();
-    label.push_str("x");
-    let mut extra = label.len() + "  \t pad ".trim_start().len();
-    let mut evens: BTreeSet<usize> = BTreeSet::new();
-    let mut small: BTreeSet<usize> = BTreeSet::new();
-    for x in xs {
-        if *x % 2 == 0 {
-            evens.insert(*x);
-        }
-        if *x < 6 {
-            small.insert(*x);
-        }
-    }
-    for x in evens.difference(&small) {
-        extra = extra * 2 + *x;
-    }
-    for x in evens.intersection(&small) {
-        extra = extra * 2 + *x + 1;
-    }
-    // a closure whose written result is a set; a function given to a generic function
-    let thirds = |rows: &[usize]| -> BTreeSet<_> { rows.iter().map(|r| *r % 3).collect() };
-    extra += thirds(xs).len() + twice(|v| v + 3, xs.len());
-    // `..` in a tuple pattern: the elements it leaves out, in a closure's parameter and in a match
-    let quads: Vec<(usize, usize, usize, usize)> = vec![(xs.len(), 1, 2, 3)];
-    if quads.iter().any(|(count, ..)| *count == xs.len()) {
-        extra += 11;
-    }
-    match quads[0] {
-        (0, ..) => {
-            extra += 1;
-        }
-        (_, .., last) => {
-            extra += last;
-        }
-    }
-    // a range drained from a vector: what leaves it, and what stays
-    let mut pool = xs.to_vec();
-    if pool.len() >= 2 {
-        let mid: Vec<usize> = pool.drain(1..2).collect();
-        let rest: Vec<usize> = pool.drain(1..).collect();
-        extra += mid[0] + rest.len() * 3 + pool.len() * 7;
-    }
-    total + front.len() * 10 + back.len() + front.first().copied().unwrap_or(77) + tally(&ledger_of(xs), 3) + local_kind(xs) + extra
+    total + front.len() * 10 + back.len() + front.first().copied().unwrap_or(77) + tally(&ledger_of(xs), 3) + local_kind(xs) + tone_sets(xs) + tone_tail(xs)
 }
 
 mod shapes {

@@ -132,18 +132,48 @@ def infer(items):
                 in_format = any(m[0] in ('str', 'macro') and ('{' + name) in repr(m) for m in walk(f['body']))
                 if written and not in_format and lets[name] == 1 and name not in assigned and name not in params:
                     f['body'] = substitute(f['body'], name, n[3]); f['aliases_inlined'] = f.get('aliases_inlined', 0) + 1
-    # a local bound to part of a parameter, then mutated: an alias the threading cannot follow
+    # a local bound to part of a parameter, then mutated: an alias the threading cannot follow. Not every such local
+    # is an alias. `let mut term = self.head;` takes a value, and `term = …` or `term.push(…)` after it changes the
+    # local alone. It is another name for the parameter's part only where it was bound through `&mut` or a borrow, where
+    # the part is itself a `&mut` (a field of that type), or where a cell is written through it.
+    types = {i['name']: i for i in items if i['k'] in ('struct', 'enum')}
+    def part_type(e, kinds, owner):
+        """the written type of a chain of fields from a parameter, or None where it is not one this can follow."""
+        if e[0] == 'path' and len(e[1]) == 1:
+            t = kinds.get(e[1][0])
+            if e[1][0] == 'self' and owner is not None: return ('path', owner, [])
+            return t
+        if e[0] != 'field' or not isinstance(e[2], str): return None
+        base = part_type(e[1], kinds, owner)
+        while base is not None and base[0] in ('ref', 'mut'): base = base[1]
+        if base is None or base[0] != 'path' or base[1] not in types or types[base[1]]['k'] != 'struct': return None
+        return dict(types[base[1]]['fields']).get(e[2])
+    CELL_WRITES = {'set', 'replace', 'take', 'swap', 'update', 'borrow_mut', 'get_mut'}
     for f in fns:
         params = {p for p, _ in f['params']}
+        kinds = dict(f['params'])
         bound = {}
         for n in walk(f['body']):
             if n[0] == 'let' and n[1] and n[1][0] == 'pid' and n[3] is not None and root(n[3]) in params and n[3][0] != 'path':
                 bound[n[1][1]] = n[3]
         if not bound: continue
+        def a_value(name):
+            """the local holds a value taken from the parameter, and no cell: nothing written to it reaches the parameter."""
+            init = bound[name]
+            if init[0] in ('mutref', 'deref') or (init[0] == 'mcall' and init[2] in THROUGH): return False, False
+            t = part_type(init, kinds, f['owner'])
+            if t is None or t[0] == 'mut': return False, False
+            return True, can_change(t, f['owner'])
         for n in walk(f['body']):
             r = None
-            if n[0] == 'mcall' and n[2] in MUTATING: r = root(n[1])
-            elif n[0] == 'assign': r = root(n[1])
+            if n[0] == 'mcall' and n[2] in MUTATING:
+                r = root(n[1])
+                if r in bound and n[1] == ('path', [r]):
+                    value, cells = a_value(r)
+                    if value and (not cells or n[2] not in CELL_WRITES): r = None      # the local itself is changed
+            elif n[0] == 'assign':
+                r = root(n[1])
+                if r in bound and n[1] == ('path', [r]) and a_value(r)[0]: r = None    # the local is given another value
             if r in bound:
                 f['refuse'] = 'a mutation through a local alias of a parameter (interior mutability)'; break
     return upgraded

@@ -321,6 +321,7 @@ def tone_mix(xs):
     for x in sorted(evens & small): extra = extra * 2 + x + 1
     extra += len({x % 3 for x in xs}) + len(xs) + 6
     extra += 11 + (1 if len(xs) == 0 else 3)
+    extra += (len(xs) + 3) + (len(xs) + 1) + 3
     if len(xs) >= 2: extra += xs[1] + (len(xs) - 2) * 3 + 7
     return (total + len(front) * 10 + (front[0] if front else 77) + len(xs) + 3
             + 100 * sum(1 for x in xs if x % 2) + sum(x for x in xs if x % 2 == 0) + extra)
