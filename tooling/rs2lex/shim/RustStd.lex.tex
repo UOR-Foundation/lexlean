@@ -696,5 +696,37 @@ definition{
   executable: true
 }
 
+definition{
+  name: oneByte,
+  parameters: [value : Nat],
+  result: Bytes,
+  body: (LexLeanStd.Numeral::pick (LexLeanStd.Numeral::byteValues) value),
+  executable: true
+}
+
+definition{
+  name: bytesOfNats,
+  parameters: [items : (List Nat)],
+  result: Bytes,
+  body: (prim list_fold (fun (acc : Bytes) (item : Nat) => (prim append acc (oneByte item) : Bytes)) 0x items : Bytes),
+  executable: true
+}
+
+definition{
+  name: charOfCode,
+  parameters: [code : Nat],
+  result: (Option Bytes),
+  body: (if (code <? 128) then (ctor Option.some [Bytes] (oneByte code)) else (if (code <? 2048) then (ctor Option.some [Bytes] (prim append (oneByte (192 + (prim quotient code 64 0 : Nat))) (oneByte (128 + (prim remainder code 64 0 : Nat))) : Bytes)) else (if (code <? 65536) then (if ((55295 <? code) && (code <? 57344)) then (ctor Option.none [Bytes]) else (ctor Option.some [Bytes] (prim append (oneByte (224 + (prim quotient code 4096 0 : Nat))) (prim append (oneByte (128 + (prim remainder (prim quotient code 64 0 : Nat) 64 0 : Nat))) (oneByte (128 + (prim remainder code 64 0 : Nat))) : Bytes) : Bytes))) else (if (code <? 1114112) then (ctor Option.some [Bytes] (prim append (oneByte (240 + (prim quotient code 262144 0 : Nat))) (prim append (oneByte (128 + (prim remainder (prim quotient code 4096 0 : Nat) 64 0 : Nat))) (prim append (oneByte (128 + (prim remainder (prim quotient code 64 0 : Nat) 64 0 : Nat))) (oneByte (128 + (prim remainder code 64 0 : Nat))) : Bytes) : Bytes) : Bytes)) else (ctor Option.none [Bytes]))))),
+  executable: true
+}
+
+definition{
+  name: parseHexUnsigned,
+  parameters: [text : Bytes, maximum : Nat],
+  result: (Result Nat Unit),
+  body: (let unsigned : Bytes := (if (LexLeanStd.Text::startsWith text (AxiomOutput::text "+")) then (LexLeanStd.Text::sliceOr text 1 (prim subtract (prim length text : Nat) 1 : Nat)) else text); (if ((prim length unsigned : Nat) =? 0) then (ctor Result.error [Nat, Unit] ()) else (match (prim list_fold (fun (acc : (Option Nat)) (byte : UInt8) => (match acc | Option.none => (ctor Option.none [Nat]) | Option.some value => (let d : Nat := (prim to_nat byte : Nat); (if ((48 <=? d) && (d <=? 57)) then (ctor Option.some [Nat] ((prim multiply value 16 : Nat) + (prim subtract d 48 : Nat))) else (if ((97 <=? d) && (d <=? 102)) then (ctor Option.some [Nat] ((prim multiply value 16 : Nat) + (prim subtract d 87 : Nat))) else (if ((65 <=? d) && (d <=? 70)) then (ctor Option.some [Nat] ((prim multiply value 16 : Nat) + (prim subtract d 55 : Nat))) else (ctor Option.none [Nat]))))))) (ctor Option.some [Nat] 0) (bytesOf unsigned) : (Option Nat)) | Option.some value => (if (value <=? maximum) then (ctor Result.ok [Nat, Unit] value) else (ctor Result.error [Nat, Unit] ())) | Option.none => (ctor Result.error [Nat, Unit] ())))),
+  executable: true
+}
+
 \end{semanticmodule}
 \end{lexlean}

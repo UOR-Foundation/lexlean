@@ -567,13 +567,36 @@ pub fn wide_probe(na: bool, x: u64, nb: bool, y: u64, bits: u32) -> String {
     let b = signed(nb, y);
     let modulus = 1_i128 << bits;
     let annotated: i128 = 1 << bits;
-    format!("{};{};{};{};{};{};{};{}", a + b, a - b, a * b, a / b, a % b, a.rem_euclid(b), modulus - a, annotated - a)
+    // an unsigned number as an i64: a failure past i64::MAX
+    let fits: usize = match i64::try_from(x) {
+        Ok(_) => 1,
+        Err(_) => 0,
+    };
+    format!("{};{};{};{};{};{};{};{};{}", a + b, a - b, a * b, a / b, a % b, a.rem_euclid(b), modulus - a, annotated - a, fits)
 }
 
 /// numbers in hexadecimal of either case and padded with zeros to a width, and a code point so written.
 pub fn hex_probe(n: usize, s: String) -> String {
     let codes: Vec<String> = s.chars().map(|c| format!("\\u{:04x}", c as u32)).collect();
-    format!("{:04X}|{:04x}|{n:02x}|{:x}|{n:03}|{}", n, n, n, codes.join(""))
+    // a character from its code point: one to four bytes, none for a surrogate or past U+10FFFF
+    let mut made = String::new();
+    for code in vec![n % 70000, n % 4096 + 55296, (n % 4096) * 300] {
+        match char::from_u32(code as u32) {
+            Some(c) => made.push(c),
+            None => made.push('!'),
+        }
+    }
+    // an unsigned number read in hexadecimal: an optional `+`, either case, a failure past the type or on a bad digit
+    let mut parsed = String::new();
+    for t in vec![format!("{:x}", n), format!("+{:X}", n % 300), format!("{:x}g", n % 16), String::new()] {
+        match u8::from_str_radix(&t, 16) {
+            Ok(v) => parsed.push_str(&v.to_string()),
+            Err(_) => parsed.push('e'),
+        }
+        parsed.push(',');
+    }
+    // braces written beside a placeholder: `{{{}}}` is a brace, the value, a brace
+    format!("{:04X}|{:04x}|{n:02x}|{:x}|{n:03}|{}|{}|{{{}}}", n, n, n, codes.join(""), made, parsed)
 }
 
 pub enum Nest {
@@ -826,7 +849,44 @@ pub fn closure_mut_probe(xs: Vec<usize>) -> Vec<usize> {
     };
     push(&mut v, 1);
     push(&mut v, xs.len());
+    push(&mut v, tone_weight(&xs));
     v
+}
+
+mod shapes {
+    pub enum Tone {
+        Low,
+        High(usize),
+    }
+}
+
+mod counts {
+    pub type Tone = usize;
+
+    pub fn bump(t: Tone) -> Tone {
+        t + 1
+    }
+}
+
+use shapes::Tone;
+
+/// a function nested in a function names a type by its module's import: that type, and not an alias of the same name
+/// in another module (the loader left a nested function's names unresolved, and the alias was read for the enum).
+fn tone_weight(xs: &[usize]) -> usize {
+    fn weigh(t: &Tone) -> usize {
+        match t {
+            Tone::Low => 1,
+            Tone::High(n) => *n + 2,
+        }
+    }
+    let mut total = 0;
+    for x in xs {
+        let t = if *x % 2 == 0 { Tone::Low } else { Tone::High(*x) };
+        total += weigh(&t);
+    }
+    // a type left to inference: `Vec<_>`
+    let doubled: Vec<_> = xs.iter().map(|x| *x * 2).collect();
+    total + counts::bump(0) + doubled.len()
 }
 
 /// characters collected into a String, slices of exactly two (the remainder dropped), and a set kept by a test.
@@ -840,6 +900,20 @@ enum Held {
 
 /// pairs collected into a map that is a struct's field, and into one that is a variant's: each read back in the
 /// map's own order, a repeated key held once.
+fn shelf_total(by_name: &BTreeMap<String, usize>) -> usize {
+    let mut total = 0;
+    for (_, v) in by_name.iter() {
+        total += *v;
+    }
+    total
+}
+
+/// a map the function writes: its parameter is handed back to the caller.
+fn shelf_grown(by_name: &mut BTreeMap<String, usize>) -> usize {
+    by_name.insert("z".to_string(), 0);
+    by_name.len()
+}
+
 fn shelf_keys(ws: &[String]) -> Vec<String> {
     let shelf = Shelf { by_name: ws.iter().map(|w| (w.clone(), w.len())).collect() };
     let held = Held::Map(ws.iter().map(|w| (w.clone(), w.len() + 1)).collect());
@@ -854,6 +928,11 @@ fn shelf_keys(ws: &[String]) -> Vec<String> {
             }
         }
     }
+    // pairs collected with no type written: the function they are passed to takes a map
+    let pairs = ws.iter().map(|w| (w.clone(), w.len())).collect();
+    out.push(format!("t{}", shelf_total(&pairs)));
+    // the same given as `&mut ….collect()`: a temporary, which nothing reads after the call
+    out.push(format!("g{}", shelf_grown(&mut ws.iter().map(|w| (w.clone(), w.len())).collect())));
     out
 }
 
@@ -881,6 +960,12 @@ pub fn chunk_probe(name: String, xs: Vec<usize>, keep: Vec<String>) -> (String, 
     set.retain(|w| keep.contains(w));
     let mut words: Vec<String> = set.into_iter().collect();
     words.extend(shelf_keys(&keep));
+    // from_utf8 of a prefix of the name's bytes, which may end inside a character
+    let cut = xs.len().min(name.len());
+    match std::str::from_utf8(&name.as_bytes()[..cut]) {
+        Ok(text) => words.push(format!("ok{}", text)),
+        Err(_) => words.push("bad".to_string()),
+    }
     (tail, pairs, words)
 }
 

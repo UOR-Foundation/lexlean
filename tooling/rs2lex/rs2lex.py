@@ -466,6 +466,28 @@ class Translator(Core):
             return k(f'(record {st} {{{", ".join(f"{fn_} := {v}" for (fn_, _), v in zip(fts, a))}}})', ('Named', st), env)
         if name in ('std::slice::from_ref', 'core::slice::from_ref', 'slice::from_ref') and len(vs) == 1:
             return k(f'(cons {a[0]} (nil {show(vs[0][1])}))', ('List', vs[0][1]), env)     # the slice of that one item
+        if name in ('std::str::from_utf8', 'core::str::from_utf8', 'str::from_utf8') and len(vs) == 1:
+            # the same bytes where they are UTF-8, and a failure where they are not. The failure carries nothing: a
+            # use of Rust's `Utf8Error` (its position, its text) finds a Unit and is refused there
+            if T.res(vs[0][1]) == BYTES: given = a[0]
+            else: T.unify(vs[0][1], ('List', NAT), name); given = f'(RustStd::bytesOfNats {a[0]})'
+            n, d = self.fresh('bytes'), self.fresh('decoded')
+            return k(f'(let {n} : Bytes := {given}; (match (prim utf8_decode {n} : (Option String)) | Option.some {d} => (ctor Result.ok [Bytes, Unit] {n}) '
+                     f'| Option.none => (ctor Result.error [Bytes, Unit] ())))', ('Result', BYTES, UNIT), env)
+        if name in ('char::from_u32', 'std::char::from_u32', 'core::char::from_u32') and len(vs) == 1:
+            # the character of a code point, as its UTF-8 bytes; none for a surrogate or past U+10FFFF
+            T.unify(vs[0][1], NAT, name); return k(f'(RustStd::charOfCode {a[0]})', ('Option', BYTES), env)
+        if name == 'i64::try_from' and len(vs) == 1 and T.res(vs[0][1]) == NAT:
+            # an unsigned number as an i64, or a failure past i64::MAX: read back from its decimal text
+            return k(f'(RustStd::parseInt64 (AxiomOutput::decimal {a[0]}))', ('Result', ('Fixed', 'Int64'), UNIT), env)
+        if len(segs) == 2 and segs[1] == 'from_str_radix' and segs[0] in ('u8', 'u16', 'u32', 'u64', 'usize') and len(vs) == 2:
+            # an unsigned number read in a radix: an optional `+`, then digits of that radix; a failure where there is
+            # none, where one is no digit, or past the type. Radix 16 and 10, written as a literal
+            radix = str(e[2][1][1]) if e[2][1][0] == 'int' else None
+            T.unify(vs[0][1], BYTES, name); most = {'u8': 255, 'u16': 65535, 'u32': 2**32 - 1, 'u64': 2**64 - 1, 'usize': 2**64 - 1}[segs[0]]
+            if radix == '16': return k(f'(RustStd::parseHexUnsigned {a[0]} {most})', ('Result', NAT, UNIT), env)
+            if radix == '10': return k(f'(RustStd::parseUnsigned {a[0]} {most})', ('Result', NAT, UNIT), env)
+            raise Unsupported('from_str_radix in a radix other than 16 or 10')
         if name in ('u64::try_from', 'u32::try_from', 'usize::try_from', 'u16::try_from') and len(vs) == 1:
             T.unify(vs[0][1], NAT, name)
             return k(f'(ctor Result.ok [Nat, Unit] {a[0]})', ('Result', NAT, UNIT), env)
@@ -1060,7 +1082,10 @@ class Translator(Core):
         return False
     def set_without(self, s, x, el):
         show = self.T.show
-        return f'(prim list_fold (fun [{x}] (acc : (List {show(el)})) (y : {show(el)}) => (if {self.equal("y", x, el)} then acc else (cons y acc))) (nil {show(el)}) (AxiomOutput::reversed [{show(el)}] {s}) : (List {show(el)}))' if is_atom(x) else self.unsupported('set remove of a non-variable')
+        # the fold's own names are fresh: written `acc` and `y`, they shadowed a closure parameter of that name around
+        # the removal, which the compiler refuses
+        A, Y = self.fresh('acc'), self.fresh('y')
+        return f'(prim list_fold (fun [{x}] ({A} : (List {show(el)})) ({Y} : {show(el)}) => (if {self.equal(Y, x, el)} then {A} else (cons {Y} {A}))) (nil {show(el)}) (AxiomOutput::reversed [{show(el)}] {s}) : (List {show(el)}))' if is_atom(x) else self.unsupported('set remove of a non-variable')
     def sort_list(self, r, el):
         show = self.T.show
         def ins(name):

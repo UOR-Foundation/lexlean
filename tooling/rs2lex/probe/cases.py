@@ -222,11 +222,17 @@ wide_cases = [(rng.random() < 0.5, some_u64(), rng.random() < 0.5, max(1, some_u
 for na, x, nb, y, bits in wide_cases:
     a, b = (-x if na else x), (-y if nb else y)
     q = abs(a) // abs(b) * (-1 if (a < 0) != (b < 0) else 1)
-    out.append('wide ' + hx(';'.join(map(str, [a + b, a - b, a * b, q, a - q * b, a % abs(b), (1 << bits) - a, (1 << bits) - a]))))
+    out.append('wide ' + hx(';'.join(map(str, [a + b, a - b, a * b, q, a - q * b, a % abs(b), (1 << bits) - a, (1 << bits) - a, 1 if x < 2**63 else 0]))))
 # hex_probe: hexadecimal and zero-padded numbers
 hex_cases = [(n, t) for n, (t, _) in zip([0, 1, 9, 10, 15, 16, 255, 256, 4095, 4096, 65535, 65536, 1048576, 3735928559, 2**40 + 11], range_cases + range_cases)]
 for n, t in hex_cases:
-    out.append('hex ' + hx(f'{n:04X}|{n:04x}|{n:02x}|{n:x}|{n:03}|' + ''.join(f'\\u{ord(c):04x}' for c in t)))
+    made = ''.join(chr(c) if c < 0x110000 and not 0xD800 <= c < 0xE000 else '!' for c in [n % 70000, n % 4096 + 55296, (n % 4096) * 300])
+    def radix(text):
+        digits = text[1:] if text.startswith('+') else text
+        if not digits or any(c not in '0123456789abcdefABCDEF' for c in digits): return 'e'
+        return str(int(digits, 16)) if int(digits, 16) <= 255 else 'e'
+    parsed = ''.join(radix(text) + ',' for text in [f'{n:x}', f'+{n % 300:X}', f'{n % 16:x}g', ''])
+    out.append('hex ' + hx(f'{n:04X}|{n:04x}|{n:02x}|{n:x}|{n:03}|' + ''.join(f'\\u{ord(c):04x}' for c in t) + '|' + made + '|{' + parsed + '}'))
 # loop_probe: a loop left only by return, a temporary written, Ok(pairs.collect())
 loop_cases = [([rng.randrange(0, 9) for _ in range(rng.randrange(0, 4))], rng.randrange(0, 4), [rng.choice(WORDS) for _ in range(rng.randrange(0, 4))]) for _ in range(150)]
 for xs, depth, names in loop_cases:
@@ -304,7 +310,7 @@ for xs in free_cases:
     o = set(); free_of(build_bound(xs, 0), set(), o)
     out.append('free ' + ','.join(sorted(o)))
 for xs in free_cases:
-    out.append('cmut ' + ','.join(map(str, xs + [1, len(xs)])))
+    out.append('cmut ' + ','.join(map(str, xs + [1, len(xs), sum(1 if x % 2 == 0 else x + 2 for x in xs) + 1 + len(xs)])))
 chunk_cases = [(rng.choice(['', 'a', 'abc', 'banana', 'xaéay', 'aaa']), [rng.randrange(0, 9) for _ in range(rng.randrange(0, 7))], [rng.choice(['', 'b', 'n', 'bn', 'x', 'y']) for _ in range(rng.randrange(0, 4))]) for _ in range(100)]
 for t, xs, keep in chunk_cases:
     pairs = [xs[i] * 10 + xs[i + 1] for i in range(0, len(xs) - 1, 2)]
@@ -312,6 +318,11 @@ for t, xs, keep in chunk_cases:
     kept = sorted({w for w in t.split('a') if w in keep}, key=lambda w: w.encode())
     shelf = sorted(set(keep), key=lambda w: w.encode())
     kept += [f'{w}{len(w.encode())}' for w in shelf] + [f'{w}{len(w.encode()) + 1}' for w in shelf]
+    kept.append(f't{sum(len(w.encode()) for w in shelf)}')
+    kept.append(f'g{len(set(shelf) | {"z"})}')
+    raw = t.encode()[:min(len(xs), len(t.encode()))]
+    try: kept.append('ok' + raw.decode())
+    except UnicodeDecodeError: kept.append('bad')
     pairs += [10 + min(len(xs), 2)] + xs[2:]
     out.append('chunk ' + hx('_y' + t[2:]) + ';' + ','.join(map(str, pairs)) + ';' + ','.join(hx(w) for w in kept))
 for n in convert_cases: out.append('into ' + (f'{n};0;' if 0 < n <= 3 else '0;7;' + hx('zero' if n == 0 else f'big {n}')))

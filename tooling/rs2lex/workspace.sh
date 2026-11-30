@@ -37,10 +37,10 @@ path = "stdlib"
 [limits]
 max_file_bytes = 33554432
 max_total_source_bytes = 536870912
-max_primitive_atoms = 4000000
-max_token_lattice_edges = 4000000
-max_parse_states = 4000000
-max_ir_nodes = 4000000
+max_primitive_atoms = 16000000
+max_token_lattice_edges = 16000000
+max_parse_states = 16000000
+max_ir_nodes = 16000000
 max_scope_depth = 1024
 max_import_depth = 128
 max_diagnostics = 256

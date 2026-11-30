@@ -240,9 +240,12 @@ class Resolver:
         for it in crate.entries:
             if it['owner'] is not None: it['uname'] = it['name']
         counts = collections.Counter(name for _, name, _, _ in crate.aliases)
+        # an alias shares no name with a type of the crate: `type Term = usize` in one module is not the enum `Term` of
+        # another, and under one name the alias would be read wherever the enum is meant
+        taken = {it.get('uname') for it in crate.entries}
         self.alias_at = {}
         for mp, name, _, _ in crate.aliases:
-            self.alias_at[(mp, name)] = name if counts[name] == 1 else name + ''.join(s[:1].upper() + s[1:] for s in re.split(r'[_/]', '_'.join(mp) or 'root') if s) + 'Alias'
+            self.alias_at[(mp, name)] = name if counts[name] == 1 and name not in taken else name + ''.join(s[:1].upper() + s[1:] for s in re.split(r'[_/]', '_'.join(mp) or 'root') if s) + 'Alias'
 
     def alias_of(self, mp, name, depth=0):
         """the unique name of the type alias `name` visible at module mp, or None."""
@@ -342,7 +345,12 @@ class Resolver:
             if h == 'let': return ('let', walk(e[1]), ty(e[2]) if e[2] else None, walk(e[3]), walk(e[4]))
             if h == 'cast': return ('cast', walk(e[1]), ty(e[2]))
             if h == 'closure': return ('closure', [(walk(p), ty(t) if t else None) for p, t in e[1]], walk(e[2]), ty(e[3]) if e[3] else None)
-            if h == 'item': return e
+            if h == 'item':
+                # a function nested in a function is lifted out later (lift_nested): its types and paths are resolved
+                # here, in the module it is written in, as the enclosing function's are
+                f = e[1]
+                if not isinstance(f, dict) or f.get('k') != 'fn': return e
+                return ('item', {**f, 'params': [(p, ty(t)) for p, t in f['params']], 'ret': ty(f['ret']), 'body': walk(f['body'])}) + tuple(e[2:])
             if h == 'macro' and isinstance(e[2], list) and e[2] and isinstance(e[2][0], tuple) and e[2][0][0] == 'str':
                 # a format string's implicit captures (`"{SYNTAX}.{name}"`) name items too: a constant in scope gets its
                 # unique name, as a path would; a lower-case name is a local and stays

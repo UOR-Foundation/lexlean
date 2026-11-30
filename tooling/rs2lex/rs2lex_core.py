@@ -907,6 +907,7 @@ class Translator:
             if owner in getattr(self, 'type_error', {}) and not getattr(self, 'in_type_groups', False): raise Unsupported(f'uses type {owner} ({self.type_error[owner]})')
             if owner not in self.structs and owner not in self.enums: raise Unsupported(f'method of a type that is not translated ({owner})')
             return ('Named', owner)
+        if n == '_': return self.T.var()                     # `Vec<_>`: the type Rust infers, so a variable here too
         if n in EXTERN_TYPES: return EXTERN_TYPES[n]
         if n in self.structs or n in self.enums:
             if n in getattr(self, 'type_error', {}) and not getattr(self, 'in_type_groups', False): raise Unsupported(f'uses type {n} ({self.type_error[n]})')
@@ -1911,7 +1912,16 @@ class Translator:
         if h == 'macro':
             if e[1] == 'code': return k(text(e[2][0][1]), BYTES, env)
             if e[1] != 'format': raise Unsupported(f'macro {e[1]}!')
-            fmt = e[2][0][1].replace('{{', '').replace('}}', '')
+            # `{{` and `}}` are a brace each; a `}` that closes a placeholder is that first (`{{{}}}` is `{`, `{}`, `}`),
+            # so the string is read left to right and not by two replacements
+            raw, marked, at = e[2][0][1], [], 0
+            while at < len(raw):
+                if raw.startswith('{{', at): marked.append(''); at += 2
+                elif raw[at] == '{' and '}' in raw[at:]:
+                    end = raw.index('}', at); marked.append(raw[at:end + 1]); at = end + 1
+                elif raw.startswith('}}', at): marked.append(''); at += 2
+                else: marked.append(raw[at]); at += 1
+            fmt = ''.join(marked)
             # beyond `{}` and `{:?}`: a number in hexadecimal, and one padded with zeros to a width (`{:04x}`, `{:03}`)
             SPEC = r':\?|:0\d+[xX]?|:[xX]'
             if re.search(r'\{\d+\}', fmt) or any(not re.fullmatch(SPEC, spec) for spec in re.findall(r'\{[^}:]*(:[^}]*)\}', fmt)):
@@ -2098,13 +2108,26 @@ class Translator:
             raise Unsupported(f'calls `{fn["name"]}`, which did not translate')
         self.calls.add(key); self.call_log.append(key)
         return fn
-    def apply_user(self, key, vs, asts, env, k, asts_only=False, ctx=None):
+    def apply_user(self, key, vs, asts, env, k, asts_only=False, ctx=None, temporaries=()):
         T, show = self.T, self.T.show
         if asts_only:
             return self.exprs(asts, env, ctx, lambda vs2, env2: self.apply_user(key, vs2, asts, env2, k))
         fn = self.user_fn(key); owner = key[0]
         params = fn['params']
         if len(params) != len(vs): raise Unsupported(f'arity of {fn["name"]}')
+        # a list of pairs given where the function takes a map (`let m = pairs.collect(); f(&m)`, where Rust reads the
+        # map's type back from the call): the map of its entries, as a `let` with the type written makes it
+        wanted = [self.ty(pt, owner) for _, pt in params]
+        made = [i for i, ((_, t), w) in enumerate(zip(vs, wanted)) if T.res(w)[0] == 'Map' and T.res(t)[0] in ('List', 'Iter')]
+        if made:
+            # where the function also hands the parameter back (a `&mut`, or a reference threaded as one), a map made
+            # here from `….collect()` is a temporary: nothing names it after the call, so nothing is written back. A
+            # variable so given is written back as any other, and the map then meets the list it was read as: refused
+            def collected(a):
+                while a[0] in ('mutref', 'deref'): a = a[1]
+                return a[0] == 'mcall' and a[2] == 'collect'
+            fresh = tuple(i for i in made if collected(asts[i]))
+            return self.as_fields(wanted, vs, env, ctx, lambda vs2, env2: self.apply_user(key, vs2, asts, env2, k, ctx=ctx, temporaries=fresh))
         for (v, t), (_, pt) in zip(vs, params): T.unify(t, self.ty(pt, owner), f'argument of {fn["name"]}')
         args = [v for v, _ in vs]
         if key in self.rec_keys:
@@ -2122,6 +2145,7 @@ class Translator:
             if i == len(targets): return k(f'(first {p})', rt, env2)
             last = i == len(targets) - 1
             part = cur if last else f'(first {cur})'
+            if pos[i] in temporaries: return store(i + 1, f'(second {cur})', env2)
             return self.assign_into(targets[i][0], part, targets[i][1], env2, lambda env3: store(i + 1, f'(second {cur})', env3))
         return f'(let {p} : {show(pt)} := {call}; {store(0, f"(second {p})", env)})'
     def assign_into(self, lhs, v, t, env, k):
