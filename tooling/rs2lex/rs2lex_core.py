@@ -1669,6 +1669,13 @@ class Translator:
     # -- loops: the state is the variables the loop assigns; an early exit carries its value and that state
     def loop(self, e, env, ctx, rest):
         if ctx is None: raise Unsupported('loop in a pure position')
+        if e[0] == 'for' and len(e) == 4 and any(n and n[0] in ('try', 'return') for n in self.walk(e[2])):
+            # `for x in make()? { … }`: what is iterated is made first, as a statement of its own. Its `?` leaves the
+            # function from where the loop stands; read inside the loop's own term it was given the state of the loop
+            # around this one while the loop gave its own, and the two branches had different types
+            made = self.fresh('iterated')
+            first = ('block', [('let', ('pid', made), None, e[2], None), ('expr', ('for', e[1], ('path', [made]), e[3]))], None)
+            return self.block(first, env, ctx, lambda v, t, env2: rest(env2))
         body = e[-1]; show = self.T.show
         vs = self.assigned(e, env); st = self.pack_type(vs, env)
         RO = ('Option', ctx.ret_t)                 # some: a `return` leaving the function; none: a `break`
@@ -2407,8 +2414,20 @@ class Translator:
             if (None, name) in self.fns:
                 fn = self.fns[(None, name)]
                 if fn['generics']:
+                    # a generic function is written out where it is called. One that calls itself would be written out
+                    # without end (it was stopped before only by the refusal of its function argument), so it is refused
+                    inlining = self.__dict__.setdefault('inlining', [])
+                    if name in inlining: raise Unsupported('a generic function that calls itself')
                     g = {n: T.var() for n in fn['generics']}
-                    return self.inline([('pid', p) for p, _ in fn['params']], [self.ty(t, None, g) for _, t in fn['params']], fn['body'], self.ty(fn['ret'], None, g), {}, vs, env, ctx, k)
+                    inlining.append(name)
+                    def after(v, t, env2):
+                        # what follows the call is the caller's, written from inside it: the function's own body is done
+                        inlining.remove(name)
+                        try: return k(v, t, env2)
+                        finally: inlining.append(name)
+                    try:
+                        return self.inline([('pid', p) for p, _ in fn['params']], [self.ty(t, None, g) for _, t in fn['params']], fn['body'], self.ty(fn['ret'], None, g), {}, vs, env, ctx, after)
+                    finally: inlining.remove(name)
                 return self.apply_user((None, name), vs, e[2], env, k)
             raise Unsupported(f'call {name}')
         return self.exprs(e[2], env, ctx, applied)

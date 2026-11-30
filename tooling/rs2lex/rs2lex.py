@@ -1086,8 +1086,10 @@ class Translator(Core):
         if head == 'Set':
             if m == 'remove':
                 el = rt[1]
+                # the item removed is named first: the fold that removes it captures a name, and `binder.id` is none
                 return arg_vals(lambda vs, env2: (T.unify(vs[0][1], el, 'set remove'),
-                    self.assign_into(recv, self.set_without(r, vs[0][0], el), rt, env2, lambda env3: k(self.member(r, vs[0][0], el), BOOL, env3)))[1])
+                    self.atom(vs[0][0], el, lambda gone, env3: self.assign_into(recv, self.set_without(r, gone, el), rt, env3,
+                                                                              lambda env4: k(self.member(r, gone, el), BOOL, env4)), env2, 'gone'))[1])
         return None
 
     def zip_opt(self, r, el, other, env, k):

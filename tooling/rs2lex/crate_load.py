@@ -374,7 +374,11 @@ class Resolver:
             if segs[0] == 'Self': return segs
             if len(segs) == 1:
                 n = segs[0]
-                if value_position and not (n[:1].isupper()): return segs     # a local variable
+                if value_position and not (n[:1].isupper()):
+                    # a local variable; or, where the function binds no such name, a function of the module named as
+                    # a value (`CELL.get_or_init(load_native)`), which gets its unique name as a called one does
+                    named = self.lookup(mp, n) if n not in bound_here else None
+                    return [named['uname']] if named is not None and named['k'] == 'fn' else segs
                 found = self.lookup(mp, n)
                 return [found['uname']] if found else segs
             # Type::Variant, Type::assoc, module::item
@@ -416,6 +420,16 @@ class Resolver:
                 return (h, e[1], [('str', fmt)] + [walk(x) for x in e[2][1:]]) + tuple(e[3:])
             return tuple(walk(x) if isinstance(x, (tuple, list)) else x for x in e)
         k = it['k']
+        # every name the function binds (parameters, patterns, closures' parameters): none of them is a module's function
+        bound_here = set()
+        if k == 'fn':
+            bound_here |= {p for p, _ in it['params'] if isinstance(p, str)}
+            def binds(e):
+                if isinstance(e, dict): binds(e.get('body')); bound_here.update(p for p, _ in e.get('params', []) if isinstance(p, str))
+                elif isinstance(e, (list, tuple)):
+                    if isinstance(e, tuple) and len(e) >= 2 and e[0] in ('pid', 'pat_at') and isinstance(e[1], str): bound_here.add(e[1])
+                    for x in e: binds(x)
+            binds(it['body']); binds([p for p, _ in it['params'] if not isinstance(p, str)])
         # a `use` written inside the function (`use SemanticPrimitive as P;`) names items for the function's body: its
         # names are read as the module's own for as long as the function is resolved
         mod = self.c.modules.get(mp); kept = None
@@ -465,6 +479,9 @@ def lift_nested(items):
             if not isinstance(e, tuple) or not e: return e
             if e[0] == 'call' and e[1][0] == 'path' and len(e[1][1]) == 1 and e[1][1][0] in lifted:
                 return ('call', ('path', [lifted[e[1][1][0]][0]]), rename(e[2]))
+            # named as a value (`items.iter().map(strip)`, inside `strip` itself): the name it was lifted to
+            if e[0] == 'path' and isinstance(e[1], list) and len(e[1]) == 1 and e[1][0] in lifted:
+                return ('path', [lifted[e[1][0]][0]])
             return tuple(rename(x) if isinstance(x, (tuple, list)) else x for x in e)
         it['body'] = rename(it['body'])
         out.append(it)

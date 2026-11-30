@@ -954,9 +954,20 @@ fn tone_sets(xs: &[usize]) -> usize {
     for x in evens.intersection(&small) {
         extra = extra * 2 + *x + 1;
     }
+    // an item removed from a set where the item is no variable (a field of a pair)
+    let pair = (4usize, 1usize);
+    if small.remove(&pair.0) {
+        extra += 50;
+    }
+    extra += small.len();
+    for d in doubled_all(xs) {
+        extra += d;
+    }
     // a closure whose written result is a set; a function given to a generic function
     let thirds = |rows: &[usize]| -> BTreeSet<_> { rows.iter().map(|r| *r % 3).collect() };
     extra += thirds(xs).len() + twice(|v| v + 3, xs.len());
+    // the same generic function called again, after the first call: no call of itself
+    extra += twice(|v| v * 2, 5);
     extra
 }
 
@@ -968,6 +979,46 @@ mod embedded {
 
 mod blake3_package {
     include!("../../../crates/lexlean/blake3_package.rs");
+}
+
+/// a function nested in a function and named as a value, where the caller maps with it.
+fn doubled_all(xs: &[usize]) -> Vec<usize> {
+    fn twice_it(x: &usize) -> usize {
+        *x * 2
+    }
+    xs.iter().map(twice_it).collect()
+}
+
+fn checked_row(n: usize) -> Result<Vec<usize>, String> {
+    if n > 9 {
+        Err("big".to_string())
+    } else {
+        Ok(vec![n, n + 1])
+    }
+}
+
+/// a `for` whose iterated value is made with `?`, inside another loop: the `?` leaves the function, with either
+/// loop's state.
+fn staged(xs: &[usize]) -> Result<usize, String> {
+    let mut total = 0;
+    let mut next = 0;
+    while next < xs.len() {
+        for x in checked_row(xs[next])? {
+            total += x;
+        }
+        next += 1;
+    }
+    Ok(total)
+}
+
+fn made_table() -> Vec<usize> {
+    vec![7, 11, 13]
+}
+
+/// a cell initialized by a function named, not by a closure: the function called where the cell is read.
+fn table_at(at: usize) -> usize {
+    static TABLE: OnceLock<Vec<usize>> = OnceLock::new();
+    TABLE.get_or_init(made_table)[at % 3]
 }
 
 /// the build's constant, and the κ-label of the standard library's BLAKE3 by the package that exports it.
@@ -1002,6 +1053,11 @@ fn tone_tail(xs: &[usize]) -> usize {
     for (at, byte) in label.iter().enumerate() {
         extra += (*byte as usize) * (at + 1);
     }
+    extra += table_at(xs.len());
+    extra += match staged(xs) {
+        Ok(total) => total,
+        Err(_) => 500,
+    };
     let mut carried = vec![1usize, 2];
     extra += stack_sum(Stack { head: xs.len(), items: xs.to_vec() }, &mut carried) + carried.len();
     // a range drained from a vector: what leaves it, and what stays
