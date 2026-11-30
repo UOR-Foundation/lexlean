@@ -16233,3 +16233,52 @@ above. This is release-assembly provenance on a GitHub-hosted runner. It is
 not a signature from each native builder, not Authenticode or notarization
 (platform code signing is not supported and not tracked), and not evidence
 that any Lean proof is valid.
+
+### Release provenance can be skipped, moved, or weakened (RP-21)
+
+SPEC.md §30.3 makes the provenance above normative as `RP-21`, at level
+`build`. `conformance_rp_21` reads `release.yml` and
+`release_provenance.py` and refuses the workflow unless:
+
+- the workflow's default permissions are `contents: read` alone, and
+  `attestations` appears once, on the `publish` job, whose permissions are
+  exactly `contents: write`, `id-token: write` and `attestations: write`;
+- the release criterion, the checksums, the crate identity, the subject
+  check, the attestation of the checked list, the image attestation and the
+  verification come in that order, and no step that runs `gh release create`,
+  `cargo publish` without `--dry-run`, the crates.io auth action or the
+  `CARGO_REGISTRY_TOKEN` secret comes before the verification;
+- no provenance step has an `if:` or `continue-on-error`, no step of the job
+  runs on `always()`, `failure()` or `cancelled()`, and every action of the
+  job is pinned by a 40-hex commit;
+- the attestation takes `subject-path` from the subject step's output, and
+  the image attestation takes the index digest;
+- the one `gh attestation verify` command carries `--bundle`, `--repo`,
+  `--signer-workflow`, `--source-ref`, `--source-digest` and
+  `--deny-self-hosted-runners` bound to the run, `release_provenance.py
+  check` is held to the run's repository, workflow, ref and commit for the
+  files and the image, and the count the step requires is the length of the
+  script's `ATTACHED` plus `HOST_TARGETS`;
+- the files `gh release create` attaches are the script's `ATTACHED` list, in
+  order.
+
+It then runs `test_release_provenance.py` (Linux, the normative host) and
+requires it to pass with at least its 27 tests. The case carries 17 workflow
+plants and 2 script plants of its own, each of which must be refused. It
+passed in 8.8 s on Linux x86-64.
+
+Planted in the committed files, one at a time, with the test binary built
+from this tree:
+
+| Plant | `conformance_rp_21` refused it with |
+| --- | --- |
+| `--deny-self-hosted-runners` dropped from `release.yml` | `` `gh attestation verify` has no `--deny-self-hosted-runners` `` |
+| `"sbom.json"` dropped from `ATTACHED` in `release_provenance.py` | ``the verification step has no `if [ "$verified" -ne 22 ]; then` `` |
+| `continue-on-error: true` on the verification step | `a provenance step is conditional or continues on error: name: Verify the attestations as a consumer would` |
+| `lstat` changed to `stat` in `release_provenance.py` (symbolic links followed) | `RP-21: test_release_provenance.py fails` |
+| `attestations: write` removed from `publish` | ``a job other than `publish` holds `attestations`, or none does`` |
+
+With each file restored the case passed again. This is `build` evidence of
+the repository's own checks with signing stubbed. It does not show that
+GitHub's provider issues an attestation these checks accept; nothing here
+claims that.
