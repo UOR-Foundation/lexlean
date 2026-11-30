@@ -429,6 +429,15 @@ jobs:
       # Authenticate the final bytes and the qualification evidence before any
       # crate upload or GitHub Release creation. This is assembly provenance,
       # not a separate signature from each native runner.
+      - name: Require every provenance subject
+        env:
+          VERSION: ${{ needs.identity.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for asset in "lexlean-${VERSION}-binaries.tar.gz" sbom.json checksums.txt release-identity.json vv-evidence.txt release-check.txt; do
+            test -f "release/$asset" && test ! -L "release/$asset" && test -s "release/$asset" || { echo "::error::missing or unsafe provenance subject: $asset"; exit 1; }
+          done
       - name: Attest release assembly and qualification evidence
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
