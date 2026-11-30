@@ -299,8 +299,11 @@ class Parser:
             while not self.at(')'): ts.append(self.type()); self.opt(',')
             self.eat(')'); return ('tuple', ts)
         if self.peek()[0] == 'life': self.eat(); return ('opaque', 'lifetime')
-        name = self.ident(); args = []
-        while self.opt('::'): name = self.ident()
+        name = self.ident(); args = []; whole = [name]
+        while self.opt('::'): name = self.ident(); whole.append(name)
+        # a type written as a path from the crate or from this module (`super::super::Function`) keeps the path: its
+        # last name alone may be another type where it is written. The loader resolves it; any other path is its last name
+        if whole[0] in ('crate', 'super', 'self') and len(whole) > 1: name = '::'.join(whole)
         if self.at('<'):
             self.eat()
             while not (self.at('>') or self.at('>>')):
@@ -384,8 +387,10 @@ class Parser:
             if self.at('}'): break
             if self.opt(';'): continue
             if self.at('use'):
+                # kept for the loader, which reads the names it brings in and drops the statement (crate_load.rewrite)
+                start = self.i
                 while not self.at(';'): self.eat()
-                self.eat(';'); continue
+                self.eat(';'); stmts.append(('localuse', list(self.t[start:self.i]))); continue
             if self.at('fn') or (self.at('const') and self.at('fn', 1)): stmts.append(('item', self.fn())); continue
             if (self.at('const') or self.at('static')) and self.peek(1)[0] == 'id' and self.at(':', 2):
                 # a local `const NAME: T = value;` is a named constant: an immutable let
@@ -811,7 +816,7 @@ KEYWORDS |= _lean_reserved()
 KEYWORDS |= {'axiom', 'opaque', 'partial', 'unsafe', 'noncomputable', 'termination_by', 'sorry', 'admit'}
 # and `rec`, which LexLean accepts as a binder but which Lean reads in `let rec : T := ..` as a recursive let
 KEYWORDS |= {'rec'}
-MUTATORS = {'write_str', 'write_char', 'push', 'push_str', 'insert', 'sort', 'next', 'pop', 'truncate', 'extend', 'remove', 'retain', 'clear', 'dedup', 'sort_unstable', 'sort_by', 'sort_by_key', 'sort_unstable_by', 'extend_from_slice', 'append', 'swap', 'reverse', 'take', 'insert_str', 'push_back', 'push_front', 'pop_front', 'pop_back', 'drain', 'split_off'}
+MUTATORS = {'write_str', 'write_char', 'push', 'push_str', 'insert', 'sort', 'next', 'pop', 'truncate', 'extend', 'remove', 'retain', 'clear', 'dedup', 'sort_unstable', 'sort_by', 'sort_by_key', 'sort_unstable_by', 'extend_from_slice', 'append', 'swap', 'reverse', 'take', 'insert_str', 'push_back', 'push_front', 'pop_front', 'pop_back', 'drain', 'split_off', 'copy_from_slice'}
 FRESH_ITERATORS = {'chars', 'bytes', 'char_indices', 'iter', 'into_iter', 'lines', 'split', 'split_whitespace', 'rev', 'skip',
                    'take', 'peekable', 'enumerate', 'map', 'filter', 'zip', 'chain', 'rsplit', 'splitn', 'windows', 'chunks'}
 IDENTITY = {'__entries', 'to_owned', 'clone', 'cloned', 'copied', 'to_string', 'into', 'into_iter', 'iter', 'as_str', 'as_ref', 'to_vec'}
@@ -889,6 +894,7 @@ class Translator:
             if len(ts) == 2: return ('Prod', ts[0], ts[1])
             return ('Tup',) + tuple(ts)
         _, n, a = t
+        if '::' in n: n = n.rsplit('::', 1)[1]
         if generics and n in generics: return generics[n]
         a = [self.ty(x, owner, generics) for x in a]
         hooked = self.hook_ty(n, a, owner)
@@ -1651,6 +1657,10 @@ class Translator:
         if e[0] == 'for':
             item_t = self.T.var(); item = self.fresh('item')
             def with_iter(it, t, env):
+                if self.T.res(t)[0] == 'Map':
+                    # `for (k, v) in &map`: its entries in the map's order, as `map.iter()` gives them
+                    held = self.fresh('map')
+                    return self.expr(('mcall', ('path', [held]), 'iter', []), {**env, held: (it, t)}, ctx, with_iter)
                 if self.T.res(t)[0] == 'Set': it, t = self.set_in_order(it, t)
                 self.T.unify(t, ('List', item_t), 'for iterator')
                 def step(acc, x, env2):
@@ -2543,8 +2553,11 @@ class Translator:
                 return self.expr(self.adapter_loop(m, recv, args[0]), env, ctx, k)
             if m == 'fold' and len(args) == 2 and eff(args[1]) and len(args[1][1]) == 2:
                 return self.expr(self.adapter_loop(m, recv, args[1], init=args[0]), env, ctx, k)
-            if m == 'collect' and recv[0] == 'mcall' and recv[2] in ('filter', 'filter_map') and len(recv[3]) == 1 and eff(recv[3][0]) and len(recv[3][0][1]) == 1:
-                return self.expr(self.adapter_loop(recv[2], recv[1], recv[3][0]), env, ctx, k)
+            # `.filter(f).cloned().collect()`: `cloned` and `copied` change no item, so the filter is still the loop it stands for
+            kept = recv
+            while m == 'collect' and kept[0] == 'mcall' and kept[2] in ('cloned', 'copied') and not kept[3]: kept = kept[1]
+            if m == 'collect' and kept[0] == 'mcall' and kept[2] in ('filter', 'filter_map') and len(kept[3]) == 1 and eff(kept[3][0]) and len(kept[3][0][1]) == 1:
+                return self.expr(self.adapter_loop(kept[2], kept[1], kept[3][0]), env, ctx, k)
             if m == 'then' and len(args) == 1 and eff(args[0]) and not args[0][1]:
                 self.spec_n += 1; f = f'__fn{self.spec_n}'
                 some = ('block', [], ('call', ('path', ['Some']), [('call', ('path', [f]), [])]))
@@ -2705,8 +2718,20 @@ class Translator:
                     if m == 'first': return done(f'(RustStd::headOf [{show(el)}] {r})', ('Option', el))
                     if m == 'rev': return done(f'(AxiomOutput::reversed [{show(el)}] {r})', rt)
                     if m == 'enumerate': return done(f'(RustStd::enumerate [{show(el)}] {r})', ('List', ('Prod', NAT, el)))
+                    if m == 'flatten' and T.res(el)[0] == 'Set':
+                        # a list of sets: each set's items in its own order, one set after another
+                        inner = T.res(el)[1]
+                        def joined(acc, one, env2): return f'(RustStd::appendList [{show(inner)}] {acc} {self.set_in_order(one, el)[0]})'
+                        return done(self.fold(r, el, ('List', inner), f'(nil {show(inner)})', joined, env), ('List', inner))
                     if m == 'flatten':
                         x = T.var(); T.unify(el, ('List', x), 'flatten'); return done(f'(RustStd::concat [{show(x)}] {r})', ('List', x))
+                    # `dst.copy_from_slice(src)`: the destination is the source (Rust panics where the lengths differ)
+                    if m == 'copy_from_slice' and len(vs) == 1: T.unify(('List', el), vs[0][1], m); return rebind(a[0], '()', UNIT)
+                    if m == 'append' and len(vs) == 1:
+                        # `a.append(&mut b)`: a gains b's items, and b is left empty
+                        T.unify(('List', el), vs[0][1], m)
+                        return self.assign_into(recv, f'(RustStd::appendList [{show(el)}] {r} {a[0]})', rt, env,
+                                                lambda env2: self.assign_into(args[0], f'(nil {show(el)})', rt, env2, lambda env3: k('()', UNIT, env3)))
                     if m == 'split_at': T.unify(vs[0][1], NAT, 'split_at'); return done(f'(RustStd::splitAt [{show(el)}] {r} {a[0]})', ('Prod', ('List', el), ('List', el)))
                     if m == 'contains': T.unify(el, vs[0][1], 'contains'); return done(self.member(r, a[0], el), BOOL)
                     if m == 'zip':

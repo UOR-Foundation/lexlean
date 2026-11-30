@@ -716,6 +716,10 @@ class Translator(Core):
             ok_t, err_t = rt[1], rt[2]; n, f = self.fresh('got'), self.fresh('failure')
             if m in ('is_ok', 'is_err'):
                 return done(f'(match {r} | Result.ok {n} => {"true" if m == "is_ok" else "false"} | Result.error {f} => {"false" if m == "is_ok" else "true"})', BOOL)
+            if m == 'is_ok_and':
+                body, _ = ca([(n, ok_t)]); return done(f'(match {r} | Result.ok {n} => {body} | Result.error {f} => false)', BOOL)
+            if m == 'is_err_and':
+                body, _ = ca([(f, err_t)]); return done(f'(match {r} | Result.ok {n} => false | Result.error {f} => {body})', BOOL)
             if m in ('unwrap', 'expect', 'unwrap_or_default'):
                 d, dt = self.deferred(); T.unify(dt, ok_t, m)
                 return done(f'(match {r} | Result.ok {n} => {n} | Result.error {f} => {d})', ok_t)

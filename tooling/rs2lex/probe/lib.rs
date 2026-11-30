@@ -811,11 +811,16 @@ fn build_bound(xs: &[usize], depth: usize) -> Bound {
 }
 
 fn free_in(t: &Bound, bound: &mut BTreeSet<String>, out: &mut BTreeSet<String>) {
-    let scoped = |name: &String, inner: &Bound, bound: &mut BTreeSet<String>, out: &mut BTreeSet<String>| {
-        let added = bound.insert(name.clone());
+    // the names newly bound, by a filter that writes the set and is followed by `cloned` before `collect`
+    let scoped = |names: &[String], inner: &Bound, bound: &mut BTreeSet<String>, out: &mut BTreeSet<String>| {
+        let added: Vec<String> = names
+            .iter()
+            .filter(|name| bound.insert((*name).clone()))
+            .cloned()
+            .collect();
         free_in(inner, bound, out);
-        if added {
-            bound.remove(name);
+        for name in added {
+            bound.remove(&name);
         }
     };
     match t {
@@ -824,7 +829,7 @@ fn free_in(t: &Bound, bound: &mut BTreeSet<String>, out: &mut BTreeSet<String>) 
                 out.insert(n.clone());
             }
         }
-        Bound::Bind(n, body) => scoped(n, body, bound, out),
+        Bound::Bind(n, body) => scoped(std::slice::from_ref(n), body, bound, out),
         Bound::Pair(a, b) => {
             free_in(a, bound, out);
             free_in(b, bound, out);
@@ -850,7 +855,100 @@ pub fn closure_mut_probe(xs: Vec<usize>) -> Vec<usize> {
     push(&mut v, 1);
     push(&mut v, xs.len());
     push(&mut v, tone_weight(&xs));
+    push(&mut v, tone_mix(&xs));
     v
+}
+
+/// an enum and a struct declared inside the function: types of its module that only it names, the enum compared by
+/// the equality it derives.
+fn local_kind(xs: &[usize]) -> usize {
+    #[derive(PartialEq)]
+    enum Phase {
+        Odd,
+        Even(usize),
+    }
+    struct Count {
+        odd: usize,
+        even: usize,
+    }
+    let mut count = Count { odd: 0, even: 0 };
+    for x in xs {
+        let phase = if *x % 2 == 0 { Phase::Even(*x) } else { Phase::Odd };
+        if phase == Phase::Odd {
+            count.odd += 1;
+        }
+        match phase {
+            Phase::Odd => {}
+            Phase::Even(n) => {
+                count.even += n;
+            }
+        }
+    }
+    count.odd * 100 + count.even
+}
+
+struct Ledger {
+    seen: Vec<usize>,
+}
+
+impl Ledger {
+    /// a reader that shares its name with a mutating method of other types
+    fn insert(&self, x: usize) -> usize {
+        self.seen.len() + x
+    }
+}
+
+fn ledger_of(xs: &[usize]) -> Ledger {
+    Ledger { seen: xs.to_vec() }
+}
+
+/// a `&` parameter of a type with no cell in it, read by a method named as a mutation is: nothing can change behind
+/// it, so it is not handed back, and a temporary may be given for it.
+fn tally(ledger: &Ledger, x: usize) -> usize {
+    ledger.insert(x)
+}
+
+/// a name a block brings in (`use shapes::Tone as T;`), a type written as a path, a `for` over a map itself, a list of
+/// sets flattened, `is_ok_and`, `copy_from_slice`, and `append`.
+fn tone_mix(xs: &[usize]) -> usize {
+    use shapes::Tone as T;
+    let first: self::shapes::Tone = if xs.len() > 2 { T::High(xs.len()) } else { T::Low };
+    let mut total = match first {
+        T::Low => 1,
+        T::High(n) => n + 2,
+    };
+    let mut by_value: BTreeMap<usize, usize> = BTreeMap::new();
+    for x in xs {
+        by_value.insert(*x, *x * 3);
+    }
+    for (k, v) in &by_value {
+        total = total * 7 + *k + *v;
+    }
+    let mut low: BTreeSet<usize> = BTreeSet::new();
+    let mut high: BTreeSet<usize> = BTreeSet::new();
+    for x in xs {
+        if *x < 5 {
+            low.insert(*x);
+        } else {
+            high.insert(*x);
+        }
+    }
+    let sets = vec![high, low];
+    let flat: Vec<usize> = sets.iter().flatten().cloned().collect();
+    for x in flat.iter() {
+        total = total * 3 + *x;
+    }
+    if u8::from_str_radix("ff", 16).is_ok_and(|v| v > 200) {
+        total += 1000;
+    }
+    let mut front = xs.to_vec();
+    let mut back = xs.to_vec();
+    back.reverse();
+    if front.len() == back.len() {
+        front.copy_from_slice(&back);
+    }
+    front.append(&mut back);
+    total + front.len() * 10 + back.len() + front.first().copied().unwrap_or(77) + tally(&ledger_of(xs), 3) + local_kind(xs)
 }
 
 mod shapes {

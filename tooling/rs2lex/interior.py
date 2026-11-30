@@ -15,6 +15,40 @@ import rs2lex_core as core
 THROUGH = {'borrow', 'borrow_mut', 'get_mut', 'as_mut', 'as_ref', 'deref', 'deref_mut'}
 MUTATING = set(core.MUTATORS) | {'set', 'replace', 'take', 'borrow_mut', 'get_mut', 'update', 'swap', 'clear', 'entry'}
 
+# the types a value can be written through behind a shared reference, and the standard types that hold only what their
+# arguments hold
+INTERIOR = {'Cell', 'RefCell', 'UnsafeCell', 'OnceCell', 'OnceLock', 'LazyCell', 'LazyLock', 'Mutex', 'RwLock', 'AtomicBool',
+            'AtomicUsize', 'AtomicU8', 'AtomicU16', 'AtomicU32', 'AtomicU64', 'AtomicIsize', 'AtomicI32', 'AtomicI64'}
+PLAIN = {'Vec', 'Option', 'Result', 'Box', 'Rc', 'Arc', 'BTreeMap', 'BTreeSet', 'HashMap', 'HashSet', 'VecDeque', 'String',
+         'str', 'bool', 'char', 'usize', 'isize', 'u8', 'u16', 'u32', 'u64', 'u128', 'i8', 'i16', 'i32', 'i64', 'i128', 'f32',
+         'f64', 'Path', 'PathBuf', 'Utf8Path', 'Utf8PathBuf', 'Cow', 'Ordering', 'Range', 'PhantomData'}
+
+def writable_behind_shared(items):
+    """a test of a type: can a value of it change behind `&`? Only where a cell is somewhere inside it. A type this
+    cannot see into (a generic parameter, an alias, a trait object, a type of another crate) is taken to hold one."""
+    types = {i['name']: i for i in items if i['k'] in ('struct', 'enum')}
+    known = {}
+    def holds(t, owner, seen):
+        if t is None: return False
+        if t[0] in ('ref', 'mut'): return holds(t[1], owner, seen)
+        if t[0] == 'tuple': return any(holds(x, owner, seen) for x in t[1])
+        if t[0] != 'path' or not isinstance(t[1], str): return True
+        n, args = t[1], t[2]
+        if n == 'Self':
+            if owner is None: return True
+            n, args = owner, []
+        if n in INTERIOR or any(holds(a, owner, seen) for a in args): return True
+        if n in types:
+            if n in seen: return False                      # a recursive type: what is outside the cycle decides
+            if n in known and not seen: return known[n]
+            it = types[n]
+            fields = [ft for _, ft in it['fields']] if it['k'] == 'struct' else [ft for _, fs in it['variants'] for _, ft in fs]
+            found = any(holds(ft, n, seen | {n}) for ft in fields)
+            if not seen: known[n] = found
+            return found
+        return n not in PLAIN
+    return lambda t, owner: holds(t, owner, frozenset())
+
 def walk(e):
     if isinstance(e, list):
         for x in e: yield from walk(x)
@@ -42,6 +76,7 @@ def infer(items):
     def mut_positions(found):
         return {i for f in found for i, (_, t) in enumerate(f['params']) if t[0] == 'mut'}
     upgraded = 0
+    can_change = writable_behind_shared(items)
     changed = True
     while changed:
         changed = False
@@ -60,7 +95,10 @@ def infer(items):
                     asts = [n[1]] + list(n[3])
                     for i in mut_positions(methods.get(n[2], [])):
                         if i < len(asts): roots.add(root(asts[i]))
-            hit = refs & roots
+            # a mutation is found by a method's name, which a read may share (`get`, `next`, `take` of some other type):
+            # behind `&`, only a type with a cell inside it can change, so only such a parameter is threaded
+            kinds = dict(f['params'])
+            hit = {p for p in refs & roots if can_change(kinds[p], f['owner'])}
             if hit:
                 f['params'] = [(p, ('mut', t[1]) if p in hit else t) for p, t in f['params']]
                 f['interior'] = True; upgraded += len(hit); changed = True

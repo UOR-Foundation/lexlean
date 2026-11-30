@@ -309,8 +309,16 @@ free_cases = [[rng.randrange(0, 12) for _ in range(rng.randrange(0, 7))] for _ i
 for xs in free_cases:
     o = set(); free_of(build_bound(xs, 0), set(), o)
     out.append('free ' + ','.join(sorted(o)))
+def tone_mix(xs):
+    total = len(xs) + 2 if len(xs) > 2 else 1
+    for k in sorted(set(xs)): total = total * 7 + k + k * 3
+    for x in sorted({x for x in xs if x >= 5}) + sorted({x for x in xs if x < 5}): total = total * 3 + x
+    total += 1000
+    front = xs[::-1] + xs[::-1]
+    return (total + len(front) * 10 + (front[0] if front else 77) + len(xs) + 3
+            + 100 * sum(1 for x in xs if x % 2) + sum(x for x in xs if x % 2 == 0))
 for xs in free_cases:
-    out.append('cmut ' + ','.join(map(str, xs + [1, len(xs), sum(1 if x % 2 == 0 else x + 2 for x in xs) + 1 + len(xs)])))
+    out.append('cmut ' + ','.join(map(str, xs + [1, len(xs), sum(1 if x % 2 == 0 else x + 2 for x in xs) + 1 + len(xs), tone_mix(xs)])))
 chunk_cases = [(rng.choice(['', 'a', 'abc', 'banana', 'xaéay', 'aaa']), [rng.randrange(0, 9) for _ in range(rng.randrange(0, 7))], [rng.choice(['', 'b', 'n', 'bn', 'x', 'y']) for _ in range(rng.randrange(0, 4))]) for _ in range(100)]
 for t, xs, keep in chunk_cases:
     pairs = [xs[i] * 10 + xs[i + 1] for i in range(0, len(xs) - 1, 2)]

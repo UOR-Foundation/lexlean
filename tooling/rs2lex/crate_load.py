@@ -145,14 +145,63 @@ class Crate:
             elif kw in ('trait', 'union', 'static', 'extern'):
                 self.skipped.append((rel, name, kw, nbytes, f'{kw} item'))
             elif kw in ('fn', 'struct', 'enum', 'const'):
+                item = toks[start:end + 1]
+                if kw == 'fn':
+                    item, local_types = self.lift_local_types(item, name)
+                    for kw2, new, type_toks, derives in local_types:
+                        had = len(self.entries)
+                        self.parse_item(mp, rel, type_toks, None, 0, kw2, new)
+                        if len(self.entries) > had: self.entries[-1]['derives'] = derives
                 before = len(self.entries)
-                self.parse_item(mp, rel, toks[start:end + 1], None, nbytes, kw, name)
+                self.parse_item(mp, rel, item, None, nbytes, kw, name)
                 if kw in ('struct', 'enum') and len(self.entries) > before:
                     # the traits it derives: an order or an equality the translation may derive only when Rust does
                     self.entries[-1]['derives'] = {w for a in attrs if 'derive' in a for w in re.findall(r'[A-Z]\w*', a)}
             else:
                 self.skipped.append((rel, name, kw, nbytes, f'unparsed item `{kw}`'))
             i = end + 1
+
+    def lift_local_types(self, toks, fn_name):
+        """a struct or an enum declared in a function's body is a type of the function's module that only the function
+        names: (the function's tokens without the declarations and with the types renamed `<Function><Type>`, and each
+        declaration as (keyword, new name, its tokens renamed the same way, the traits it derives)). A local type hides
+        any other of its name for the whole body, so every use of the name in the body is of it; a name after `.` is a
+        field and stays. A generic local type, or an `impl` for one, is left where it is and refused as before."""
+        body = next((n for n, t in enumerate(toks) if t[1] == '{'), None)
+        if body is None or not any(t[1] in ('struct', 'enum') for t in toks[body:]): return toks, []
+        kept, found, i = list(toks[:body + 1]), [], body + 1
+        while i < len(toks):
+            t = toks[i]
+            # with no generics, or with lifetimes only (`enum Work<'a>`), which the translation does not keep
+            after = i + 2
+            if after < len(toks) and toks[after][1] == '<':
+                close = after + 1
+                while close < len(toks) and (toks[close][0] == 'life' or toks[close][1] == ','): close += 1
+                after = close + 1 if close < len(toks) and toks[close][1] == '>' else len(toks)
+            if (t[1] in ('struct', 'enum') and toks[i - 1][1] in ('{', '}', ';', ']') and after < len(toks) and toks[i + 1][0] == 'id'
+                    and toks[after][1] in ('{', '(', ';')):
+                end = item_end(toks, i)
+                if toks[end][1] == ')' or (toks[end][1] != ';' and toks[after][1] == '('): end = item_end(toks, end)   # a tuple struct's `;`
+                derives, k = set(), i - 1
+                while k > 0 and toks[k][1] == ']':
+                    open_at = k
+                    while open_at > 0 and toks[open_at][1] != '#': open_at -= 1
+                    text = ' '.join(x[1] for x in toks[open_at:k + 1])
+                    if 'derive' in text: derives |= set(re.findall(r'[A-Z]\w*', text))
+                    k = open_at - 1
+                found.append((t[1], toks[i + 1][1], toks[i:end + 1], derives))
+                i = end + 1; continue
+            kept.append(t); i += 1
+        if not found: return toks, []
+        stem = ''.join(part[:1].upper() + part[1:] for part in fn_name.split('_') if part)
+        names = {old: stem + old for _, old, _, _ in found}
+        def renamed(seq):
+            out = []
+            for n, t in enumerate(seq):
+                if t[0] == 'id' and t[1] in names and not (n > 0 and seq[n - 1][1] == '.'): t = (t[0], names[t[1]]) + tuple(t[2:])
+                out.append(t)
+            return out
+        return renamed(kept), [(kw, names[old], renamed(item), derives) for kw, old, item, derives in found]
 
     def load_impl(self, mp, rel, toks, attrs):
         brace = next(n for n, t in enumerate(toks) if t[1] == '{')
@@ -313,6 +362,11 @@ class Resolver:
             if t[0] == 'opaque': return t
             if t[0] == 'fnty': return ('fnty', [ty(x) for x in t[1]], ty(t[2]), t[3])
             _, n, args = t
+            if '::' in n:
+                # a type written as a path: the item at that path, or its last name where the path is no item's
+                found = self.path(mp, n.split('::'))
+                if found is not None and found['k'] in ('struct', 'enum'): return ('path', found['uname'], [ty(a) for a in args])
+                n = n.rsplit('::', 1)[1]
             u = (self.alias_of(mp, n) or self.resolve_type(mp, n)) if n not in ('Self',) else None
             return ('path', u or n, [ty(a) for a in args])
         def segs_of(segs, value_position):
@@ -332,7 +386,7 @@ class Resolver:
             if u: return [u, segs[1]]
             return segs
         def walk(e, callee=False):
-            if isinstance(e, list): return [walk(x) for x in e]
+            if isinstance(e, list): return [walk(x) for x in e if not (isinstance(x, tuple) and x[:1] == ('localuse',))]
             if not isinstance(e, tuple) or not e: return e
             h = e[0]
             if h == 'path' and isinstance(e[1], list): return ('path', segs_of(e[1], not callee))
@@ -362,6 +416,20 @@ class Resolver:
                 return (h, e[1], [('str', fmt)] + [walk(x) for x in e[2][1:]]) + tuple(e[3:])
             return tuple(walk(x) if isinstance(x, (tuple, list)) else x for x in e)
         k = it['k']
+        # a `use` written inside the function (`use SemanticPrimitive as P;`) names items for the function's body: its
+        # names are read as the module's own for as long as the function is resolved
+        mod = self.c.modules.get(mp); kept = None
+        if k == 'fn' and mod is not None:
+            local = {}
+            def uses_in(e):
+                if isinstance(e, dict): uses_in(e.get('body'))
+                elif isinstance(e, (list, tuple)):
+                    if isinstance(e, tuple) and e[:1] == ('localuse',):
+                        for alias, segs in parse_use(e[1] + [('op', ';', 0)]): local[alias] = segs
+                    else:
+                        for x in e: uses_in(x)
+            uses_in(it['body'])
+            if local: kept = mod['uses']; mod['uses'] = {**kept, **local}
         if k == 'struct': it['fields'] = [(f, ty(t)) for f, t in it['fields']]
         elif k == 'enum': it['variants'] = [(v, [(f, ty(t)) for f, t in fs]) for v, fs in it['variants']]
         elif k == 'const': it['type'] = ty(it['type']); it['value'] = walk(it['value'])
@@ -369,6 +437,7 @@ class Resolver:
             it['params'] = [(p, ty(t)) for p, t in it['params']]; it['ret'] = ty(it['ret']); it['body'] = walk(it['body'])
         if it['owner'] is not None:
             it['owner'] = self.resolve_type(mp, it['owner']) or it['owner']
+        if kept is not None: mod['uses'] = kept
         it['orig_name'] = it['name']; it['name'] = it['uname']
         return it
 
