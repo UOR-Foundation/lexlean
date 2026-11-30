@@ -315,6 +315,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      attestations: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -425,6 +426,19 @@ jobs:
             exit 1
           fi
           echo "lexlean ${VERSION} sha256 ${sha256}"
+      # Authenticate the final bytes and the qualification evidence before any
+      # crate upload or GitHub Release creation. This is assembly provenance,
+      # not a separate signature from each native runner.
+      - name: Attest release assembly and qualification evidence
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release/lexlean-${{ needs.identity.outputs.version }}-binaries.tar.gz
+            release/sbom.json
+            release/checksums.txt
+            release/release-identity.json
+            release/vv-evidence.txt
+            release/release-check.txt
       - name: Decide how the upload is authorised
         id: upload
         shell: bash
@@ -499,6 +513,20 @@ jobs:
             echo "tar -xzf lexlean-${VERSION}-binaries.tar.gz"
             echo "sha256sum -c checksums.txt"
             echo '```'
+            echo
+            echo "Artifact provenance (requires a current GitHub CLI):"
+            echo
+            echo "Pin the expected source commit independently of the downloaded assets."
+            echo '```bash'
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "for asset in lexlean-${VERSION}-binaries.tar.gz sbom.json checksums.txt release-identity.json vv-evidence.txt release-check.txt; do"
+            echo '  gh attestation verify "$asset" --repo UOR-Foundation/lexlean --signer-workflow UOR-Foundation/lexlean/.github/workflows/release.yml \\'
+            echo "    --source-ref refs/tags/${GITHUB_REF_NAME} --source-digest \"\$source_commit\" || exit 1"
+            echo 'done'
+            echo '```'
+            echo
+            echo "These attestations authenticate release assembly and its evidence; they are not"
+            echo "per-platform executable signatures, notarization, or proof of unmodeled behavior."
             echo
             echo "The digests:"
             echo
