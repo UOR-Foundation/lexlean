@@ -69,6 +69,7 @@ if git diff --cached --quiet; then
   # run: the gate is dispatched for it all the same.
   if [ -n "${BRANCH:-}" ]; then
     gh workflow run ci.yml --repo "$repo" --ref "$branch"
+    gh workflow run reproducibility.yml --repo "$repo" --ref "$branch"
     echo "head=$commit" >> "$output"
   fi
 else
@@ -87,9 +88,13 @@ else
     commit --quiet --file "$RUNNER_TEMP/message.txt"
   # A plain push is a fast-forward or nothing.
   git push origin "HEAD:refs/heads/$branch"
+  # A release line requires `qualification` and `repro` on the head it
+  # merges (the `release-lines` ruleset), and a push with the workflow token
+  # starts neither workflow, so both are dispatched on the delivered head.
   gh workflow run ci.yml --repo "$repo" --ref "$branch"
+  gh workflow run reproducibility.yml --repo "$repo" --ref "$branch"
   echo "head=$(git rev-parse HEAD)" >> "$output"
-  say "Delivered $paths regenerated paths to \`$branch\` as \`$(git rev-parse HEAD)\` and dispatched \`ci.yml\` there."
+  say "Delivered $paths regenerated paths to \`$branch\` as \`$(git rev-parse HEAD)\` and dispatched \`ci.yml\` and \`reproducibility.yml\` there."
 fi
 
 case "${GITHUB_REF:-}" in

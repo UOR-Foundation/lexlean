@@ -1,0 +1,670 @@
+#!/usr/bin/env bash
+# Which qualification a change needs (SPEC.md §9.4, the documentation route,
+# #598), decided from two exact Git trees and nothing else: no path filter,
+# pull request text, label, branch name or author decides it.
+#
+#   ci-impact.sh classify BASELINE CANDIDATE
+#       prints `docs` when the tree of CANDIDATE differs from the tree of
+#       BASELINE only in the documentation paths below, each modified in
+#       place as a regular file of mode 100644, and otherwise prints `full`
+#       and the first reason, tab-separated. It exits 0 either way; any other
+#       exit, or any other output, is no decision, and a caller treats it as
+#       `full`.
+#
+#   ci-impact.sh classify-as BASELINE CANDIDATE
+#       the same verdict, by the classifier as BASELINE commits it (none is
+#       `full`): what every caller uses, so a change to this file never
+#       decides its own route.
+#
+#   ci-impact.sh admit ci|repro BASELINE CANDIDATE
+#   ci-impact.sh admit-as ci|repro BASELINE CANDIDATE
+#       `docs` only when the runs of `ci.yml` (or `reproducibility.yml`)
+#       qualified the tree of BASELINE in full and `classify` says `docs`;
+#       `admit-as` runs the copy BASELINE commits, so that both the reading
+#       of the evidence and the classification are the code of a qualified
+#       commit. The plan, the final qualification and the reproducibility
+#       route each require it.
+#
+#   ci-impact.sh repro-route
+#       what the `repro` job of `reproducibility.yml` runs (below), written
+#       to GITHUB_OUTPUT as `route` (`full` or `docs`) and `baseline`.
+#
+# Why these paths and no others: every reader of each was audited and runs
+# on the documentation route (§9.4, VERIFICATION.md):
+#   README.md       validate-model (audit-deferral, the R2 vocabulary of the
+#                   meta-gate, audit-documentation), RP-11 (its capability
+#                   claims), RP-12 (the crate package ships it as `readme`)
+#   docs/**/*.md    audit-documentation, RP-03 (the names Git tracks); only a
+#                   file Git already tracks there, edited in place
+#   the two logos   audit-documentation (README.md's image, and each logo's
+#                   type), RP-03 (the §7 tree, the names Git tracks)
+# all in honesty or the `documentation` job. No writer reads them, and no
+# example, golden file, oracle, export package or Lean module is built from
+# them, so their bytes reach no artifact the full gate compares. SPEC.md,
+# AGENTS.md, CHANGELOG.md, VERIFICATION.md, CONFORMANCE.md and ERRORS.md are
+# not documentation paths: they are normative, carry pinned authority, are
+# read by the release, or are written; nor are the Markdown files of
+# bootstrap/, examples/, tests/ or model/, which cases and fixtures read.
+# A path is added here only with the same audit, recorded in VERIFICATION.md,
+# and by a change that is itself qualified by the full gate: this file is not
+# a documentation path, and the caller runs the copy of the qualified
+# baseline, so a change to this list never decides its own route.
+#
+# Renames are not detected (`--no-renames`): a renamed file is the deletion
+# of one path and the addition of another, and neither is a modification of a
+# documentation path. An added or deleted path, a mode change, a symbolic
+# link, a submodule, a type change, an identical tree, and a path outside the
+# list are each `full`.
+set -euo pipefail
+
+documentation_paths=(README.md assets/lexlean-logo.png assets/lexlean-logo.svg)
+# A Markdown file (`.md`) at any depth under one of these directories.
+documentation_trees=(docs/)
+rows_file=${LEXLEAN_CI_ROWS:-.github/vv-rows.json}
+repo=${REPO:-}
+
+is_documentation_path() {
+  local path=$1 allowed
+  for allowed in "${documentation_paths[@]}"; do
+    [ "$path" = "$allowed" ] && return 0
+  done
+  for allowed in "${documentation_trees[@]}"; do
+    # Git names no path with a `.` or `..` component, so a prefix is a tree.
+    case "$path" in
+      "$allowed"*.md) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# The verdict for BASELINE and CANDIDATE, as described above.
+classify() (
+  local baseline=$1 candidate=$2 base_tree head_tree meta path old_mode new_mode status count=0 listing
+  base_tree=$(git rev-parse --verify --quiet "$baseline^{tree}") || {
+    printf 'full\tthe baseline %s is not a commit here\n' "$baseline"
+    return 0
+  }
+  head_tree=$(git rev-parse --verify --quiet "$candidate^{tree}") || {
+    printf 'full\tthe candidate %s is not a commit here\n' "$candidate"
+    return 0
+  }
+  if [ "$base_tree" = "$head_tree" ]; then
+    printf 'full\tthe trees are identical: there is no documentation change to route\n'
+    return 0
+  fi
+  # `-z` keeps every byte of a path, so a name with a newline, a tab or a
+  # quote is compared as it is and never as Git would quote it.
+  # Capture the complete NUL-delimited listing before making a decision.
+  # Process substitution hides git's exit status, so a partial listing
+  # followed by a failure could otherwise admit a mixed change.
+  listing=$(mktemp) || {
+    printf 'full\tthe difference of the two trees could not be listed\n'
+    return 0
+  }
+  trap 'rm -f -- "$listing"' EXIT
+  if ! git diff-tree -r -z --no-renames --raw "$base_tree" "$head_tree" > "$listing"; then
+    printf 'full\tthe difference of the two trees could not be listed\n'
+    return 0
+  fi
+  while IFS= read -r -d '' meta; do
+    if ! IFS= read -r -d '' path; then
+      printf 'full\tthe difference of the two trees is incomplete\n'
+      return 0
+    fi
+    count=$((count + 1))
+    # `:<old mode> <new mode> <old blob> <new blob> <status>`
+    read -r old_mode new_mode _ _ status <<< "${meta#:}"
+    if [ "$status" != M ]; then
+      printf 'full\t%q is not modified in place (status %s)\n' "$path" "$status"
+      return 0
+    fi
+    if [ "$old_mode" != 100644 ] || [ "$new_mode" != 100644 ]; then
+      printf 'full\t%q is not a regular file of mode 100644 on both sides (%s to %s)\n' \
+        "$path" "$old_mode" "$new_mode"
+      return 0
+    fi
+    if ! is_documentation_path "$path"; then
+      printf 'full\t%q is not a documentation path\n' "$path"
+      return 0
+    fi
+  done < "$listing"
+  # A truncated record or an empty listing of different trees decides nothing.
+  if [ -n "$meta" ]; then
+    printf 'full\tthe difference of the two trees is incomplete\n'
+    return 0
+  fi
+  if [ "$count" -eq 0 ]; then
+    printf 'full\tthe difference of the two trees could not be listed\n'
+    return 0
+  fi
+  printf 'docs\n'
+)
+
+# The verdict of the classifier as BASELINE commits it, on BASELINE and
+# CANDIDATE: a baseline without this file is `full`, so the route starts only
+# once a qualified commit carries the classifier.
+classify_as() {
+  local baseline=$1 candidate=$2 script verdict
+  script=$(mktemp)
+  if ! git cat-file blob "$baseline:.github/ci-impact.sh" > "$script" 2>/dev/null; then
+    rm -f "$script"
+    printf 'full\tthe baseline %s carries no classifier\n' "$baseline"
+    return 0
+  fi
+  verdict=$(bash "$script" classify "$baseline" "$candidate") || verdict="full"$'\t'"the classifier of $baseline failed"
+  rm -f "$script"
+  printf '%s\n' "$verdict"
+}
+
+# These are the four auxiliary §8.3 contexts, not the number of matrix rows.
+# Linux x86-64 is the normative gate; Intel macOS is a static aggregate. Every
+# required context must occur exactly once, so a duplicate or foreign context
+# cannot replace a missing host even when the total count remains four.
+hosts_passed() {
+  awk -F'\t' '
+    BEGIN {
+      expected["build and non-Lean tests (aarch64-unknown-linux-gnu)"] = 1
+      expected["build and non-Lean tests (x86_64-apple-darwin)"] = 1
+      expected["build and non-Lean tests (aarch64-apple-darwin)"] = 1
+      expected["build and non-Lean tests (x86_64-pc-windows-msvc)"] = 1
+    }
+    /^build and non-Lean tests \(/ {
+      if (!($1 in expected) || ++seen[$1] != 1 || $2 != "success") bad = 1
+    }
+    END {
+      for (host in expected) if (seen[host] != 1) bad = 1
+      exit bad
+    }'
+}
+
+# Whether a jobs listing (`name<TAB>conclusion`) is the whole gate without its
+# Intel macOS jobs, passed: every job concluded `success` but those Intel jobs,
+# which were skipped, and the run holds the Intel context exactly once and
+# skipped, the join of Atlas, the three other supported-host contexts exactly
+# once, and every leg of the rows file.
+linux_passed() {
+  local names=$1 part parts job
+  printf '%s\n' "$names" | awk -F'\t' '
+    $1 == "build and non-Lean tests (x86_64-apple-darwin)" { intel++ }
+    $1 == "Intel test construction and local targets" || $1 ~ /^Intel conformance \(/ \
+      || $1 == "build and non-Lean tests (x86_64-apple-darwin)" {
+      if ($2 != "skipped") bad = 1
+      next
+    }
+    $2 != "success" { bad = 1 }
+    END { exit bad || intel != 1 }' || return 1
+  printf '%s\n' "$names" | grep -xF $'atlas (join)\tsuccess' >/dev/null || return 1
+  printf '%s\n' "$names" | awk -F'\t' '
+    BEGIN {
+      expected["build and non-Lean tests (aarch64-unknown-linux-gnu)"] = 1
+      expected["build and non-Lean tests (aarch64-apple-darwin)"] = 1
+      expected["build and non-Lean tests (x86_64-pc-windows-msvc)"] = 1
+    }
+    /^build and non-Lean tests \(/ {
+      if ($1 == "build and non-Lean tests (x86_64-apple-darwin)") next
+      if (!($1 in expected) || ++seen[$1] != 1 || $2 != "success") bad = 1
+    }
+    END {
+      for (host in expected) if (seen[host] != 1) bad = 1
+      exit bad
+    }' || return 1
+  # The legs every run must hold. A failed or empty read would make the loop
+  # below check nothing and accept any run, so it is no verified run (#603).
+  parts=$(jq -r '.[].part' "$rows_file") && [ -n "$parts" ] || return 1
+  for part in $parts; do
+    job="just vv ($part)"
+    [ "$part" != honesty ] || job=honesty
+    printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || return 1
+  done
+}
+
+# The id of a pull request run, or a dispatched run, of this workflow on
+# COMMIT that ran every job of the gate and passed every one. A draft run has
+# honesty and the `rest` leg, so it is never one: the run must hold the join of
+# Atlas, every exact supported-host context, and every leg of the rows file,
+# and no job that did not conclude `success`. With MODE `linux`, a run that
+# passed every job but the Intel macOS jobs it skipped counts as well.
+#
+# With EVENTS `any`, a push run counts too: the qualified baseline of the
+# documentation route may be a commit of the line whose own push run was the
+# whole gate.
+full_run_of() {
+  local commit=$1 mode=${2:-whole} events=${3:-pull} runs id names part parts job filter
+  filter='select(.event == "pull_request" or .event == "workflow_dispatch")'
+  [ "$events" != any ] || filter='select(.event == "pull_request" or .event == "workflow_dispatch" or .event == "push")'
+  runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | $filter | .id") || return 1
+  for id in $runs; do
+    names=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" --paginate \
+      --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || continue
+    if [ "$mode" = linux ] && linux_passed "$names"; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+    if whole_passed "$names"; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Whether a jobs listing is the whole gate, passed: every job concluded
+# `success`, and the run holds the join of Atlas, every exact supported-host
+# context, and every leg of the rows file.
+whole_passed() {
+  local names=$1 parts part job
+  printf '%s\n' "$names" | awk -F'\t' '$2 != "success" { bad = 1 } END { exit bad }' || return 1
+  printf '%s\n' "$names" | grep -xF $'atlas (join)\tsuccess' >/dev/null || return 1
+  printf '%s\n' "$names" | hosts_passed || return 1
+  # The legs every run must hold. A failed or empty read would make the loop
+  # below check nothing and accept any run, so it is no verified run (#603).
+  parts=$(jq -r '.[].part' "$rows_file") && [ -n "$parts" ] || return 1
+  for part in $parts; do
+    job="just vv ($part)"
+    [ "$part" != honesty ] || job=honesty
+    printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || return 1
+  done
+}
+
+# `docs` when RUN is a passed run of this repository's `ci.yml` on a commit
+# whose tree is the tree of COMMIT and its jobs are the whole gate (MODE
+# `whole`), or the whole gate but its skipped Intel jobs (`linux`); otherwise
+# `full` and why. The final qualification reads a run another rests on with
+# it, rather than trusting the plan that named the run.
+verified_run() {
+  local run=$1 mode=$2 commit=$3 meta sha owner event conclusion path names
+  meta=$(gh api "repos/$repo/actions/runs/$run" \
+    --jq '"\(.head_sha)\t\(.head_repository.full_name)\t\(.event)\t\(.conclusion)\t\(.path)"') || {
+    printf 'full\trun %s cannot be read\n' "$run"
+    return 0
+  }
+  IFS=$'\t' read -r sha owner event conclusion path <<< "$meta"
+  if [ "$owner" != "$repo" ] || [ "$conclusion" != success ] || [ "$path" != .github/workflows/ci.yml ]; then
+    printf 'full\trun %s is no passed run of ci.yml of %s\n' "$run" "$repo"
+    return 0
+  fi
+  case "$event" in pull_request | workflow_dispatch | push) ;; *)
+    printf 'full\trun %s was started by %s\n' "$run" "$event"
+    return 0 ;;
+  esac
+  git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch --quiet --depth=1 origin "$sha" 2>/dev/null || true
+  if [ "$(git rev-parse --verify --quiet "$sha^{tree}")" != "$(git rev-parse --verify --quiet "$commit^{tree}")" ] \
+    || [ -z "$(git rev-parse --verify --quiet "$sha^{tree}")" ]; then
+    printf 'full\trun %s did not verify the tree of %s\n' "$run" "$commit"
+    return 0
+  fi
+  names=$(gh api "repos/$repo/actions/runs/$run/jobs?per_page=100" --paginate \
+    --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || {
+    printf 'full\tthe jobs of run %s cannot be read\n' "$run"
+    return 0
+  }
+  if whole_passed "$names" || { [ "$mode" = linux ] && linux_passed "$names"; }; then
+    printf 'docs\n'
+    return 0
+  fi
+  printf 'full\trun %s did not pass the %s gate\n' "$run" "$mode"
+}
+
+# The full run (above) that verified the tree of COMMIT: one of COMMIT itself,
+# or, while the commit is a merge whose tree is the tree of its second parent,
+# one of that parent, at most four merges below the commit the run is for
+# (DEPTH counts merges already walked), as `release-gate.sh` walks. A cut lands this way: the
+# release merge lands the regenerated head's tree, and the pull request that
+# carries the line to `main` lands the release merge's.
+verified_tree_run() {
+  local commit=$1 depth=${2:-0} mode=${3:-whole} events=${4:-pull}
+  while :; do
+    if full_run_of "$commit" "$mode" "$events"; then
+      return 0
+    fi
+    [ "$depth" -lt 4 ] || return 1
+    # The plan's checkout is shallow; deepen it for the commit it walks.
+    git rev-parse --verify --quiet "$commit^2" >/dev/null \
+      || git fetch --quiet --depth=2 origin "$commit" 2>/dev/null || return 1
+    git rev-parse --verify --quiet "$commit^2" >/dev/null || return 1
+    [ "$(git rev-parse "$commit^{tree}")" = "$(git rev-parse "$commit^2^{tree}")" ] || return 1
+    commit=$(git rev-parse "$commit^2")
+    depth=$((depth + 1))
+  done
+}
+
+# The jobs of a run whose plan routed it to documentation and that passed:
+# the plan, honesty, the `docs` job and the final qualification concluded
+# `success`, once each, and every other job was skipped. Such a run is never
+# the whole gate (it holds no leg but honesty, no Atlas join and no host).
+docs_passed() {
+  local names=$1 job
+  for job in plan honesty 'documentation' qualification; do
+    [ "$(printf '%s\n' "$names" | awk -F'\t' -v job="$job" '$1 == job' | wc -l)" -eq 1 ] || return 1
+    printf '%s\n' "$names" | grep -xF "$job"$'\tsuccess' >/dev/null || return 1
+  done
+  printf '%s\n' "$names" | awk -F'\t' '
+    $1 == "plan" || $1 == "honesty" || $1 == "documentation" || $1 == "qualification" { next }
+    $2 != "skipped" { bad = 1 }
+    END { exit bad }'
+}
+
+# The id of a pull request or dispatched run on COMMIT that passed the
+# documentation route, as `docs_passed` reads it.
+docs_run_of() {
+  local commit=$1 runs id names
+  runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"pull_request\" or .event == \"workflow_dispatch\") | .id") || return 1
+  for id in $runs; do
+    names=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" --paginate \
+      --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || continue
+    if docs_passed "$names"; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Whether a push run on COMMIT ran honesty and every Intel macOS job and
+# passed them, every other job but the plan and the qualification skipped:
+# the run a push makes when the pull request head of its tree passed the
+# whole gate but those Intel jobs.
+intel_completed() {
+  local commit=$1 runs id names
+  runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"push\") | .id") || return 1
+  for id in $runs; do
+    names=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" --paginate \
+      --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || continue
+    printf '%s\n' "$names" | grep -xF $'honesty\tsuccess' >/dev/null || continue
+    printf '%s\n' "$names" | grep -xF $'Intel test construction and local targets\tsuccess' >/dev/null || continue
+    printf '%s\n' "$names" | grep -xF $'build and non-Lean tests (x86_64-apple-darwin)\tsuccess' >/dev/null || continue
+    printf '%s\n' "$names" | awk -F'\t' '
+      $1 ~ /^Intel conformance \(/ { lanes++; if ($2 != "success") bad = 1; next }
+      $1 == "plan" || $1 == "honesty" || $1 == "qualification" \
+        || $1 == "Intel test construction and local targets" \
+        || $1 == "build and non-Lean tests (x86_64-apple-darwin)" { if ($2 != "success") bad = 1; next }
+      $2 != "skipped" { bad = 1 }
+      END { exit bad || lanes < 1 }' || continue
+    printf '%s\n' "$id"
+    return 0
+  done
+  return 1
+}
+
+# Whether the tree of COMMIT was qualified in full by runs of this workflow:
+# a run that was the whole gate passed on it (by the walk down equal-tree
+# merges, any event), or COMMIT is a merge whose tree is its second parent's,
+# the whole gate but the Intel jobs passed on that parent, and the push run
+# of COMMIT completed those Intel jobs.
+qualified_tree() {
+  local commit=$1
+  verified_tree_run "$commit" 0 whole any && return 0
+  intel_completed "$commit" >/dev/null || return 1
+  git rev-parse --verify --quiet "$commit^2" >/dev/null \
+    || git fetch --quiet --depth=2 origin "$commit" 2>/dev/null || return 1
+  git rev-parse --verify --quiet "$commit^2" >/dev/null || return 1
+  [ "$(git rev-parse "$commit^{tree}")" = "$(git rev-parse "$commit^2^{tree}")" ] || return 1
+  verified_tree_run "$(git rev-parse "$commit^2")" 1 linux
+}
+
+# The verdict of this copy on BASELINE and CANDIDATE with the evidence it
+# reads (MODE `ci`, the gate; `repro`, the reproducibility recipe): `docs`
+# when this copy finds the tree of BASELINE qualified in full and the
+# classifier says `docs`, and otherwise `full` and the first reason.
+admit() {
+  local mode=$1 baseline=$2 candidate=$3
+  case "$mode" in
+    ci) qualified_tree "$baseline" >/dev/null || {
+          printf 'full\tno run of ci.yml qualified the tree of %s in full\n' "$baseline"
+          return 0
+        } ;;
+    repro) repro_verified "$baseline" >/dev/null || {
+          printf 'full\tno run of reproducibility.yml passed the whole recipe on the tree of %s\n' "$baseline"
+          return 0
+        } ;;
+    *) printf 'full\tno evidence is named `%s`\n' "$mode"; return 0 ;;
+  esac
+  classify "$baseline" "$candidate"
+}
+
+# This file as BASELINE commits it, run with ARGS, with BASELINE's own legs
+# file unless a test names one: the code that reads the evidence and the
+# trees is the code of a qualified commit, never the candidate's. A baseline
+# without the file, a call that fails, and an answer that is neither `docs`
+# nor `full<TAB>reason` are `full`.
+run_as() {
+  local baseline=$1 script rows verdict
+  shift
+  script=$(mktemp)
+  rows=$(mktemp)
+  if ! git cat-file blob "$baseline:.github/ci-impact.sh" > "$script" 2>/dev/null; then
+    rm -f "$script" "$rows"
+    printf 'full\tthe baseline %s carries no classifier\n' "$baseline"
+    return 0
+  fi
+  if [ -z "${LEXLEAN_CI_ROWS:-}" ]; then
+    git cat-file blob "$baseline:.github/vv-rows.json" > "$rows" 2>/dev/null || : > "$rows"
+  else
+    cp "$LEXLEAN_CI_ROWS" "$rows"
+  fi
+  verdict=$(LEXLEAN_CI_ROWS=$rows bash "$script" "$@") \
+    || verdict="full"$'\t'"the copy of $baseline failed"
+  rm -f "$script" "$rows"
+  case "$verdict" in
+    docs | full$'\t'*) printf '%s\n' "$verdict" ;;
+    *) printf 'full\tthe copy of %s gave no verdict\n' "$baseline" ;;
+  esac
+}
+
+admit_as() { run_as "$2" admit "$1" "$2" "$3"; }
+
+# `docs` when COMMIT is a merge whose tree is its second parent's and RUN is
+# a run on that parent that passed the documentation route (`docs_run_of`);
+# otherwise `full` and why.
+reused() {
+  local commit=$1 run=$2 parent found
+  parent=$(git rev-parse --verify --quiet "$commit^2") || {
+    printf 'full\t%s is no merge\n' "$commit"
+    return 0
+  }
+  [ "$(git rev-parse "$commit^{tree}")" = "$(git rev-parse "$parent^{tree}")" ] || {
+    printf 'full\t%s does not land the tree of its second parent\n' "$commit"
+    return 0
+  }
+  found=$(docs_run_of "$parent") && [ "$found" = "$run" ] || {
+    printf 'full\trun %s is not a run of %s that passed the documentation route\n' "$run" "$parent"
+    return 0
+  }
+  printf 'docs\n'
+}
+
+# Whether a run of `reproducibility.yml` on COMMIT ran the whole recipe and
+# passed: the `repro` job concluded `success` and its step `Reproduce every
+# example` did too. A documentation route run never names that step as passed.
+repro_run_of() {
+  local commit=$1 runs id steps
+  runs=$(gh api "repos/$repo/actions/workflows/reproducibility.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | .id") || return 1
+  for id in $runs; do
+    steps=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
+      --jq '.jobs[] | select(.name == "repro" and .conclusion == "success") | .steps[] | "\(.name)\t\(.conclusion)"') || continue
+    if printf '%s\n' "$steps" | grep -xF $'Reproduce every example\tsuccess' >/dev/null; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# A run as above on COMMIT, or, while the commit is a merge whose tree is the
+# tree of its second parent, on that parent, at most four merges down.
+repro_verified() {
+  local commit=$1 depth=0
+  while :; do
+    repro_run_of "$commit" && return 0
+    [ "$depth" -lt 4 ] || return 1
+    git rev-parse --verify --quiet "$commit^2" >/dev/null \
+      || git fetch --quiet --depth=2 origin "$commit" 2>/dev/null || return 1
+    git rev-parse --verify --quiet "$commit^2" >/dev/null || return 1
+    [ "$(git rev-parse "$commit^{tree}")" = "$(git rev-parse "$commit^2^{tree}")" ] || return 1
+    commit=$(git rev-parse "$commit^2")
+    depth=$((depth + 1))
+  done
+}
+
+# The first commit below HEAD, along first parents, that QUALIFIED (a
+# function name) accepts, printed; nothing when none does. A commit LINEAGE
+# accepts (its own push run passed the documentation route, or reused one) is
+# walked through without counting: a line that lands documentation after
+# documentation keeps its qualified baseline in reach. Any other commit
+# counts, at most four of them, and at most 32 commits are walked whatever
+# they are. The walk only proposes the baseline: the candidate is compared
+# with that commit's whole tree by the baseline's own code (`admit-as`), so
+# every commit between them is part of the difference, and evidence for an
+# older tree never stands for a newer one.
+first_qualified_ancestor() {
+  local qualified=$1 lineage=${2:-} commit steps=0 walked=0
+  commit=$(git rev-parse --verify --quiet 'HEAD^1') \
+    || { git fetch --quiet --depth=6 origin "$(git rev-parse HEAD)" 2>/dev/null \
+      && commit=$(git rev-parse --verify --quiet 'HEAD^1'); } || return 1
+  while [ "$steps" -lt 4 ] && [ "$walked" -lt 32 ]; do
+    if "$qualified" "$commit" >/dev/null; then
+      printf '%s\n' "$commit"
+      return 0
+    fi
+    if [ -z "$lineage" ] || ! "$lineage" "$commit" >/dev/null; then
+      steps=$((steps + 1))
+    fi
+    walked=$((walked + 1))
+    git rev-parse --verify --quiet "$commit^1" >/dev/null \
+      || git fetch --quiet --depth=6 origin "$commit" 2>/dev/null || return 1
+    commit=$(git rev-parse --verify --quiet "$commit^1") || return 1
+  done
+  return 1
+}
+
+# Whether a push run of `ci.yml` of this repository on COMMIT passed the
+# documentation route (`docs_passed`) or reused one: the plan and the
+# qualification passed and every other job was skipped.
+docs_lineage() {
+  local commit=$1 runs id names
+  runs=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"push\") | .id") || return 1
+  for id in $runs; do
+    names=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" --paginate \
+      --jq '.jobs[] | "\(.name)\t\(.conclusion)"') || continue
+    if docs_passed "$names" || printf '%s\n' "$names" | awk -F'\t' '
+      $1 == "plan" || $1 == "qualification" { if ($2 != "success") bad = 1; seen[$1]++; next }
+      $2 != "skipped" { bad = 1 }
+      END { exit bad || seen["plan"] != 1 || seen["qualification"] != 1 }'; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Whether a push run of `reproducibility.yml` on COMMIT passed the
+# documentation route: its step `Package the crate twice (documentation
+# route)` passed.
+repro_lineage() {
+  local commit=$1 runs id steps
+  runs=$(gh api "repos/$repo/actions/workflows/reproducibility.yml/runs?head_sha=$commit&status=success&per_page=30" \
+    --jq ".workflow_runs[] | select(.head_repository.full_name == \"$repo\") | select(.event == \"push\") | .id") || return 1
+  for id in $runs; do
+    steps=$(gh api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
+      --jq '.jobs[] | select(.name == "repro" and .conclusion == "success") | .steps[] | "\(.name)\t\(.conclusion)"') || continue
+    if printf '%s\n' "$steps" | grep -xF $'Package the crate twice (documentation route)\tsuccess' >/dev/null; then
+      printf '%s\n' "$id"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Whether the event may take a route other than the full one: a ready pull
+# request into a release line that is no release cut, or a push to a release
+# line. `main` and a cut always run their whole recipe (§9.4, §30.3).
+routable_event() {
+  case "$event" in
+    pull_request)
+      case "$head" in cut/v*) return 1 ;; esac
+      case "$base" in release/*) return 0 ;; esac
+      return 1
+      ;;
+    push)
+      case "$ref" in release/*) return 0 ;; esac
+      return 1
+      ;;
+  esac
+  return 1
+}
+
+repro_route() {
+  local baseline verdict
+  out=${GITHUB_OUTPUT:-/dev/stdout}
+  summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+  if routable_event && baseline=$(first_qualified_ancestor repro_verified repro_lineage); then
+    verdict=$(admit_as repro "$baseline" HEAD)
+    if [ "$verdict" = docs ]; then
+      printf 'route=docs\nbaseline=%s\n' "$baseline" >> "$out"
+      printf 'Documentation route: the tree differs from the tree of %s, whose whole recipe passed, only in documentation paths. The crate is packaged twice instead; no example is rebuilt (receipt DOCS_ROUTE, never the whole recipe).\n' "$baseline" >> "$summary"
+      return 0
+    fi
+    printf 'route=full\nbaseline=\n' >> "$out"
+    printf 'The whole recipe: %s\n' "${verdict#full$'\t'}" >> "$summary"
+    return 0
+  fi
+  printf 'route=full\nbaseline=\n' >> "$out"
+  printf 'The whole recipe: no routable event, or no commit of the four below this one passed the whole recipe.\n' >> "$summary"
+}
+
+# Sourced (by `.github/ci-plan.sh`, for the walk and the baseline's
+# classifier), it defines its functions and decides nothing.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+
+case "${1:-}" in
+  classify)
+    [ "$#" -eq 3 ] || { echo "usage: ci-impact.sh classify BASELINE CANDIDATE" >&2; exit 2; }
+    classify "$2" "$3"
+    ;;
+  classify-as)
+    [ "$#" -eq 3 ] || { echo "usage: ci-impact.sh classify-as BASELINE CANDIDATE" >&2; exit 2; }
+    classify_as "$2" "$3"
+    ;;
+  admit)
+    [ "$#" -eq 4 ] || { echo "usage: ci-impact.sh admit ci|repro BASELINE CANDIDATE" >&2; exit 2; }
+    repo=${REPO:?REPO names owner/name}
+    admit "$2" "$3" "$4"
+    ;;
+  admit-as)
+    [ "$#" -eq 4 ] || { echo "usage: ci-impact.sh admit-as ci|repro BASELINE CANDIDATE" >&2; exit 2; }
+    repo=${REPO:?REPO names owner/name}
+    admit_as "$2" "$3" "$4"
+    ;;
+  reused)
+    [ "$#" -eq 3 ] || { echo "usage: ci-impact.sh reused COMMIT RUN" >&2; exit 2; }
+    repo=${REPO:?REPO names owner/name}
+    reused "$2" "$3"
+    ;;
+  reused-as)
+    [ "$#" -eq 4 ] || { echo "usage: ci-impact.sh reused-as BASELINE COMMIT RUN" >&2; exit 2; }
+    repo=${REPO:?REPO names owner/name}
+    run_as "$2" reused "$3" "$4"
+    ;;
+  verified-run)
+    [ "$#" -eq 4 ] || { echo "usage: ci-impact.sh verified-run RUN whole|linux COMMIT" >&2; exit 2; }
+    repo=${REPO:?REPO names owner/name}
+    verified_run "$2" "$3" "$4"
+    ;;
+  repro-route)
+    event=${EVENT:?EVENT names the workflow event}
+    repo=${REPO:?REPO names owner/name}
+    base=${BASE:-}
+    head=${HEAD:-}
+    ref=${REF:-}
+    repro_route
+    ;;
+  *)
+    echo "usage: ci-impact.sh classify|classify-as BASELINE CANDIDATE | admit|admit-as ci|repro BASELINE CANDIDATE | repro-route" >&2
+    exit 2
+    ;;
+esac
