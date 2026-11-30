@@ -1,0 +1,108 @@
+\begin{lexlean}{Generation}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{LexLeanStd.Text}
+\importmodule{LexLeanKappa.Label}
+\importmodule{LexLeanKappa.Json}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: text,
+  parameters: [literal : String],
+  result: Bytes,
+  body: (prim utf8_encode literal : Bytes)
+}
+
+definition{
+  name: same,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bool,
+  body: (if ((prim length left : Nat) =? (prim length right : Nat)) then (LexLeanStd.Text::startsWith left right) else false)
+}
+
+definition{name: jsonType, parameters: [], result: Bytes, body: (text "application/json")}
+
+definition{name: texType, parameters: [], result: Bytes, body: (text "application/x-tex")}
+
+definition{name: kappaKey, parameters: [], result: Bytes, body: (text "kappa")}
+
+definition{
+  name: manifest,
+  parameters: [],
+  result: Bytes,
+  body: (prim append (prim append (jsonType) 0x0a : Bytes) (prim append (texType) 0x0a : Bytes) : Bytes)
+}
+
+definition{
+  name: shapeRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: a request is a media type, a tab, then the seed, and an empty media type asks for the kernel's facets")
+}
+
+definition{
+  name: emptyRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: the seed is empty, so there is nothing to generate from")
+}
+
+definition{
+  name: seedRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: the seed is not one JSON document, so it has no canonical form and no kappa")
+}
+
+definition{
+  name: unknownRefusal,
+  parameters: [mediaType : Bytes],
+  result: Bytes,
+  body: (prim append (prim append (text "refused: the kernel has no facet of media type ") mediaType : Bytes) (text ", and its facets are application/json and application/x-tex") : Bytes)
+}
+
+definition{
+  name: document,
+  parameters: [form : Bytes],
+  result: Bytes,
+  body: (prim append (prim append (text "\\begin{lexlean}{Seed}\n\\begin{semanticmodule}\n\\semanticdata{") form : Bytes) (text "}\n\\end{semanticmodule}\n\\end{lexlean}\n") : Bytes)
+}
+
+definition{
+  name: route,
+  parameters: [mediaType : Bytes, form : Bytes],
+  result: Bytes,
+  body: (if (same mediaType (jsonType)) then form else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::kappaLabel form) else (if (same mediaType (texType)) then (document form) else (if ((prim length mediaType : Nat) =? 0) then (manifest) else (unknownRefusal mediaType))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: facet,
+  parameters: [mediaType : Bytes, seed : Bytes],
+  result: Bytes,
+  body: (if ((prim length seed : Nat) =? 0) then (emptyRefusal) else (match (LexLeanKappa.Json::canonicalJson seed)
+    | Option.none => (seedRefusal)
+    | Option.some form => (route mediaType form))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: generate,
+  parameters: [request : Bytes],
+  result: Bytes,
+  body: (match (LexLeanStd.Text::find request 0x09)
+    | Option.none => (shapeRefusal)
+    | Option.some at => (facet (LexLeanStd.Text::sliceOr request 0 at) (LexLeanStd.Text::sliceOr request (at + 1) (prim subtract (prim length request : Nat) (at + 1) : Nat)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: conforms,
+  parameters: [mediaType : Bytes, artifact : Bytes],
+  result: Bool,
+  body: (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
+    | Option.none => false
+    | Option.some form => (same form artifact)) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (texType)) then (LexLeanStd.Text::startsWith artifact (text "\\begin{lexlean}{")) else false))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
