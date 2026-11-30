@@ -23793,3 +23793,49 @@ The test runs in honesty, and RP-14 pins it in the honesty program and among
 the removal plants. The delivery behaviour tests of
 `test_check_regen_writers.py` need coreutils and were skipped on the Windows
 host that wrote this. They run in honesty.
+
+## One admission policy for the relocker on release/v0.5 (#629, #644, #648; 2026-11-30)
+
+#629 (carried by #644) and #648 fixed the same defect in `relock-identity.sh`
+independently: on this line every lock carries `blake3:<hex>`, the census and
+the diff reads matched bare hex only, and a regeneration reported `relocked 0`
+while semantics records and request pins still moved. Neither fix was the
+whole policy. #629's helper read a bare 64-hex ID as a census candidate, so
+deliberate legacy pins could become a language's ID if they outnumbered its
+locks, and its census was read after `cargo xtask semantics-records --write`.
+#648 read the census first and excluded bare pins, but admitted any
+`<algorithm>:<hex>` of any length.
+
+The reconciled policy, in `.github/scripts/semantics-id.sh`:
+
+- `semantics_ids` recognises an ID: `blake3:` or bare, 64 lowercase hex
+  digits. A lock whose diff moves an ID it cannot recognise stops the run.
+- `census_ids` admits an ID: `blake3:` and 64 lowercase hex digits only. The
+  census of each language reads only admitted IDs, from the committed locks,
+  before anything is built or written; a language with locks and no admitted
+  ID stops there. What the compiler wrote must be admitted too, or the run
+  stops. A legacy bare pin is recognised, never admitted, and its lock is put
+  back.
+
+On the tree of #650 the census reads 347 locks. It admits language 1.0
+`blake3:07b35b36…`, 1.1 `blake3:6109325c…` and 1.2 `blake3:70995069…` (the
+`LANGUAGE_1_2_SEMANTICS_ID` of `lib.rs`), with 53, 14 and 273 locks eligible
+to move. It keeps the seven deliberate negative-fixture pins: five bare ones
+(`git-lexicon-offline`, `lexicon-unsafe-surface`, `package-language-mismatch`,
+`module-prefix-reserved`, `module-prefix-shipped-root`) and the two
+`lock-schema-language-mismatch` fixtures, which pin another line's `blake3:`
+ID.
+
+`test_relock_identity.py` tests both grammars, including malformed labels and
+lengths. `test_relock_behavior.py` runs the real relocker in disposable
+repositories under #629's scripted-lock harness and under #648's
+mapped-compiler harness, whose cases are carried with their controls. Plants
+into the real script, each run alone against the two suites:
+
+| Plant | Caught |
+| --- | --- |
+| the census reads with `semantics_ids` | 9 failures |
+| what the compiler wrote is not admitted | 3 failures |
+| the census is read after the build and the records write | 3 failures |
+| `CENSUS_ID` is #648's `[a-z0-9]+:[0-9a-f]+` | 5 failures |
+| `CENSUS_ID` equals the recognising grammar | 11 failures |

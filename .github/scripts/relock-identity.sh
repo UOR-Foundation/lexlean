@@ -2,6 +2,9 @@
 # `just relock-identity` (SPEC.md §9.2, §9.4): what a change that moves the
 # compiler-semantics ID (§8.4, §21.2) moves in turn, written from the tree.
 #
+#   0. Reads, from the committed locks, the ID each language has at HEAD
+#      (the most common `blake3:` ID its locks carry), before anything is
+#      built or written.
 #   1. Builds the compiler of HEAD and reads its target descriptors
 #      (`lexlean production targets`), then writes the Rust backend records of
 #      `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
@@ -9,9 +12,10 @@
 #      again, and reads the descriptors it computes.
 #   2. Relocks every tracked `lexlean.lock` and keeps the new lock only when
 #      the one line it changed is `compiler_semantics`, moving from the ID its
-#      language had at HEAD (the value most locks of that language carry).
-#      A lock whose other content moved, a lock that does not resolve, and a
-#      fixture that pins a deliberately different ID are put back.
+#      language had at HEAD to a `blake3:` ID. A lock whose other content
+#      moved, a lock that does not resolve, and a fixture that pins a
+#      deliberately different ID (a legacy bare one included) are put back;
+#      an ID the compiler writes in any other form stops the run.
 #   3. Rewrites `lexlean::LANGUAGE_1_2_SEMANTICS_ID` (RP-10) to the new ID.
 #   4. Repins, in every tracked production request, each target pin that
 #      named its target's descriptor at HEAD to the new descriptor, every
@@ -50,6 +54,29 @@ while read -r existing; do
     [ -e "$existing.lock" ] || [ -L "$existing.lock" ] || printf '%s\n' "$existing"
 done < "$before_roots" > "$without_helper"
 
+lib=crates/lexlean/src/lib.rs
+mapfile -t locks < <(git ls-files -- '*lexlean.lock' 'lexlean.lock')
+
+# The ID each language's locks carry at HEAD: the most common ID the census
+# admits (`census_ids`: `blake3:` and 64 hex digits), so a legacy bare pin is
+# never chosen, however many fixtures carry one. It is read from the
+# committed locks before anything is built or written: a language that has
+# locks but no admitted ID stops the run there, since every relock of it
+# would otherwise be put back as moving more than the ID and the identity
+# would half move.
+declare -A head_id
+for language in 1.0 1.1 1.2; do
+    head_id[$language]=$(for lock in "${locks[@]}"; do
+        if grep -qx "language = \"$language\"" "$lock"; then
+            census_ids < "$lock"
+        fi
+    done | sort | uniq -c | sort -rn | awk 'NR == 1 { print $2 }')
+    if [ -z "${head_id[$language]}" ] && grep -lqx "language = \"$language\"" "${locks[@]}"; then
+        echo "relock-identity: no language-$language lock carries a compiler-semantics ID of the form blake3:<64 hex>; nothing written" >&2
+        exit 1
+    fi
+done
+
 target_dir=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 lexlean="$target_dir/debug/lexlean"
 head_targets=$(mktemp)
@@ -60,22 +87,6 @@ cargo xtask semantics-records --write
 cargo build --quiet -p lexlean --bin lexlean
 "$lexlean" production targets > "$new_targets"
 
-lib=crates/lexlean/src/lib.rs
-mapfile -t locks < <(git ls-files -- '*lexlean.lock' 'lexlean.lock')
-
-# The ID each language's locks carry at HEAD: the most common value.
-declare -A head_id
-for language in 1.0 1.1 1.2; do
-    head_id[$language]=$(for lock in "${locks[@]}"; do
-        if grep -qx "language = \"$language\"" "$lock"; then
-            semantics_ids < "$lock"
-        fi
-    done | sort | uniq -c | sort -rn | awk 'NR == 1 { print $2 }')
-    if [ -z "${head_id[$language]}" ] && grep -lqx "language = \"$language\"" "${locks[@]}"; then
-        echo "relock-identity: no language-$language lock carries a compiler-semantics ID this step reads" >&2
-        exit 1
-    fi
-done
 
 relocked=0
 kept_back=0
@@ -101,6 +112,13 @@ for lock in "${locks[@]}"; do
     # A moved ID this step cannot read is its own defect, not a lock to keep.
     if printf '%s\n' "$changed" | grep -q '^[-+]compiler_semantics = ' && { [ -z "$old" ] || [ -z "$new" ]; }; then
         echo "relock-identity: $lock moves a compiler-semantics ID this step does not read" >&2
+        exit 1
+    fi
+    # What the compiler wrote must be an ID the census admits: one it reads
+    # but would not admit (a bare digest) is a change of form to follow here,
+    # not a lock to keep.
+    if [ -n "$new" ] && [ -z "$(printf '%s\n' "$changed" | census_ids +)" ]; then
+        echo "relock-identity: $lock: the compiler wrote $new, which is not of the form blake3:<64 hex>" >&2
         exit 1
     fi
     if [ "$(printf '%s\n' "$changed" | wc -l)" -eq 2 ] && [ -n "$old" ] && [ -n "$new" ] \
