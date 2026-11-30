@@ -16150,3 +16150,86 @@ The test runs in honesty, and RP-14 pins it in the honesty program and among
 the removal plants. The delivery behaviour tests of
 `test_check_regen_writers.py` need coreutils and were skipped on the Windows
 host that wrote this. They run in honesty.
+
+## Release-assembly provenance (#583)
+
+A release tag's `publish` job attests the assembled release with
+`actions/attest` (`1e69f48acb82d1966a394da916b4c1698aa569d6`, the commit the
+upstream tag `v4.2.2` names). The job's permissions are `contents: write`,
+`id-token: write` and `attestations: write`; no other job has
+`attestations`. The attestation is made after `release-check` has been read,
+the binaries archive and `checksums.txt` written and the crate identity
+checked. It comes before the crates.io token, the crate upload and
+`gh release create`.
+
+`.github/scripts/release_provenance.py subjects` lists 23 subjects and
+refuses a missing, empty, symbolic-link or non-regular subject. It also
+refuses a file in `release/` that is not a subject, and a host directory
+holding more than its one binary. The 23 are the 18 files `gh release create`
+attaches and the five host binaries inside the archive. The container image's
+multi-architecture digest is attested in a second step. The crates.io crate
+is the attested `lexlean.crate` by digest; RP-18 already checks that the two
+are byte-identical. The per-architecture image tags and the workflow's
+intermediate run artifacts are not attested on their own. The index digest
+covers the image tags, and the run artifacts are not release assets.
+
+Before anything below it runs, the job checks every bundle as a consumer
+would. Each subject goes through `gh attestation verify --bundle` with
+`--repo`, `--signer-workflow`, `--source-ref`, `--source-digest` and
+`--deny-self-hosted-runners`. Then `release_provenance.py check` compares the
+statement's subject digest, repository, workflow path, ref, commit, builder
+and runner with the run. The step refuses unless exactly 23 subjects were
+verified.
+
+`test_release_provenance.py` reads these steps out of `release.yml` and runs
+them in bash against a fixture release, with a stub `gh`. Its 27 tests pass.
+They cover:
+
+- a missing, empty, symbolic-link, directory or unlisted subject;
+- a tampered artifact (digest mismatch);
+- an attestation of another repository, workflow, tag, branch, commit,
+  builder, runner or predicate type, each refused with its own reason;
+- a failed `gh attestation verify`;
+- an artifact changed after attestation;
+- fewer than 23 subjects;
+- the order, permissions and pins of the job;
+- the absence of any step that would still run after a failed provenance
+  step;
+- the equality of the attached and attested sets;
+- the release notes' commands, run against a stubbed `git ls-remote` for an
+  annotated tag, a lightweight tag and a missing tag.
+
+Every plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| the attestation moved after `Publish` | `test_provenance_follows_acceptance_and_precedes_publication`, `test_a_failed_provenance_step_runs_no_publication_step` |
+| `sbom.json` dropped from the subjects | `test_the_published_assets_are_exactly_the_attested_ones`, `test_the_release_attaches_what_it_attested_and_says_how_to_verify_it` (and the fixture tests that read it) |
+| `attestations: write` removed | `test_the_publish_job_has_exactly_the_permissions_it_uses` |
+| `continue-on-error: true` on the attestation | `test_a_failed_provenance_step_runs_no_publication_step` |
+| `if: always()` on `Publish` | `test_a_failed_provenance_step_runs_no_publication_step` |
+| the attestation given a literal list in place of the checked subjects | `test_every_action_is_pinned_by_full_commit` |
+| symbolic links followed (`lstat` to `stat`) | `test_a_symbolic_link_is_not_a_subject` |
+| the ref not compared | `test_a_swapped_attestation_fails_naming_what_differs`, `test_a_swapped_bundle_stops_the_release_even_past_the_signature_check` |
+| `--source-digest` dropped from the verification | `test_every_subject_is_verified_against_repository_workflow_tag_and_commit` |
+| the subject count check removed | `test_fewer_subjects_than_the_release_attests_stop_the_release` |
+| the notes' empty-commit guard removed | `test_the_printed_commands_verify_every_asset_against_the_pinned_commit` |
+
+The test runs in honesty. RP-14 pins it in the honesty program and among
+the removal plants.
+
+Some things only a real tagged release shows, and none has run:
+
+- that `actions/attest` gets a Sigstore certificate for the run and stores
+  the attestation;
+- that `gh attestation verify` accepts that certificate under the policy
+  above;
+- that a consumer can fetch the attestation by digest, including the image's
+  through `oci://`;
+- that a swapped or tampered bundle fails the real signature check.
+
+Signing, the certificate and the attestation API are stubbed in every test
+above. This is release-assembly provenance on a GitHub-hosted runner. It is
+not a signature from each native builder, not Authenticode or notarization
+(platform code signing is not supported and not tracked), and not evidence
+that any Lean proof is valid.
