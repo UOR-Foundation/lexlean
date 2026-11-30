@@ -3048,25 +3048,25 @@ const RULES_EACH: usize = 3;
 // The counts the specification states, over the committed tree: SPEC.md
 // §17.23, the register statement of BS-05, its scenario, and VERIFICATION.md
 // restate them, and the case fails when the tree no longer gives them.
-const COMMITTED_MANIFESTS: usize = 360;
-const COMMITTED_FIXTURES: usize = 122;
-const COMMITTED_PROGRAMS: usize = 277;
-const COMMITTED_CRATES: usize = 336;
+const COMMITTED_MANIFESTS: usize = 362;
+const COMMITTED_FIXTURES: usize = 123;
+const COMMITTED_PROGRAMS: usize = 279;
+const COMMITTED_CRATES: usize = 338;
 const RULE_VALIDATE_RUNS: usize = 129;
 const RULE_CORRESPOND_RUNS: usize = 12;
 const BRANCH_CRATES: usize = 17;
 const LOOP_CRATES: usize = 37;
 const LIST_MATCH_CRATES: usize = 1;
 const MACHINE_CRATES: usize = 45 + 3 + 1 + 2 + 2 + 3;
-const VECTORS_VALIDATE: usize = 575;
-const REFUSED_VALIDATE: usize = 214;
-const VECTORS_CORRESPOND: usize = 440;
-const REFUSED_CORRESPOND: usize = 103;
-const EVALUATOR_CRATES: usize = 228;
-const EVALUATOR_VALIDATE: usize = 467;
-const EVALUATOR_CORRESPOND: usize = 332;
-const SEEDED_REFUSED_VALIDATE: usize = 275;
-const SEEDED_REFUSED_CORRESPOND: usize = 253;
+const VECTORS_VALIDATE: usize = 578;
+const REFUSED_VALIDATE: usize = 215;
+const VECTORS_CORRESPOND: usize = 443;
+const REFUSED_CORRESPOND: usize = 104;
+const EVALUATOR_CRATES: usize = 230;
+const EVALUATOR_VALIDATE: usize = 470;
+const EVALUATOR_CORRESPOND: usize = 335;
+const SEEDED_REFUSED_VALIDATE: usize = 296;
+const SEEDED_REFUSED_CORRESPOND: usize = 258;
 
 pub(super) fn case() {
     let started = std::time::Instant::now();
