@@ -560,6 +560,31 @@ fn signed(negative: bool, magnitude: u64) -> i128 {
     }
 }
 
+/// the operations whose result depends on the integer's width: saturating and checked arithmetic at `u64`, `u32`
+/// and `u8`, a cast to a narrower type, and a checked conversion to one.
+fn width_probe(a: u64, b: u32, c: u8) -> Vec<u64> {
+    let mut out: Vec<u64> = Vec::new();
+    out.push(a.saturating_add(a));
+    out.push(a.saturating_mul(3));
+    out.push(match a.checked_add(a) {
+        Some(v) => v,
+        None => 7,
+    });
+    out.push(match a.checked_mul(a) {
+        Some(v) => v,
+        None => 9,
+    });
+    out.push(b.saturating_add(b) as u64);
+    out.push(c.saturating_mul(c) as u64);
+    out.push((a as u32) as u64);
+    out.push((a as u8) as u64);
+    out.push(match u32::try_from(a) {
+        Ok(v) => v as u64,
+        Err(_) => 11,
+    });
+    out
+}
+
 /// arithmetic on i128, of either sign: sum, difference, product, quotient and remainder (both toward zero), the
 /// Euclidean remainder, a shift, and the text of each.
 pub fn wide_probe(na: bool, x: u64, nb: bool, y: u64, bits: u32) -> String {
@@ -572,7 +597,8 @@ pub fn wide_probe(na: bool, x: u64, nb: bool, y: u64, bits: u32) -> String {
         Ok(_) => 1,
         Err(_) => 0,
     };
-    format!("{};{};{};{};{};{};{};{};{}", a + b, a - b, a * b, a / b, a % b, a.rem_euclid(b), modulus - a, annotated - a, fits)
+    let widths: Vec<String> = width_probe(x, (y % 4294967296) as u32, (bits % 256) as u8).iter().map(|v| v.to_string()).collect();
+    format!("{};{};{};{};{};{};{};{};{};{}", a + b, a - b, a * b, a / b, a % b, a.rem_euclid(b), modulus - a, annotated - a, fits, widths.join(","))
 }
 
 /// numbers in hexadecimal of either case and padded with zeros to a width, and a code point so written.

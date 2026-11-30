@@ -368,6 +368,11 @@ class Translator(Core):
             def cast(v, t, env2):
                 # a `char` cast to u8 or u16 keeps only its low bits; the natural the translation would give is whole
                 if self.T.res(t) == BYTES and e[2] in (('path', 'u8', []), ('path', 'u16', [])): raise Unsupported('a char cast to a narrow integer')
+                # `n as u8`, `as u16`, `as u32` of an unsigned number keeps its low bits: its remainder by two to the width.
+                # (`as u64` and `as usize` change no unsigned number that fits its own type.)
+                narrow = {'u8': 8, 'u16': 16, 'u32': 32}.get(e[2][1]) if e[2][0] == 'path' and isinstance(e[2][1], str) else None
+                written = e[1][0] == 'int' and isinstance(e[1][1], int) and narrow and e[1][1] < (1 << narrow)   # `5u8`: itself
+                if narrow and not written and self.T.res(t) == NAT: return k(f'(prim remainder {v} {1 << narrow} 0 : Nat)', NAT, env2)
                 return self.cast(v, t, target, env2, k)
             return self.expr(e[1], env, ctx, cast)
         return None
@@ -501,9 +506,13 @@ class Translator(Core):
             if radix == '16': return k(f'(RustStd::parseHexUnsigned {a[0]} {most})', ('Result', NAT, UNIT), env)
             if radix == '10': return k(f'(RustStd::parseUnsigned {a[0]} {most})', ('Result', NAT, UNIT), env)
             raise Unsupported('from_str_radix in a radix other than 16 or 10')
-        if name in ('u64::try_from', 'u32::try_from', 'usize::try_from', 'u16::try_from') and len(vs) == 1:
+        if name in ('u64::try_from', 'u32::try_from', 'usize::try_from', 'u16::try_from', 'u8::try_from') and len(vs) == 1:
+            # an unsigned number as a type of this width: itself where it fits, a failure where it does not
             T.unify(vs[0][1], NAT, name)
-            return k(f'(ctor Result.ok [Nat, Unit] {a[0]})', ('Result', NAT, UNIT), env)
+            most = {'u8': 255, 'u16': 65535, 'u32': 2**32 - 1, 'u64': 2**64 - 1, 'usize': 2**64 - 1}[segs[0]]
+            n = self.fresh('converted')
+            return k(f'(let {n} : Nat := {a[0]}; (if ({n} <=? {most}) then (ctor Result.ok [Nat, Unit] {n}) else (ctor Result.error [Nat, Unit] ())))',
+                     ('Result', NAT, UNIT), env)
         if name in ('u64::from', 'usize::from', 'u32::from', 'u16::from', 'u8::from') and len(vs) == 1:
             given = T.res(vs[0][1])
             if given == BOOL: return k(f'(if {a[0]} then 1 else 0)', NAT, env)        # true is 1, false 0
@@ -759,17 +768,33 @@ class Translator(Core):
         if head == 'Bytes' and m in ('parse_i64', 'parse_i32', 'parse_isize') and not args:
             ft = {'parse_i64': 'Int64', 'parse_i32': 'Int32', 'parse_isize': 'Int64'}[m]
             return done(f'(RustStd::parse{ft} {r})', ('Result', ('Fixed', ft), UNIT))
-        if head in ('Nat', 'Var') and m in ('saturating_add', 'saturating_sub', 'checked_add', 'checked_sub', 'checked_mul', 'saturating_mul',
-                                           'wrapping_add', 'max', 'min', 'abs_diff', 'to_string', 'pow', 'is_power_of_two', 'div_ceil'):
+        # an operation whose result depends on the integer's width carries it in its name (widths.py read it from the
+        # source); one that does not is refused, since `Nat` has none and 64 would be a guess
+        op, _, bits = m.partition('__w')
+        if head in ('Nat', 'Var') and op in ('saturating_add', 'saturating_mul', 'checked_add', 'checked_mul', 'wrapping_add', 'wrapping_mul',
+                                            'wrapping_sub') and len(args) == 1:
+            if not bits: raise Unsupported(f'`{op}` on an integer whose width the source does not show')
+            T.unify(rt, NAT, op); most = (1 << int(bits)) - 1
+            def sized(vs, env2):
+                a = [v for v, _ in vs]
+                for _, t in vs: T.unify(t, NAT, op)
+                whole = self.fresh('whole')
+                made = f'({r} + {a[0]})' if op.endswith('_add') else f'(prim multiply {r} {a[0]} : Nat)'
+                if op == 'wrapping_sub':        # r - a modulo two to the width: r + (2^w - a mod 2^w)
+                    made = f'({r} + (prim subtract {most + 1} (prim remainder {a[0]} {most + 1} 0 : Nat) : Nat))'
+                if op.startswith('saturating_'):
+                    return k(f'(let {whole} : Nat := {made}; (if ({whole} <=? {most}) then {whole} else {most}))', NAT, env2)
+                if op.startswith('checked_'):
+                    return k(f'(let {whole} : Nat := {made}; (if ({whole} <=? {most}) then (ctor Option.some [Nat] {whole}) else (ctor Option.none [Nat])))', ('Option', NAT), env2)
+                return k(f'(prim remainder {made} {most + 1} 0 : Nat)', NAT, env2)
+            return arg_vals(sized)
+        if head in ('Nat', 'Var') and m in ('saturating_sub', 'checked_sub',
+                                           'max', 'min', 'abs_diff', 'to_string', 'pow', 'is_power_of_two', 'div_ceil'):
             T.unify(rt, NAT, m)
             def num(vs, env2):
                 a = [v for v, _ in vs]
                 for _, t in vs: T.unify(t, NAT, m)
-                if m in ('saturating_add', 'wrapping_add'): return k(f'({r} + {a[0]})', NAT, env2)
                 if m == 'saturating_sub': return k(f'(prim subtract {r} {a[0]} : Nat)', NAT, env2)
-                if m in ('saturating_mul',): return k(f'(prim multiply {r} {a[0]} : Nat)', NAT, env2)
-                if m == 'checked_add': return k(f'(ctor Option.some [Nat] ({r} + {a[0]}))', ('Option', NAT), env2)
-                if m == 'checked_mul': return k(f'(ctor Option.some [Nat] (prim multiply {r} {a[0]} : Nat))', ('Option', NAT), env2)
                 if m == 'checked_sub': return k(f'(if ({a[0]} <=? {r}) then (ctor Option.some [Nat] (prim subtract {r} {a[0]} : Nat)) else (ctor Option.none [Nat]))', ('Option', NAT), env2)
                 if m == 'max': return k(f'(if ({r} <=? {a[0]}) then {a[0]} else {r})', NAT, env2)
                 if m == 'min': return k(f'(if ({r} <=? {a[0]}) then {r} else {a[0]})', NAT, env2)

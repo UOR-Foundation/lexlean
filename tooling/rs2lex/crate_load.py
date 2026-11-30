@@ -514,6 +514,8 @@ def load(root, with_aliases=False):
         if it['k'] == 'fn': it['body'] = writeback.writeback(it)[0]  # a `&mut` to an element, as the element
         if it['k'] == 'fn' and unshadow.written_alias(it):
             it['refuse'] = 'a write through a reference bound by a pattern or a let'
+    import widths
+    load.widths = widths.annotate(items)       # the calls whose result depends on a width, named by it (or left, and refused)
     if with_aliases: return items, c.skipped, aliases
     return items, c.skipped
 

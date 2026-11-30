@@ -516,6 +516,10 @@ class Parser:
             self.eat()
             # a literal written as i128 is one: the suffix is its type, which nothing else may say
             if v.endswith('i128'): return ('cast', ('int', int_value(v)), ('path', 'i128', []))
+            # an unsigned literal that names its type (`200u64`, `0usize`) keeps the name, as a cast of the number: the
+            # number is the same, and what reads a width from the source (widths.py) finds it written
+            named = re.search(r'(u8|u16|u32|u64|usize)$', v)
+            if named: return ('cast', ('int', int_value(v)), ('path', named.group(1), []))
             return ('int', int_value(v))
         if k == 'str': self.eat(); return ('str', unescape(v[1:-1]))
         if k == 'bstr': self.eat(); return ('bstr', unescape(v[2:-1]))
@@ -1623,7 +1627,10 @@ class Translator:
         if not (a[0] == 'path' and len(a[1]) == 2 and (a[1][0] in NAT_KINDS or a[1][0] in ('i128', 'u128'))
                 and a[1][1] in ('saturating_add', 'saturating_mul', 'wrapping_add', 'max', 'min', 'checked_add')): return None
         self.spec_n += 1; x, y = f'__lhs{self.spec_n}', f'__rhs{self.spec_n}'
-        return ('closure', [(('pid', x), None), (('pid', y), None)], ('mcall', ('path', [x]), a[1][1], [('path', [y])]), None)
+        # `u64::saturating_add` names its width: the method carries it, as widths.py has it carried elsewhere
+        bits = {'u8': 8, 'u16': 16, 'u32': 32, 'u64': 64, 'usize': 64}.get(a[1][0])
+        method = f'{a[1][1]}__w{bits}' if bits and a[1][1] in ('saturating_add', 'saturating_mul', 'wrapping_add', 'checked_add') else a[1][1]
+        return ('closure', [(('pid', x), None), (('pid', y), None)], ('mcall', ('path', [x]), method, [('path', [y])]), None)
     def sorted_literal(self, e):
         """the items of a constant slice of string or number literals in strictly ascending order, or None."""
         while e[0] in ('ref', 'mutref', 'deref'): e = e[1]

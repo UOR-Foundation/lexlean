@@ -218,11 +218,15 @@ for t, k in range_cases:
     out.append('range ' + js([ord(c) for c in t]) + ';' + js(reversed(range(k))) + ';' + js(list(range(1, k + 1)) + [99]) + ';' + js([x for x in range(k) if x % 2 == 0]))
 # wide_probe: i128 arithmetic of either sign
 def some_u64(): return rng.choice([0, 1, 2, 3, 7, 10, 255, 2**32, 2**63 - 1, 2**63, 2**64 - 1, rng.randrange(0, 1000), rng.randrange(0, 2**64)])
+def widths(a, b, c):
+    most = 2**64 - 1
+    return ','.join(map(str, [min(2 * a, most), min(3 * a, most), 2 * a if 2 * a <= most else 7, a * a if a * a <= most else 9,
+                              min(2 * b, 2**32 - 1), min(c * c, 255), a % 2**32, a % 256, a if a <= 2**32 - 1 else 11]))
 wide_cases = [(rng.random() < 0.5, some_u64(), rng.random() < 0.5, max(1, some_u64()), rng.choice([0, 1, 8, 31, 32, 63, 64, 100, 126])) for _ in range(300)]
 for na, x, nb, y, bits in wide_cases:
     a, b = (-x if na else x), (-y if nb else y)
     q = abs(a) // abs(b) * (-1 if (a < 0) != (b < 0) else 1)
-    out.append('wide ' + hx(';'.join(map(str, [a + b, a - b, a * b, q, a - q * b, a % abs(b), (1 << bits) - a, (1 << bits) - a, 1 if x < 2**63 else 0]))))
+    out.append('wide ' + hx(';'.join(map(str, [a + b, a - b, a * b, q, a - q * b, a % abs(b), (1 << bits) - a, (1 << bits) - a, 1 if x < 2**63 else 0, widths(x, y % 2**32, bits % 256)]))))
 # hex_probe: hexadecimal and zero-padded numbers
 hex_cases = [(n, t) for n, (t, _) in zip([0, 1, 9, 10, 15, 16, 255, 256, 4095, 4096, 65535, 65536, 1048576, 3735928559, 2**40 + 11], range_cases + range_cases)]
 for n, t in hex_cases:
