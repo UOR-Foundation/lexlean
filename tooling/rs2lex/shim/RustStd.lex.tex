@@ -3,6 +3,7 @@
 \importmodule{AxiomOutput}
 \importmodule{LexLeanStd.Text}
 \importmodule{LexLeanStd.Numeral}
+\importmodule{LexLeanStd.Blake3}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -733,6 +734,22 @@ definition{
   parameters: [subject : Bytes],
   result: Bytes,
   body: (let start : Nat := (AxiomOutput::skipWhite subject); (LexLeanStd.Text::sliceOr subject start (prim subtract (prim length subject : Nat) start : Nat))),
+  executable: true
+}
+
+definition{
+  name: productionData,
+  parameters: [],
+  result: Bool,
+  body: true,
+  executable: true
+}
+
+definition{
+  name: blake3Label,
+  parameters: [message : Bytes],
+  result: Bytes,
+  body: (LexLeanStd.Blake3::blake3Label message),
   executable: true
 }
 

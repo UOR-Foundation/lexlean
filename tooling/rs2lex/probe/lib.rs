@@ -960,6 +960,26 @@ fn tone_sets(xs: &[usize]) -> usize {
     extra
 }
 
+// The compiler's crate has these two modules the same way: generated, and included, so that neither is source
+// the translator reads. `embedded` is what build.rs writes; `blake3_package` is the standard library's export.
+mod embedded {
+    include!("embedded.in");
+}
+
+mod blake3_package {
+    include!("../../../crates/lexlean/blake3_package.rs");
+}
+
+/// the build's constant, and the κ-label of the standard library's BLAKE3 by the package that exports it.
+fn boundary_probe(message: &[u8]) -> Vec<u8> {
+    let label = blake3_package::run(blake3_package::Bytes::lit(message)).expect("a message of this length");
+    let mut out: Vec<u8> = label.octets().try_into().expect("a label");
+    if crate::embedded::PRODUCTION_DATA {
+        out.push(43);
+    }
+    out
+}
+
 /// `..` in a tuple pattern, locals that take a value from a parameter, and a range drained from a vector.
 fn tone_tail(xs: &[usize]) -> usize {
     let mut extra = 0;
@@ -975,6 +995,12 @@ fn tone_tail(xs: &[usize]) -> usize {
         (_, .., last) => {
             extra += last;
         }
+    }
+    // the κ-label of the empty message (tests/kappa/vectors.json), and the build's constant
+    let label = boundary_probe(&[]);
+    extra += label.len();
+    for (at, byte) in label.iter().enumerate() {
+        extra += (*byte as usize) * (at + 1);
     }
     let mut carried = vec![1usize, 2];
     extra += stack_sum(Stack { head: xs.len(), items: xs.to_vec() }, &mut carried) + carried.len();

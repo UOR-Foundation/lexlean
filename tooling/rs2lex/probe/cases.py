@@ -321,6 +321,8 @@ def tone_mix(xs):
     for x in sorted(evens & small): extra = extra * 2 + x + 1
     extra += len({x % 3 for x in xs}) + len(xs) + 6
     extra += 11 + (1 if len(xs) == 0 else 3)
+    kappa = b'blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262+'      # tests/kappa/vectors.json, and `+`
+    extra += len(kappa) + sum(byte * (at + 1) for at, byte in enumerate(kappa))
     extra += (len(xs) + 3) + (len(xs) + 1) + 3
     if len(xs) >= 2: extra += xs[1] + (len(xs) - 2) * 3 + 7
     return (total + len(front) * 10 + (front[0] if front else 77) + len(xs) + 3

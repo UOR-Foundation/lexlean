@@ -291,6 +291,10 @@ class Translator(Core):
             if got is not None: return k(got[0], got[1], env)
         if h == 'path':
             segs = [self.owner if x == 'Self' else x for x in e[1]]
+            # PENDING #92 (decision 1): `embedded` is written by build.rs and is no source. Its constant
+            # `PRODUCTION_DATA` is the `production-data` feature, a default of the crate; the self-hosted compiler is
+            # the full compiler, so it is read as `true` (RustStd::productionData)
+            if segs[-2:] == ['embedded', 'PRODUCTION_DATA']: return k('(RustStd::productionData)', BOOL, env)
             if len(segs) == 1 and segs[0] not in env and self.unit_struct(segs[0]):
                 return k(f'(record {segs[0]} {{unit := ()}})', ('Named', segs[0]), env)
             if len(segs) == 2 and (segs[0], segs[1]) in self.assoc_consts:
@@ -464,6 +468,15 @@ class Translator(Core):
             for (fname, ft), (v, vt) in zip(fts, vs): T.unify(ft, vt, f'field {fname}')
             if self.as_inductive(st): return k(f'(ctor {st}.mk {" ".join(a)})', ('Named', st), env)
             return k(f'(record {st} {{{", ".join(f"{fn_} := {v}" for (fn_, _), v in zip(fts, a))}}})', ('Named', st), env)
+        # PENDING #92 (decision 4): `blake3_package` is the committed Rust export of `LexLeanStd.Blake3.blake3Label`
+        # (build.rs: "the standard library's certified BLAKE3 κ-label package"), so a call of it is a call of that
+        # function. `Bytes::lit` wraps the message; `run` gives the label, and fails only past 64 bits of length
+        if name == 'blake3_package::Bytes::lit' and len(vs) == 1:
+            if T.res(vs[0][1]) == BYTES: return k(a[0], BYTES, env)
+            T.unify(vs[0][1], ('List', NAT), name); return k(f'(RustStd::bytesOfNats {a[0]})', BYTES, env)
+        if name == 'blake3_package::run' and len(vs) == 1:
+            T.unify(vs[0][1], BYTES, name)
+            return k(f'(ctor Result.ok [Bytes, Unit] (RustStd::blake3Label {a[0]}))', ('Result', BYTES, UNIT), env)
         if name in ('std::slice::from_ref', 'core::slice::from_ref', 'slice::from_ref') and len(vs) == 1:
             return k(f'(cons {a[0]} (nil {show(vs[0][1])}))', ('List', vs[0][1]), env)     # the slice of that one item
         if name in ('std::str::from_utf8', 'core::str::from_utf8', 'str::from_utf8') and len(vs) == 1:
@@ -770,6 +783,7 @@ class Translator(Core):
         # strings
         if head == 'Bytes':
             if m == 'as_bytes' or m == 'into_bytes': return done(f'(RustStd::natsOf {r})', ('List', NAT))
+            if m == 'octets' and not args: return done(f'(RustStd::natsOf {r})', ('List', NAT))      # the package's `Bytes::octets`
             if m in ('parse_usize', 'parse_u64', 'parse_u32') and not args:
                 return done(f'(RustStd::parseUnsigned {r} {(1 << {"parse_u32": 32}.get(m, 64)) - 1})', ('Result', NAT, UNIT))
             if m == 'to_string' or m == 'to_owned' or m == 'clone': return done(r, BYTES)

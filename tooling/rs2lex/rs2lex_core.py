@@ -2578,6 +2578,11 @@ class Translator:
             self.spec_n += 1; v = f'__held{self.spec_n}'
             some = (('pctor', ['Some'], [(0, ('pid', v))]), None, ('call', ('path', ['Some']), [('tuple', [args[0], ('path', [v])])]))
             return self.expr(('match', ('mcall', recv, 'get', [args[0]]), [some, (('pctor', ['None'], []), None, ('path', ['None']))]), env, ctx, k)
+        if m in ('expect', 'unwrap') and recv[0] == 'mcall' and recv[2] == 'try_into' and not recv[3]:
+            # `x.try_into().expect(…)`: the value where the conversion holds, and a panic where it does not, which the
+            # translation does not preserve (as for the other checked conversions). A conversion between types the
+            # translation tells apart then fails to unify, and is refused
+            return self.expr(recv[1], env, ctx, k)
         if m == 'drain' and len(args) == 1 and args[0][0] == 'range' and not args[0][3]:
             # `xs.drain(a..b)`: the items from a up to b leave the vector and are what the call gives; an end left out
             # is the vector's (Rust panics where the range is not inside it)

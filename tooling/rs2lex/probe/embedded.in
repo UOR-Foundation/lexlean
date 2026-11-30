@@ -1,0 +1,2 @@
+/// As `build.rs` writes it for the compiler's crate with its default features.
+pub const PRODUCTION_DATA: bool = true;
