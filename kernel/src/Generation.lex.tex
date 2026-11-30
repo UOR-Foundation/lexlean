@@ -3,6 +3,12 @@
 \importmodule{LexLeanStd.Text}
 \importmodule{LexLeanKappa.Label}
 \importmodule{LexLeanKappa.Json}
+\importmodule{LexLeanStd.Json}
+\importmodule{LexLeanStd.JsonRead}
+\importmodule{LexLeanBoot.SurfaceModule}
+\importmodule{LexLeanBoot.SemanticRead}
+\importmodule{LexLeanBoot.SemanticPrint}
+\importmodule{Schema}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -50,7 +56,7 @@ definition{
   name: seedRefusal,
   parameters: [],
   result: Bytes,
-  body: (text "refused: the seed is not one JSON document, so it has no canonical form and no kappa")
+  body: (text "refused: the seed is neither one JSON document nor a semantic module of language 1.2, so it has no canonical form and no kappa")
 }
 
 definition{
@@ -61,17 +67,75 @@ definition{
 }
 
 definition{
-  name: document,
-  parameters: [form : Bytes],
+  name: notationRefusal,
+  parameters: [],
   result: Bytes,
-  body: (prim append (prim append (text "\\begin{lexlean}{Seed}\n\\begin{semanticmodule}\n\\semanticdata{") form : Bytes) (text "}\n\\end{semanticmodule}\n\\end{lexlean}\n") : Bytes)
+  body: (text "refused: the seed's canonical form is no semantic module of language 1.2, so it has no notation")
+}
+
+definition{name: spec, parameters: [], result: Bytes, body: (text "lexlean/semantic-module/3")}
+
+definition{
+  name: schema,
+  parameters: [],
+  result: (Option LexLeanStd.Json::Json),
+  body: (LexLeanStd.JsonRead::readJson (Schema::bytes)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: moduleBody,
+  parameters: [seed : Bytes],
+  result: Bytes,
+  body: (match (LexLeanBoot.SurfaceModule::locateModule seed)
+    | Option.none => seed
+    | Option.some found => (LexLeanStd.Text::sliceOr seed (project found bodyStart) (prim subtract (project found bodyStop) (project found bodyStart) : Nat))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readNotation,
+  parameters: [body : Bytes],
+  result: (Option Bytes),
+  body: (match (schema)
+    | Option.none => (ctor Option.none [Bytes])
+    | Option.some shape => (match (LexLeanBoot.SemanticRead::parseSemanticModule shape body (spec))
+      | Result.error problem => (ctor Option.none [Bytes])
+      | Result.ok value => (LexLeanKappa.Json::canonicalJson (LexLeanStd.Json::writeJson value)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: notation,
+  parameters: [form : Bytes],
+  result: (Option Bytes),
+  body: (match (schema)
+    | Option.none => (ctor Option.none [Bytes])
+    | Option.some shape => (match (LexLeanStd.JsonRead::readJson form)
+      | Option.none => (ctor Option.none [Bytes])
+      | Option.some value => (match (LexLeanBoot.SemanticPrint::printSemanticModule shape value)
+        | Result.error problem => (ctor Option.none [Bytes])
+        | Result.ok written => (ctor Option.some [Bytes] written)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: canonical,
+  parameters: [seed : Bytes],
+  result: (Option Bytes),
+  body: (match (LexLeanKappa.Json::canonicalJson seed)
+    | Option.some form => (ctor Option.some [Bytes] form)
+    | Option.none => (readNotation (moduleBody seed))),
+  axioms: [Quot.sound, propext]
 }
 
 definition{
   name: route,
   parameters: [mediaType : Bytes, form : Bytes],
   result: Bytes,
-  body: (if (same mediaType (jsonType)) then form else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::kappaLabel form) else (if (same mediaType (texType)) then (document form) else (if ((prim length mediaType : Nat) =? 0) then (manifest) else (unknownRefusal mediaType))))),
+  body: (if (same mediaType (jsonType)) then form else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::kappaLabel form) else (if (same mediaType (texType)) then (match (notation form)
+    | Option.none => (notationRefusal)
+    | Option.some written => written) else (if ((prim length mediaType : Nat) =? 0) then (manifest) else (unknownRefusal mediaType))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -79,7 +143,7 @@ definition{
   name: facet,
   parameters: [mediaType : Bytes, seed : Bytes],
   result: Bytes,
-  body: (if ((prim length seed : Nat) =? 0) then (emptyRefusal) else (match (LexLeanKappa.Json::canonicalJson seed)
+  body: (if ((prim length seed : Nat) =? 0) then (emptyRefusal) else (match (canonical seed)
     | Option.none => (seedRefusal)
     | Option.some form => (route mediaType form))),
   axioms: [Quot.sound, propext]
@@ -101,7 +165,11 @@ definition{
   result: Bool,
   body: (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
     | Option.none => false
-    | Option.some form => (same form artifact)) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (texType)) then (LexLeanStd.Text::startsWith artifact (text "\\begin{lexlean}{")) else false))),
+    | Option.some form => (same form artifact)) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (texType)) then (match (readNotation artifact)
+    | Option.none => false
+    | Option.some form => (match (notation form)
+      | Option.none => false
+      | Option.some written => (same written artifact))) else false))),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

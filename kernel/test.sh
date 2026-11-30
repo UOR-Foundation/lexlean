@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test the kernel's generation: check, build and verify the project with the repository's compiler, then run the built
 # Lean module on every request of test/oracle.py and compare each answer with the oracle's, which is written without the
-# kernel (Python's JSON and SHA-256).
+# kernel: Python's JSON and SHA-256, and for the notation the committed source of modules of the repository.
 #
 #   kernel/test.sh [OUT_DIR]        (OUT_DIR defaults to target/kernel-test; LEXLEAN names the binary;
 #                                    KERNEL_VERIFY=0 leaves out `lexlean verify`)
@@ -11,6 +11,7 @@ repo="$(cd "$here/.." && pwd)"
 out="${1:-$repo/target/kernel-test}"; mkdir -p "$out"; out="$(cd "$out" && pwd)"
 lexlean="${LEXLEAN:-$repo/target/release/lexlean}"
 
+python3 "$here/schema.py" --check
 (cd "$here" && "$lexlean" fmt --check && "$lexlean" lock --check && "$lexlean" check && "$lexlean" build)
 if [ "${KERNEL_VERIFY:-1}" != 0 ]; then (cd "$here" && "$lexlean" verify); fi
 built="$(ls -td "$here/.lexlean/build"/*/ | head -1)"
@@ -31,7 +32,7 @@ defaultTargets = ["cases"]
 [[lean_lib]]
 name = "Gen"
 srcDir = "gen"
-globs = ["LexLeanRuntime.+", "LexLeanStd.+", "LexLeanKappa.+", "LexLeanKernel.+"]
+globs = ["LexLeanRuntime.+", "LexLeanStd.+", "LexLeanKappa.+", "LexLeanBoot.+", "LexLeanKernel.+"]
 
 [[lean_exe]]
 name = "cases"
@@ -40,7 +41,8 @@ EOF
 python3 "$here/test/oracle.py" requests > "$out/requests.txt"
 python3 "$here/test/oracle.py" > "$out/expected.txt"
 (cd "$lean" && { lake build cases > "$out/lake.log" 2>&1 || { grep -E "error" -A4 "$out/lake.log" | head -40; exit 1; }; }
-  ./.lake/build/bin/cases "$out/requests.txt" > "$out/answered.txt")
+  ./.lake/build/bin/cases "$out/requests.txt" "$repo" "$out" > "$out/answered.txt")
+python3 "$here/test/oracle.py" documents "$repo" "$out"
 if diff -q "$out/expected.txt" "$out/answered.txt" >/dev/null; then
   echo "kernel: all $(wc -l < "$out/expected.txt") cases identical"
 else

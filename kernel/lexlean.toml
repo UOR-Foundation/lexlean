@@ -3,7 +3,7 @@ name = "kernel"
 language = "1.2"
 module_prefix = "LexLeanKernel"
 source_roots = ["src"]
-entrypoints = ["src/Generation.lex.tex"]
+entrypoints = ["src/Generation.lex.tex", "src/Schema.lex.tex"]
 build_root = ".lexlean"
 lockfile = "lexlean.lock"
 lean_workspace = "."
@@ -12,6 +12,12 @@ lean_toolchain = "leanprover/lean4:v4.32.2"
 [[lexicon_source]]
 package = "lexlean.std.nat"
 kind = "builtin"
+
+[[source_package]]
+package = "bootstrap"
+version = "1.0.0"
+kind = "path"
+path = "bootstrap"
 
 [[source_package]]
 package = "kappa"

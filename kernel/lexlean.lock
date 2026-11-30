@@ -1,12 +1,12 @@
 spec = "lexlean/lock/4"
 language = "1.2"
 compiler_semantics = "blake3:ccb147883807678b975239e2d603f2a296e8fae42223edbf0a7d9b1d1f893c6b"
-project_config_kappa = "blake3:214bdcec116531e2d3c5ee6c440c38dd9620924996fde76a008e2f9c2a1ff0e7"
+project_config_kappa = "blake3:e6c45563414e5e756651491061e7bdd7456e27bd5a85f7a6550ed912d7ff9863"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[workspace_file]]
 path = "lake-manifest.json"
-kappa = "blake3:ce97e8845aca3b6b192ee4f5b9077eeb126d18c5feee89fbdc4a74da8a90f19b"
+kappa = "blake3:107f4c4d9d2866a8f310ef64206fae84baa4e46a504292183acaee77ab2bda59"
 
 [[workspace_file]]
 path = "lakefile.toml"
@@ -45,6 +45,16 @@ revision = "compiler-semantics"
 tree_kappa = "blake3:35eb218aadbdb0caf4fc8567e0052fc4c21cced95416a2df4c64bab9e87f7d0d"
 manifest_kappa = "blake3:de03ecbd4fb28dc206fb07a6ce449ec8752ad18303939e9343d77e30a32d018d"
 imports = ["lexlean.core@1.2.0", "lexlean.std.bool@1.2.0"]
+
+[[source_package]]
+id = "bootstrap"
+version = "1.0.0"
+kind = "path"
+source = "bootstrap"
+module_prefix = "LexLeanBoot"
+tree_kappa = "blake3:10f1e0977ea0b74596a63ec6218cc5ebb605c5ac9071c531972a6bdfac5793fb"
+manifest_kappa = "blake3:9d6d011283fbd09248aced42424b2cb35f26918499c798ed93a6a1cfc806636e"
+imports = ["std@1.0.0"]
 
 [[source_package]]
 id = "kappa"
