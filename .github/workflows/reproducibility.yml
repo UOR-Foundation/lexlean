@@ -4,6 +4,16 @@
 #
 # `build` never runs Lean (§22 belongs to `verify`), so this job installs no
 # Lean toolchain.
+#
+# The documentation route (§9.4, #598): on a ready pull request into a release
+# line that is no release cut, or a push to a release line, whose tree differs
+# only in documentation paths from the tree of one of the four first-parent
+# commits below it on which the whole recipe passed, no example is rebuilt:
+# no example reads those paths, so their published bytes are the baseline's.
+# README.md is the crate's `readme`, so the crate is packaged twice instead
+# and the two archives must be byte-identical. The step names say which ran,
+# and only `Reproduce every example` passed is the whole recipe; the
+# classifier is the copy the baseline commits (`.github/ci-impact.sh`).
 name: reproducibility
 
 on:
@@ -28,8 +38,24 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Decide what this run reproduces
+        id: route
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+        run: .github/ci-impact.sh repro-route
       - name: Install the pinned Rust toolchain
         run: bash .github/retry.sh rustup toolchain install
       - uses: taiki-e/install-action@b6b84cf49ebfe0176417bdce007c624f0db37f20 # v2.86.2
@@ -41,4 +67,24 @@ jobs:
       # comparison; none is applied, because a published artifact contains no
       # absolute path at all — the stronger property, and the one that would
       # break first if it stopped holding.
-      - run: just repro
+      - name: Reproduce every example
+        if: ${{ steps.route.outputs.route != 'docs' }}
+        run: just repro
+      - name: Package the crate twice (documentation route)
+        if: ${{ steps.route.outputs.route == 'docs' }}
+        shell: bash
+        env:
+          BASELINE: ${{ steps.route.outputs.baseline }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # The route is admitted again by the code the baseline commits.
+          test "$(bash .github/ci-impact.sh admit-as repro "$BASELINE" HEAD)" = docs
+          a=$(mktemp -d) b=$(mktemp -d)
+          cargo package --locked --no-verify --package lexlean --target-dir "$a"
+          cargo package --locked --no-verify --package lexlean --target-dir "$b"
+          cmp "$a"/package/lexlean-*.crate "$b"/package/lexlean-*.crate
+          sha256sum "$a"/package/lexlean-*.crate
+          printf 'DOCS_ROUTE against %s: the crate packaged twice to the same bytes; no example rebuilt; not the whole recipe.\n' \
+            "$BASELINE" >> "$GITHUB_STEP_SUMMARY"
