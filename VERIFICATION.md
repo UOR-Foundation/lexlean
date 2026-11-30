@@ -23749,3 +23749,47 @@ repository and never reads this one's.
 | the push reuse reading the provider a second time | `test_ci_plan_provider_retry.py` (7 failures) |
 | the qualification running on drafts (`always()` alone) | `conformance_rp_14` (the draft check) |
 | README.md's bootstrap range stopping at `BS-55` | `conformance_rp_11` |
+
+## Release automation under the `release-lines` ruleset (#598, #603)
+
+The `release-lines` ruleset (28351997) protects `release/v*`:
+- no deletion and no force push;
+- a pull request, merged by merge commit only;
+- `qualification` and `repro` from GitHub Actions, on a head that contains
+  the line;
+- no bypass actor.
+
+Two pieces of automation had to change for it.
+
+**Landing a cut.** `cut.yml`'s `land` job made the merge commit itself and
+pushed it to the line with a lease, which the ruleset refuses. It now merges
+the pull request through `PUT /pulls/{n}/merge` with `merge_method=merge`
+and `sha` set to the verified head. The checks the push made are unchanged:
+one open pull request at that head, and the line an ancestor of it. The line
+must then be at the merge, whose second parent is the verified head and whose
+tree is the head's tree. `ci.yml`'s gate does not run `repro`, so the job
+waits up to 60 minutes for `repro` on the head first, and its timeout rises
+to 75 minutes. `tag.yml` is called with the merge as before.
+
+**Delivering a regeneration.** `deliver-regenerated.sh` (and its reviewed copy
+`regen_lifecycle.DELIVERY`) dispatched only `ci.yml` on a delivered head.
+That push, made with the workflow token, starts no run, so a delivered head
+had no `repro`. It now also dispatches `reproducibility.yml`.
+
+`test_cut_land.py` runs the `land` script, read out of `cut.yml`, against a
+local bare remote. A stub `gh` stands in for GitHub: it merges the pull
+request as GitHub does and refuses a stale `sha`. Its 7 tests pass. Every
+plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| `sha` dropped from the merge call | `test_a_verified_head_is_merged_through_the_api_with_its_sha` and `test_a_merge_whose_tree_is_not_the_heads_fails_the_step` |
+| the ancestry check removed | `test_a_line_that_moved_since_the_cut_is_not_merged` |
+| a failed `repro` accepted | `test_a_failed_repro_is_not_merged` |
+| the parent and tree read-back removed | `test_a_merge_whose_tree_is_not_the_heads_fails_the_step` |
+| `reproducibility.yml`'s dispatch removed from delivery | `test_check_regen_writers.py` (the pinned script) |
+
+The test runs in honesty, and RP-14 pins it in the honesty program and among
+the removal plants. The delivery behaviour tests of
+`test_check_regen_writers.py` need coreutils and were skipped on the Windows
+host that wrote this. They run in honesty.

@@ -14,7 +14,7 @@ The complete normative contract is [SPEC.md](SPEC.md) (`LEXLEAN-SPEC-1`). Every 
 
 ## What it does
 
-LexLean compiles `.lex.tex` modules written in a closed controlled language: every word, symbol, and control must be declared by a versioned lexicon package, every sentence parses under a fixed grammar, and one typed intermediate representation generates both the canonical LaTeX document and the prose-free Lean 4 program. Verification compiles the generated Lean under the pinned `leanprover/lean4:v4.32.2` toolchain, replays every module with `leanchecker`, audits axioms with exact `#print axioms` parsing, and publishes a content-addressed attestation.
+LexLean compiles `.lex.tex` modules written in a closed controlled language: every word, symbol, and control must be declared by a versioned lexicon package, each authoring form parses under its fixed grammar, and one typed intermediate representation generates both the canonical LaTeX document and the prose-free Lean 4 program. Verification compiles the generated Lean under the pinned `leanprover/lean4:v4.32.2` toolchain, replays every module with `leanchecker`, audits axioms with exact `#print axioms` parsing, and publishes a content-addressed attestation.
 
 ```text
 lexlean init --name my-doc --module-prefix MyDoc
@@ -96,6 +96,38 @@ end LexLeanExample.Main
 ```
 
 and the canonical LaTeX document, regenerated from IR rather than copied ("The goal follows by reflexivity."), plus source maps, coverage, and a manifest — all byte-reproducible across directories. `lexlean verify` then compiles the module under the pinned toolchain, replays it with `leanchecker`, parses `#print axioms` exactly, and records the empty observed axiom set in a content-addressed attestation.
+
+### Other authoring forms
+
+The example above uses the language-1.0 sentence notation. More complex
+applications use the structured language-1.2 authoring notation inside
+`\begin{semanticmodule}`. The notation is a readable representation of the
+canonical JSON semantic module, not an extension of the English sentence
+grammar.
+
+For example, the following definition is excerpted verbatim from
+[the helpdesk router](examples/helpdesk/src/Router.lex.tex):
+
+```latex
+definition{
+  name: mentions,
+  parameters: [request : Bytes, needle : Bytes],
+  result: Bool,
+  body: (match (LexLeanStd.Text::find request needle)
+    | Option.some position => true
+    | Option.none => false),
+  executable: true
+}
+```
+
+The full module also declares an inductive type and imports its text library.
+[Recursive data](examples/recursive-data/src/Types.lex.tex) and
+[models](examples/models/) use the same structured authoring form. The
+[language-1.1 semantic example](examples/semantic-1.1/src/Main.lex.tex)
+shows the JSON data form, `\semanticdata{...}`. These forms are distinct
+from the sentence notation above; the [Capabilities](#capabilities) table
+and [SPEC.md](SPEC.md) describe their supported constructs. Generated files
+under `expected/` are outputs, not authoring sources.
 
 ## How it works
 
