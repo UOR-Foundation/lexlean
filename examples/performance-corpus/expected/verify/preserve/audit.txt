@@ -8485,23 +8485,103 @@
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.look0' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R0.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.tl2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.it2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.fnd2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.fal1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.idx1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.look0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.look1' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.fun1' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustCore.crate_ok' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.look1' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.fun1' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R1.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.look2' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fun1' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R2.RustStd.fun2' depends on axioms: [propext, Quot.sound]
@@ -8509,6 +8589,75 @@
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl9' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl8' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl7' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl6' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it13' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it12' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it11' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it10' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it9' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it8' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it7' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd7' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd8' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd9' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd10' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd11' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd12' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fnd13' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal6' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal7' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fal8' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx6' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx7' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.idx8' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look5' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look6' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look7' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.look8' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fun1' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R3.RustStd.fun2' depends on axioms: [propext, Quot.sound]
@@ -8522,6 +8671,33 @@
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.look2' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fun1' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.RustStd.fun2' depends on axioms: [propext, Quot.sound]
@@ -8529,11 +8705,37 @@
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.look0' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustCore.crate_ok' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.program' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.krate' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.look0' does not depend on any axioms
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.fun0' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R5.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
 'LexLeanPreserve.Cdc42e637bd93ea0a2e5ec565e941df76.R4.Compose.RustStd.__wt_0' depends on axioms: [propext]
