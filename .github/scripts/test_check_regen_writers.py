@@ -688,6 +688,7 @@ class DeliveryTests(unittest.TestCase):
                              head + "^{tree}"], self.root).stdout.decode().strip()
         self.assertEqual(tree, manifest["tree"])
         self.assertIn("workflow run ci.yml --repo owner/name --ref feature", self.gh_calls())
+        self.assertIn("workflow run reproducibility.yml --repo owner/name --ref feature", self.gh_calls())
 
     def test_an_unlisted_artifact_file_is_refused(self):
         self.regenerated()
@@ -746,6 +747,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.remote_head(), self.commit)
         self.assertIn("workflow run ci.yml --repo owner/name --ref feature", self.gh_calls())
+        self.assertIn("workflow run reproducibility.yml --repo owner/name --ref feature", self.gh_calls())
         self.assertNotEqual(manifest["tree"], manifest["start_tree"])
         with self.assertRaisesRegex(ValueError, "not the reviewed script"):
             WriterCollisionTests.check_delivery(planted)
