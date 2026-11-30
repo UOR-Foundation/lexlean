@@ -158,6 +158,34 @@ impl CoreNode {
             | Self::String { .. } => Vec::new(),
         }
     }
+
+    /// The node with every child index cleared: two nodes have the same shape
+    /// exactly when they differ at most in the nodes they point to.
+    fn shape(&self) -> Self {
+        let mut node = self.clone();
+        match &mut node {
+            Self::App { f, x } => {
+                *f = 0;
+                *x = 0;
+            }
+            Self::Lambda { t, v, .. } | Self::Forall { t, v, .. } => {
+                *t = 0;
+                *v = 0;
+            }
+            Self::Let { t, v, body, .. } => {
+                *t = 0;
+                *v = 0;
+                *body = 0;
+            }
+            Self::Projection { x, .. } | Self::Mdata { x, .. } => *x = 0,
+            Self::BVar { .. }
+            | Self::Sort { .. }
+            | Self::Const { .. }
+            | Self::Nat { .. }
+            | Self::String { .. } => {}
+        }
+        node
+    }
 }
 
 /// Inductive metadata needed to reproduce the kernel declaration.
@@ -1156,6 +1184,42 @@ impl CoreModule {
         Ok(())
     }
 
+    /// Whether nodes `a` and `b` root the same term. The comparison is by
+    /// structure, not by index, so a module that writes one term at two nodes
+    /// is not refused for it. Both nodes are in range and every child points
+    /// to an earlier node, which `validate` checks before any row.
+    fn same_term(&self, a: usize, b: usize) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut work = vec![(a, b)];
+        while let Some((left, right)) = work.pop() {
+            if left == right || !seen.insert((left, right)) {
+                continue;
+            }
+            let (left, right) = (&self.nodes[left], &self.nodes[right]);
+            if left.shape() != right.shape() {
+                return false;
+            }
+            work.extend(left.children().into_iter().zip(right.children()));
+        }
+        true
+    }
+
+    /// Whether the term at `root` names one of `names` as a constant.
+    fn names_any(&self, root: usize, names: &[String]) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut work = vec![root];
+        while let Some(index) = work.pop() {
+            if !seen.insert(index) {
+                continue;
+            }
+            match &self.nodes[index] {
+                CoreNode::Const { n, .. } if names.contains(n) => return true,
+                node => work.extend(node.children()),
+            }
+        }
+        false
+    }
+
     /// The checks of the fields only core module 2 has.
     fn validate_version_2_row(
         &self,
@@ -1260,6 +1324,44 @@ impl CoreModule {
             }
             for level in &info.levels {
                 segment_ok(level)?;
+            }
+            // The pinned Lean records equation data as the pre-definition the
+            // constant was made from (`Structural.registerEqnsInfo`, with
+            // `{ preDef with value := .. }` for the constant), so its group
+            // names the row, its type and universe parameters are the row's,
+            // and its value still makes the recursive call. A range check alone
+            // accepts a record that a renumbering left on other nodes (#552),
+            // which only Lean's equation generation then refuses.
+            if !info.declarations.contains(&declaration.name) {
+                return Err(format!(
+                    "core declaration `{}` has equation data whose group does not name it",
+                    declaration.name
+                ));
+            }
+            if declaration
+                .r#type
+                .is_some_and(|root| !self.same_term(root, info.r#type))
+            {
+                return Err(format!(
+                    "core declaration `{}` has equation data whose type is not its type",
+                    declaration.name
+                ));
+            }
+            if declaration
+                .levels
+                .as_ref()
+                .is_some_and(|levels| *levels != info.levels)
+            {
+                return Err(format!(
+                    "core declaration `{}` has equation data whose universe parameters are not its own",
+                    declaration.name
+                ));
+            }
+            if !self.names_any(info.value, &info.declarations) {
+                return Err(format!(
+                    "core declaration `{}` has equation data whose value calls no definition of its group",
+                    declaration.name
+                ));
             }
         }
         if declaration.inline.is_some() && !is_definition {
@@ -1746,6 +1848,113 @@ mod version_2_tests {
             post: true,
         });
         assert!(CoreModule::parse(&module(CORE_SPEC_2, row), "1.2").is_ok());
+    }
+
+    /// A recursive definition `T.f : Nat → Nat` whose equation data is
+    /// changed by `edit`, as the canonical JSON of its module. Node 6 writes
+    /// the type of node 1 again; node 7, the stored value, makes no call.
+    fn recursive(edit: impl FnOnce(&mut CoreEqnInfo)) -> String {
+        let nat = || CoreNode::Const {
+            n: "Nat".to_owned(),
+            u: Vec::new(),
+        };
+        let arrow = CoreNode::Forall {
+            n: "n".to_owned(),
+            b: CoreBinderInfo::Explicit,
+            t: 0,
+            v: 0,
+        };
+        let mut info = CoreEqnInfo {
+            rec_arg_pos: 0,
+            declarations: vec!["T.f".to_owned()],
+            num_fixed: 0,
+            perms: vec![vec![Vec::new()]],
+            rev_deps: vec![vec![Vec::new()]],
+            r#type: 1,
+            value: 5,
+            levels: Vec::new(),
+        };
+        edit(&mut info);
+        let mut row = theorem("T.f");
+        row.kind = CoreDeclKind::Definition;
+        row.reducibility = Some(CoreReducibility::Regular(1));
+        row.r#type = Some(1);
+        row.value = Some(7);
+        row.eqn_info = Some(info);
+        let core = CoreModule {
+            spec: CORE_SPEC_2.to_owned(),
+            imports: vec!["Init".to_owned()],
+            nodes: vec![
+                nat(),
+                arrow.clone(),
+                CoreNode::Const {
+                    n: "T.f".to_owned(),
+                    u: Vec::new(),
+                },
+                CoreNode::BVar { i: 0 },
+                CoreNode::App { f: 2, x: 3 },
+                CoreNode::Lambda {
+                    n: "n".to_owned(),
+                    b: CoreBinderInfo::Explicit,
+                    t: 0,
+                    v: 4,
+                },
+                arrow,
+                CoreNode::Lambda {
+                    n: "n".to_owned(),
+                    b: CoreBinderInfo::Explicit,
+                    t: 0,
+                    v: 3,
+                },
+            ],
+            proof_nodes: Vec::new(),
+            declarations: vec![row],
+        };
+        let text = serde_json::to_string(&core).expect("serializes");
+        Json::parse(text.as_bytes())
+            .expect("is JSON")
+            .to_canonical_string()
+    }
+
+    // #552: a renumbering left `eqn_info` on in-range nodes that were not the
+    // declaration's, and only Lean's equation generation refused it.
+    #[test]
+    fn equation_data_is_the_declarations_own() {
+        assert!(CoreModule::parse(&recursive(|_| {}), "1.2").is_ok());
+        // The type is compared as a term: node 6 writes node 1's term again.
+        assert!(CoreModule::parse(&recursive(|info| info.r#type = 6), "1.2").is_ok());
+        for (what, edit, refusal) in [
+            (
+                "a type root on another in-range node",
+                (|info: &mut CoreEqnInfo| info.r#type = 0) as fn(&mut CoreEqnInfo),
+                "whose type is not its type",
+            ),
+            (
+                "a value root on a node that makes no call",
+                |info| info.value = 7,
+                "whose value calls no definition of its group",
+            ),
+            (
+                "a group that does not name the row",
+                |info| info.declarations = vec!["T.g".to_owned()],
+                "whose group does not name it",
+            ),
+            (
+                "universe parameters the row does not have",
+                |info| info.levels = vec!["u".to_owned()],
+                "whose universe parameters are not its own",
+            ),
+        ] {
+            let text = recursive(edit);
+            let error = CoreModule::parse(&text, "1.2").expect_err(what);
+            assert!(error.contains(refusal), "{what}: {error}");
+            // The authoring notation, which #552's module was written in, is
+            // read to the same module and refused by the same check.
+            let module: CoreModule = serde_json::from_str(&text).expect("decodes");
+            let notation = crate::surface::core::print_module(&module).expect("prints");
+            let error = CoreModule::from_notation(&notation, "1.2").expect_err(what);
+            assert!(error.contains(refusal), "{what} (notation): {error}");
+        }
     }
 
     #[test]
