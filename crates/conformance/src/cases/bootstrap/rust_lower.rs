@@ -56,6 +56,69 @@ const CERTIFICATE_BUDGET: u64 = 3_538_944;
 /// The module of the typing root, which is `CalculusCheck`'s own.
 const TYPING: &str = "LexLeanBoot.CalculusCheck";
 
+// The regeneration writer and the normative BS-07 case use one policy.
+fn budgeted_root(root: &str) -> bool {
+    root == format!("{TYPING}.siteTrees") || root.starts_with(&format!("{MODULE}."))
+}
+
+fn check_certificate_rows<'a>(
+    rows: impl IntoIterator<Item = (&'a str, Vec<u64>)>,
+) -> Result<(), String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for (root, sizes) in rows {
+        if !budgeted_root(root) {
+            continue;
+        }
+        if !seen.insert(root) {
+            return Err(format!("BS-07: duplicate certificate root {root}"));
+        }
+        if sizes.is_empty() || sizes.contains(&0) {
+            return Err(format!("BS-07: {root}: missing or empty certificate part"));
+        }
+        let largest = sizes.into_iter().max().expect("nonempty certificate parts");
+        eprintln!("BS-07: {root}: largest certificate part {largest} bytes");
+        if largest > CERTIFICATE_BUDGET {
+            return Err(format!(
+                "BS-07: {root}: a certificate part of {largest} bytes is beyond {CERTIFICATE_BUDGET}, the measured budget of SPEC.md §17.16"
+            ));
+        }
+    }
+    for required in std::iter::once(format!("{TYPING}.siteTrees"))
+        .chain(ROOTS.iter().map(|(name, _)| format!("{MODULE}.{name}")))
+    {
+        if !seen.contains(required.as_str()) {
+            return Err(format!("BS-07: missing certificate root {required}"));
+        }
+    }
+    Ok(())
+}
+
+/// Check the BS-07 budget against the fresh, replayed production result.
+/// The caller must establish bundle custody and replay first.
+pub(crate) fn check_bs07_certificate_budget(
+    result: &lexlean::api::production::ProductionResult,
+) -> Result<(), String> {
+    let mut rows = Vec::new();
+    for root in result.roots.iter().filter(|root| budgeted_root(&root.root)) {
+        if root.outputs.is_empty()
+            || root
+                .outputs
+                .iter()
+                .any(|output| output.certification.certificates.is_empty())
+        {
+            return Err(format!("BS-07: {}: missing certified output", root.root));
+        }
+        let sizes = root
+            .outputs
+            .iter()
+            .flat_map(|output| &output.certification.certificates)
+            .map(|certificate| certificate.file.byte_length)
+            .collect();
+        rows.push((root.root.as_str(), sizes));
+    }
+    check_certificate_rows(rows)
+}
+
 /// A tree of typing sites as the `Ty` the typing root returns: a node is a
 /// pair of its own type (nil when it reads none) and the chain of its
 /// children, a leaf is nil.
@@ -1060,30 +1123,11 @@ pub(super) fn case() {
     // The shape of the roots is decided by the measured size of their
     // certificates, not by the cap: a part beyond `CERTIFICATE_BUDGET`, the
     // measured largest part rounded up to 64 KiB, leaves the next slice no
-    // room, and `max_file_bytes` stays the limit generation enforces.
-    for exported_root in &exported.output.result.roots {
-        if !exported_root.root.starts_with(&format!("{MODULE}."))
-            && exported_root.root != format!("{TYPING}.siteTrees")
-        {
-            continue;
-        }
-        let largest = exported_root
-            .outputs
-            .iter()
-            .flat_map(|output| &output.certification.certificates)
-            .map(|certificate| certificate.file.byte_length)
-            .max()
-            .expect("a certificate");
-        eprintln!(
-            "BS-07: {}: largest certificate part {largest} bytes",
-            exported_root.root
-        );
-        assert!(
-            largest <= CERTIFICATE_BUDGET,
-            "{}: a certificate part of {largest} bytes is beyond {CERTIFICATE_BUDGET}, the measured budget of SPEC.md §17.16",
-            exported_root.root
-        );
-    }
+    // room, and `max_file_bytes` stays the limit generation enforces. The
+    // regeneration writer checks the same predicate before delivery; this
+    // normative case still checks it on the export it actually consumes.
+    check_bs07_certificate_budget(&exported.output.result)
+        .unwrap_or_else(|reason| panic!("{reason}"));
     let packages = harness::tree(&bundle.join("packages"));
     let committed_packages = harness::tree(&harness::fixture_dir("bootstrap").join("packages"));
     assert_eq!(
@@ -1143,3 +1187,73 @@ pub(super) fn case() {
 }
 
 use crate::production_export as harness;
+
+#[cfg(test)]
+mod certificate_budget_tests {
+    use super::*;
+
+    fn rows(size: u64) -> Vec<(&'static str, Vec<u64>)> {
+        [
+            "LexLeanBoot.CalculusCheck.siteTrees",
+            "LexLeanBoot.RustLower.deadFunctions",
+            "LexLeanBoot.RustLower.fallibleFunctions",
+            "LexLeanBoot.RustLower.lowerTypes",
+        ]
+        .into_iter()
+        .map(|root| (root, vec![1, size]))
+        .collect()
+    }
+
+    #[test]
+    fn bs07_budget_accepts_exact_boundary() {
+        assert!(check_certificate_rows(rows(CERTIFICATE_BUDGET)).is_ok());
+    }
+
+    #[test]
+    fn bs07_budget_refuses_each_oversize_root() {
+        for index in 0..4 {
+            let mut records = rows(CERTIFICATE_BUDGET);
+            records[index].1.push(CERTIFICATE_BUDGET + 1);
+            let reason = check_certificate_rows(records).unwrap_err();
+            assert!(reason.contains("beyond"), "{reason}");
+        }
+    }
+
+    #[test]
+    fn bs07_budget_refuses_absent_duplicate_and_empty_records() {
+        for index in 0..4 {
+            let mut missing = rows(1);
+            missing.remove(index);
+            assert!(check_certificate_rows(missing)
+                .unwrap_err()
+                .contains("missing certificate root"));
+            let mut duplicate = rows(1);
+            duplicate.push(duplicate[index].clone());
+            assert!(check_certificate_rows(duplicate)
+                .unwrap_err()
+                .contains("duplicate"));
+            let mut empty = rows(1);
+            empty[index].1.clear();
+            assert!(check_certificate_rows(empty)
+                .unwrap_err()
+                .contains("missing or empty"));
+            let mut zero = rows(1);
+            zero[index].1.push(0);
+            assert!(check_certificate_rows(zero)
+                .unwrap_err()
+                .contains("missing or empty"));
+        }
+        assert!(check_certificate_rows([]).is_err());
+    }
+
+    #[test]
+    fn bs07_budget_ignores_unrelated_roots_but_checks_extra_lower_roots() {
+        let mut records = rows(1);
+        records.push(("LexLeanBoot.Other.root", vec![CERTIFICATE_BUDGET + 1]));
+        assert!(check_certificate_rows(records.clone()).is_ok());
+        records.push(("LexLeanBoot.RustLower.extra", vec![CERTIFICATE_BUDGET + 1]));
+        assert!(check_certificate_rows(records)
+            .unwrap_err()
+            .contains("beyond"));
+    }
+}

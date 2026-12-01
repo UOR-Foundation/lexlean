@@ -393,6 +393,13 @@ pub fn check(write: bool) -> Result<(), String> {
     let mut unmet = Vec::new();
     for example in EXPORTED {
         let exported = export(example)?;
+        // The writer already generated and replayed this export. Refuse an
+        // oversize BS-07 part before the regenerated tree can be delivered
+        // and a whole qualification run allocated. Do not trust a cached
+        // measurement or start another export just to check the budget.
+        if write && example == BOOTSTRAP {
+            crate::cases::check_bs07_certificate_budget(&exported.output.result)?;
+        }
         let packages = tree(&exported.bundle().join("packages"));
         let expected_root = fixture_dir(example).join("packages");
         if write {
