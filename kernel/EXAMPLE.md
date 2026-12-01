@@ -103,6 +103,18 @@ refused: the store's entry of sha256:75d1…05bb is not a canonical form of that
 module written with spaces, labelled with the SHA-256 of exactly those bytes. The label is honest and the kernel
 still refuses, by the same rule: a κ is the label of a canonical form, and of no other bytes that say the same thing.
 
+**The form of one module beside the notation of another.** The store has the form of `double` and the notation of a
+module `twice`, each under its own true label. It is a sound store: `sound` says yes. It is no bundle: `conforms`
+says no, because the notation does not read back to the form beside it. Asked for the κ of `double` with
+`application/x-tex`, the kernel still answers the notation of `double`, since it generates from the form and reads
+no notation from a store.
+
+## What the identity covers
+
+The κ is of the module's body. The same body in a document named `One` with no import, and in a document named `Two`
+that imports `LexLeanStd.Text`, has the one κ above, and so have the body alone and the form itself. Another body
+has another. So this κ says nothing of what a module's imports resolve to.
+
 ## What the example does not show
 
 It shows the identity and the routing. It shows no semantic preservation (that a facet means what the form means is

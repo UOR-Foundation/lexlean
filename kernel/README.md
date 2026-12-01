@@ -37,8 +37,26 @@ seed by that rule. Two modules of the repository are so refused, `bootstrap/src/
   names no κ.
 - A bundle is the entries of a form's facets: the form, and its notation when it has one. So a bundle is a store, a
   store is bundles one after another, and the bundle of a form answers that form for its κ.
-- A bundle conforms when it is entries to its last byte, every content has the label its entry states, and every
-  content conforms to the media type its entry states.
+- A store and a bundle are judged by two predicates. `sound` is a store's integrity: it is entries to its last byte,
+  every content has the label its entry states, and every content conforms to the media type its entry states.
+  `coherent` is a bundle's, which `conforms` asks: its first entry is a form, and what follows is at most one entry,
+  a notation that reads back to that form. The form of one module beside the notation of another is a sound store
+  and no bundle.
+
+## What each claim covers
+
+- **Identity is of a module's body.** A κ here is the label of the form of a `semanticmodule`. The module's name, its
+  glossaries and its imports are no part of that form, so two modules with one body and different imports have one κ.
+  It is no identity of a linked program, which SPEC.md §21 gives as `semantic_id` over the linked IR and the closure.
+- **A notation's conformance is its stability.** `conforms` of `application/x-tex` says the artifact reads and writes
+  back to itself. That it is the notation of a given form is the other claim, which `coherent` makes of a bundle.
+- **Resolution is of one entry.** `generateFrom` reads a store to the entry it answers from and judges that entry
+  alone. An entry after it may be forged or cut short and the answer stands; an entry before it that is cut short
+  ends the reading, and the κ is then not held. The integrity of a whole store is `sound`, which a caller asks apart.
+- **The κ-label is uor-addr's label of JSON at the version this repository pins** (0.2.0, the sha256 axis, SPEC.md
+  `KA-02`). uor-addr 0.4.0 makes BLAKE3 the default axis, and it has a realization for a code module's tree
+  (`uor_addr::codemodule`, canonical S-expressions) that this slice does not use. Which realization and which axis a
+  module's κ is, is the maintainers' to say.
 
 `src/Schema.lex.tex` is `schemas/semantic-module-v2.schema.json`, which gives each value of a semantic module its
 position. The kernel carries it, so a request does not; `schema.py` writes the module and checks it is current.
@@ -54,14 +72,18 @@ compares every answer with the oracle's. The oracle is written without the kerne
 
 - for a JSON seed, Python's JSON and SHA-256, and kappa-registry's own vector for the blob `hello world`;
 - for a store, its own reading of the entries: a store that holds the forms, one with another content under a form's
-  label, one with a content that is not canonical, one cut short, and the empty one;
+  label, one with a content that is not canonical, one cut short, and the empty one; a bundle, a form alone, the
+  form of one module with the notation of another, a notation alone, and a bundle with an entry after it; and a
+  form's entry with a forged or a cut entry after it, and with a cut entry before it;
+- for the scope of the identity, pairs of seeds: one body under two names and two import lists, a document and its
+  body, a document and its form, and two bodies;
 - for a module, the committed source. `lexlean fmt --check` holds it canonical, so the notation the kernel writes of a
   committed module has to be that module's body, byte for byte, which is what the compiler writes. The form has to
   be canonical JSON that names the spec of language 1.2, the κ-label the label of the form, and the bundle the
   entries of the form and of the body.
 
 The modules are those of language 1.2 in `bootstrap`, `kappa`, `kernel`, `stdlib`, `std-models`, `std-reasoning` and
-the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound): 82 modules, and 213 cases in all. With the
+the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound): 82 modules, and 231 cases in all. With the
 bound at 32,768 the 101 modules took 67 minutes, and all but the two below were answered as the oracle answers.
 
 Lean's `decide` does not reduce an operation on `Bytes` in the runtime of language 1.2 (the runtime's operations are

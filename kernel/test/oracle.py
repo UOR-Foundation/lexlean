@@ -59,10 +59,11 @@ def route(media, form):
         return form
     if media == KAPPA:
         return label(form)
+    known = [written for written, of in NOTATION_OF.items() if of == form]      # the modules the oracle knows by heart
     if media == TEX:
-        return 'refused: the seed\'s canonical form is no semantic module of language 1.2, so it has no notation'
+        return known[0] if known else 'refused: the seed\'s canonical form is no semantic module of language 1.2, so it has no notation'
     if media == BUNDLE:
-        return entry(JSON, form)
+        return entry(JSON, form) + (entry(TEX, known[0]) if known else '')
     if media == '':
         return JSON + '\n' + TEX + '\n' + BUNDLE + '\n'
     return ('refused: the kernel has no facet of media type ' + media
@@ -112,9 +113,32 @@ def generate_from(store, request):
     return 'refused: the store holds no canonical form of ' + name
 
 
+# A module's form and notation, and another module's notation, as kernel/EXAMPLE.md records the kernel's answers. The
+# oracle cannot read a notation, so it knows these three by heart: which notation is one, and which form it is of.
+DOUBLE = ('{"declarations":[{"body":{"kind":"add","left":{"kind":"var","name":"n"},"right":{"kind":"var","name":"n"}},'
+          '"kind":"definition","name":"double","parameters":[{"name":"n","type":{"kind":"nat"}}],"result":{"kind":"nat"}}],'
+          '"spec":"lexlean/semantic-module/3"}')
+DOUBLE_NOTATION = 'definition{name: double, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
+TWICE_NOTATION = 'definition{name: twice, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
+NOTATION_OF = {DOUBLE_NOTATION: DOUBLE, TWICE_NOTATION: DOUBLE.replace('"name":"double"', '"name":"twice"')}
+
+
+def entry_conforms(kind, content):
+    return canonical(content) == content if kind == JSON else kind == TEX and content in NOTATION_OF
+
+
 def sound(store):
+    """a store's integrity: it is entries to its last byte, each content under its own label and of its media type."""
     found, whole = entries(store)
-    return bool(store) and whole and all(label(c) == n and k == JSON and canonical(c) == c for k, n, c in found)
+    return bool(store) and whole and all(label(c) == n and entry_conforms(k, c) for k, n, c in found)
+
+
+def coherent(store):
+    """a bundle: a form, and at most the notation of that form, and nothing else."""
+    found, whole = entries(store)
+    if not (sound(store) and found[0][0] == JSON and len(found) <= 2):
+        return False
+    return len(found) == 1 or (found[1][0] == TEX and NOTATION_OF[found[1][2]] == found[0][2])
 
 
 def conforms(media, artifact):
@@ -123,7 +147,7 @@ def conforms(media, artifact):
     if media == KAPPA:
         return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
     if media == BUNDLE:
-        return sound(artifact)
+        return coherent(artifact)
     return False        # no answer to a case is the notation of a semantic module
 
 
@@ -141,8 +165,29 @@ def stores():
     forged = JSON + '\t' + one + '\t3\n[2]\n'                       # another content under a form's label
     loose = JSON + '\t' + two + '\t5\n[ 1 ]\n'                      # a content that is not canonical, under its own label
     cut = entry(JSON, '[1]')[:-2]                                   # an entry shorter than it says
-    return [(held, asked), (forged, [JSON + '\t' + one]), (loose, [JSON + '\t' + two]), (cut, [JSON + '\t' + one]),
-            ('', [JSON + '\t' + one])]
+    out = [(held, asked), (forged, [JSON + '\t' + one]), (loose, [JSON + '\t' + two]), (cut, [JSON + '\t' + one]),
+           ('', [JSON + '\t' + one])]
+    # a bundle is bound to one form: the form and its notation; the form alone; the form of one module with the
+    # notation of another, each under its own true label; a notation alone; and a bundle with an entry after it
+    of = TEX + '\t' + label(DOUBLE)
+    whole = entry(JSON, DOUBLE) + entry(TEX, DOUBLE_NOTATION)
+    out += [(whole, [of]), (entry(JSON, DOUBLE), []), (entry(JSON, DOUBLE) + entry(TEX, TWICE_NOTATION), [of]),
+            (entry(TEX, DOUBLE_NOTATION), [of]), (whole + entry(JSON, '[1]'), [of])]
+    # resolution is of one entry: the form's entry answers though a later entry is forged or cut short, and it does
+    # not answer when an entry before it is cut short, which is where the reading of a store stops
+    out += [(entry(JSON, '[1]') + forged.replace(one, two), [JSON + '\t' + one]), (entry(JSON, '[1]') + cut, [JSON + '\t' + one]),
+            (entry(JSON, '[7]')[:-2] + entry(JSON, '[1]'), [JSON + '\t' + one])]
+    return out
+
+
+def pairs():
+    """two seeds and whether they have one kappa. The identity is of a module's body: its name and its imports are
+    no part of it."""
+    head = '\\begin{lexlean}{%s}\n\\useglossary{lexlean.std.nat@1.2.0}\n%s\\title{Natural number addition}\n'
+    body = '\\begin{semanticmodule}\n%s\\end{semanticmodule}\n\\end{lexlean}\n'
+    one = head % ('One', '') + body % DOUBLE_NOTATION
+    two = head % ('Two', '\\importmodule{LexLeanStd.Text}\n') + body % DOUBLE_NOTATION
+    return [(one, two, True), (one, DOUBLE_NOTATION, True), (one, DOUBLE, True), (one, head % ('One', '') + body % TWICE_NOTATION, False)]
 
 
 def shown(text):
@@ -200,8 +245,9 @@ def lines(repo):
                 generate(JSON + '\t' + form) == form, generate(KAPPA + '\t' + form) == generate(KAPPA + '\t' + s),
                 generate_from(held, JSON + '\t' + label(form)) == form)))
     for store, asked in stores():
-        out.append('store ' + ('1' if sound(store) else '0'))
+        out.append('store ' + ('1' if sound(store) else '0') + ('1' if coherent(store) else '0'))
         out += ['at ' + shown(r) + ' => ' + shown(generate_from(store, r)) for r in asked]
+    out += ['pair ' + ('1' if alike else '0') for _, _, alike in pairs()]
     # of a document: its notation conforms; the document and its notation have one kappa; its bundle conforms; and of
     # a small one, the form has that kappa, the form's notation is the document's, and the bundle, as a store, answers
     # the notation and the form for the kappa
@@ -215,6 +261,8 @@ def reads(repo):
     for store, asked in stores():
         out.append('store ' + shown(store))
         out += ['at ' + shown(r) for r in asked]
+    for one, two, _ in pairs():
+        out += ['first ' + shown(one), 'second ' + shown(two)]
     return out + ['document %d %s %s' % (n, 'small' if small(repo, d) else 'large', d) for n, d in enumerate(documents_of(repo))]
 
 

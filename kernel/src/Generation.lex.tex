@@ -364,10 +364,52 @@ definition{
 }
 
 definition{
+  name: notationOf,
+  parameters: [form : Bytes, artifact : Bytes],
+  result: Bool,
+  body: (match (readValue artifact)
+    | Option.none => false
+    | Option.some value => (match (written value)
+      | Option.none => false
+      | Option.some printed => (if (same printed artifact) then (match (LexLeanKappa.Json::canonicalJson (LexLeanStd.Json::writeJson value))
+        | Option.none => false
+        | Option.some read => (same read form)) else false))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: truly,
+  parameters: [found : Entry],
+  result: Bool,
+  body: (same (LexLeanKappa.Label::kappaLabel (project found content)) (project found label)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: boundRest,
+  parameters: [store : Bytes, form : Bytes, position : Nat],
+  result: Bool,
+  body: (if (position =? (prim length store : Nat)) then true else (match (entryAt store position)
+    | Option.none => false
+    | Option.some found => (if ((project found next) =? (prim length store : Nat)) then (if (same (project found mediaType) (texType)) then (if (truly found) then (notationOf form (project found content)) else false) else false) else false))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: coherent,
+  parameters: [store : Bytes],
+  result: Bool,
+  body: (match (entryAt store 0)
+    | Option.none => false
+    | Option.some found => (if (same (project found mediaType) (jsonType)) then (if (truly found) then (if (conformsFacet (jsonType) (project found content)) then (boundRest store (project found content) (project found next)) else false) else false) else false)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: conforms,
   parameters: [mediaType : Bytes, artifact : Bytes],
   result: Bool,
-  body: (if (same mediaType (bundleType)) then (sound artifact) else (conformsFacet mediaType artifact)),
+  body: (if (same mediaType (bundleType)) then (coherent artifact) else (conformsFacet mediaType artifact)),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

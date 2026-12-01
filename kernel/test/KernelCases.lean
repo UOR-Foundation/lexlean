@@ -49,6 +49,7 @@ def main (args : List String) : IO Unit := do
   -- the label of a blob in kappa-registry (`kappa_from_bytes`, its conformance test `blob_kappa_is_sha256`)
   IO.println s!"registry {said (LexLeanKappa.Label.kappaLabel "hello world".toUTF8)}"
   let mut store := ByteArray.empty
+  let mut kept := ByteArray.empty
   for line in lines do
     if line.startsWith "seed " then
       let seed := (unshown (after line 5)).toUTF8
@@ -58,7 +59,11 @@ def main (args : List String) : IO Unit := do
       IO.println s!"fixed {yes (ask "application/json" form == form)}{yes (ask "kappa" form == label)}{yes (askFrom held "application/json" label == form)}"
     else if line.startsWith "store " || line == "store" then
       store := (unshown (after line 6)).toUTF8
-      IO.println s!"store {mark bundleType store}"
+      IO.println s!"store {yes (sound store)}{mark bundleType store}"
+    else if line.startsWith "first " then
+      kept := ask "kappa" (unshown (after line 6)).toUTF8
+    else if line.startsWith "second " then
+      IO.println s!"pair {yes (ask "kappa" (unshown (after line 7)).toUTF8 == kept)}"
     else if line.startsWith "at " then
       let request := after line 3
       IO.println s!"at {request} => {shown (said (generateFrom store (unshown request).toUTF8))}"
