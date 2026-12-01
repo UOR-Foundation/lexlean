@@ -23913,30 +23913,36 @@ normative check: CI-18 only refuses earlier, and
 BS-07's packages, closure and Rust harness checks are unchanged. BS-07 itself
 was not run here: it exceeds this session's memory.
 
-## The Intel `lower` lane gives three bootstrap cases to `moves` (release/v0.5, 2026-12-01)
+## The Intel `lower` lane gives three bootstrap cases to a fifth lane, `core` (release/v0.5, 2026-12-01)
 
 The push run of #650's merge, 46573314471 on `ef26cc2a`, earned no
-`INTEL_COMPLETION`: `Intel conformance (lower)` reached its 240-minute bound
-with `conformance_bs_39`, `_43`, `_50` and `_51` still running. The lane's
-cases had taken 3 h 52 m of its four hours on `2603b6c9` (run 46228502861),
-and #650's vectors took the rest. Recorded on #637.
+`INTEL_COMPLETION`: `Intel conformance (lower)` was cancelled at its
+240-minute bound (job wall 14,520 s) with `conformance_bs_39`, `_43`, `_50`
+and `_51` unfinished. The other lanes' job walls were `validate` 9,296 s,
+`print` 6,417 s and `moves` 5,906 s (its 426 tests passed; its evidence
+upload then failed with `ENOTFOUND`, which this change does not address).
+Before #650, on `2603b6c9` (run 46228502861), the lanes took 9,583, 6,307,
+13,995 and 7,637 s: `lower` was already at 97% of the bound. Recorded on
+#637 (CI-04b, CI-23).
 
-Each lane runs its cases four at a time, in name order. On both runs the
-critical path was the same: `conformance_bs_36` alone took 3 h 10 m before
-#650 and 3 h 19 m after, while `conformance_bs_39`, `_43` and `_50` waited
-for a free thread until `conformance_bs_07` finished (after 71 and 73
-minutes) and then ran together for 2 h 32 m to more than 2 h 45 m. On every
-other lane host the same partition makes `lower` the longest lane and
-`moves` the shortest: in the gate of #650's head (run 46550301317), Windows
-152 against 69 minutes, macOS AArch64 123 against 71, and Linux AArch64 121
-against 46. Intel's `moves` took 98 minutes in run 46573314471.
+Each lane runs its cases four at a time, in name order, and each bootstrap
+case sizes its own workers from `available_parallelism()`
+(`cases/bootstrap.rs`), so cases that overlap on the four-vCPU runner slow
+one another. In `lower`, `conformance_bs_36` ran 11,427 s before #650 and
+11,978 s after, while `conformance_bs_07` and then `_39`, `_43` and `_50`
+ran beside it; those three waited for `_07`'s thread and then ran 9,184 to
+9,438 s before #650, and more than 9,900 s after.
 
-The three targets of those cases, `bootstrap-core-print`,
-`bootstrap-proposition-terms` and `bootstrap-lexicon-schema`, move from
-`lower` to `moves` in `.github/intel-host-lanes.json`. Nothing else changes:
-the partition stays complete and disjoint, every host still runs the same four
-lanes plus its producer, and the join still requires every lane's receipt,
-so no case is skipped or run twice. What it should do, which is still to
-be measured: `lower`'s critical path becomes `conformance_bs_36` (about
-3 h 30 m with its start), and `moves` takes on a group that ran for about
-2 h 40 m. The first Intel push run after this lands is that measurement.
+`bootstrap-core-print`, `bootstrap-proposition-terms` and
+`bootstrap-lexicon-schema` (BS-39, BS-43, BS-50) leave `lower` for a new lane,
+`core`, in `.github/intel-host-lanes.json`, and the Windows, macOS AArch64 and
+Linux AArch64 matrices name it (RP-14 requires each matrix to equal the
+producer and the partition's lanes; a matrix without `core` was refused). The
+partition stays complete and disjoint, the join still requires every lane's
+receipt, and `moves` is unchanged. Each host runs one more lane job.
+
+What this does not establish: no lane's wall under the new partition is
+measured. `conformance_bs_36` alone exceeded the 192-minute warning
+(11,520 s) in the last run while contended; whether it stays under it with
+only `conformance_bs_07` and the light cases beside it is what the first
+Intel push run after this lands measures, lane by lane.
