@@ -5839,7 +5839,7 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
         position_of(attest_image, needle, "the image attestation step")?;
     }
 
-    // The consumer's policy, on the one command that checks the signature.
+    // Both the file subjects and exact image index bytes must pass signature verification.
     let attached = python_tuple(script, "ATTACHED")?;
     let hosts = python_tuple(script, "HOST_TARGETS")?;
     let count = attached.len() + hosts.len();
@@ -5858,8 +5858,11 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
     }
     let gh = shell_command(verify, "gh attestation verify \"$subject\"")
         .map_err(|error| format!("the verification step: {error}"))?;
+    let image_gh = shell_command(verify, "gh attestation verify \"$image_index\"")
+        .map_err(|error| format!("the image verification step: {error}"))?;
+    position_of(&gh, "--bundle \"$BUNDLE\"", "file signature verification")?;
+    position_of(&image_gh, "--bundle \"$IMAGE_BUNDLE\"", "image signature verification")?;
     for flag in [
-        "--bundle \"$BUNDLE\"",
         "--repo \"$GITHUB_REPOSITORY\"",
         "--signer-workflow \"$GITHUB_REPOSITORY/$workflow\"",
         "--source-ref \"$GITHUB_REF\"",
@@ -5867,6 +5870,24 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
         "--deny-self-hosted-runners",
     ] {
         position_of(&gh, flag, "`gh attestation verify`")?;
+        position_of(&image_gh, flag, "image `gh attestation verify`")?;
+    }
+    for needle in [
+        "image_index=downloaded/image-index/index.json",
+        "sha256sum \"$image_index\"",
+        "if [ \"$actual\" != \"$DIGEST\" ]; then",
+    ] {
+        position_of(verify, needle, "image index custody")?;
+    }
+    let manifest = workflow_job(release, "manifest")?;
+    for needle in [
+        "imagetools inspect --raw \"${IMAGE}@${digest}\"",
+        "hashlib.sha256(candidate).hexdigest() == expected",
+        "name: image-index",
+        "path: ${{ runner.temp }}/image-index/index.json",
+        "if-no-files-found: error",
+    ] {
+        position_of(&manifest, needle, "image index capture")?;
     }
     let policy = "--repo \"$GITHUB_REPOSITORY\" --workflow \"$workflow\" --ref \"$GITHUB_REF\" --commit \"$GITHUB_SHA\"";
     if verify.matches(policy).count() != 2 {
@@ -5929,8 +5950,8 @@ fn release_provenance_decisions() {
         .and_then(|count| count.parse::<usize>().ok())
         .unwrap_or(0);
     assert!(
-        ran >= 27,
-        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 27:\n{report}"
+        ran >= 29,
+        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 29:\n{report}"
     );
 }
 
@@ -6002,6 +6023,10 @@ fn rp_21() {
         (
             "another signer workflow accepted",
             replaced(&release, "--signer-workflow \"$GITHUB_REPOSITORY/$workflow\"", "--signer-workflow \"$GITHUB_REPOSITORY/.github/workflows/ci.yml\""),
+        ),
+        (
+            "the image signature not checked",
+            replaced(&release, "gh attestation verify \"$image_index\"", "echo image signature skipped"),
         ),
         (
             "the statement check not held to the ref",

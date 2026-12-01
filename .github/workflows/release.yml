@@ -305,6 +305,36 @@ jobs:
           digest="$(docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}" --format '{{.Manifest.Digest}}')"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "${IMAGE}:${IMAGE_TAG}@${digest}"
+          if [ "$TAGGED" = "true" ]; then
+            # Preserve the exact digest-addressed registry index for the
+            # publish job, which has no package registry credentials.
+            mkdir -p "$RUNNER_TEMP/image-index"
+            docker buildx imagetools inspect --raw "${IMAGE}@${digest}" > "$RUNNER_TEMP/image-index/index.json"
+            python3 - "$RUNNER_TEMP/image-index/index.json" "$digest" <<'PY'
+          import hashlib
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          raw = path.read_bytes()
+          expected = sys.argv[2]
+          # Some CLI versions append a newline to the raw bytes. Accept
+          # only the exact bytes, or removal of that single newline, if
+          # the resulting bytes hash to the registry digest.
+          for candidate in (raw, raw[:-1] if raw.endswith(b"\n") else raw):
+              if candidate and "sha256:" + hashlib.sha256(candidate).hexdigest() == expected:
+                  path.write_bytes(candidate)
+                  break
+          else:
+              sys.exit("::error::registry image index does not match its digest")
+          PY
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: needs.identity.outputs.tagged == 'true'
+        with:
+          name: image-index
+          path: ${{ runner.temp }}/image-index/index.json
+          if-no-files-found: error
+          retention-days: 14
 
   # Assemble the §30.3 artifact set, read the release criterion over it, and
   # publish. This is the only job that writes to the repository.
@@ -498,6 +528,18 @@ jobs:
             echo "::error::verified $verified provenance subjects, not the 23 the release attests"
             exit 1
           fi
+          # Verify the signature against the exact index bytes, not just
+          # the unsigned statement contents. No package read grant needed.
+          image_index=downloaded/image-index/index.json
+          test -f "$image_index" && test ! -L "$image_index" && test -s "$image_index"
+          actual="sha256:$(sha256sum "$image_index" | cut -d' ' -f1)"
+          if [ "$actual" != "$DIGEST" ]; then
+            echo "::error::downloaded image index does not match its digest"
+            exit 1
+          fi
+          gh attestation verify "$image_index" --bundle "$IMAGE_BUNDLE" \
+            --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/$workflow" \
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
           python3 .github/scripts/release_provenance.py check "$IMAGE_BUNDLE" --sha256 "${DIGEST#sha256:}" \
             --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA"
       - name: Decide how the upload is authorised

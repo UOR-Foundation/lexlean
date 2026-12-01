@@ -46,7 +46,8 @@ WORKFLOW = ".github/workflows/release.yml"
 REF = f"refs/tags/v{VERSION}"
 COMMIT = "1" * 40
 IMAGE = "ghcr.io/uor-foundation/lexlean"
-DIGEST = "sha256:" + "ab" * 32
+IMAGE_INDEX = b'{"schemaVersion":2,"manifests":[]}'
+DIGEST = "sha256:" + hashlib.sha256(IMAGE_INDEX).hexdigest()
 PIN = "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2"
 PROVENANCE_STEPS = (
     "Require every provenance subject",
@@ -383,14 +384,18 @@ class Verification(Fixture):
         super().setUp()
         self.assertEqual(self.require_subjects().returncode, 0)
         self.subjects = self.subjects_output()
-        self.stub("gh", "exit \"${GH_VERIFY_STATUS:-0}\"\n")
+        self.index = self.work / "downloaded/image-index/index.json"
+        self.index.parent.mkdir(parents=True)
+        self.index.write_bytes(IMAGE_INDEX)
+        self.stub("gh", 'if [ "$3" = "downloaded/image-index/index.json" ]; then exit "${GH_IMAGE_STATUS:-0}"; fi\n'
+                        'exit "${GH_VERIFY_STATUS:-0}"\n')
 
     def write_bundle(self, name, body):
         path = self.tmp / name
         path.write_text(json.dumps(bundle(body)) + "\n")
         return path
 
-    def verify(self, files_body=None, image_body=None, subjects=None, gh_status="0"):
+    def verify(self, files_body=None, image_body=None, subjects=None, gh_status="0", image_status="0"):
         files = self.write_bundle("files.json", files_body or statement(
             [(Path(s).name, sha256(self.work / s)) for s in self.subjects]))
         image = self.write_bundle("image.json", image_body or statement(
@@ -402,13 +407,18 @@ class Verification(Fixture):
             "IMAGE_BUNDLE": str(image),
             "DIGEST": DIGEST,
             "GH_VERIFY_STATUS": gh_status,
+            "GH_IMAGE_STATUS": image_status,
         })
 
     def test_every_subject_is_verified_against_repository_workflow_tag_and_commit(self):
         result = self.verify()
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls_of("gh")
-        self.assertEqual(len(calls), 23)
+        self.assertEqual(len(calls), 24)
+        self.assertEqual(calls[-1], (
+            f"attestation verify downloaded/image-index/index.json --bundle {self.tmp / 'image.json'} --repo {REPO} "
+            f"--signer-workflow {REPO}/{WORKFLOW} --source-ref {REF} --source-digest {COMMIT} "
+            "--deny-self-hosted-runners"))
         for subject, call in zip(self.subjects, calls):
             self.assertEqual(call, (
                 f"attestation verify {subject} --bundle {self.tmp / 'files.json'} --repo {REPO} "
@@ -419,6 +429,19 @@ class Verification(Fixture):
         result = self.verify(gh_status="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(self.calls_of("gh")), 1, "the first refusal ends the step")
+
+    def test_image_signature_refusal_stops_the_release(self):
+        result = self.verify(image_status="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.calls_of("gh")), 24)
+        self.assertIn("downloaded/image-index/index.json", self.calls_of("gh")[-1])
+
+    def test_image_index_transport_is_digest_bound(self):
+        self.index.write_bytes(b"changed")
+        result = self.verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("downloaded image index does not match its digest", result.stdout)
+        self.assertEqual(len(self.calls_of("gh")), 23)
 
     def test_a_swapped_bundle_stops_the_release_even_past_the_signature_check(self):
         all_subjects = [(Path(s).name, sha256(self.work / s)) for s in self.subjects]
@@ -432,7 +455,7 @@ class Verification(Fixture):
                 self.assertIn(says, result.stderr)
         result = self.verify(image_body=statement([(IMAGE, "cd" * 32)]))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(f"no subject has sha256 {'ab' * 32}", result.stderr)
+        self.assertIn(f"no subject has sha256 {DIGEST.removeprefix('sha256:')}", result.stderr)
 
     def test_an_artifact_changed_after_attestation_stops_the_release(self):
         body = statement([(Path(s).name, sha256(self.work / s)) for s in self.subjects])
