@@ -622,6 +622,37 @@ class FactoryTests(unittest.TestCase):
         with self.assertRaisesRegex(factory.Invalid, "missing or duplicate execution: core"):
             factory.resolve_lineage(incomplete, fixture.lanes["lanes"], trusted)
 
+    def test_failed_upload_without_artifact_can_recover_only_with_new_evidence(self):
+        fixture = Fixture(self.directory)
+        # Model the observed ENOTFOUND failure class, not a claim that the
+        # historical unsuffixed #650 run can be recovered by this protocol.
+        lineage = fixture.history([self.outcomes(moves="failure"), self.outcomes()],
+                                  retained=[[role for role in self.LANES if role != "moves"]])
+        failed = next(job for job in self.items(lineage, 1)
+                      if job["name"] == "Intel conformance (moves)")
+        next(step for step in failed["steps"] if step["name"] == factory.UPLOAD_STEP)["conclusion"] = "failure"
+        artifacts = [artifact for artifact in self.items(lineage)
+                     if artifact["name"] != "intel-moves-a1"]
+        lineage["artifacts"] = fixture.pages(artifacts, "artifacts")
+        trusted = fixture.trusted(2)
+        selected = factory.resolve_lineage(lineage, fixture.lanes["lanes"], trusted)
+        self.assertEqual(selected["moves"]["attempt"], 2)
+        self.assertEqual(selected["moves"]["artifact"], "intel-moves-a2")
+        self.assertEqual(selected["construction"]["attempt"], 1)
+        # The latest successful job is not enough if its upload is missing.
+        missing = copy.deepcopy(lineage)
+        missing["artifacts"] = fixture.pages(
+            [artifact for artifact in artifacts if artifact["name"] != "intel-moves-a2"], "artifacts")
+        with self.assertRaisesRegex(factory.Invalid, "an accepted execution has no artifact"):
+            factory.resolve_lineage(missing, fixture.lanes["lanes"], trusted)
+        # Nor is an artifact with the right name enough if its upload failed.
+        failed_latest = copy.deepcopy(lineage)
+        latest = next(job for job in self.items(failed_latest, 2)
+                      if job["name"] == "Intel conformance (moves)")
+        next(step for step in latest["steps"] if step["name"] == factory.UPLOAD_STEP)["conclusion"] = "failure"
+        with self.assertRaisesRegex(factory.Invalid, "an unfinished, expired or undigested accepted artifact"):
+            factory.resolve_lineage(failed_latest, fixture.lanes["lanes"], trusted)
+
     def test_a_superseded_expired_artifact_is_explained_not_required(self):
         fixture = Fixture(self.directory)
         lineage = self.rerun_lower(fixture)
