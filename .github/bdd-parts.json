@@ -322,6 +322,9 @@
     "bootstrap-lexicon-entry": [
       "BS-55"
     ],
+    "bootstrap-axiom-policy": [
+      "BS-74"
+    ],
     "stdlib": [
       "EX-09",
       "SL-01",
@@ -333,7 +336,8 @@
       "SL-10",
       "SL-11",
       "SL-13",
-      "SL-14"
+      "SL-14",
+      "SL-15"
     ],
     "language-models": [
       "LM-01",

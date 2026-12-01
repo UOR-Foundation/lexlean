@@ -326,6 +326,58 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- The gate has a documentation route (SPEC.md §9.4, `RP-14`, #598). A README-only pull
+  request ran the whole gate, about ninety jobs on four operating systems, for a file no proof,
+  example or host test reads: #595 and #646 each started it. `.github/ci-impact.sh` now
+  compares the exact tree of a run with the tree of its qualified baseline, the first commit
+  below whose tree the whole gate passed, within reach (four first-parent commits that did not
+  land through the route, 32 in all, so documentation landing after documentation keeps it in
+  reach), and when the two differ
+  only by in-place edits of the audited documentation paths (`README.md`, Markdown Git tracks
+  under `docs/`, and the two logos) a ready pull request into a release line, a dispatch planned
+  as one, and a push to a release line run honesty and, beside it, the job `documentation`
+  (RP-03, RP-11 and RP-12, the other readers of those paths) and nothing else. `SPEC.md`,
+  `AGENTS.md`, `CHANGELOG.md`, `VERIFICATION.md`, the generated documents, and the Markdown of
+  `bootstrap/`, `examples/`, `tests/` and `model/` are not documentation paths. The evidence and the trees are
+  read by the code the baseline commits, never the candidate's, so a change to the classifier
+  or the plan never routes itself; a release cut and `main` never take the route. Every run now
+  ends with `qualification`, which admits a route again by the baseline's code, fails unless
+  each job its route expects passed and every other was skipped, and names the receipt the run
+  earned; only `FULL_GATE` is the whole gate, and the route is sound only on a line whose rules
+  require `qualification`. `reproducibility.yml` packages the crate twice instead
+  of rebuilding every example on the route, and a documentation-only forward merge is not
+  regenerated. `validate-model` gains `audit-documentation`, which resolves every relative
+  link and image of each Markdown documentation path, from its own directory, against what Git
+  tracks, and holds each logo to its type. No branch protection, release evidence or diagnostic code
+  changes; the register stays 524.
+- The standard library has a balanced ordered map (SPEC.md §17.22): `SL-15`, the module
+  `OrdMap`, an AVL tree keyed by `Bytes` and generic in its value, whose lookup, insertion, and
+  removal are logarithmic. `Map` keeps a map as an ascending list, which is quadratic for the
+  tables the compiler builds; `OrdMap` is what those tables need once they are source. Its two
+  roots are held to `BTreeMap` by the evaluator and the rendered packages, with six planted
+  defects, one of them a rotation that keeps every answer right but lets the tree degrade.
+  No new diagnostic code and no change to the language-1.2 surface. The register is 524.
+- Certificate B looks every function up in a constant number of kernel steps
+  (SPEC.md §17.17, *Lookups*, `SP-16`). A function's theorem and each call it
+  derives stated `index (Program.functions p) f` and `findFunction` of its item
+  by `Eq.refl`, so the kernel walked the program and the crate to `f` once per
+  function and again per call, and checking a certificate grew with the square
+  of its function count. The certificate now states each lookup once, by rows
+  between `flags` and `fun0`: the suffixes of the function list and of the
+  crate's items as definitions (`tl<k>`, `it<i>`), the index chain `idx<k>`
+  (by `Nat.succ_add`) and each lookup `look<k>`, the steps of `findFunction`
+  (`stepE`, `stepA`, `stepF`, `iteF`), its chain `fnd<i>` (by `Nat.ne_of_lt`
+  past each function), and each function's fallibility `fal<f>`; `fun<n>`,
+  `callOps`, and `callF` take them in place of the evaluations. Every lemma they
+  apply is in `Init` and depends on no axiom, and no other row's statement
+  changes. On a production root of 588 functions, the certificate's Lean phase
+  went from 126 s to 57 s, its function theorems from 74 s to 22 s.
+- The axiom policy of a declaration is source (SPEC.md §22.6): `BS-74`, the module
+  `AxiomPolicy`, held to `verify::policy` (`Policy::kind`, `Policy::axioms`,
+  `Policy::permits`, and `Rule::token`) by the evaluator and the rendered packages, with six
+  planted defects. It is the first bootstrap member translated mechanically from the Rust it
+  replaces rather than written by hand (#269, #92). No new diagnostic code and no change to
+  the language-1.2 surface. The register is 523.
 - A recursive definition with more than ten parameters states its recursive
   argument (`SP-34`, SPEC.md §17.12). Lean's structural search tries no
   candidate once more than ten are possible (`maxCombinationSize`) and

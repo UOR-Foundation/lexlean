@@ -257,7 +257,6 @@
 'LexLeanPreservation.prim_slice_bytes.match_1_1' does not depend on any axioms
 'LexLeanPreservation.prim_slice_bytes' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanPreservation.prim_slice_list.match_1_1' does not depend on any axioms
-'LexLeanPreservation.prim_update_bytes' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanPreservation.prim_slice_list' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanPreservation.prim_splitExact.match_1_1' does not depend on any axioms
 'LexLeanPreservation.prim_splitExact' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -2652,7 +2651,6 @@
 'LexLeanPreservation.Rust.wtl_three' depends on axioms: [propext]
 'LexLeanPreservation.Rust.wtl_two.match_1_1' depends on axioms: [propext]
 'LexLeanPreservation.Rust.wtl_two' depends on axioms: [propext]
-'LexLeanPreservation.Rust.wt_fixedTyped_update' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanPreservation.Rust.wt_fixedTyped' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanPreservation.Rust.wt_prim' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanPreservation.Rust.sem_prim' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -7438,88 +7436,6 @@
 'LexLeanTarget.TargetSemantics.primitive.eq_997' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanTarget.TargetSemantics.primitive.eq_998' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanTarget.TargetSemantics.primitive.eq_999' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreservation.Rust.fixedTyped.eq_62' depends on axioms: [propext]
-'LexLeanPreservation.Rust.fixedTyped.eq_63' depends on axioms: [propext]
-'LexLeanTarget.RustSemantics.itemFallible.eq_51' does not depend on any axioms
-'LexLeanTarget.RustSemantics.itemHeap.eq_51' does not depend on any axioms
-'LexLeanTarget.RustSemantics.itemOperands.eq_51' does not depend on any axioms
-'LexLeanTarget.RustSemantics.itemOperands.eq_52' does not depend on any axioms
-'LexLeanTarget.RustSemantics.itemOperands.eq_53' does not depend on any axioms
-'LexLeanTarget.RustSemantics.itemPrimitive.eq_51' does not depend on any axioms
-'LexLeanTarget.RustSemantics.itemTakes.eq_51' does not depend on any axioms
-'LexLeanTarget.RustSemantics.itemWidth.eq_51' does not depend on any axioms
-'LexLeanTarget.RustSemantics.literal.eq_16' depends on axioms: [propext, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3426' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3427' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3428' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3429' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3430' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3431' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3432' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3433' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3434' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3435' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3436' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3437' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3438' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3439' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3440' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3441' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3442' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3443' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3444' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3445' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3446' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3447' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3448' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3449' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3450' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3451' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3452' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3453' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3454' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3455' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3456' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3457' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3458' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3459' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3460' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3461' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3462' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3463' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3464' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3465' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3466' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3467' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3468' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3469' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3470' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3471' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3472' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3473' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3474' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3475' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3476' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3477' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3478' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3479' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3480' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3481' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3482' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3483' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3484' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3485' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3486' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3487' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3488' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3489' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3490' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3491' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3492' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3493' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3494' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3495' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanTarget.TargetSemantics.primitive.eq_3496' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanPreservation.Rust.adtFields.eq_1' depends on axioms: [propext]
 'LexLeanPreservation.Rust.armOuter._sparseCasesOn_1.else_eq' depends on axioms: [propext]
 'LexLeanPreservation.Rust.armOuter._sparseCasesOn_10.else_eq' depends on axioms: [propext]
@@ -8443,679 +8359,1497 @@
 'LexLeanPreservation.encOption.eq_2' does not depend on any axioms
 'LexLeanPreservation.encPair.eq_1' does not depend on any axioms
 'LexLeanPreservation.encUnit.eq_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.root' depends on axioms: [propext, Classical.choice, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.Compose.RustStd.root' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.Compose.RustStd.root' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__enc_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_4' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__enc_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_4' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_23' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_23' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_23' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_23' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_12' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_12' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_12' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_12' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_13' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_13' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_13' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_14' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_14' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_14' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_6' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_6' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_6' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_6' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__taken_false' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_16' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_16' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_16' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_16' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_7' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_7' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_17' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_17' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_17' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_17' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_8' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_8' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_8' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_8' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_24' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_24' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_24' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_24' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_18' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_18' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_18' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_18' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_19' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_19' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_19' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_20' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_20' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_20' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_9' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_9' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_9' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_9' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_21' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_21' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_21' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_10' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_10' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_10' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_5' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_5' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__fits_0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__fits_0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.denote' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__enc_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_6' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_6' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.denote' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__enc_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_6' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_6' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_25' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_25' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_25' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_25' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_14' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_14' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_14' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_14' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_15' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_15' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_15' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_16' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_16' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_16' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_8' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_8' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_8' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_8' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__taken_false' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_18' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_18' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_18' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_18' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_9' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_9' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_9' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_9' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_19' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_19' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_19' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_19' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_10' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_10' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_10' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_10' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_26' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_26' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_26' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_26' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_20' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_20' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_20' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_20' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_21' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_21' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_21' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_22' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_22' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_22' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_11' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_11' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_11' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_11' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_23' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_23' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_23' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_12' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_12' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_12' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_7' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_7' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_4' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_2' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__fits_0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__fits_0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.denote' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__enc_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__enc_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_3' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.denote' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__enc_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__enc_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_10' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_10' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_10' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_10' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_19' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_19' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_19' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_14' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_14' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_14' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_21' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_21' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_21' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_21' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_16' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_16' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_16' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_16' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_17' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_17' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_17' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_18' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_18' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_18' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_11' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_11' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_11' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_11' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_7' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_7' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_5' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_5' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_12' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_12' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_12' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_13' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_13' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_13' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__taken_false' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_8' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_8' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_8' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_6' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_6' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_6' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__fits_0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__fits_0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.denote' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__enc_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.denote' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__enc_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_7' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_7' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_7' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_8' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_8' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_8' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_11' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_11' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_11' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_9' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_9' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_9' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__taken_true' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_5' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_5' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_5' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_10' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_10' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_10' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_6' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_6' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_6' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_3' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_2' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__fits_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__fits_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.denote' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__enc_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__fits_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.denote' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__enc_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__fits_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__fits_2' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__fits_2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__fits_4' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__fits_4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__fits_3' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__fits_3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__taken_true' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__fits_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__fits_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.denote' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__fits_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.denote' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__fits_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__fits_2' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__fits_2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__fits_4' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__fits_4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__fits_3' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__fits_3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__taken_true' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__fits_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__fits_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.denote' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__fits_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.denote' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__fits_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__fits_2' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__fits_2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__fits_5' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__rel_5' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__fits_5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__rel_5' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__fits_3' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__fits_3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__fits_4' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__fits_4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__taken_true' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__fits_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__fits_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.denote' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__fits_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.denote' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__fits_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__fits_4' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__fits_4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__fits_2' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__fits_2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__fits_3' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__fits_3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__fits_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__fits_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.denote' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__prog' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_1' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_1' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.denote' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__prog' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_1' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_8' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_8' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_8' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_4' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_4' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_4' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_5' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_5' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_5' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_9' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_9' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_9' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_6' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_6' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_6' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_7' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_7' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_7' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_3' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_3' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_3' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_2' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_2' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_2' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__fits_0' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.__rel_0' depends on axioms: [propext,
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__fits_0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.__rel_0' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.denote' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun6' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun8' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun9' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun10' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun11' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun12' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun13' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun14' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun15' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun16' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun17' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun18' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun19' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun20' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun21' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun22' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun23' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.fun24' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun6' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun8' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun9' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun10' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun11' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun12' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun13' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun14' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun15' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun16' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun17' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun18' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun19' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun20' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun21' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun22' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun23' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun24' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun25' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.fun26' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun6' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun8' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun9' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun10' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun11' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun12' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun13' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun14' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun15' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun16' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun17' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun18' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun19' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun20' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.fun21' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun6' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun8' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun9' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun10' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.fun11' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R5.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.fun5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R6.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R7.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.program' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.krate' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.flags' does not depend on any axioms
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun0' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun1' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun2' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun3' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun4' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun5' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun6' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun7' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun8' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.fun9' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R8.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R0.Compose.RustStd.__wt_0' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R1.Compose.RustStd.__wt_0' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.Compose.RustStd.__wt_0' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R2.Compose.RustStd.__wt_1' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R3.Compose.RustStd.__wt_0' depends on axioms: [propext]
-'LexLeanPreserve.C90b60850d75700fd1efbf841770de9ad.R4.Compose.RustStd.__wt_0' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.denote' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it34' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it33' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it32' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it31' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it30' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it29' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it28' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it27' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd27' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd28' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd29' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd30' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd31' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd32' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd33' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fnd34' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fal24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.idx24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.look24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun6' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun8' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun9' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun10' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun11' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun12' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun13' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun14' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun15' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun16' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun17' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun18' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun19' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun20' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun21' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun22' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun23' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.fun24' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl27' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it36' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it35' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it34' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it33' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it32' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it31' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it30' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it29' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it28' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it27' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd27' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd28' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd29' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd30' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd31' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd32' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd33' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd34' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd35' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fnd36' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fal26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.idx26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.look26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun6' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun8' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun9' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun10' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun11' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun12' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun13' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun14' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun15' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun16' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun17' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun18' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun19' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun20' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun21' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun22' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun23' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun24' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun25' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.fun26' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it30' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it29' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it28' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it27' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd22' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd23' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd24' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd25' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd26' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd27' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd28' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd29' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fnd30' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fal21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.idx21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look16' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look17' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look18' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look19' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look20' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.look21' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun6' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun8' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun9' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun10' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun11' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun12' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun13' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun14' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun15' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun16' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun17' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun18' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun19' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun20' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.fun21' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd12' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd13' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd14' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fnd15' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fal11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.idx11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.look11' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun6' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun8' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun9' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun10' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.fun11' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R5.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.tl6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fal5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.idx5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.look5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.fun5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R6.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R7.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.program' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.krate' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.flags' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.tl0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.it0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.stepE' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.stepA' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.stepF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.iteF' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fnd10' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fal9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.idx9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look0' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look1' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look2' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look3' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look4' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look5' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look6' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look7' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look8' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.look9' does not depend on any axioms
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun0' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun1' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun2' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun3' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun4' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun5' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun6' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun7' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun8' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.fun9' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R8.RustStd.crate_ok' depends on axioms: [propext, Quot.sound]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R0.Compose.RustStd.__wt_0' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R1.Compose.RustStd.__wt_0' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.Compose.RustStd.__wt_0' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R2.Compose.RustStd.__wt_1' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R3.Compose.RustStd.__wt_0' depends on axioms: [propext]
+'LexLeanPreserve.C696d1e94a80c3320463f600b59ecbeeb.R4.Compose.RustStd.__wt_0' depends on axioms: [propext]
 -- statement vocabulary
 inductive LexLeanPreservation.Obs : Type
 number of parameters: 0
