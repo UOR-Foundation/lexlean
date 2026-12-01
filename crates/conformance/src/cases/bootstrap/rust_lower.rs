@@ -45,10 +45,13 @@ const ROOTS: [(&str, &[&str]); 3] = [
 /// The most a part of a certificate of these roots may be. It was three
 /// quarters of a `max_file_bytes` of 4,194,304; with the front end's
 /// modules in the project, `CalculusCheck.siteTrees`'s largest part measured
-/// 3,145,827 bytes (its module and the standard library unchanged), and the
-/// budget is that size rounded up to a 64 KiB multiple. The project's own
+/// 3,145,827 bytes (its module and the standard library unchanged), and
+/// 3,472,292 with certificate B's lookup rows (SPEC.md §17.17, *Lookups*),
+/// and 3,478,027 in the forward merge into release/v0.5, whose certificate text
+/// adds that line's decoder import and `decide +kernel` to the same closure;
+/// the budget is that size rounded up to a 64 KiB multiple. The project's own
 /// limit, `max_file_bytes`, is what generation enforces.
-const CERTIFICATE_BUDGET: u64 = 3_211_264;
+const CERTIFICATE_BUDGET: u64 = 3_538_944;
 
 /// The module of the typing root, which is `CalculusCheck`'s own.
 const TYPING: &str = "LexLeanBoot.CalculusCheck";
@@ -600,8 +603,8 @@ fn types_leg(legs: &Legs) -> &Run {
 /// of them and of the committed programs, as the statement of the register row
 /// and SPEC.md §17.23 count them.
 const RULE_PROGRAMS: usize = 22;
-const VECTORS: usize = 446;
-const VECTORS_WITHIN: usize = 315;
+const VECTORS: usize = 452;
+const VECTORS_WITHIN: usize = 319;
 const LITERALS: usize = 200;
 const PRIM_ROUNDS: usize = 3;
 /// The programs the evaluator is given in full: those of at most this many nodes.
@@ -1055,8 +1058,9 @@ pub(super) fn case() {
     let exported = harness::exported("bootstrap");
     let bundle = exported.bundle();
     // The shape of the roots is decided by the measured size of their
-    // certificates, not by the cap: a part of a certificate beyond three
-    // quarters of `max_file_bytes` leaves the next slice no room.
+    // certificates, not by the cap: a part beyond `CERTIFICATE_BUDGET`, the
+    // measured largest part rounded up to 64 KiB, leaves the next slice no
+    // room, and `max_file_bytes` stays the limit generation enforces.
     for exported_root in &exported.output.result.roots {
         if !exported_root.root.starts_with(&format!("{MODULE}."))
             && exported_root.root != format!("{TYPING}.siteTrees")
@@ -1076,7 +1080,7 @@ pub(super) fn case() {
         );
         assert!(
             largest <= CERTIFICATE_BUDGET,
-            "{}: a certificate part of {largest} bytes is beyond {CERTIFICATE_BUDGET}, three quarters of max_file_bytes",
+            "{}: a certificate part of {largest} bytes is beyond {CERTIFICATE_BUDGET}, the measured budget of SPEC.md §17.16",
             exported_root.root
         );
     }

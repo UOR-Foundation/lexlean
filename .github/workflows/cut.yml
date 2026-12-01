@@ -171,12 +171,16 @@ jobs:
           FINAL: "true"
         run: .github/scripts/await-gate.sh
 
-  # The merge of the pull request at the head the gate passed on, as a merge
-  # commit made here on the line's head B and pushed with a lease on B: B is
-  # an ancestor of the head, so the merge's tree is the head's, the evidence
-  # `ci.yml`'s plan and `release-gate.sh` accept for it (the push, made with
-  # the workflow token, starts no run of its own), and a line that moved after
-  # the check refuses the push instead of taking a tree nobody verified.
+  # The merge of the pull request at the head the gate passed on. The line is
+  # protected (the `release-lines` ruleset: a pull request, a merge commit,
+  # and `qualification` and `repro` passed on a head that contains the line),
+  # so the pull request is merged through the API, with `sha` naming that
+  # head: GitHub refuses the merge if the head moved. The checks before it
+  # are those the direct push made: one open pull request at that head, and
+  # the line an ancestor of it, so the merge's tree is the head's. The tree is
+  # read back after the merge. `repro` is waited for because `ci.yml`'s gate
+  # does not run it; `deliver-regenerated.sh` dispatched it on the head. A
+  # merge made with the workflow token starts no run, so `tag` is called below.
   land:
     name: land the cut
     needs: [version, regenerate, gate, gate-more]
@@ -184,10 +188,11 @@ jobs:
       !cancelled() && needs.regenerate.result == 'success'
       && (needs.gate.outputs.state == 'passed' || needs.gate-more.outputs.state == 'passed')
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 75
     permissions:
       contents: write
       pull-requests: write
+      checks: read
     outputs:
       merge: ${{ steps.merge.outputs.merge }}
       line: ${{ steps.merge.outputs.line }}
@@ -204,6 +209,7 @@ jobs:
           BRANCH: ${{ needs.version.outputs.branch }}
           HEAD_SHA: ${{ needs.regenerate.outputs.head }}
           REPO_OWNER: ${{ github.repository_owner }}
+          REPRO_MINUTES: "60"
         run: |
           set -euo pipefail
           pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number,baseRefName,headRefOid \
@@ -223,18 +229,35 @@ jobs:
             echo "::error::$line moved to $base since the cut, so the merge would land a tree the gate did not verify; merge it by hand"
             exit 1
           fi
-          git checkout --quiet --detach "$base"
-          git -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            merge --quiet --no-ff --no-edit \
-            -m "Merge pull request #$number from $REPO_OWNER/$BRANCH" -m "Release ${BRANCH#cut/v}, landed by cut.yml at the head its gate verified." "$HEAD_SHA"
-          if [ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse "$HEAD_SHA^{tree}")" ]; then
-            echo "::error::the merge's tree is not the tree the gate verified"
+          # The newest `repro` of the head, until it completes or the wait ends.
+          deadline=$(( $(date +%s) + REPRO_MINUTES * 60 ))
+          while :; do
+            repro=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?check_name=repro&per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last // empty | "\(.status) \(.conclusion)"')
+            case "$repro" in
+              "completed success") break ;;
+              completed*) echo "::error::repro on $HEAD_SHA concluded ${repro#completed }; re-run it, then this run's failed jobs"; exit 1 ;;
+            esac
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::repro on $HEAD_SHA has no verdict after $REPRO_MINUTES minutes (${repro:-no run}); re-run this run's failed jobs to wait again"
+              exit 1
+            fi
+            sleep 60
+          done
+          # `sha` refuses the merge unless the pull request's head is still
+          # the verified head; the ruleset refuses it unless the checks passed.
+          merge=$(gh api -X PUT "repos/$REPO/pulls/$number/merge" -f merge_method=merge -f sha="$HEAD_SHA" \
+            -f commit_title="Merge pull request #$number from $REPO_OWNER/$BRANCH" \
+            -f commit_message="Release ${BRANCH#cut/v}, landed by cut.yml at the head its gate verified." --jq .sha)
+          git fetch --quiet origin "+refs/heads/$line:refs/remotes/origin/$line"
+          if [ "$(git rev-parse "refs/remotes/origin/$line")" != "$merge" ]; then
+            echo "::error::$line is not at the merge $merge"
             exit 1
           fi
-          # The lease makes the push land only on the B checked above.
-          git push --force-with-lease="refs/heads/$line:$base" origin "HEAD:refs/heads/$line"
-          merge=$(git rev-parse HEAD)
+          if [ "$(git rev-parse "$merge^2")" != "$HEAD_SHA" ] || [ "$(git rev-parse "$merge^{tree}")" != "$(git rev-parse "$HEAD_SHA^{tree}")" ]; then
+            echo "::error::the merge $merge is not of $HEAD_SHA with its tree"
+            exit 1
+          fi
           echo "merge=$merge" >> "$GITHUB_OUTPUT"
           echo "line=$line" >> "$GITHUB_OUTPUT"
           echo "Merged #$number into \`$line\` as \`$merge\` at the verified head \`$HEAD_SHA\`." >> "$GITHUB_STEP_SUMMARY"
