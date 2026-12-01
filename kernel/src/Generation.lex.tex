@@ -10,6 +10,7 @@
 \importmodule{LexLeanBoot.SemanticRead}
 \importmodule{LexLeanBoot.SemanticPrint}
 \importmodule{Schema}
+\importmodule{Ccmas}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -40,10 +41,19 @@ definition{
 }
 
 definition{
+  name: treeType,
+  parameters: [],
+  result: Bytes,
+  body: (text "application/x.lexlean.ccmas")
+}
+
+definition{name: treeKey, parameters: [], result: Bytes, body: (text "kappa.ccmas")}
+
+definition{
   name: manifest,
   parameters: [],
   result: Bytes,
-  body: (prim append (prim append (jsonType) 0x0a : Bytes) (prim append (prim append (texType) 0x0a : Bytes) (prim append (bundleType) 0x0a : Bytes) : Bytes) : Bytes)
+  body: (prim append (prim append (jsonType) 0x0a : Bytes) (prim append (prim append (texType) 0x0a : Bytes) (prim append (prim append (bundleType) 0x0a : Bytes) (prim append (treeType) 0x0a : Bytes) : Bytes) : Bytes) : Bytes)
 }
 
 definition{
@@ -78,7 +88,7 @@ definition{
   name: unknownRefusal,
   parameters: [mediaType : Bytes],
   result: Bytes,
-  body: (prim append (prim append (text "refused: the kernel has no facet of media type ") mediaType : Bytes) (text ", and its facets are application/json, application/x-tex and application/x.lexlean.bundle") : Bytes)
+  body: (prim append (prim append (text "refused: the kernel has no facet of media type ") mediaType : Bytes) (text ", and its facets are application/json, application/x-tex, application/x.lexlean.bundle and application/x.lexlean.ccmas") : Bytes)
 }
 
 definition{
@@ -294,7 +304,40 @@ definition{
 }
 
 definition{
-  name: facet,
+  name: treeRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: the seed is no semantic module of language 1.2, so it has no code-module tree")
+}
+
+definition{
+  name: treeOf,
+  parameters: [seed : Bytes],
+  result: (Option Bytes),
+  body: (match (LexLeanKappa.Json::canonicalJson seed)
+    | Option.some form => (match (LexLeanStd.JsonRead::readJson form)
+      | Option.none => (ctor Option.none [Bytes])
+      | Option.some value => (Ccmas::tree value))
+    | Option.none => (match (LexLeanStd.JsonRead::readJson seed)
+      | Option.some value => (Ccmas::tree value)
+      | Option.none => (match (readValue (moduleBody seed))
+        | Option.none => (ctor Option.none [Bytes])
+        | Option.some value => (Ccmas::tree value)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: treeFacet,
+  parameters: [labelled : Bool, seed : Bytes],
+  result: Bytes,
+  body: (match (treeOf seed)
+    | Option.none => (treeRefusal)
+    | Option.some shaped => (if labelled then (LexLeanKappa.Label::kappaLabel shaped) else shaped)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: facetOf,
   parameters: [mediaType : Bytes, seed : Bytes],
   result: Bytes,
   body: (if ((prim length seed : Nat) =? 0) then (emptyRefusal) else (match (admitted seed)
@@ -302,6 +345,14 @@ definition{
       | Option.none => (seedRefusal)
       | Option.some value => (unaddressedRefusal))
     | Option.some found => (route mediaType found))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: facet,
+  parameters: [mediaType : Bytes, seed : Bytes],
+  result: Bytes,
+  body: (if ((prim length seed : Nat) =? 0) then (emptyRefusal) else (if (same mediaType (treeType)) then (treeFacet false seed) else (if (same mediaType (treeKey)) then (treeFacet true seed) else (facetOf mediaType seed)))),
   axioms: [Quot.sound, propext]
 }
 

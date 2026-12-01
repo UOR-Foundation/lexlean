@@ -1,0 +1,12 @@
+# The label uor-addr gives a code-module tree, for kernel/test.sh. It is a package of its own and no member of the
+# repository's workspace; test.sh builds a copy of it under the lock of the repository, which pins uor-addr.
+[package]
+name = "ccmas-oracle"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+uor-addr = { version = "=0.2.0", default-features = false, features = ["std"] }

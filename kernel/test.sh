@@ -42,7 +42,14 @@ python3 "$here/test/oracle.py" "$repo" requests > "$out/requests.txt"
 python3 "$here/test/oracle.py" "$repo" > "$out/expected.txt"
 (cd "$lean" && { lake build cases > "$out/lake.log" 2>&1 || { grep -E "error" -A4 "$out/lake.log" | head -40; exit 1; }; }
   ./.lake/build/bin/cases "$out/requests.txt" "$repo" "$out" > "$out/answered.txt")
-python3 "$here/test/oracle.py" "$repo" documents "$out"
+# the label uor-addr itself gives each code-module tree, where cargo is at hand
+labeller=""
+if command -v cargo >/dev/null; then
+  rm -rf "$out/ccmas-oracle"; cp -r "$here/test/ccmas-oracle" "$out/ccmas-oracle"; cp "$repo/Cargo.lock" "$out/ccmas-oracle/Cargo.lock"
+  (cd "$out/ccmas-oracle" && CARGO_TARGET_DIR="$out/ccmas-oracle-target" cargo build --release > "$out/cargo.log" 2>&1)     || { tail -20 "$out/cargo.log"; exit 1; }
+  labeller="$out/ccmas-oracle-target/release/ccmas-oracle"
+fi
+python3 "$here/test/oracle.py" "$repo" documents "$out" $labeller
 if diff -q "$out/expected.txt" "$out/answered.txt" >/dev/null; then
   echo "kernel: all $(wc -l < "$out/expected.txt") cases identical"
 else

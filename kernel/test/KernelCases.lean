@@ -86,6 +86,8 @@ def main (args : List String) : IO Unit := do
       IO.FS.writeBinFile s!"{out}/{n}.json" form
       IO.FS.writeBinFile s!"{out}/{n}.kappa" label
       IO.FS.writeBinFile s!"{out}/{n}.bundle" held
+      IO.FS.writeBinFile s!"{out}/{n}.ccmas" (ask "application/x.lexlean.ccmas" source)
+      IO.FS.writeBinFile s!"{out}/{n}.ccmaskappa" (if small then ask "kappa.ccmas" source else ByteArray.empty)
       if form.isEmpty then
         IO.println s!"document {n} {path} unaddressed {shown (said written)}"
         continue

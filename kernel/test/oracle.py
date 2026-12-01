@@ -25,9 +25,18 @@ import re
 import sys
 
 JSON, TEX, KAPPA, BUNDLE = 'application/json', 'application/x-tex', 'kappa', 'application/x.lexlean.bundle'
-SEEDS = ['[3,1,2]', '[ 3, 1 ,2 ]', '{"b":1,"a":[2,{"d":"x","c":0}]}', '{ "a" : [ 2 , { "c" : 0 , "d" : "x" } ] , "b" : 1 }',
+TREE, TREE_KAPPA = 'application/x.lexlean.ccmas', 'kappa.ccmas'
+# A module's form and notation, and another module's notation, as kernel/EXAMPLE.md records the kernel's answers. The
+# oracle cannot read a notation, so it knows these three by heart: which notation is one, and which form it is of.
+DOUBLE = ('{"declarations":[{"body":{"kind":"add","left":{"kind":"var","name":"n"},"right":{"kind":"var","name":"n"}},'
+          '"kind":"definition","name":"double","parameters":[{"name":"n","type":{"kind":"nat"}}],"result":{"kind":"nat"}}],'
+          '"spec":"lexlean/semantic-module/3"}')
+DOUBLE_NOTATION = 'definition{name: double, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
+TWICE_NOTATION = 'definition{name: twice, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
+NOTATION_OF = {DOUBLE_NOTATION: DOUBLE, TWICE_NOTATION: DOUBLE.replace('"name":"double"', '"name":"twice"')}
+SEEDS = [DOUBLE, '[3,1,2]', '[ 3, 1 ,2 ]', '{"b":1,"a":[2,{"d":"x","c":0}]}', '{ "a" : [ 2 , { "c" : 0 , "d" : "x" } ] , "b" : 1 }',
          '0', '"lexlean"', '[]', '{}', '[1', '{"a":}', ')(', '']
-TYPES = [JSON, TEX, KAPPA, BUNDLE, '', 'text/plain', 'application/jso']
+TYPES = [JSON, TEX, KAPPA, BUNDLE, TREE, TREE_KAPPA, '', 'text/plain', 'application/jso']
 SHAPELESS = ['[1]', 'application/json', '']
 OPEN, CLOSE = '\\begin{semanticmodule}\n', '\\end{semanticmodule}'
 SPEC = 'lexlean/semantic-module/3'
@@ -36,7 +45,7 @@ PROJECTS = ['bootstrap', 'kappa', 'kernel', 'std-models', 'std-reasoning', 'stdl
 # library's `JsonRead` and the readers of the notation take time that grows faster than the text they read (README.md).
 LARGEST = int(os.environ.get('KERNEL_LARGEST', '16384'))
 SMALL = 8192
-ALWAYS = ['examples/collections/src/Main.lex.tex']       # the module that holds a scalar outside Latin-1
+ALWAYS = ['bootstrap/src/RustPackage.lex.tex', 'examples/collections/src/Main.lex.tex']     # the two with a scalar outside Latin-1
 
 
 def canonical(seed):
@@ -65,9 +74,9 @@ def route(media, form):
     if media == BUNDLE:
         return entry(JSON, form) + (entry(TEX, known[0]) if known else '')
     if media == '':
-        return JSON + '\n' + TEX + '\n' + BUNDLE + '\n'
+        return JSON + '\n' + TEX + '\n' + BUNDLE + '\n' + TREE + '\n'
     return ('refused: the kernel has no facet of media type ' + media
-            + ', and its facets are application/json, application/x-tex and application/x.lexlean.bundle')
+            + ', and its facets are application/json, application/x-tex, application/x.lexlean.bundle and application/x.lexlean.ccmas')
 
 
 def generate(request):
@@ -76,11 +85,105 @@ def generate(request):
     media, seed = request.split('\t', 1)
     if seed == '':
         return 'refused: the seed is empty, so there is nothing to generate from'
+    if media in (TREE, TREE_KAPPA):
+        written = tree(seed)
+        if written is None:
+            return 'refused: the seed is no semantic module of language 1.2, so it has no code-module tree'
+        return written if media == TREE else label(written)
     form = canonical(seed)
     if form is None:
         return ('refused: the seed is neither one JSON document nor a semantic module of language 1.2, '
                 'so it has no canonical form and no kappa')
     return route(media, form)
+
+
+# The code-module tree of a semantic module (the mapping lexlean/ccmas/1), in canonical S-expressions as uor-addr
+# writes them: an atom is its length in bytes, a colon and its bytes, and a list is its parts between parentheses,
+# one space apart.
+MAPPING = 'lexlean/ccmas/1'
+
+
+def atom(content):
+    data = content.encode() if isinstance(content, str) else content
+    return str(len(data)).encode() + b':' + data
+
+
+def listed(parts):
+    return b'(' + b' '.join(parts) + b')'
+
+
+def encode(value):
+    if isinstance(value, bool):
+        return listed([atom('bool'), atom('true' if value else 'false')])
+    if isinstance(value, int):
+        return listed([atom('int'), atom(str(value))])
+    if isinstance(value, str):
+        return listed([atom('str'), atom(value)])
+    if isinstance(value, list):
+        return listed([atom('list')] + [encode(v) for v in value])
+    keys = sorted(value, key=lambda k: k.encode())
+    if isinstance(value.get('kind'), str):
+        return listed([atom('call'), atom(value['kind'])] + [listed([atom(k), encode(value[k])]) for k in keys if k != 'kind'])
+    return listed([atom('obj')] + [listed([atom(k), encode(value[k])]) for k in keys])
+
+
+def tree_of(value):
+    """the tree of a parsed semantic module, or None when the value is no module."""
+    if not (isinstance(value, dict) and sorted(value) == ['declarations', 'spec']
+            and isinstance(value['spec'], str) and isinstance(value['declarations'], list)):
+        return None
+    return listed([atom('mod'), atom(MAPPING), encode(value['spec'])] + [encode(d) for d in value['declarations']])
+
+
+def tree(seed):
+    try:
+        value = json.loads(seed)
+    except ValueError:
+        value = json.loads(NOTATION_OF[seed]) if seed in NOTATION_OF else None      # the notations the oracle knows
+    written = tree_of(value)
+    return None if written is None else written.decode()
+
+
+def parse(data, at=0):
+    """one S-expression of canonical bytes from `at`: a nested list of atoms' bytes, and where it ends."""
+    if data[at:at + 1] == b'(':
+        at += 1
+        parts = []
+        while data[at:at + 1] != b')':
+            if parts:
+                assert data[at:at + 1] == b' ', 'a list\'s parts are one space apart'
+                at += 1
+            part, at = parse(data, at)
+            parts.append(part)
+        return parts, at + 1
+    colon = data.index(b':', at)
+    count = int(data[at:colon])
+    assert str(count).encode() == data[at:colon], 'an atom\'s length is canonical decimal'
+    return data[colon + 1:colon + 1 + count], colon + 1 + count
+
+
+def decode(node):
+    """the value a tree's node states: the inverse of `encode`."""
+    tag = node[0].decode()
+    if tag == 'bool':
+        return node[1] == b'true'
+    if tag == 'int':
+        return int(node[1])
+    if tag == 'str':
+        return node[1].decode()
+    if tag == 'list':
+        return [decode(n) for n in node[1:]]
+    if tag == 'obj':
+        return {k.decode(): decode(v) for k, v in node[1:]}
+    assert tag == 'call', tag
+    return dict([('kind', node[1].decode())] + [(k.decode(), decode(v)) for k, v in node[2:]])
+
+
+def module_of(written):
+    """the semantic module a tree states: the inverse of `tree_of`."""
+    node, end = parse(written)
+    assert end == len(written) and node[0] == b'mod' and node[1] == MAPPING.encode()
+    return {'spec': decode(node[2]), 'declarations': [decode(n) for n in node[3:]]}
 
 
 def entries(store):
@@ -113,14 +216,6 @@ def generate_from(store, request):
     return 'refused: the store holds no canonical form of ' + name
 
 
-# A module's form and notation, and another module's notation, as kernel/EXAMPLE.md records the kernel's answers. The
-# oracle cannot read a notation, so it knows these three by heart: which notation is one, and which form it is of.
-DOUBLE = ('{"declarations":[{"body":{"kind":"add","left":{"kind":"var","name":"n"},"right":{"kind":"var","name":"n"}},'
-          '"kind":"definition","name":"double","parameters":[{"name":"n","type":{"kind":"nat"}}],"result":{"kind":"nat"}}],'
-          '"spec":"lexlean/semantic-module/3"}')
-DOUBLE_NOTATION = 'definition{name: double, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
-TWICE_NOTATION = 'definition{name: twice, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
-NOTATION_OF = {DOUBLE_NOTATION: DOUBLE, TWICE_NOTATION: DOUBLE.replace('"name":"double"', '"name":"twice"')}
 
 
 def entry_conforms(kind, content):
@@ -148,7 +243,7 @@ def conforms(media, artifact):
         return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
     if media == BUNDLE:
         return coherent(artifact)
-    return False        # no answer to a case is the notation of a semantic module
+    return media == TEX and artifact in NOTATION_OF        # the notations the oracle knows by heart
 
 
 def requests():
@@ -320,7 +415,7 @@ def reads(repo):
     return out + ['document %d %s %s' % (n, 'small' if small(repo, d) else 'large', d) for n, d in enumerate(documents_of(repo))]
 
 
-def documents(repo, out):
+def documents(repo, out, labeller=None):
     """what the driver wrote of each document, judged: `<n>.tex` is the document's body; `<n>.json` is canonical JSON
     of a semantic module of language 1.2; `<n>.kappa` is the label of `<n>.json`; and `<n>.bundle` is the entries of
     the form and of the notation."""
@@ -348,6 +443,41 @@ def documents(repo, out):
             bad.append(path + ': the kappa is not the label of the form')
         if read('bundle') != entry(JSON, form) + entry(TEX, body):
             bad.append(path + ': the bundle is not the entries of the form and the notation')
+    return bad + trees(repo, out, labeller)
+
+
+def trees(repo, out, labeller):
+    """the code-module tree the driver wrote of every document, those with no kappa of JSON included: it states a module
+    of the spec of language 1.2; it is the tree of the module it states, so nothing is lost and nothing is added; it is
+    the tree of the form, where there is one; its label is as written; and uor-addr gives it that label."""
+    bad, files = [], []
+    listing = documents_of(repo)
+    for n, path in enumerate(listing):
+        file = os.path.join(out, '%d.ccmas' % n)
+        written = open(file, 'rb').read()
+        files.append(file)
+        try:
+            module = module_of(written)
+        except (AssertionError, ValueError, IndexError):
+            bad.append(path + ': the tree is no tree of the mapping')
+            continue
+        if module['spec'] != SPEC:
+            bad.append(path + ': the tree names another spec')
+        if tree_of(module) != written:
+            bad.append(path + ': the tree is not the tree of the module it states')
+        if addressed(repo, path) and module != json.loads(open(os.path.join(out, '%d.json' % n), 'rb').read().decode()):
+            bad.append(path + ': the tree does not state the form')
+        stated = open(os.path.join(out, '%d.ccmaskappa' % n), 'rb').read().decode()
+        if stated and stated != 'sha256:' + hashlib.sha256(written).hexdigest():
+            bad.append(path + ': the label of the tree is not as written')
+    if labeller:
+        import subprocess
+        given = subprocess.run([labeller] + files, capture_output=True, text=True).stdout.split()
+        for path, file, label_ in zip(listing, files, given + ['missing'] * len(files)):
+            if label_ != 'sha256:' + hashlib.sha256(open(file, 'rb').read()).hexdigest():
+                bad.append(path + ': uor-addr gives the tree ' + label_)
+    else:
+        sys.stderr.write('kernel: no uor-addr labeller was built, so the labels of the trees are Python\'s alone\n')
     return bad
 
 
@@ -356,7 +486,7 @@ if __name__ == '__main__':
     if sys.argv[2:] == ['requests']:
         sys.stdout.write('\n'.join(reads(repo)) + '\n')
     elif sys.argv[2:3] == ['documents']:
-        found = documents(repo, sys.argv[3])
+        found = documents(repo, sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None)
         sys.stdout.write(''.join(b + '\n' for b in found))
         sys.exit(1 if found else 0)
     else:
