@@ -96,7 +96,8 @@ class Bounds(unittest.TestCase):
         source = text()
         release = RELEASE.read_text(encoding="utf-8")
         uses = re.findall(r"uses: (\S+ # \S+)", source)
-        self.assertEqual(uses, [CHECKOUT, ATTEST])
+        # The file subject and the explicit-digest index each have their own attestation.
+        self.assertEqual(uses, [CHECKOUT, ATTEST, ATTEST])
         for pin in uses:
             self.assertIn(pin, release)
 
@@ -128,6 +129,13 @@ class Run(unittest.TestCase):
                                  repo=REPO, workflow=WORKFLOW, ref=REF, commit=COMMIT)
         self.bundle = self.tmp / "bundle.jsonl"
         self.bundle.write_text(json.dumps(fixture.bundle(body)) + "\n", encoding="utf-8")
+        # The synthetic image index and its explicit name/digest attestation.
+        self.index = self.runner / "probe/index.json"
+        self.index.write_text('{"schemaVersion":2,"manifests":[]}\n', encoding="utf-8")
+        index_body = fixture.statement([("ghcr.io/uor-foundation/lexlean-provenance-probe", fixture.sha256(self.index))],
+                                       repo=REPO, workflow=WORKFLOW, ref=REF, commit=COMMIT)
+        self.index_bundle = self.tmp / "index-bundle.jsonl"
+        self.index_bundle.write_text(json.dumps(fixture.bundle(index_body)) + "\n", encoding="utf-8")
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
 
@@ -147,14 +155,18 @@ class Run(unittest.TestCase):
                 sys.exit("no --deny-self-hosted-runners")
             accept = {accept!r}
             digest = hashlib.sha256(open(file, "rb").read()).hexdigest()
-            if digest != {fixture.sha256(self.subject)!r} and accept != "digest":
+            # Which bundle attests which digest: a file is accepted only
+            # under its own attestation.
+            attested = {{{fixture.sha256(self.subject)!r}: {str(self.bundle)!r},
+                         {fixture.sha256(self.index)!r}: {str(self.index_bundle)!r}}}
+            if digest not in attested and accept != "digest":
                 sys.exit("digest")
             expected = {{"--repo": {REPO!r}, "--signer-workflow": {REPO + "/" + WORKFLOW!r},
                          "--source-ref": {REF!r}, "--source-digest": {COMMIT!r}}}
             for flag, value in expected.items():
                 if flags.get(flag) != value and accept != flag:
                     sys.exit(flag)
-            if "--bundle" in flags and flags["--bundle"] != {str(self.bundle)!r}:
+            if "--bundle" in flags and digest in attested and flags["--bundle"] != attested[digest]:
                 sys.exit("bundle")
             """)
         gh = self.bin / "gh"
@@ -174,6 +186,8 @@ class Run(unittest.TestCase):
             "GITHUB_STEP_SUMMARY": str(summary),
             "GH_TOKEN": "stub",
             "BUNDLE": str(self.bundle),
+            "INDEX_BUNDLE": str(self.index_bundle),
+            "INDEX_DIGEST": "sha256:" + fixture.sha256(self.index),
             "PYTHONDONTWRITEBYTECODE": "1",
         })
         return subprocess.run(["bash", "-c", step["run"]], cwd=ROOT, env=env,
@@ -183,7 +197,9 @@ class Run(unittest.TestCase):
         self.stub()
         result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout.count("refused, as it must be:"), 5)
+        # Five swaps of the file subject, then tampered index bytes and the
+        # file-path attestation offered for the index.
+        self.assertEqual(result.stdout.count("refused, as it must be:"), 7)
         self.assertIn("release_provenance.py binds sha256", result.stdout)
 
     def test_a_provider_that_accepts_any_one_swap_fails_the_probe(self):
