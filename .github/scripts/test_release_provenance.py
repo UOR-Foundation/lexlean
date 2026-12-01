@@ -443,6 +443,20 @@ class Verification(Fixture):
         self.assertIn("downloaded image index does not match its digest", result.stdout)
         self.assertEqual(len(self.calls_of("gh")), 23)
 
+    def test_image_index_must_be_regular_and_nonempty(self):
+        for kind in ("missing", "empty", "symlink"):
+            with self.subTest(kind=kind):
+                self.index.unlink(missing_ok=True)
+                if kind == "empty":
+                    self.index.touch()
+                elif kind == "symlink":
+                    target = self.tmp / "index.json"
+                    target.write_bytes(IMAGE_INDEX)
+                    self.index.symlink_to(target)
+                result = self.verify()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("missing or unsafe image index", result.stdout)
+
     def test_a_swapped_bundle_stops_the_release_even_past_the_signature_check(self):
         all_subjects = [(Path(s).name, sha256(self.work / s)) for s in self.subjects]
         for body, says in (

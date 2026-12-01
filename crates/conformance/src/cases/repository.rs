@@ -5874,6 +5874,7 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
     }
     for needle in [
         "image_index=downloaded/image-index/index.json",
+        "if [ ! -f \"$image_index\" ] || [ -L \"$image_index\" ] || [ ! -s \"$image_index\" ]; then",
         "sha256sum \"$image_index\"",
         "if [ \"$actual\" != \"$DIGEST\" ]; then",
     ] {
@@ -5950,8 +5951,8 @@ fn release_provenance_decisions() {
         .and_then(|count| count.parse::<usize>().ok())
         .unwrap_or(0);
     assert!(
-        ran >= 29,
-        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 29:\n{report}"
+        ran >= 30,
+        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 30:\n{report}"
     );
 }
 

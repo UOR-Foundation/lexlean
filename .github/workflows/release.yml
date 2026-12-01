@@ -531,7 +531,10 @@ jobs:
           # Verify the signature against the exact index bytes, not just
           # the unsigned statement contents. No package read grant needed.
           image_index=downloaded/image-index/index.json
-          test -f "$image_index" && test ! -L "$image_index" && test -s "$image_index"
+          if [ ! -f "$image_index" ] || [ -L "$image_index" ] || [ ! -s "$image_index" ]; then
+            echo "::error::missing or unsafe image index"
+            exit 1
+          fi
           actual="sha256:$(sha256sum "$image_index" | cut -d' ' -f1)"
           if [ "$actual" != "$DIGEST" ]; then
             echo "::error::downloaded image index does not match its digest"
