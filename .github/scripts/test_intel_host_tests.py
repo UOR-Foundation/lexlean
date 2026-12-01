@@ -597,6 +597,31 @@ class FactoryTests(unittest.TestCase):
         self.assertEqual({role: item["attempt"] for role, item in selected.items()},
                          {"construction": 1, "lower": 2, "print": 3, "validate": 1, "moves": 1})
 
+    def test_five_lane_partition_preserves_and_requires_core_lineage(self):
+        fixture = Fixture(self.directory)
+        # Exercise the new partition without rewriting the historical
+        # four-lane provider receipt or its expected rejection.
+        fixture.lanes["lanes"]["core"] = ["extra"]
+        roles = ("construction", *fixture.lanes["lanes"])
+        first = dict.fromkeys(roles, "success")
+        first["core"] = "failure"
+        second = dict.fromkeys(roles, "success")
+        lineage = fixture.history([first, second],
+                                  retained=[[role for role in roles if role != "core"]])
+        trusted = fixture.trusted(2)
+        selected = factory.resolve_lineage(lineage, fixture.lanes["lanes"], trusted)
+        self.assertEqual({role: item["attempt"] for role, item in selected.items()},
+                         {role: 2 if role == "core" else 1 for role in roles})
+        self.assertEqual(selected["core"]["artifact"], "intel-core-a2")
+        # Supply a complete, self-consistent provider inventory with the
+        # core role missing; a mere count check must not accept it.
+        del first["core"]
+        del second["core"]
+        incomplete = fixture.history([first, second],
+                                     retained=[[role for role in roles if role != "core"]])
+        with self.assertRaisesRegex(factory.Invalid, "missing or duplicate execution: core"):
+            factory.resolve_lineage(incomplete, fixture.lanes["lanes"], trusted)
+
     def test_a_superseded_expired_artifact_is_explained_not_required(self):
         fixture = Fixture(self.directory)
         lineage = self.rerun_lower(fixture)
