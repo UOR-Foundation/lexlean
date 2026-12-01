@@ -190,6 +190,58 @@ def pairs():
     return [(one, two, True), (one, DOUBLE_NOTATION, True), (one, DOUBLE, True), (one, head % ('One', '') + body % TWICE_NOTATION, False)]
 
 
+def judge(request):
+    """the lineage's table: whether a kernel is admitted, from what the caller states of it. The verdict of the checks,
+    whether the lineage reaches the genesis, and who verified are the caller's words, which the table does not check."""
+    parts = request.split('\t')
+    if len(parts) != 8 or parts[0] != 'admit':
+        return ('refused: a request is admit, then a candidate, a parent, the current kernel, the lineage, a verifier, '
+                'a signature and a verdict, each after a tab')
+    _, candidate, parent, head, lineage, verifier, signature, verdict = parts
+    if re.fullmatch(r'sha256:[0-9a-f]{64}', candidate) is None:
+        return 'refused: ' + candidate + ' is no kappa, and a kernel is named by the kappa of its own record'
+    if signature != 'none':
+        return ('refused: kernel ' + candidate + ' carries a signature, but a kernel is keyless: only the verification of '
+                'the current kernel admits one')
+    if verdict != 'passed':
+        return 'refused: the checks did not pass on kernel ' + candidate + ', so it is not admitted'
+    if parent == 'none':
+        if head != 'none':
+            return 'refused: kernel ' + candidate + ' names no parent, but the genesis is already made and the current kernel is ' + head
+        if verifier != candidate:
+            return 'refused: the genesis kernel ' + candidate + ' was verified by ' + verifier + ', not by itself'
+        return 'admitted: kernel ' + candidate + ' is the genesis, verified by itself with no key'
+    if lineage != 'reaches':
+        return 'refused: the lineage of kernel ' + candidate + ' does not reach the genesis'
+    if parent != head:
+        return 'refused: kernel ' + candidate + ' derives from ' + parent + ', not from the current kernel ' + head
+    if verifier != head:
+        return ('refused: kernel ' + candidate + ' was verified by ' + verifier + ', not by the current kernel ' + head
+                + ', and no verifier outside the kernel admits a kernel')
+    return 'admitted: kernel ' + candidate + ' follows ' + head + ', verified by ' + head + ' with no key'
+
+
+def judged():
+    """the requests to the lineage: the two admissions, each refusal Studio.Kernel of verdant-studio has but the one
+    of a maintainer, and the requests that are no request."""
+    k0, k1, k2, x9 = label('k0'), label('k1'), label('k2'), label('x9')
+    ask = lambda *fields: '\t'.join(('admit',) + fields)
+    return [ask(k1, 'none', 'none', 'genesis', k1, 'none', 'passed'),            # the genesis
+            ask(k2, k1, k1, 'reaches', k1, 'none', 'passed'),                    # a successor its current kernel verified
+            ask(k2, k1, k1, 'reaches', k1, 'key:alex', 'passed'),                # signed
+            ask(k2, k1, k1, 'reaches', k1, 'none', 'failed'),                    # its checks failed
+            ask(k2, k1, k1, 'broken', k1, 'none', 'passed'),                     # its lineage is broken
+            ask(k2, k0, k1, 'reaches', k1, 'none', 'passed'),                    # it does not follow the current kernel
+            ask(k2, k1, k1, 'reaches', x9, 'none', 'passed'),                    # verified outside the kernel
+            ask(k2, 'none', k1, 'genesis', k2, 'none', 'passed'),                # a second genesis
+            ask(k1, 'none', 'none', 'genesis', x9, 'none', 'passed'),            # a genesis another verified
+            ask('kernel-two', k1, k1, 'reaches', k1, 'none', 'passed'),          # named by no kappa
+            ask(k2, k1, k1, 'reaches', k1, 'none'),                              # a part short
+            ask(k2, k1, k1, 'reaches', k1, 'none', 'passed', 'more'),            # a part over
+            '\t'.join(('retire', k2, k1, k1, 'reaches', k1, 'none', 'passed')),  # another verb
+            'admit', '']
+
+
 def shown(text):
     return text.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
 
@@ -248,6 +300,7 @@ def lines(repo):
         out.append('store ' + ('1' if sound(store) else '0') + ('1' if coherent(store) else '0'))
         out += ['at ' + shown(r) + ' => ' + shown(generate_from(store, r)) for r in asked]
     out += ['pair ' + ('1' if alike else '0') for _, _, alike in pairs()]
+    out += ['judge ' + shown(r) + ' => ' + shown(judge(r)) for r in judged()]
     # of a document: its notation conforms; the document and its notation have one kappa; its bundle conforms; and of
     # a small one, the form has that kappa, the form's notation is the document's, and the bundle, as a store, answers
     # the notation and the form for the kappa
@@ -263,6 +316,7 @@ def reads(repo):
         out += ['at ' + shown(r) for r in asked]
     for one, two, _ in pairs():
         out += ['first ' + shown(one), 'second ' + shown(two)]
+    out += ['judge ' + shown(r) for r in judged()]
     return out + ['document %d %s %s' % (n, 'small' if small(repo, d) else 'large', d) for n, d in enumerate(documents_of(repo))]
 
 

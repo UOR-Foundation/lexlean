@@ -1,4 +1,5 @@
 import LexLeanKernel.Generation
+import LexLeanKernel.Lineage
 import LexLeanKappa.Label
 
 /-! Runs the kernel's generation on what `oracle.py REPO requests` writes, and prints what `oracle.py REPO` prints.
@@ -64,6 +65,9 @@ def main (args : List String) : IO Unit := do
       kept := ask "kappa" (unshown (after line 6)).toUTF8
     else if line.startsWith "second " then
       IO.println s!"pair {yes (ask "kappa" (unshown (after line 7)).toUTF8 == kept)}"
+    else if line.startsWith "judge " || line == "judge" then
+      let asked := after line 6
+      IO.println s!"judge {asked} => {shown (said (LexLeanKernel.Lineage.request (unshown asked).toUTF8))}"
     else if line.startsWith "at " then
       let request := after line 3
       IO.println s!"at {request} => {shown (said (generateFrom store (unshown request).toUTF8))}"

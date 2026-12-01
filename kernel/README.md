@@ -58,6 +58,28 @@ seed by that rule. Two modules of the repository are so refused, `bootstrap/src/
   (`uor_addr::codemodule`, canonical S-expressions) that this slice does not use. Which realization and which axis a
   module's κ is, is the maintainers' to say.
 
+## A kernel's lineage
+
+`src/Lineage.lex.tex` states, as a decision table, when a kernel is admitted. It is shaped as `Studio.Kernel` of
+verdant-studio is, and it is a table and no check.
+
+- `request` takes `admit`, then a candidate, a parent, the current kernel, the lineage, a verifier, a signature and a
+  verdict, each after a tab.
+- A kernel is named by the κ-label of its own record, so a candidate that is no κ-label is refused.
+- A kernel is keyless: a candidate that carries a signature is refused.
+- A candidate whose checks did not pass is refused.
+- The genesis names no parent. It is admitted when no kernel is current yet and it verified itself.
+- A successor is admitted when its lineage reaches the genesis, it derives from the current kernel, and the current
+  kernel verified it. A verifier outside the kernel admits no kernel.
+
+Three of its inputs are the caller's words, which the table does not check: the verdict of the checks, whether the
+lineage reaches the genesis, and who verified. So the table says what follows from them and does not establish
+them. Walking a lineage back to its genesis and running the checks need a store and the kernel itself, and are a
+separate item. The table makes no claim about the fixed point of issue 273 and replaces nothing.
+
+`Studio.Kernel` also refuses a candidate that names a maintainer other than the Verdant Observer. This table has no
+such rule: who maintains LexLean's kernel is the maintainers' to say.
+
 `src/Schema.lex.tex` is `schemas/semantic-module-v2.schema.json`, which gives each value of a semantic module its
 position. The kernel carries it, so a request does not; `schema.py` writes the module and checks it is current.
 
@@ -75,6 +97,8 @@ compares every answer with the oracle's. The oracle is written without the kerne
   label, one with a content that is not canonical, one cut short, and the empty one; a bundle, a form alone, the
   form of one module with the notation of another, a notation alone, and a bundle with an entry after it; and a
   form's entry with a forged or a cut entry after it, and with a cut entry before it;
+- for the lineage, the two admissions, each refusal, and the requests that are no request, judged by a table of its
+  own;
 - for the scope of the identity, pairs of seeds: one body under two names and two import lists, a document and its
   body, a document and its form, and two bodies;
 - for a module, the committed source. `lexlean fmt --check` holds it canonical, so the notation the kernel writes of a
@@ -83,7 +107,7 @@ compares every answer with the oracle's. The oracle is written without the kerne
   entries of the form and of the body.
 
 The modules are those of language 1.2 in `bootstrap`, `kappa`, `kernel`, `stdlib`, `std-models`, `std-reasoning` and
-the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound): 82 modules, and 231 cases in all. With the
+the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound): 82 modules, and 247 cases in all. With the
 bound at 32,768 the 101 modules took 67 minutes, and all but the two below were answered as the oracle answers.
 
 Lean's `decide` does not reduce an operation on `Bytes` in the runtime of language 1.2 (the runtime's operations are
@@ -99,6 +123,7 @@ the bound, and it asks a module back from its JSON only up to 8,192 bytes. `test
 
 ## What it leaves out
 
-The kernel's lineage, and the generators of Lean 4 and Rust. The store is a value the caller holds, and no service.
+The walk of a lineage and the running of a kernel's checks, and the generators of Lean 4 and Rust. The compiler does
+not run through the kernel, and nothing here changes the compiler. The store is a value the caller holds, and no service.
 The notation facet is the body of a module and not a whole document: the name, glossaries and imports of a module are
 no part of its semantic form.
