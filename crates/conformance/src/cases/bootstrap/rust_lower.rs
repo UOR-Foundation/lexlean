@@ -119,6 +119,14 @@ pub(crate) fn check_bs07_certificate_budget(
     check_certificate_rows(rows)
 }
 
+/// BS-07's normative assertion of the budget: the predicate the regeneration
+/// writer runs, failing the case with its reason.
+fn assert_certificate_budget(result: &lexlean::api::production::ProductionResult) {
+    if let Err(reason) = check_bs07_certificate_budget(result) {
+        panic!("{reason}");
+    }
+}
+
 /// A tree of typing sites as the `Ty` the typing root returns: a node is a
 /// pair of its own type (nil when it reads none) and the chain of its
 /// children, a leaf is nil.
@@ -1126,8 +1134,7 @@ pub(super) fn case() {
     // room, and `max_file_bytes` stays the limit generation enforces. The
     // regeneration writer checks the same predicate before delivery; this
     // normative case still checks it on the export it actually consumes.
-    check_bs07_certificate_budget(&exported.output.result)
-        .unwrap_or_else(|reason| panic!("{reason}"));
+    assert_certificate_budget(&exported.output.result);
     let packages = harness::tree(&bundle.join("packages"));
     let committed_packages = harness::tree(&harness::fixture_dir("bootstrap").join("packages"));
     assert_eq!(
@@ -1244,6 +1251,29 @@ mod certificate_budget_tests {
                 .contains("missing or empty"));
         }
         assert!(check_certificate_rows([]).is_err());
+    }
+
+    /// The assertion `case` makes, over an export shaped like the real one.
+    #[test]
+    fn bs07_assertion_accepts_the_measured_export() {
+        assert_certificate_budget(&crate::production_export::fixture::result());
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "BS-07: LexLeanBoot.CalculusCheck.siteTrees: a certificate part of 3538945 bytes is beyond 3538944, the measured budget of SPEC.md §17.16"
+    )]
+    fn bs07_assertion_fails_on_an_oversized_part() {
+        let mut result = crate::production_export::fixture::result();
+        let site_trees = result
+            .roots
+            .iter_mut()
+            .find(|root| root.root == "LexLeanBoot.CalculusCheck.siteTrees")
+            .expect("the typing root");
+        site_trees.outputs[0].certification.certificates[1]
+            .file
+            .byte_length = CERTIFICATE_BUDGET + 1;
+        assert_certificate_budget(&result);
     }
 
     #[test]
