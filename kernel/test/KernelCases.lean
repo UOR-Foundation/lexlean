@@ -1,12 +1,12 @@
 import LexLeanKernel.Generation
 import LexLeanKappa.Label
 
-/-! Runs the kernel's generation on the requests `oracle.py requests` writes, and prints what `oracle.py` prints.
+/-! Runs the kernel's generation on what `oracle.py REPO requests` writes, and prints what `oracle.py REPO` prints.
 
     cases REQUESTS REPO OUT
 
-Of a document it also writes the three facets to `OUT/<n>.tex`, `OUT/<n>.json` and `OUT/<n>.kappa`, which
-`oracle.py documents` judges against the committed source. -/
+Of a document it also writes the facets to `OUT/<n>.tex`, `OUT/<n>.json`, `OUT/<n>.kappa` and `OUT/<n>.bundle`, which
+`oracle.py REPO documents OUT` judges against the committed source. -/
 
 open LexLeanKernel.Generation
 
@@ -29,38 +29,62 @@ def said (bytes : ByteArray) : String :=
   | some text => text
   | none => "<not UTF-8>"
 
-def mark (mediaType : ByteArray) (artifact : ByteArray) : String :=
-  if conforms mediaType artifact then "1" else "0"
-
 def yes (holds : Bool) : String := if holds then "1" else "0"
+
+def mark (mediaType : ByteArray) (artifact : ByteArray) : String :=
+  yes (conforms mediaType artifact)
 
 def ask (mediaType : String) (seed : ByteArray) : ByteArray :=
   generate ((mediaType ++ "\t").toUTF8 ++ seed)
+
+def askFrom (store : ByteArray) (mediaType : String) (label : ByteArray) : ByteArray :=
+  generateFrom store ((mediaType ++ "\t").toUTF8 ++ label)
+
+def after (line : String) (count : Nat) : String := String.ofList (line.toList.drop count)
 
 def main (args : List String) : IO Unit := do
   let lines := (← IO.FS.lines (args[0]!)).toList
   let repo := args[1]!
   let out := args[2]!
   -- the label of a blob in kappa-registry (`kappa_from_bytes`, its conformance test `blob_kappa_is_sha256`)
-  let registry := said (LexLeanKappa.Label.kappaLabel "hello world".toUTF8)
-  IO.println s!"registry {registry}"
+  IO.println s!"registry {said (LexLeanKappa.Label.kappaLabel "hello world".toUTF8)}"
+  let mut store := ByteArray.empty
   for line in lines do
     if line.startsWith "seed " then
-      let seed := (unshown (String.ofList (line.toList.drop 5))).toUTF8
+      let seed := (unshown (after line 5)).toUTF8
       let form := ask "application/json" seed
-      IO.println s!"fixed {if ask "application/json" form == form then "True" else "False"} {if ask "kappa" seed == ask "kappa" form then "True" else "False"}"
+      let label := ask "kappa" seed
+      let held := ask "application/x.lexlean.bundle" seed
+      IO.println s!"fixed {yes (ask "application/json" form == form)}{yes (ask "kappa" form == label)}{yes (askFrom held "application/json" label == form)}"
+    else if line.startsWith "store " || line == "store" then
+      store := (unshown (after line 6)).toUTF8
+      IO.println s!"store {mark bundleType store}"
+    else if line.startsWith "at " then
+      let request := after line 3
+      IO.println s!"at {request} => {shown (said (generateFrom store (unshown request).toUTF8))}"
     else if line.startsWith "document " then
       let parts := line.splitOn " "
       let n := parts[1]!
-      let path := parts[2]!
+      let small := parts[2]! == "small"
+      let path := parts[3]!
       let source := ((← IO.FS.readFile s!"{repo}/{path}").replace "\r\n" "\n").toUTF8
       let written := ask "application/x-tex" source
-      let form := ask "application/json" source
-      let label := ask "kappa" source
+      -- the other facets from one admission of the document, as `generate` routes them
+      let (form, label, held) := match admitted source with
+        | some seed => (route jsonType seed, route kappaKey seed, route bundleType seed)
+        | none => (ByteArray.empty, ByteArray.empty, ByteArray.empty)
       IO.FS.writeBinFile s!"{out}/{n}.tex" written
       IO.FS.writeBinFile s!"{out}/{n}.json" form
       IO.FS.writeBinFile s!"{out}/{n}.kappa" label
-      IO.println s!"document {n} {path} {mark texType written}{yes (ask "application/x-tex" written == written)}{yes (ask "kappa" written == label)}{yes (ask "kappa" form == label)}{yes (ask "application/x-tex" form == written)}"
+      IO.FS.writeBinFile s!"{out}/{n}.bundle" held
+      if form.isEmpty then
+        IO.println s!"document {n} {path} unaddressed {shown (said written)}"
+        continue
+      let always := [conforms texType written, ask "kappa" written == label, conforms bundleType held]
+      let more := if small then [ask "kappa" form == label, ask "application/x-tex" form == written,
+        askFrom held "application/x-tex" label == written, askFrom held "application/json" label == form] else []
+      IO.println s!"document {n} {path} {String.join ((always ++ more).map yes)}"
+      (← IO.getStdout).flush
     else
       let answer := generate (unshown line).toUTF8
-      IO.println s!"{line} => {mark jsonType answer}{mark texType answer}{mark kappaKey answer} {shown (said answer)}"
+      IO.println s!"{line} => {mark jsonType answer}{mark texType answer}{mark kappaKey answer}{mark bundleType answer} {shown (said answer)}"

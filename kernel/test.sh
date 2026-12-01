@@ -38,11 +38,11 @@ globs = ["LexLeanRuntime.+", "LexLeanStd.+", "LexLeanKappa.+", "LexLeanBoot.+", 
 name = "cases"
 root = "KernelCases"
 EOF
-python3 "$here/test/oracle.py" requests > "$out/requests.txt"
-python3 "$here/test/oracle.py" > "$out/expected.txt"
+python3 "$here/test/oracle.py" "$repo" requests > "$out/requests.txt"
+python3 "$here/test/oracle.py" "$repo" > "$out/expected.txt"
 (cd "$lean" && { lake build cases > "$out/lake.log" 2>&1 || { grep -E "error" -A4 "$out/lake.log" | head -40; exit 1; }; }
   ./.lake/build/bin/cases "$out/requests.txt" "$repo" "$out" > "$out/answered.txt")
-python3 "$here/test/oracle.py" documents "$repo" "$out"
+python3 "$here/test/oracle.py" "$repo" documents "$out"
 if diff -q "$out/expected.txt" "$out/answered.txt" >/dev/null; then
   echo "kernel: all $(wc -l < "$out/expected.txt") cases identical"
 else

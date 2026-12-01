@@ -1,6 +1,7 @@
 \begin{lexlean}{Generation}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{LexLeanStd.Text}
+\importmodule{LexLeanStd.Numeral}
 \importmodule{LexLeanKappa.Label}
 \importmodule{LexLeanKappa.Json}
 \importmodule{LexLeanStd.Json}
@@ -32,10 +33,17 @@ definition{name: texType, parameters: [], result: Bytes, body: (text "applicatio
 definition{name: kappaKey, parameters: [], result: Bytes, body: (text "kappa")}
 
 definition{
+  name: bundleType,
+  parameters: [],
+  result: Bytes,
+  body: (text "application/x.lexlean.bundle")
+}
+
+definition{
   name: manifest,
   parameters: [],
   result: Bytes,
-  body: (prim append (prim append (jsonType) 0x0a : Bytes) (prim append (texType) 0x0a : Bytes) : Bytes)
+  body: (prim append (prim append (jsonType) 0x0a : Bytes) (prim append (prim append (texType) 0x0a : Bytes) (prim append (bundleType) 0x0a : Bytes) : Bytes) : Bytes)
 }
 
 definition{
@@ -60,10 +68,17 @@ definition{
 }
 
 definition{
+  name: unaddressedRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: the seed is a semantic module, but its form holds a number that is no integer, a repeated member name, or a scalar outside ASCII and Latin-1, and the kappa of such a form is not defined (KA-03)")
+}
+
+definition{
   name: unknownRefusal,
   parameters: [mediaType : Bytes],
   result: Bytes,
-  body: (prim append (prim append (text "refused: the kernel has no facet of media type ") mediaType : Bytes) (text ", and its facets are application/json and application/x-tex") : Bytes)
+  body: (prim append (prim append (text "refused: the kernel has no facet of media type ") mediaType : Bytes) (text ", and its facets are application/json, application/x-tex and application/x.lexlean.bundle") : Bytes)
 }
 
 definition{
@@ -94,48 +109,187 @@ definition{
 }
 
 definition{
-  name: readNotation,
+  name: readValue,
   parameters: [body : Bytes],
+  result: (Option LexLeanStd.Json::Json),
+  body: (match (schema)
+    | Option.none => (ctor Option.none [LexLeanStd.Json::Json])
+    | Option.some shape => (match (LexLeanBoot.SemanticRead::parseSemanticModule shape body (spec))
+      | Result.error problem => (ctor Option.none [LexLeanStd.Json::Json])
+      | Result.ok value => (ctor Option.some [LexLeanStd.Json::Json] value))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: written,
+  parameters: [value : LexLeanStd.Json::Json],
   result: (Option Bytes),
   body: (match (schema)
     | Option.none => (ctor Option.none [Bytes])
-    | Option.some shape => (match (LexLeanBoot.SemanticRead::parseSemanticModule shape body (spec))
+    | Option.some shape => (match (LexLeanBoot.SemanticPrint::printSemanticModule shape value)
       | Result.error problem => (ctor Option.none [Bytes])
-      | Result.ok value => (LexLeanKappa.Json::canonicalJson (LexLeanStd.Json::writeJson value)))),
+      | Result.ok printed => (ctor Option.some [Bytes] printed))),
   axioms: [Quot.sound, propext]
+}
+
+structure{
+  name: Admitted,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: form, type: Bytes}, {name: value, type: (Option LexLeanStd.Json::Json)}]
 }
 
 definition{
   name: notation,
-  parameters: [form : Bytes],
+  parameters: [seed : Admitted],
   result: (Option Bytes),
-  body: (match (schema)
-    | Option.none => (ctor Option.none [Bytes])
-    | Option.some shape => (match (LexLeanStd.JsonRead::readJson form)
+  body: (match (project seed value)
+    | Option.some value => (written value)
+    | Option.none => (match (LexLeanStd.JsonRead::readJson (project seed form))
       | Option.none => (ctor Option.none [Bytes])
-      | Option.some value => (match (LexLeanBoot.SemanticPrint::printSemanticModule shape value)
-        | Result.error problem => (ctor Option.none [Bytes])
-        | Result.ok written => (ctor Option.some [Bytes] written)))),
+      | Option.some value => (written value))),
   axioms: [Quot.sound, propext]
 }
 
 definition{
-  name: canonical,
+  name: held,
+  parameters: [form : Bytes],
+  result: Admitted,
+  body: (record Admitted {form := form, value := (ctor Option.none [LexLeanStd.Json::Json])})
+}
+
+definition{
+  name: admitted,
   parameters: [seed : Bytes],
-  result: (Option Bytes),
+  result: (Option Admitted),
   body: (match (LexLeanKappa.Json::canonicalJson seed)
-    | Option.some form => (ctor Option.some [Bytes] form)
-    | Option.none => (readNotation (moduleBody seed))),
+    | Option.some form => (ctor Option.some [Admitted] (held form))
+    | Option.none => (match (readValue (moduleBody seed))
+      | Option.none => (ctor Option.none [Admitted])
+      | Option.some value => (match (LexLeanKappa.Json::canonicalJson (LexLeanStd.Json::writeJson value))
+        | Option.none => (ctor Option.none [Admitted])
+        | Option.some form => (ctor Option.some [Admitted] (record Admitted {form := form, value := (ctor Option.some [LexLeanStd.Json::Json] value)}))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: conformsFacet,
+  parameters: [mediaType : Bytes, artifact : Bytes],
+  result: Bool,
+  body: (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
+    | Option.none => false
+    | Option.some form => (same form artifact)) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (texType)) then (match (readValue artifact)
+    | Option.none => false
+    | Option.some value => (match (written value)
+      | Option.none => false
+      | Option.some printed => (same printed artifact))) else false))),
+  axioms: [Quot.sound, propext]
+}
+
+structure{
+  name: Entry,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: mediaType, type: Bytes},
+    {name: label, type: Bytes},
+    {name: content, type: Bytes},
+    {name: next, type: Nat}
+  ]
+}
+
+definition{
+  name: entry,
+  parameters: [mediaType : Bytes, content : Bytes],
+  result: Bytes,
+  body: (prim append (prim append (prim append mediaType 0x09 : Bytes) (prim append (LexLeanKappa.Label::kappaLabel content) 0x09 : Bytes) : Bytes) (prim append (prim append (LexLeanStd.Numeral::decimal (prim length content : Nat)) 0x0a : Bytes) (prim append content 0x0a : Bytes) : Bytes) : Bytes),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: tailFrom,
+  parameters: [subject : Bytes, position : Nat],
+  result: Bytes,
+  body: (LexLeanStd.Text::sliceOr subject position (prim subtract (prim length subject : Nat) position : Nat))
+}
+
+definition{
+  name: sized,
+  parameters: [mediaType : Bytes, label : Bytes, rest : Bytes, mark : Nat, position : Nat],
+  result: (Option Entry),
+  body: (let size : Bytes := (LexLeanStd.Text::sliceOr rest 0 mark); (if (LexLeanStd.Numeral::canonicalDecimal size) then (match (LexLeanStd.Numeral::parseDecimal size)
+    | Option.none => (ctor Option.none [Entry])
+    | Option.some count => (let content : Bytes := (LexLeanStd.Text::sliceOr rest (mark + 1) count); (if ((prim length content : Nat) =? count) then (if (same (LexLeanStd.Text::sliceOr rest ((mark + 1) + count) 1) 0x0a) then (ctor Option.some [Entry] (record Entry {mediaType := mediaType, label := label, content := content, next := ((((position + mark) + 1) + count) + 1)})) else (ctor Option.none [Entry])) else (ctor Option.none [Entry])))) else (ctor Option.none [Entry]))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: entryAt,
+  parameters: [store : Bytes, position : Nat],
+  result: (Option Entry),
+  body: (let rest : Bytes := (tailFrom store position); (match (LexLeanStd.Text::find rest 0x09)
+    | Option.none => (ctor Option.none [Entry])
+    | Option.some one => (let labelled : Bytes := (tailFrom rest (one + 1)); (match (LexLeanStd.Text::find labelled 0x09)
+      | Option.none => (ctor Option.none [Entry])
+      | Option.some two => (let counted : Bytes := (tailFrom labelled (two + 1)); (match (LexLeanStd.Text::find counted 0x0a)
+        | Option.none => (ctor Option.none [Entry])
+        | Option.some mark => (sized (LexLeanStd.Text::sliceOr rest 0 one) (LexLeanStd.Text::sliceOr labelled 0 two) counted mark ((((position + one) + 1) + two) + 1)))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: resolveStep,
+  parameters: [store : Bytes, label : Bytes, state : (Nat * (Option Bytes))],
+  result: (Option (Nat * (Option Bytes))),
+  body: (if ((first state) <? (prim length store : Nat)) then (match (entryAt store (first state))
+    | Option.none => (ctor Option.none [(Nat * (Option Bytes))])
+    | Option.some found => (if (same (project found label) label) then (if (same (project found mediaType) (jsonType)) then (ctor Option.some [(Nat * (Option Bytes))] ((prim length store : Nat), (ctor Option.some [Bytes] (project found content)))) else (ctor Option.some [(Nat * (Option Bytes))] ((project found next), (ctor Option.none [Bytes])))) else (ctor Option.some [(Nat * (Option Bytes))] ((project found next), (ctor Option.none [Bytes]))))) else (ctor Option.none [(Nat * (Option Bytes))])),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: resolve,
+  parameters: [store : Bytes, label : Bytes],
+  result: (Option Bytes),
+  body: (second (first (prim iterate_until (fun [label, store] (state : (Nat * (Option Bytes))) => (resolveStep store label state)) ((prim length store : Nat) + 1) (0, (ctor Option.none [Bytes])) : ((Nat * (Option Bytes)) * Bool)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: soundStep,
+  parameters: [store : Bytes, state : (Nat * Bool)],
+  result: (Option (Nat * Bool)),
+  body: (if ((first state) <? (prim length store : Nat)) then (match (entryAt store (first state))
+    | Option.none => (ctor Option.some [(Nat * Bool)] ((prim length store : Nat), false))
+    | Option.some found => (if (same (LexLeanKappa.Label::kappaLabel (project found content)) (project found label)) then (if (conformsFacet (project found mediaType) (project found content)) then (ctor Option.some [(Nat * Bool)] ((project found next), true)) else (ctor Option.some [(Nat * Bool)] ((prim length store : Nat), false))) else (ctor Option.some [(Nat * Bool)] ((prim length store : Nat), false)))) else (ctor Option.none [(Nat * Bool)])),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: sound,
+  parameters: [store : Bytes],
+  result: Bool,
+  body: (if ((prim length store : Nat) =? 0) then false else (second (first (prim iterate_until (fun [store] (state : (Nat * Bool)) => (soundStep store state)) ((prim length store : Nat) + 1) (0, true) : ((Nat * Bool) * Bool))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: bundle,
+  parameters: [seed : Admitted],
+  result: Bytes,
+  body: (match (notation seed)
+    | Option.none => (entry (jsonType) (project seed form))
+    | Option.some printed => (prim append (entry (jsonType) (project seed form)) (entry (texType) printed) : Bytes)),
   axioms: [Quot.sound, propext]
 }
 
 definition{
   name: route,
-  parameters: [mediaType : Bytes, form : Bytes],
+  parameters: [mediaType : Bytes, seed : Admitted],
   result: Bytes,
-  body: (if (same mediaType (jsonType)) then form else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::kappaLabel form) else (if (same mediaType (texType)) then (match (notation form)
+  body: (if (same mediaType (jsonType)) then (project seed form) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::kappaLabel (project seed form)) else (if (same mediaType (texType)) then (match (notation seed)
     | Option.none => (notationRefusal)
-    | Option.some written => written) else (if ((prim length mediaType : Nat) =? 0) then (manifest) else (unknownRefusal mediaType))))),
+    | Option.some printed => printed) else (if (same mediaType (bundleType)) then (bundle seed) else (if ((prim length mediaType : Nat) =? 0) then (manifest) else (unknownRefusal mediaType)))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -143,9 +297,11 @@ definition{
   name: facet,
   parameters: [mediaType : Bytes, seed : Bytes],
   result: Bytes,
-  body: (if ((prim length seed : Nat) =? 0) then (emptyRefusal) else (match (canonical seed)
-    | Option.none => (seedRefusal)
-    | Option.some form => (route mediaType form))),
+  body: (if ((prim length seed : Nat) =? 0) then (emptyRefusal) else (match (admitted seed)
+    | Option.none => (match (readValue (moduleBody seed))
+      | Option.none => (seedRefusal)
+      | Option.some value => (unaddressedRefusal))
+    | Option.some found => (route mediaType found))),
   axioms: [Quot.sound, propext]
 }
 
@@ -155,7 +311,55 @@ definition{
   result: Bytes,
   body: (match (LexLeanStd.Text::find request 0x09)
     | Option.none => (shapeRefusal)
-    | Option.some at => (facet (LexLeanStd.Text::sliceOr request 0 at) (LexLeanStd.Text::sliceOr request (at + 1) (prim subtract (prim length request : Nat) (at + 1) : Nat)))),
+    | Option.some at => (facet (LexLeanStd.Text::sliceOr request 0 at) (tailFrom request (at + 1)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: storeShapeRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: a request to a store is a media type, a tab, then a kappa")
+}
+
+definition{
+  name: labelRefusal,
+  parameters: [label : Bytes],
+  result: Bytes,
+  body: (prim append (prim append (text "refused: ") label : Bytes) (text " is no kappa, which is sha256: and 64 lowercase hexadecimal digits") : Bytes)
+}
+
+definition{
+  name: absentRefusal,
+  parameters: [label : Bytes],
+  result: Bytes,
+  body: (prim append (text "refused: the store holds no canonical form of ") label : Bytes)
+}
+
+definition{
+  name: forgedRefusal,
+  parameters: [label : Bytes],
+  result: Bytes,
+  body: (prim append (prim append (text "refused: the store's entry of ") label : Bytes) (text " is not a canonical form of that kappa, so nothing is generated from it") : Bytes)
+}
+
+definition{
+  name: facetFrom,
+  parameters: [store : Bytes, mediaType : Bytes, label : Bytes],
+  result: Bytes,
+  body: (if (LexLeanKappa.Label::isLabel label) then (match (resolve store label)
+    | Option.none => (absentRefusal label)
+    | Option.some form => (if (same (LexLeanKappa.Label::kappaLabel form) label) then (if (conformsFacet (jsonType) form) then (route mediaType (held form)) else (forgedRefusal label)) else (forgedRefusal label))) else (labelRefusal label)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: generateFrom,
+  parameters: [store : Bytes, request : Bytes],
+  result: Bytes,
+  body: (match (LexLeanStd.Text::find request 0x09)
+    | Option.none => (storeShapeRefusal)
+    | Option.some at => (facetFrom store (LexLeanStd.Text::sliceOr request 0 at) (tailFrom request (at + 1)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -163,13 +367,7 @@ definition{
   name: conforms,
   parameters: [mediaType : Bytes, artifact : Bytes],
   result: Bool,
-  body: (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
-    | Option.none => false
-    | Option.some form => (same form artifact)) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (texType)) then (match (readNotation artifact)
-    | Option.none => false
-    | Option.some form => (match (notation form)
-      | Option.none => false
-      | Option.some written => (same written artifact))) else false))),
+  body: (if (same mediaType (bundleType)) then (sound artifact) else (conformsFacet mediaType artifact)),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}

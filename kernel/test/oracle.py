@@ -1,34 +1,42 @@
 """What the kernel's generation must answer, written without the kernel.
 
-    python3 oracle.py                       prints, for every case, the request, what each media type says of the
-                                            answer, and the answer; then the lines the driver must print of the seeds
-                                            and the documents
-    python3 oracle.py requests              prints the requests alone, then the seeds and the documents the driver reads
-    python3 oracle.py documents REPO OUT    judges what the driver wrote of each document (see `documents`)
+    python3 oracle.py REPO                  prints every line the driver must print
+    python3 oracle.py REPO requests         prints what the driver reads: the requests, the seeds, the stores and the
+                                            requests to each, and the documents
+    python3 oracle.py REPO documents OUT    judges what the driver wrote of each document (see `documents`)
 
 A case is a media type and a seed. The seeds are JSON of integers, ASCII strings, arrays and objects only, where the
 canonical form of uor-addr is `json.dumps(sort_keys=True, separators=(',', ':'))`, with Python's own SHA-256 for the
 label. None is a semantic module, so none has a notation, and the seeds that are no JSON are no notation either (a
 bare word is one: the generic notation reads it as a declaration).
 
-A document is a committed module of the repository, which `lexlean fmt --check` holds canonical. Of each the kernel
-must answer its body for `application/x-tex`, byte for byte: the oracle of the notation is the committed source.
+A store is entries, each a media type, a tab, the label of its content, a tab, the content's length in decimal, a line
+feed, the content, and a line feed. A bundle is the entries of a form's facets, so a bundle is a store.
+
+A document is a committed module of language 1.2 of the repository, which `lexlean fmt --check` holds canonical. Of
+each the kernel must answer its body for `application/x-tex`, byte for byte: the oracle of the notation is the
+committed source, which is what the compiler writes.
 """
+import glob
 import hashlib
 import json
 import os
 import re
 import sys
 
-JSON, TEX, KAPPA = 'application/json', 'application/x-tex', 'kappa'
+JSON, TEX, KAPPA, BUNDLE = 'application/json', 'application/x-tex', 'kappa', 'application/x.lexlean.bundle'
 SEEDS = ['[3,1,2]', '[ 3, 1 ,2 ]', '{"b":1,"a":[2,{"d":"x","c":0}]}', '{ "a" : [ 2 , { "c" : 0 , "d" : "x" } ] , "b" : 1 }',
          '0', '"lexlean"', '[]', '{}', '[1', '{"a":}', ')(', '']
-TYPES = [JSON, TEX, KAPPA, '', 'text/plain', 'application/jso']
+TYPES = [JSON, TEX, KAPPA, BUNDLE, '', 'text/plain', 'application/jso']
 SHAPELESS = ['[1]', 'application/json', '']
-DOCUMENTS = ['kernel/src/Generation.lex.tex', 'kappa/src/Label.lex.tex', 'kappa/src/Axis.lex.tex', 'stdlib/src/Text.lex.tex',
-             'stdlib/src/Json.lex.tex', 'bootstrap/src/ContentId.lex.tex', 'bootstrap/src/SurfaceModule.lex.tex']
-OPEN, CLOSE = '\\begin{semanticmodule}', '\\end{semanticmodule}'
+OPEN, CLOSE = '\\begin{semanticmodule}\n', '\\end{semanticmodule}'
 SPEC = 'lexlean/semantic-module/3'
+PROJECTS = ['bootstrap', 'kappa', 'kernel', 'std-models', 'std-reasoning', 'stdlib', 'examples/*']
+# A document larger than LARGEST is left out, and one larger than SMALL is not asked back from its JSON: the standard
+# library's `JsonRead` and the readers of the notation take time that grows faster than the text they read (README.md).
+LARGEST = int(os.environ.get('KERNEL_LARGEST', '16384'))
+SMALL = 8192
+ALWAYS = ['examples/collections/src/Main.lex.tex']       # the module that holds a scalar outside Latin-1
 
 
 def canonical(seed):
@@ -36,6 +44,29 @@ def canonical(seed):
         return json.dumps(json.loads(seed), sort_keys=True, separators=(',', ':'))
     except ValueError:
         return None
+
+
+def label(content):
+    return 'sha256:' + hashlib.sha256(content.encode()).hexdigest()
+
+
+def entry(media, content):
+    return media + '\t' + label(content) + '\t' + str(len(content.encode())) + '\n' + content + '\n'
+
+
+def route(media, form):
+    if media == JSON:
+        return form
+    if media == KAPPA:
+        return label(form)
+    if media == TEX:
+        return 'refused: the seed\'s canonical form is no semantic module of language 1.2, so it has no notation'
+    if media == BUNDLE:
+        return entry(JSON, form)
+    if media == '':
+        return JSON + '\n' + TEX + '\n' + BUNDLE + '\n'
+    return ('refused: the kernel has no facet of media type ' + media
+            + ', and its facets are application/json, application/x-tex and application/x.lexlean.bundle')
 
 
 def generate(request):
@@ -48,15 +79,42 @@ def generate(request):
     if form is None:
         return ('refused: the seed is neither one JSON document nor a semantic module of language 1.2, '
                 'so it has no canonical form and no kappa')
-    if media == JSON:
-        return form
-    if media == KAPPA:
-        return 'sha256:' + hashlib.sha256(form.encode()).hexdigest()
-    if media == TEX:
-        return 'refused: the seed\'s canonical form is no semantic module of language 1.2, so it has no notation'
-    if media == '':
-        return JSON + '\n' + TEX + '\n'
-    return 'refused: the kernel has no facet of media type ' + media + ', and its facets are application/json and application/x-tex'
+    return route(media, form)
+
+
+def entries(store):
+    """the entries of a store in order, then whether the whole of it was entries."""
+    out, at = [], 0
+    while at < len(store):
+        found = re.compile(r'([^\t]*)\t([^\t]*)\t(0|[1-9][0-9]*)\n').match(store, at)
+        if found is None:
+            return out, False
+        count = int(found.group(3))
+        content = store[found.end():found.end() + count]
+        if len(content) != count or store[found.end() + count:found.end() + count + 1] != '\n':
+            return out, False
+        out.append((found.group(1), found.group(2), content))
+        at = found.end() + count + 1
+    return out, True
+
+
+def generate_from(store, request):
+    if '\t' not in request:
+        return 'refused: a request to a store is a media type, a tab, then a kappa'
+    media, name = request.split('\t', 1)
+    if re.fullmatch(r'sha256:[0-9a-f]{64}', name) is None:
+        return 'refused: ' + name + ' is no kappa, which is sha256: and 64 lowercase hexadecimal digits'
+    for kind, named, content in entries(store)[0]:
+        if named == name and kind == JSON:
+            if label(content) == name and canonical(content) == content:
+                return route(media, content)
+            return 'refused: the store\'s entry of ' + name + ' is not a canonical form of that kappa, so nothing is generated from it'
+    return 'refused: the store holds no canonical form of ' + name
+
+
+def sound(store):
+    found, whole = entries(store)
+    return bool(store) and whole and all(label(c) == n and k == JSON and canonical(c) == c for k, n, c in found)
 
 
 def conforms(media, artifact):
@@ -64,6 +122,8 @@ def conforms(media, artifact):
         return canonical(artifact) == artifact
     if media == KAPPA:
         return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
+    if media == BUNDLE:
+        return sound(artifact)
     return False        # no answer to a case is the notation of a semantic module
 
 
@@ -71,35 +131,103 @@ def requests():
     return [m + '\t' + s for s in SEEDS for m in TYPES] + SHAPELESS
 
 
+def stores():
+    """each store with the requests made to it."""
+    forms = [canonical(s) for s in SEEDS if s and canonical(s) is not None]
+    held = ''.join(entry(JSON, f) for f in forms)
+    asked = [m + '\t' + label(f) for f in forms[:3] for m in TYPES]
+    asked += [JSON + '\t' + label('[4]'), JSON + '\tsha256:XYZ', JSON + '\t', 'nokappa', KAPPA + '\t' + label('{}').upper()]
+    one, two = label('[1]'), label('[ 1 ]')
+    forged = JSON + '\t' + one + '\t3\n[2]\n'                       # another content under a form's label
+    loose = JSON + '\t' + two + '\t5\n[ 1 ]\n'                      # a content that is not canonical, under its own label
+    cut = entry(JSON, '[1]')[:-2]                                   # an entry shorter than it says
+    return [(held, asked), (forged, [JSON + '\t' + one]), (loose, [JSON + '\t' + two]), (cut, [JSON + '\t' + one]),
+            ('', [JSON + '\t' + one])]
+
+
 def shown(text):
     return text.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
 
 
-def lines():
+def documents_of(repo):
+    """the committed modules of language 1.2 that state a semantic module in the notation."""
+    out = []
+    for pattern in PROJECTS:
+        for project in sorted(glob.glob(os.path.join(repo, pattern))):
+            toml = os.path.join(project, 'lexlean.toml')
+            if not os.path.isfile(toml) or 'language = "1.2"' not in open(toml, encoding='utf-8').read():
+                continue
+            for path in sorted(glob.glob(os.path.join(project, 'src', '**', '*.lex.tex'), recursive=True)):
+                kept = os.path.getsize(path) <= LARGEST or os.path.relpath(path, repo).replace(os.sep, '/') in ALWAYS
+                if OPEN in source_of(path) and kept:
+                    out.append(os.path.relpath(path, repo).replace(os.sep, '/'))
+    return out
+
+
+UNADDRESSED = ('refused: the seed is a semantic module, but its form holds a number that is no integer, '
+               'a repeated member name, or a scalar outside ASCII and Latin-1, '
+               'and the kappa of such a form is not defined (KA-03)')
+
+
+def addressed(repo, path):
+    """whether the module's form has a kappa: the canonical JSON of the kappa project refuses a scalar outside ASCII
+    and Latin-1 (SPEC.md KA-03), and no module of the repository holds the other two things it refuses."""
+    return all(ord(c) <= 0xff for c in source_of(os.path.join(repo, path)))
+
+
+def small(repo, path):
+    return len(source_of(os.path.join(repo, path)).encode()) <= SMALL
+
+
+def source_of(path):
+    return open(path, 'rb').read().replace(b'\r\n', b'\n').decode()
+
+
+def lines(repo):
     # kappa-registry's label of the blob `hello world` (its conformance test `blob_kappa_is_sha256`)
     out = ['registry sha256:b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9']
     for r in requests():
         answer = generate(r)
-        marks = ''.join('1' if conforms(m, answer) else '0' for m in (JSON, TEX, KAPPA))
+        marks = ''.join('1' if conforms(m, answer) else '0' for m in (JSON, TEX, KAPPA, BUNDLE))
         out.append(shown(r) + ' => ' + marks + ' ' + shown(answer))
-    # the canonical form is its own seed, and two spellings of one seed have one kappa
+    # the canonical form is its own seed; two spellings of one seed have one kappa; and a form's bundle is a store
+    # that answers the form for its kappa
     for s in SEEDS:
         form = canonical(s) if s else None
         if form is not None:
-            out.append('fixed ' + str(generate(JSON + '\t' + form) == form) + ' ' + str(generate(KAPPA + '\t' + form) == generate(KAPPA + '\t' + s)))
-    # of a document: its notation conforms; the notation is its own seed; the document, its notation and its form have
-    # one kappa; and the form's notation is the document's
-    out += ['document %d %s 11111' % (n, d) for n, d in enumerate(DOCUMENTS)]
+            held = generate(BUNDLE + '\t' + s)
+            out.append('fixed ' + ''.join('1' if b else '0' for b in (
+                generate(JSON + '\t' + form) == form, generate(KAPPA + '\t' + form) == generate(KAPPA + '\t' + s),
+                generate_from(held, JSON + '\t' + label(form)) == form)))
+    for store, asked in stores():
+        out.append('store ' + ('1' if sound(store) else '0'))
+        out += ['at ' + shown(r) + ' => ' + shown(generate_from(store, r)) for r in asked]
+    # of a document: its notation conforms; the document and its notation have one kappa; its bundle conforms; and of
+    # a small one, the form has that kappa, the form's notation is the document's, and the bundle, as a store, answers
+    # the notation and the form for the kappa
+    out += ['document %d %s %s' % (n, d, ('1111111' if small(repo, d) else '111') if addressed(repo, d) else 'unaddressed ' + UNADDRESSED)
+            for n, d in enumerate(documents_of(repo))]
     return out
+
+
+def reads(repo):
+    out = [shown(r) for r in requests()] + ['seed ' + shown(s) for s in SEEDS if s and canonical(s) is not None]
+    for store, asked in stores():
+        out.append('store ' + shown(store))
+        out += ['at ' + shown(r) for r in asked]
+    return out + ['document %d %s %s' % (n, 'small' if small(repo, d) else 'large', d) for n, d in enumerate(documents_of(repo))]
 
 
 def documents(repo, out):
     """what the driver wrote of each document, judged: `<n>.tex` is the document's body; `<n>.json` is canonical JSON
-    of a semantic module of language 1.2; and `<n>.kappa` is the label of `<n>.json`."""
+    of a semantic module of language 1.2; `<n>.kappa` is the label of `<n>.json`; and `<n>.bundle` is the entries of
+    the form and of the notation."""
     bad = []
-    for n, path in enumerate(DOCUMENTS):
-        source = open(os.path.join(repo, path), 'rb').read().replace(b'\r\n', b'\n').decode()
-        body = source[source.index(OPEN + '\n') + len(OPEN) + 1:source.index(CLOSE)]      # after the opening's line
+    for n, path in enumerate(documents_of(repo)):
+        if not addressed(repo, path):
+            continue
+        source = source_of(os.path.join(repo, path))
+        body = source[source.index(OPEN) + len(OPEN):source.index(CLOSE)]
 
         def read(kind):
             return open(os.path.join(out, '%d.%s' % (n, kind)), 'rb').read().decode()
@@ -114,19 +242,20 @@ def documents(repo, out):
                 bad.append(path + ': the form is not canonical')
         except ValueError:
             bad.append(path + ': the form is no JSON')
-        if read('kappa') != 'sha256:' + hashlib.sha256(form.encode()).hexdigest():
+        if read('kappa') != label(form):
             bad.append(path + ': the kappa is not the label of the form')
+        if read('bundle') != entry(JSON, form) + entry(TEX, body):
+            bad.append(path + ': the bundle is not the entries of the form and the notation')
     return bad
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] == ['requests']:
-        sys.stdout.write(''.join(shown(r) + '\n' for r in requests())
-                         + ''.join('seed ' + shown(s) + '\n' for s in SEEDS if s and canonical(s) is not None)
-                         + ''.join('document %d %s\n' % (n, d) for n, d in enumerate(DOCUMENTS)))
-    elif sys.argv[1:2] == ['documents']:
-        found = documents(sys.argv[2], sys.argv[3])
+    repo = sys.argv[1]
+    if sys.argv[2:] == ['requests']:
+        sys.stdout.write('\n'.join(reads(repo)) + '\n')
+    elif sys.argv[2:3] == ['documents']:
+        found = documents(repo, sys.argv[3])
         sys.stdout.write(''.join(b + '\n' for b in found))
         sys.exit(1 if found else 0)
     else:
-        sys.stdout.write('\n'.join(lines()) + '\n')
+        sys.stdout.write('\n'.join(lines(repo)) + '\n')
