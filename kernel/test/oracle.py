@@ -27,8 +27,10 @@ import subprocess
 import sys
 
 TREE, JSON, TEX, KAPPA, BUNDLE = 'application/x.lexlean.ccmas', 'application/json', 'application/x-tex', 'kappa', 'application/x.lexlean.bundle'
-FACETS = (TREE, JSON, TEX, KAPPA, BUNDLE)
-TYPES = [TREE, JSON, TEX, KAPPA, BUNDLE, '', 'text/plain', 'application/jso']
+MANIFEST = 'application/x.lexlean.manifest'
+FACETS = (TREE, JSON, TEX, MANIFEST, KAPPA, BUNDLE)
+TYPES = [TREE, JSON, TEX, MANIFEST, KAPPA, BUNDLE, '', 'text/plain', 'application/jso']
+MANIFEST_VERSION = 'lexlean/manifest/1'
 SPEC = 'lexlean/semantic-module/3'
 MAPPING = 'lexlean/ccmas/1'
 OPEN, CLOSE = '\\begin{semanticmodule}\n', '\\end{semanticmodule}'
@@ -157,6 +159,85 @@ def valid(written):
         return False
 
 
+# ---- the manifest of a module's bundle: its source and its facets, each by its role, its media type and the label
+# of its content, in canonical S-expressions
+
+def manifest_of(written, form, notation):
+    """the manifest of a module: its tree, then its canonical JSON where it has one, then its notation."""
+    groups = [[b'source', label(written).encode(), TREE.encode(), MAPPING.encode()]]
+    if form is not None:
+        groups.append([b'facet', b'json', JSON.encode(), label(form).encode()])
+    if notation is not None:
+        groups.append([b'facet', b'notation', TEX.encode(), label(notation).encode()])
+    return manifest_text(groups).decode()
+
+
+def manifest_text(groups):
+    return listed([atom('manifest'), atom(MANIFEST_VERSION)] + [listed([atom(a) for a in g]) for g in groups])
+
+
+def valid_manifest(written):
+    """whether bytes are a manifest: they read as groups of atoms that write back to those bytes; the first is the
+    source, a label, the tree's media type and the mapping's version; the rest are facets, each of a known role with
+    its own media type and a label, the roles in their order and none twice."""
+    is_label = lambda b: re.fullmatch(rb'sha256:[0-9a-f]{64}', b) is not None
+    try:
+        node, end = parse(written)
+        if end != len(written) or node[:2] != [b'manifest', MANIFEST_VERSION.encode()] or len(node) < 3:
+            return False
+        groups = node[2:]
+        if not all(isinstance(g, list) and g and all(isinstance(a, bytes) for a in g) for g in groups):
+            return False
+        if manifest_text(groups) != written:
+            return False
+        source = groups[0]
+        if len(source) != 4 or source[0] != b'source' or not is_label(source[1]) or source[2:] != [TREE.encode(), MAPPING.encode()]:
+            return False
+        rank = {(b'json', JSON.encode()): 1, (b'notation', TEX.encode()): 2}
+        above = 0
+        for g in groups[1:]:
+            stated = rank.get((g[1], g[2]), 0) if len(g) == 4 and g[0] == b'facet' else 0
+            if stated <= above or not is_label(g[3]):
+                return False
+            above = stated
+        return True
+    except (AssertionError, ValueError, IndexError, TypeError):
+        return False
+
+
+def manifests():
+    """bytes that are a manifest, and bytes that are none."""
+    mine = facets(DOUBLE)
+    whole = mine[MANIFEST]
+    k, j, x = mine[KAPPA], label(DOUBLE), label(DOUBLE_NOTATION)
+    head = '(8:manifest 18:lexlean/manifest/1 '
+    source = '(6:source 71:%s 27:application/x.lexlean.ccmas 15:lexlean/ccmas/1)' % k
+    fj = '(5:facet 4:json 16:application/json 71:%s)' % j
+    fx = '(5:facet 8:notation 17:application/x-tex 71:%s)' % x
+    return [whole,                                                  # a module's manifest
+            head + source + ' ' + fx + ')',                         # a module with no canonical JSON
+            head + source + ')',                                    # a source with no facet
+            head + source + ' ' + fx + ' ' + fj + ')',              # the facets out of their order
+            head + source + ' ' + fj + ' ' + fj + ')',              # a facet stated twice
+            head + source + ' (5:facet 4:json 17:application/x-tex 71:%s) ' % j + fx + ')',     # a role under another's media type
+            head + source + ' (5:facet 8:notation 16:application/json 71:%s))' % j,             # the roles swapped
+            head + source + ' (5:facet 4:lean 11:text/x-lean 71:%s))' % j,                      # a role the manifest has not
+            head + source + ' (5:facet 4:json 16:application/json 71:%s))' % j.replace('sha256:', 'blake3:'),   # another axis
+            head + source.replace('sha256:', 'blake3:') + ' ' + fj + ')',
+            head + source + ' (5:facet 4:json 16:application/json 6:sha256))',                  # a label cut short
+            head + fj + ' ' + fx + ')',                             # no source
+            head + source + ' ' + source + ')',                     # two sources
+            head + source.replace('15:lexlean/ccmas/1', '15:lexlean/ccmas/2') + ' ' + fj + ')',     # another version of the mapping
+            head + source.replace('27:application/x.lexlean.ccmas', '16:application/json') + ')',  # a source that is no tree
+            whole.replace('lexlean/manifest/1', 'lexlean/manifest/2'),                          # another version of the manifest
+            head + source + ' ' + fj[:-1] + ' 5:extra))',           # a part over
+            head + source + '  ' + fj + ')',                        # two spaces
+            whole + '\n',                                           # a byte after the manifest
+            head + source,                                          # cut short
+            '(manifest lexlean/manifest/1)',                        # the token form
+            '']
+
+
 # ---- a seed, and the facets of the module it states
 
 def form_of(seed):
@@ -171,7 +252,8 @@ def facets(form):
     """the facets of a module, by media type; the oracle knows the notation of two modules only."""
     written = tree_of(json.loads(form)).decode()
     out = {TREE: written, KAPPA: label(written), JSON: form, TEX: WRITTEN[form]}
-    out[BUNDLE] = entry(TREE, written) + entry(JSON, form) + entry(TEX, WRITTEN[form])
+    out[MANIFEST] = manifest_of(written, form, WRITTEN[form])
+    out[BUNDLE] = entry(MANIFEST, out[MANIFEST]) + entry(TREE, written) + entry(JSON, form) + entry(TEX, WRITTEN[form])
     return out
 
 
@@ -179,9 +261,9 @@ def route(media, form):
     if media in FACETS:
         return facets(form)[media]
     if media == '':
-        return TREE + '\n' + JSON + '\n' + TEX + '\n' + BUNDLE + '\n'
-    return ('refused: the kernel has no facet of media type ' + media
-            + ', and its facets are application/x.lexlean.ccmas, application/json, application/x-tex and application/x.lexlean.bundle')
+        return TREE + '\n' + JSON + '\n' + TEX + '\n' + MANIFEST + '\n' + BUNDLE + '\n'
+    return ('refused: the kernel has no facet of media type ' + media + ', and its facets are application/x.lexlean.ccmas, '
+            'application/json, application/x-tex, application/x.lexlean.manifest and application/x.lexlean.bundle')
 
 
 def generate(request):
@@ -231,6 +313,8 @@ def generate_from(store, request):
 def entry_conforms(kind, content):
     if kind == TREE:
         return valid(content.encode())
+    if kind == MANIFEST:
+        return valid_manifest(content.encode())
     if kind == JSON:
         return canonical(content) == content
     return kind == TEX and content in WRITTEN.values()          # the notations the oracle knows by heart
@@ -243,17 +327,21 @@ def sound(store):
 
 
 def coherent(store):
-    """a bundle: exactly what the kernel writes of the module its first entry, a tree, states."""
+    """a bundle: a manifest, then a tree, and the whole exactly what the kernel writes of the module the tree states."""
     found, _ = entries(store)
-    if not found or found[0][0] != TREE or label(found[0][2]) != found[0][1] or not valid(found[0][2].encode()):
+    if len(found) < 2 or found[0][0] != MANIFEST or label(found[0][2]) != found[0][1]:
         return False
-    form = canonical(json.dumps(module_of(found[0][2].encode())))
+    if found[1][0] != TREE or label(found[1][2]) != found[1][1] or not valid(found[1][2].encode()):
+        return False
+    form = canonical(json.dumps(module_of(found[1][2].encode())))
     return form in WRITTEN and facets(form)[BUNDLE] == store
 
 
 def conforms(media, artifact):
     if media == TREE:
         return valid(artifact.encode())
+    if media == MANIFEST:
+        return valid_manifest(artifact.encode())
     if media == JSON:
         return canonical(artifact) == artifact
     if media == TEX:
@@ -279,7 +367,14 @@ def stores():
     # facets of another, each under its own true label; the facets in another order; a facet alone; and a bundle with
     # an entry after it
     whole = double[BUNDLE]
-    out += [(whole, [TEX + '\t' + k, JSON + '\t' + k]), (entry(TREE, double[TREE]), [TEX + '\t' + k]),
+    parts = entry(TREE, double[TREE]) + entry(JSON, DOUBLE) + entry(TEX, DOUBLE_NOTATION)
+    swapped = double[MANIFEST].replace('4:json 16:application/json', '8:notation 17:application/x-tex', 1)
+    out += [(parts, [TEX + '\t' + k]),                                        # the facets with no manifest
+            (entry(MANIFEST, twice[MANIFEST]) + parts, [TEX + '\t' + k]),     # the manifest of another module
+            (entry(MANIFEST, swapped) + parts, [TEX + '\t' + k]),             # a manifest that states a role twice
+            (entry(MANIFEST, double[MANIFEST]) + entry(TREE, double[TREE]) + entry(JSON, TWICE) + entry(TEX, DOUBLE_NOTATION),
+             [TEX + '\t' + k, JSON + '\t' + k])]                              # a facet the manifest does not name
+    out += [(whole, [TEX + '\t' + k, JSON + '\t' + k, MANIFEST + '\t' + k]), (entry(TREE, double[TREE]), [TEX + '\t' + k]),
             (entry(TREE, double[TREE]) + entry(JSON, TWICE) + entry(TEX, TWICE_NOTATION), [TEX + '\t' + k]),
             (entry(TREE, double[TREE]) + entry(TEX, DOUBLE_NOTATION) + entry(JSON, DOUBLE), [TEX + '\t' + k]),
             (entry(TEX, DOUBLE_NOTATION), [TEX + '\t' + k]), (whole + entry(TREE, twice[TREE]), [TEX + '\t' + k])]
@@ -452,6 +547,7 @@ def lines(repo):
     out += ['pair ' + ('1' if alike else '0') for _, _, alike in pairs()]
     out += ['judge ' + shown(r) + ' => ' + shown(judge(r)) for r in judged()]
     out += ['tree ' + shown(c) + ' => ' + ('1' if valid(c.encode()) else '0') for c in controls()]
+    out += ['manifest ' + shown(c) + ' => ' + ('1' if valid_manifest(c.encode()) else '0') for c in manifests()]
     # of a document: its notation conforms; the notation alone is a seed of the same kappa; its tree is valid; its
     # bundle conforms; the bundle, as a store, answers the notation and the tree for the kappa; and of a small one
     # that has a canonical JSON, that JSON is a seed of the same kappa
@@ -469,6 +565,7 @@ def reads(repo):
         out += ['first ' + shown(one), 'second ' + shown(two)]
     out += ['judge ' + shown(r) for r in judged()]
     out += ['tree ' + shown(c) for c in controls()]
+    out += ['manifest ' + shown(c) for c in manifests()]
     return out + ['document %d %s %s' % (n, 'small' if small(repo, d) and in_latin(repo, d) else 'large', d)
                   for n, d in enumerate(documents_of(repo))]
 
@@ -505,18 +602,25 @@ def documents(repo, out, labeller=None):
         if in_latin(repo, path):
             if json.dumps(module, sort_keys=True, separators=(',', ':'), ensure_ascii=False) != form:
                 bad.append(path + ': the JSON is not the canonical JSON of the module the tree states')
-            held = entry(TREE, written.decode()) + entry(JSON, form) + entry(TEX, body)
+            stated = manifest_of(written.decode(), form, body)
+            held = entry(MANIFEST, stated) + entry(TREE, written.decode()) + entry(JSON, form) + entry(TEX, body)
         else:
             if form != JSON_REFUSAL:
                 bad.append(path + ': a module with a scalar outside Latin-1 has a canonical JSON')
-            held = entry(TREE, written.decode()) + entry(TEX, body)
+            stated = manifest_of(written.decode(), None, body)
+            held = entry(MANIFEST, stated) + entry(TREE, written.decode()) + entry(TEX, body)
+        if read('manifest').decode() != stated:
+            bad.append(path + ': the manifest is not the manifest of the tree and its facets')
         if read('bundle').decode() != held:
             bad.append(path + ': the bundle is not the entries of the tree and its facets')
     if labeller:
-        given = subprocess.run([labeller] + files, capture_output=True, text=True).stdout.split()
-        for path, file, stated in zip(listing, files, given + ['missing'] * len(files)):
-            if stated != label(open(file, 'rb').read()):
-                bad.append(path + ': uor-addr gives the tree ' + stated)
+        # the tree, and the manifest, which is canonical S-expressions too
+        for kind in ('ccmas', 'manifest'):
+            named = [f[:-len('ccmas')] + kind for f in files]
+            given = subprocess.run([labeller] + named, capture_output=True, text=True).stdout.split()
+            for path, file, stated in zip(listing, named, given + ['missing'] * len(named)):
+                if stated != label(open(file, 'rb').read()):
+                    bad.append(path + ': uor-addr gives the ' + kind + ' ' + stated)
     else:
         sys.stderr.write('kernel: no uor-addr labeller was built, so the labels of the trees are Python\'s alone\n')
     return bad

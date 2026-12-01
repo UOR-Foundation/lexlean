@@ -36,7 +36,7 @@ def mark (mediaType : ByteArray) (artifact : ByteArray) : String :=
   yes (conforms mediaType artifact)
 
 def marks (artifact : ByteArray) : String :=
-  String.join ([treeType, jsonType, texType, kappaKey, bundleType].map (mark · artifact))
+  String.join ([treeType, jsonType, texType, manifestType, kappaKey, bundleType].map (mark · artifact))
 
 def ask (mediaType : String) (seed : ByteArray) : ByteArray :=
   generate ((mediaType ++ "\t").toUTF8 ++ seed)
@@ -76,6 +76,9 @@ def main (args : List String) : IO Unit := do
     else if line.startsWith "tree " || line == "tree" then
       let stated := after line 5
       IO.println s!"tree {stated} => {mark treeType (unshown stated).toUTF8}"
+    else if line.startsWith "manifest " || line == "manifest" then
+      let stated := after line 9
+      IO.println s!"manifest {stated} => {mark manifestType (unshown stated).toUTF8}"
     else if line.startsWith "at " then
       let request := after line 3
       IO.println s!"at {request} => {shown (said (generateFrom store (unshown request).toUTF8))}"
@@ -87,9 +90,10 @@ def main (args : List String) : IO Unit := do
       let source := ((← IO.FS.readFile s!"{repo}/{path}").replace "\r\n" "\n").toUTF8
       let written := ask "application/x-tex" source
       -- the other facets from one admission of the document, as `generate` routes them
-      let (shaped, label, form, held) := match admitted source with
-        | some seed => (route treeType seed, route kappaKey seed, route jsonType seed, route bundleType seed)
-        | none => (ByteArray.empty, ByteArray.empty, ByteArray.empty, ByteArray.empty)
+      let (shaped, label, form, held, listed) := match admitted source with
+        | some seed => (route treeType seed, route kappaKey seed, route jsonType seed, route bundleType seed, route manifestType seed)
+        | none => (ByteArray.empty, ByteArray.empty, ByteArray.empty, ByteArray.empty, ByteArray.empty)
+      IO.FS.writeBinFile s!"{out}/{n}.manifest" listed
       IO.FS.writeBinFile s!"{out}/{n}.ccmas" shaped
       IO.FS.writeBinFile s!"{out}/{n}.kappa" label
       IO.FS.writeBinFile s!"{out}/{n}.tex" written

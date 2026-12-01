@@ -11,6 +11,7 @@
 \importmodule{LexLeanBoot.SemanticPrint}
 \importmodule{Schema}
 \importmodule{Ccmas}
+\importmodule{Manifest}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -48,10 +49,17 @@ definition{
 }
 
 definition{
-  name: manifest,
+  name: manifestType,
   parameters: [],
   result: Bytes,
-  body: (prim append (prim append (treeType) 0x0a : Bytes) (prim append (prim append (jsonType) 0x0a : Bytes) (prim append (prim append (texType) 0x0a : Bytes) (prim append (bundleType) 0x0a : Bytes) : Bytes) : Bytes) : Bytes)
+  body: (text "application/x.lexlean.manifest")
+}
+
+definition{
+  name: facetList,
+  parameters: [],
+  result: Bytes,
+  body: (prim append (prim append (treeType) 0x0a : Bytes) (prim append (prim append (jsonType) 0x0a : Bytes) (prim append (prim append (texType) 0x0a : Bytes) (prim append (prim append (manifestType) 0x0a : Bytes) (prim append (bundleType) 0x0a : Bytes) : Bytes) : Bytes) : Bytes) : Bytes)
 }
 
 definition{
@@ -93,7 +101,7 @@ definition{
   name: unknownRefusal,
   parameters: [mediaType : Bytes],
   result: Bytes,
-  body: (prim append (prim append (text "refused: the kernel has no facet of media type ") mediaType : Bytes) (text ", and its facets are application/x.lexlean.ccmas, application/json, application/x-tex and application/x.lexlean.bundle") : Bytes)
+  body: (prim append (prim append (text "refused: the kernel has no facet of media type ") mediaType : Bytes) (text ", and its facets are application/x.lexlean.ccmas, application/json, application/x-tex, application/x.lexlean.manifest and application/x.lexlean.bundle") : Bytes)
 }
 
 definition{name: spec, parameters: [], result: Bytes, body: (text "lexlean/semantic-module/3")}
@@ -215,10 +223,18 @@ definition{
 }
 
 definition{
+  name: manifestOf,
+  parameters: [found : Admitted],
+  result: Bytes,
+  body: (Manifest::of (LexLeanKappa.Label::kappaLabel (project found shaped)) (treeType) (jsonType) (jsonOf found) (texType) (written (project found value))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: bundle,
   parameters: [found : Admitted],
   result: Bytes,
-  body: (prim append (entry (treeType) (project found shaped)) (prim append (entryOf (jsonType) (jsonOf found)) (entryOf (texType) (written (project found value))) : Bytes) : Bytes),
+  body: (prim append (entry (manifestType) (manifestOf found)) (prim append (entry (treeType) (project found shaped)) (prim append (entryOf (jsonType) (jsonOf found)) (entryOf (texType) (written (project found value))) : Bytes) : Bytes) : Bytes),
   axioms: [Quot.sound, propext]
 }
 
@@ -230,7 +246,7 @@ definition{
     | Option.none => (jsonRefusal)
     | Option.some form => form) else (if (same mediaType (texType)) then (match (written (project found value))
     | Option.none => (notationRefusal)
-    | Option.some printed => printed) else (if (same mediaType (bundleType)) then (bundle found) else (if ((prim length mediaType : Nat) =? 0) then (manifest) else (unknownRefusal mediaType))))))),
+    | Option.some printed => printed) else (if (same mediaType (manifestType)) then (manifestOf found) else (if (same mediaType (bundleType)) then (bundle found) else (if ((prim length mediaType : Nat) =? 0) then (facetList) else (unknownRefusal mediaType)))))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -265,13 +281,13 @@ definition{
   name: conformsFacet,
   parameters: [mediaType : Bytes, artifact : Bytes],
   result: Bool,
-  body: (if (same mediaType (treeType)) then (Ccmas::valid artifact) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
+  body: (if (same mediaType (manifestType)) then (Manifest::valid artifact (treeType) (jsonType) (texType)) else (if (same mediaType (treeType)) then (Ccmas::valid artifact) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
     | Option.none => false
     | Option.some form => (same form artifact)) else (if (same mediaType (texType)) then (match (readValue artifact)
     | Option.none => false
     | Option.some value => (match (written value)
       | Option.none => false
-      | Option.some printed => (same printed artifact))) else false)))),
+      | Option.some printed => (same printed artifact))) else false))))),
   axioms: [Quot.sound, propext]
 }
 
@@ -404,14 +420,24 @@ definition{
 }
 
 definition{
+  name: coherentFrom,
+  parameters: [store : Bytes, position : Nat],
+  result: Bool,
+  body: (match (entryAt store position)
+    | Option.none => false
+    | Option.some held => (if (same (project held mediaType) (treeType)) then (if (truly held) then (match (stated (project held content))
+      | Option.none => false
+      | Option.some found => (same (bundle found) store)) else false) else false)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
   name: coherent,
   parameters: [store : Bytes],
   result: Bool,
   body: (match (entryAt store 0)
     | Option.none => false
-    | Option.some head => (if (same (project head mediaType) (treeType)) then (if (truly head) then (match (stated (project head content))
-      | Option.none => false
-      | Option.some found => (same (bundle found) store)) else false) else false)),
+    | Option.some head => (if (same (project head mediaType) (manifestType)) then (if (truly head) then (coherentFrom store (project head next)) else false) else false)),
   axioms: [Quot.sound, propext]
 }
 

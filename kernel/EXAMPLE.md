@@ -44,9 +44,21 @@ sha256:3538d19e8540509460b77fc2695794fa4049089d2563f7e148a85c7839507451
 definition{name: double, parameters: [n : Nat], result: Nat, body: (n + n)}
 ```
 
-`application/x.lexlean.bundle ⇥ seed` gives the three, the tree first, each content under its own label and length:
+`application/x.lexlean.manifest ⇥ seed` gives the manifest: the tree as the source, and each facet by its role, its
+media type and the label of its content (here on three lines; it is one, its parts one space apart):
 
 ```
+(8:manifest 18:lexlean/manifest/1 (6:source 71:sha256:3538d19e8540509460b77fc2695794fa4049089d2563f7e148a85c7839507451 27:application/x.lexlean.ccmas 15:lexlean/ccmas/1)
+ (5:facet 4:json 16:application/json 71:sha256:75d1e55160d3e521d4532053ef5ca4c0b7bb619b64b9b138243d8d47c93405bb)
+ (5:facet 8:notation 17:application/x-tex 71:sha256:ef91f9e39f864a226ce3449858914faeb9b922cb76a6f4b87fa81c1e4e61bb1a))
+```
+
+`application/x.lexlean.bundle ⇥ seed` gives them all, the manifest first and then the tree, each content under its
+own label and length:
+
+```
+application/x.lexlean.manifest⇥sha256:b3036f502e04ce5d5473a0ee1a14b5b01b73be0dd910af17a9e5325a2ea48053⇥399
+(8:manifest 18:lexlean/manifest/1 … )
 application/x.lexlean.ccmas⇥sha256:3538d19e8540509460b77fc2695794fa4049089d2563f7e148a85c7839507451⇥331
 (3:mod 15:lexlean/ccmas/1 … )
 application/json⇥sha256:75d1e55160d3e521d4532053ef5ca4c0b7bb619b64b9b138243d8d47c93405bb⇥254
@@ -56,10 +68,10 @@ definition{name: double, parameters: [n : Nat], result: Nat, body: (n + n)}
 ```
 
 `⇥ seed`, the empty media type, lists the facets: `application/x.lexlean.ccmas`, `application/json`,
-`application/x-tex`, `application/x.lexlean.bundle`.
+`application/x-tex`, `application/x.lexlean.manifest`, `application/x.lexlean.bundle`.
 
-Each answer conforms to its own media type and to no other: of the tree, the JSON, the notation, the κ and the
-bundle, `conforms` says yes once and no four times.
+Each answer conforms to its own media type and to no other: of the tree, the JSON, the notation, the manifest, the κ
+and the bundle, `conforms` says yes once and no five times.
 
 ## Two spellings, one κ
 
@@ -90,7 +102,8 @@ A module whose body is the string `"κ"`:
 | `application/x-tex ⇥ seed` | `definition{name: letter, parameters: [], result: String, body: "κ"}` |
 | `application/json ⇥ seed` | `refused: the module holds a number that is no integer, a repeated member name, or a scalar outside ASCII and Latin-1, so it has no canonical JSON (KA-03); its tree and its kappa do not depend on that` |
 
-It has a tree, a κ and a notation. It has no canonical JSON, and that facet says why.
+It has a tree, a κ and a notation. It has no canonical JSON, and that facet says why. Its manifest states the one
+facet, the notation.
 
 ## Refusals
 
@@ -98,7 +111,7 @@ Of a seed:
 
 | Request | Answer |
 |---|---|
-| `text/plain ⇥ seed` | `refused: the kernel has no facet of media type text/plain, and its facets are application/x.lexlean.ccmas, application/json, application/x-tex and application/x.lexlean.bundle` |
+| `text/plain ⇥ seed` | `refused: the kernel has no facet of media type text/plain, and its facets are application/x.lexlean.ccmas, application/json, application/x-tex, application/x.lexlean.manifest and application/x.lexlean.bundle` |
 | `kappa ⇥ [3,1,2]` | `refused: the seed is no semantic module of language 1.2, so it has no code-module tree and no kappa` |
 | `kappa ⇥ )(` | the same refusal |
 
@@ -123,9 +136,10 @@ labelled with the SHA-256 of exactly those bytes. uor-addr would label those byt
 accepts any well-formed S-expression. The label is honest and the kernel still refuses, by the same rule, because
 `valid` says the bytes are not what the mapping writes of any module.
 
-**The tree of one module beside the notation of another.** The store has the tree of `double` and the notation of
-`twice`, each under its own true label. It is a sound store: `sound` says yes. It is no bundle: `conforms` says no,
-because it is not what the kernel writes of the module its tree states. Asked for the κ of `double` with
+**The manifest of another module.** The store has the manifest of `twice`, then the tree and the facets of
+`double`, each under its own true label. It is a sound store: `sound` says yes. It is no bundle: `conforms` says no,
+because it is not what the kernel writes of the module its tree states. So is the tree of `double` beside the
+notation of `twice`, and so are the facets of `double` with no manifest. Asked for the κ of `double` with
 `application/x-tex`, the kernel still answers the notation of `double`, since it generates from the tree and reads no
 notation from a store.
 

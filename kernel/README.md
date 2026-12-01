@@ -13,6 +13,7 @@ The modules of the project:
 - `src/Generation.lex.tex`: the seed, the facets, the store and the bundle. It routes over what the workspace already
   has as language-1.2 source: the standard library's `Text`, `Numeral`, `Json` and `JsonRead`, the `kappa` project's
   `Json` and `Label`, and the bootstrap project's `SurfaceModule`, `SemanticRead` and `SemanticPrint`.
+- `src/Manifest.lex.tex`: the manifest of a bundle, its reader and its validator.
 - `src/Lineage.lex.tex`: when a kernel is admitted, as a decision table.
 - `src/Schema.lex.tex`: `schemas/semantic-module-v2.schema.json`, which gives each value of a semantic module its
   position. The kernel carries it, so a request does not; `schema.py` writes the module and checks it is current.
@@ -74,7 +75,8 @@ The module's name in the tree is the mapping's own name and version, so a tree s
 | `kappa` | the label of the tree, the module's κ |
 | `application/json` | the module's canonical JSON (`canonicalJson` of the `kappa` project), or the refusal of `KA-03` |
 | `application/x-tex` | the notation `SemanticPrint` writes of it, the body of a `semanticmodule` |
-| `application/x.lexlean.bundle` | the entries of the tree and of the facets |
+| `application/x.lexlean.manifest` | the manifest: the tree and each facet by role, media type and label |
+| `application/x.lexlean.bundle` | the entries of the manifest, of the tree and of the facets |
 
 - The empty media type lists the facets. `conforms` judges an artifact against a media type.
 - Every other outcome is a refusal that names its rule.
@@ -88,18 +90,54 @@ The module's name in the tree is the mapping's own name and version, so a tree s
 - The kernel does not trust a store. It answers from an entry only when the content has the label asked for and is a
   valid tree; an entry that is not is refused by name, and so are a κ the store does not hold and a request that
   names no κ.
-- A bundle is the entries of a module's tree, then of its canonical JSON where it has one, then of its notation. So
-  a bundle is a store, and the bundle of a module answers every facet for its κ.
+- A bundle is the entries of a module's manifest, then of its tree, then of its canonical JSON where it has one,
+  then of its notation. So a bundle is a store, and the bundle of a module answers every facet for its κ.
 - A store and a bundle are judged by two predicates. `sound` is a store's integrity: it is entries to its last byte,
   every content has the label its entry states, and every content conforms to the media type its entry states.
-  `coherent` is a bundle's, which `conforms` asks: its first entry is a valid tree under its own label, and the
-  whole is exactly the bundle the kernel writes of the module that tree states. So every facet in a bundle is bound to
-  its source: the tree of one module beside the facets of another, the facets in another order, and a bundle with an
-  entry after it are sound stores and no bundles.
+  `coherent` is a bundle's, which `conforms` asks: its first entry is a manifest and its second a valid tree, each
+  under its own label, and the whole is exactly the bundle the kernel writes of the module that tree states. So
+  every facet in a bundle is bound to its source: the facets with no manifest, the manifest of another module, a
+  facet the manifest does not name, the facets in another order, and a bundle with an entry after it are no bundles.
 
-The bundle is the slice's own entry format. The ruling asks for a typed, versioned manifest that binds roles, media
-types and each facet to its source; this format binds each facet to the tree by regeneration and states no roles or
-versions, and the manifest's contract is not written yet.
+## A bundle's manifest
+
+The ruling on issue 92 asks that a bundle be a typed, versioned manifest that binds roles, media types and each
+facet to its source. `src/Manifest.lex.tex` is that manifest, version `lexlean/manifest/1`, in the same canonical
+S-expressions as the tree:
+
+```
+(8:manifest 18:lexlean/manifest/1
+  (6:source <the κ> 27:application/x.lexlean.ccmas 15:lexlean/ccmas/1)
+  (5:facet 4:json 16:application/json <the label of the canonical JSON>)
+  (5:facet 8:notation 17:application/x-tex <the label of the notation>))
+```
+
+written on one line, its parts one space apart. The contract:
+
+- **It is versioned twice.** It names its own version, and its source names the version of the mapping that wrote
+  the tree.
+- **It has one source.** The first group is the source: the module's κ, the tree's media type, and the mapping. A
+  manifest with no source, with two, or with a source that is no tree is no manifest.
+- **A facet is a role, a media type and a label.** The roles are `json` and `notation`, each with its own media
+  type. A role under another's media type, a role the manifest has not, a role stated twice, and the roles out of
+  their order are refused. A module with no canonical JSON has a manifest with the one facet.
+- **It names its axis.** Every label is `sha256:` and its digest. A label of another axis is refused, so a change of
+  axis is another version of the manifest and no silent change.
+- **It is canonical.** `Manifest::valid` holds of bytes that read as groups of atoms which write back to those
+  bytes, so a second space, a part over, a byte after the end and the token form are refused.
+- **It is content.** A manifest is bytes with a label of its own, which is the label uor-addr gives them, so a
+  bundle can be cited by its manifest's label.
+
+What a manifest alone says and does not say:
+
+- A manifest's validity is of its shape. That its labels are the labels of the module's facets is `coherent`'s
+  claim, of a bundle, by regeneration from the tree.
+- A reader that has no generators can still check a bundle against its manifest: each entry has the label the
+  manifest states for its role. It cannot check that the JSON and the notation are of the tree; that needs the
+  generators, which is what `coherent` uses.
+- The manifest does not use uor-addr's compositions of κ-labels. A sorted product of labels (its `G2`) carries no
+  role, media type or source, which is what a bundle has to state. Where a composition's algebra fits, it can be
+  added as another group in another version.
 
 ## A kernel's lineage
 
@@ -152,11 +190,15 @@ compares every answer with the oracle's. The oracle is written without the kerne
 - for a seed, two modules whose notation it knows by heart, each as JSON in two spellings and as notation in two,
   and the seeds that state no module;
 - for the validator, twenty-seven byte strings, six that are trees and twenty-one that are none;
+- for the manifest, a reader of its own: twenty-two byte strings, three that are manifests and nineteen that are
+  none, among them the roles swapped, a role under another's media type, a role stated twice or out of its order, a
+  label of another axis, no source, two sources, and another version;
 - for a store, its own reading of the entries: a store that holds the trees, one with another tree under a module's
   label, one with bytes that are no tree under their own true label, one cut short, and the empty one; a bundle, the
-  tree alone, the tree of one module with the facets of another, the facets in another order, a facet alone, and a
-  bundle with an entry after it; and a tree's entry with a forged or a cut entry after it, and with a cut entry
-  before it;
+  facets with no manifest, the manifest of another module, a manifest that states a role twice, a facet the manifest
+  does not name, the tree alone, the tree of one module with the facets of another, the facets in another order, a
+  facet alone, and a bundle with an entry after it; and a tree's entry with a forged or a cut entry after it, and
+  with a cut entry before it;
 - for the lineage, the two admissions, each refusal, and the requests that are no request, judged by a table of its
   own;
 - for the scope of the identity, pairs of seeds: one body under two names and two import lists, a document and its
@@ -164,12 +206,12 @@ compares every answer with the oracle's. The oracle is written without the kerne
 - for a module, the committed source. `lexlean fmt --check` holds it canonical, so the notation the kernel writes of a
   committed module has to be that module's body, byte for byte, which is what the compiler writes. Its tree has to
   read back to a module of the spec of language 1.2 and be that module's tree, its κ the label of the tree, as
-  uor-addr also says, its JSON the canonical JSON of the module the tree states or the refusal of `KA-03`, and its
-  bundle the entries of those.
+  uor-addr also says, its JSON the canonical JSON of the module the tree states or the refusal of `KA-03`, its
+  manifest the manifest of those by their labels, and its bundle the entries of them all.
 
 The modules are those of language 1.2 in `bootstrap`, `kappa`, `kernel`, `stdlib`, `std-models`, `std-reasoning` and
 the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound), with the two that hold the letter κ:
-83 modules, and 340 cases in all. The whole test takes about 36 minutes.
+83 modules, and 394 cases in all. The whole test takes about 41 minutes.
 
 Lean's `decide` does not reduce an operation on `Bytes` in the runtime of language 1.2 (the runtime's operations are
 opaque), so the laws are tested by running and are not theorems of the module.
@@ -184,7 +226,6 @@ bytes. `test/KernelProfile.lean` times the stages.
 
 ## What it leaves out
 
-The typed manifest of a bundle, the walk of a lineage and the running of a kernel's checks, and the generators of
-Lean 4 and Rust. The compiler does not run through the kernel, and nothing here changes the compiler. The store is a
+The walk of a lineage and the running of a kernel's checks, and the generators of Lean 4 and Rust. The compiler does not run through the kernel, and nothing here changes the compiler. The store is a
 value the caller holds, and no service. The notation facet is the body of a module and not a whole document: the
 name, glossaries and imports of a module are no part of its semantic form.
