@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       disclosure:
-        description: "Type public-and-permanent to accept that the attestation enters the public Sigstore transparency log and cannot be removed"
+        description: "Type public-and-permanent to accept that both attestations enter the public Sigstore transparency log and cannot be removed"
         required: true
         type: string
 
@@ -156,7 +156,10 @@ jobs:
           PY
           index="$RUNNER_TEMP/probe/index.json"
           bad_index="$RUNNER_TEMP/probe/tampered-index.json"
-          test -f "$index" && test ! -L "$index" && test -s "$index"
+          if [ ! -f "$index" ] || [ -L "$index" ] || [ ! -s "$index" ]; then
+            echo "::error::missing or unsafe synthetic image index"
+            exit 1
+          fi
           test "sha256:$(sha256sum "$index" | cut -d' ' -f1)" = "$INDEX_DIGEST"
           verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$INDEX_BUNDLE"
           verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA"
