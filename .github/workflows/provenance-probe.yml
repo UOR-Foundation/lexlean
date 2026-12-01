@@ -2,19 +2,21 @@
 # SPEC.md §30.3). RP-21 holds release.yml's provenance steps with signing and
 # the attestation service stubbed, so it cannot show that GitHub's provider
 # issues an attestation those steps accept. One run of this workflow shows it
-# without a tag, a release, or any publication: it attests a throwaway file
+# without a tag, a release, or any image publication: it attests a throwaway file
 # made in the runner's temporary directory with the same pinned actions/attest
 # as release.yml, verifies it with `gh attestation verify` under the policy the
 # release uses (from the bundle and from the attestation API), requires the
 # verification to refuse a tampered file and another signer workflow, source
 # ref, source commit, and repository, and reads the real bundle with the
 # statement reader of `.github/scripts/release_provenance.py`.
+# It also signs a synthetic index by explicit subject-name and subject-digest,
+# then verifies its exact local bytes as release.yml does. No registry is used.
 #
 # It runs only when dispatched by hand from a branch, with the disclosure input
 # typed out. On this public repository the attestation is signed by the
 # public-good Sigstore instance: its certificate (this repository, this
 # workflow, the branch, the commit, the run) is entered in the public Rekor
-# transparency log, and the attestation (the file's name and SHA-256 and the
+# transparency log, and the attestations (the subjects' names and SHA-256 digests and the
 # SLSA provenance of the run) is stored in the repository's attestations, both
 # permanently. Nothing in it is secret, but neither can be withdrawn. A run is
 # one ubuntu-24.04 job of a few minutes, bounded by its timeout. Dispatching it
@@ -38,7 +40,7 @@ concurrency:
 
 jobs:
   probe:
-    name: attest and verify a throwaway file
+    name: attest and verify throwaway file and explicit-digest subjects
     # A tag ref is refused so that no probe attestation ever names a tag a
     # release could carry.
     if: github.ref_type == 'branch' && inputs.disclosure == 'public-and-permanent'
@@ -65,10 +67,29 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/probe/subject.txt
+      - name: Write a synthetic image index
+        id: index
+        shell: bash
+        run: |
+          set -euo pipefail
+          index="$RUNNER_TEMP/probe/index.json"
+          printf '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[],"annotations":{"org.opencontainers.image.description":"synthetic provenance probe run %s attempt %s"}}\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$index"
+          name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lexlean-provenance-probe"
+          digest="sha256:$(sha256sum "$index" | cut -d' ' -f1)"
+          printf 'name=%s\ndigest=%s\n' "$name" "$digest" >> "$GITHUB_OUTPUT"
+      - name: Attest the explicit digest without publishing an image
+        id: attest-index
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.index.outputs.name }}
+          subject-digest: ${{ steps.index.outputs.digest }}
       - name: Verify as a consumer would and refuse every swap
         env:
           GH_TOKEN: ${{ github.token }}
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          INDEX_BUNDLE: ${{ steps.attest-index.outputs.bundle-path }}
+          INDEX_DIGEST: ${{ steps.index.outputs.digest }}
         shell: bash
         run: |
           set -euo pipefail
@@ -133,6 +154,35 @@ jobs:
               sys.exit(f"::error::release_provenance.py does not refuse another ref by its ref: {moved}")
           print(f"release_provenance.py binds sha256 {good} to {repo} {workflow} at {ref} ({commit}) and names each swap")
           PY
+          index="$RUNNER_TEMP/probe/index.json"
+          bad_index="$RUNNER_TEMP/probe/tampered-index.json"
+          test -f "$index" && test ! -L "$index" && test -s "$index"
+          test "sha256:$(sha256sum "$index" | cut -d' ' -f1)" = "$INDEX_DIGEST"
+          verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$INDEX_BUNDLE"
+          verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA"
+          cp "$index" "$bad_index"
+          printf '\n' >> "$bad_index"
+          refuse "tampered index bytes" \
+            verify "$bad_index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$INDEX_BUNDLE"
+          refuse "the file-path attestation in place of the index attestation" \
+            verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$BUNDLE"
+          python3 - "$INDEX_BUNDLE" "$index" "$bad_index" "$GITHUB_REPOSITORY" "$workflow" "$GITHUB_REF" "$GITHUB_SHA" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          import release_provenance as provenance
+
+          bundle, index, bad_index, repo, workflow, ref, commit = sys.argv[1:]
+          bodies = [provenance.statement(item) for item in provenance.records(Path(bundle).read_text(encoding="utf-8"))]
+          def reasons(path):
+              return [provenance.judge(body, provenance.file_sha256(path), repo, workflow, ref, commit) for body in bodies]
+          good, bad = reasons(index), reasons(bad_index)
+          if None not in good:
+              sys.exit(f"::error::explicit-digest statement did not bind index: {good}")
+          if not bad or None in bad or not all("no subject has sha256" in reason for reason in bad):
+              sys.exit(f"::error::explicit-digest statement did not refuse substituted bytes: {bad}")
+          print("Explicit-digest statement binds the original index bytes and refuses the substitution")
+          PY
           {
             echo "### Provenance probe"
             echo
@@ -140,4 +190,6 @@ jobs:
             echo "\`--source-ref\`, \`--source-digest\` and \`--deny-self-hosted-runners\`; refused a tampered file"
             echo "and another signer workflow, source ref, source commit, and repository; the statement reader"
             echo "of \`release_provenance.py\` bound the real bundle to this run."
+            echo "The explicit-name/digest index attestation verified against exact local bytes from both the bundle"
+            echo "and API; substituted bytes and the file-path bundle were refused. No image was published."
           } >> "$GITHUB_STEP_SUMMARY"
