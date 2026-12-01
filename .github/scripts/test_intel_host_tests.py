@@ -807,6 +807,45 @@ class FactoryTests(unittest.TestCase):
                 bundle.writestr(info, name)
         return buffer.getvalue()
 
+    def test_zip_namespace_is_checked_before_extraction(self):
+        def archive(*entries):
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as bundle:
+                for name, mode, data in entries:
+                    entry = zipfile.ZipInfo(name)
+                    entry.create_system = 3
+                    entry.external_attr = mode << 16
+                    bundle.writestr(entry, data)
+            return buffer.getvalue()
+
+        regular = stat.S_IFREG | 0o644
+        directory = stat.S_IFDIR | 0o755
+        link = stat.S_IFLNK | 0o777
+        valid = archive(("logs/", directory, b""), ("logs/result", regular, b"ok"))
+        prefix = ("first", regular, b"do not write")
+        cases = {
+            "escaping directory": (archive(prefix, ("../escape/", directory, b"")), "unsafe artifact path"),
+            "link directory": (archive(prefix, ("logs/", link, b"target")), "non-regular archive member"),
+            "file as parent": (archive(prefix, ("a", regular, b"x"), ("a/b", regular, b"y")), "archive file/directory collision"),
+            "file and directory": (archive(prefix, ("a", regular, b"x"), ("a/", directory, b"")), "duplicate archive member"),
+            "NUL in member": (archive(prefix, ("badXname", regular, b"x")).replace(b"badXname", b"bad\x00name"), "unsafe artifact path"),
+        }
+        root = self.directory
+        factory.extract_zip(valid, root / "valid")
+        self.assertEqual((root / "valid/logs/result").read_bytes(), b"ok")
+        for name, (data, reason) in cases.items():
+            with self.subTest(name=name):
+                target = root / name
+                with self.assertRaisesRegex(factory.Invalid, reason):
+                    factory.extract_zip(data, target)
+                self.assertFalse(target.exists(), "namespace refusal must precede writes")
+        # A pre-existing or symbolic-link destination is never accepted.
+        with self.assertRaisesRegex(factory.Invalid, "unsafe or existing archive destination"):
+            factory.extract_zip(valid, root / "valid")
+        (root / "link").symlink_to(root / "valid", target_is_directory=True)
+        with self.assertRaisesRegex(factory.Invalid, "unsafe or existing archive destination"):
+            factory.extract_zip(valid, root / "link" / "child")
+
     def test_fetch_takes_exactly_the_selected_bytes_by_id(self):
         cases = {"accepted": None, "substituted-bytes": "the fetched bytes are not the accepted artifact",
                  "short-bytes": "the fetched bytes are not the accepted artifact", "link-member": "non-regular archive member",

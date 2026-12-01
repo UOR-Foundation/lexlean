@@ -547,22 +547,39 @@ def collect_lineage(trusted):
 
 
 def extract_zip(data, destination):
-    """The archive's regular files, refusing links, devices, escapes and
-    duplicates; directories are implied."""
+    """Validate the entire ZIP namespace before writing regular files.
+
+    Explicit directory entries are allowed but never extracted; their names
+    and types must still be safe. Files may imply their parent directories.
+    """
+    destination = Path(destination)
+    require(not destination.exists() and not any(p.is_symlink() for p in (destination, *destination.parents)),
+            "unsafe or existing archive destination")
     with zipfile.ZipFile(io.BytesIO(data)) as bundle:
-        names = [entry.filename for entry in bundle.infolist()]
-        require(len(names) == len(set(names)), "duplicate archive member")
+        members = {}
+        directories = set()
+        names = set()
         for entry in bundle.infolist():
-            if entry.is_dir():
-                continue
+            # ZipInfo can truncate a NUL or normalize separators on Windows.
+            require(entry.orig_filename == entry.filename, f"unsafe artifact path: {entry.orig_filename!r}")
+            directory = entry.is_dir()
+            relative = safe_relative(entry.filename[:-1] if directory else entry.filename)
             kind = stat.S_IFMT(entry.external_attr >> 16)
-            require(kind in (0, stat.S_IFREG), f"non-regular archive member: {entry.filename}")
-            relative = safe_relative(entry.filename)
+            require(kind in (0, stat.S_IFDIR if directory else stat.S_IFREG),
+                    f"non-regular archive member: {entry.filename}")
+            require(relative not in names, f"duplicate archive member: {entry.filename}")
+            names.add(relative)
+            directories.update(parent for parent in relative.parents if parent != PurePosixPath("."))
+            if directory:
+                directories.add(relative)
+            else:
+                members[relative] = entry
+        require(not directories.intersection(members), "archive file/directory collision")
+        for relative, entry in members.items():
             target = destination / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            require(not target.exists(), f"duplicate archive member: {entry.filename}")
-            target.write_bytes(bundle.read(entry))
-
+            with target.open("xb") as out:
+                out.write(bundle.read(entry))
 
 def fetch(root, output, trusted=None, collect=collect_lineage, read=provider_read):
     """Resolve the accepted executions from the provider's records first, then
