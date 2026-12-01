@@ -23912,3 +23912,31 @@ over the export it consumes, with the same budget and the #650 wording
 normative check: CI-18 only refuses earlier, and
 BS-07's packages, closure and Rust harness checks are unchanged. BS-07 itself
 was not run here: it exceeds this session's memory.
+
+## The Intel `lower` lane gives three bootstrap cases to `moves` (release/v0.5, 2026-12-01)
+
+The push run of #650's merge, 46573314471 on `ef26cc2a`, earned no
+`INTEL_COMPLETION`: `Intel conformance (lower)` reached its 240-minute bound
+with `conformance_bs_39`, `_43`, `_50` and `_51` still running. The lane's
+cases had taken 3 h 52 m of its four hours on `2603b6c9` (run 46228502861),
+and #650's vectors took the rest. Recorded on #637.
+
+Each lane runs its cases four at a time, in name order. On both runs the
+critical path was the same: `conformance_bs_36` alone took 3 h 10 m before
+#650 and 3 h 19 m after, while `conformance_bs_39`, `_43` and `_50` waited
+for a free thread until `conformance_bs_07` finished (after 71 and 73
+minutes) and then ran together for 2 h 32 m to more than 2 h 45 m. On every
+other lane host the same partition makes `lower` the longest lane and
+`moves` the shortest: in the gate of #650's head (run 46550301317), Windows
+152 against 69 minutes, macOS AArch64 123 against 71, and Linux AArch64 121
+against 46. Intel's `moves` took 98 minutes in run 46573314471.
+
+The three targets of those cases, `bootstrap-core-print`,
+`bootstrap-proposition-terms` and `bootstrap-lexicon-schema`, move from
+`lower` to `moves` in `.github/intel-host-lanes.json`. Nothing else changes:
+the partition stays complete and disjoint, every host still runs the same four
+lanes plus its producer, and the join still requires every lane's receipt,
+so no case is skipped or run twice. What it should do, which is still to
+be measured: `lower`'s critical path becomes `conformance_bs_36` (about
+3 h 30 m with its start), and `moves` takes on a group that ran for about
+2 h 40 m. The first Intel push run after this lands is that measurement.
