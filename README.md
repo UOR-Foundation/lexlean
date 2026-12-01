@@ -36,8 +36,9 @@ docker run --rm -v "$PWD:/work" ghcr.io/<owner>/lexlean:<version> verify
 ```
 
 `release.yml` publishes the image for a tagged release under the repository's
-owner, with the tag's version as the image tag. The only tag so far is
-`v0.1.0`, whose image is `ghcr.io/afflom/lexlean:0.1.0`.
+owner, with the tag's version as the image tag. Choose a published release
+and use the image reference and digest recorded in its release notes. A tag
+by itself does not establish that release publication succeeded.
 
 The image is around 4 GB, nearly all of it the pinned toolchain's compiled
 library — the part `verify` needs and the part a smaller image would have to
@@ -142,7 +143,7 @@ The differential against the independent generator `lean4-prod` (SPEC.md §17.19
 
 `just vv` is the Linux x86-64 gate. On the other four supported hosts (§8.3) the crate builds and every test runs. A case whose assertions need something the host does not have runs its platform-independent assertions and prints which ones it skipped: the pinned toolchain, a `#!/bin/sh` program for the external-provider cases, a filesystem that distinguishes two names differing only in case, or one that accepts a name that is not valid UTF-8. Each is detected at run time rather than assumed from the target triple, and on Linux x86-64 the toolchain gate is mandatory, so nothing there passes vacuously.
 
-Releases live on release lines (SPEC.md §9.4): `release/vX.Y` is the branch of the release X.Y, cut from `main` when its work begins and the target of its pull requests; tags are made from it, it is merged forward into the next line after each landing, and `main` is the newest released line. A push to a release line runs the same gate as a push to `main`.
+Releases live on release lines (SPEC.md §9.4): `release/vX.Y` is the branch of the release X.Y, cut from `main` when its work begins and the target of its pull requests; tags are made from it, it is merged forward into the next line after each landing, and `main` is the newest released line. The acceptance gate is selected from the exact source tree and its qualified evidence (SPEC.md §9.4). Eligible documentation-only changes on a release line use the documentation route; other changes require the applicable full qualification. A documentation receipt does not qualify a different source tree or establish a complete release. Consult the CI and reproducibility results for the exact commit you intend to use.
 
 ## Capabilities
 
