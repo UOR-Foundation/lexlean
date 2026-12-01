@@ -217,5 +217,166 @@ definition{
     | LexLeanStd.Json::Json.JMember key inner rest => (ctor Option.none [Bytes])),
   axioms: [propext]
 }
+
+definition{
+  name: byteIs,
+  parameters: [written : Bytes, place : Nat, byte : Nat],
+  result: Bool,
+  body: (match (prim index written place : (Option UInt8))
+    | Option.none => false
+    | Option.some found => ((prim to_nat found : Nat) =? byte)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: digitsEnd,
+  parameters: [written : Bytes, place : Nat],
+  result: Nat,
+  body: (first (prim iterate_until (fun [written] (at : Nat) => (match (prim index written at : (Option UInt8))
+    | Option.none => (ctor Option.none [Nat])
+    | Option.some found => (if (LexLeanStd.Numeral::isDecimal found) then (ctor Option.some [Nat] (at + 1)) else (ctor Option.none [Nat])))) (prim length written : Nat) place : (Nat * Bool))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: atomAt,
+  parameters: [written : Bytes, place : Nat],
+  result: (Option (Bytes * Nat)),
+  body: (let stop : Nat := (digitsEnd written place); (let digits : Bytes := (LexLeanStd.Text::sliceOr written place (prim subtract stop place : Nat)); (if (LexLeanStd.Numeral::canonicalDecimal digits) then (if (byteIs written stop 58) then (match (LexLeanStd.Numeral::parseDecimal digits)
+    | Option.none => (ctor Option.none [(Bytes * Nat)])
+    | Option.some count => (let content : Bytes := (LexLeanStd.Text::sliceOr written (stop + 1) count); (if ((prim length content : Nat) =? count) then (ctor Option.some [(Bytes * Nat)] (content, ((stop + 1) + count))) else (ctor Option.none [(Bytes * Nat)])))) else (ctor Option.none [(Bytes * Nat)])) else (ctor Option.none [(Bytes * Nat)])))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: same,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bool,
+  body: (prim equal left right : Bool)
+}
+
+definition{
+  name: integer,
+  parameters: [content : Bytes],
+  result: (Option LexLeanStd.Json::Json),
+  body: (if (LexLeanStd.Text::startsWith content 0x2d) then (let digits : Bytes := (LexLeanStd.Text::sliceOr content 1 (prim subtract (prim length content : Nat) 1 : Nat)); (if (LexLeanStd.Numeral::canonicalDecimal digits) then (match (LexLeanStd.Numeral::parseDecimal digits)
+    | Option.none => (ctor Option.none [LexLeanStd.Json::Json])
+    | Option.some magnitude => (if (magnitude =? 0) then (ctor Option.none [LexLeanStd.Json::Json]) else (ctor Option.some [LexLeanStd.Json::Json] (ctor LexLeanStd.Json::Json.JInt true magnitude)))) else (ctor Option.none [LexLeanStd.Json::Json]))) else (if (LexLeanStd.Numeral::canonicalDecimal content) then (match (LexLeanStd.Numeral::parseDecimal content)
+    | Option.none => (ctor Option.none [LexLeanStd.Json::Json])
+    | Option.some magnitude => (ctor Option.some [LexLeanStd.Json::Json] (ctor LexLeanStd.Json::Json.JInt false magnitude))) else (ctor Option.none [LexLeanStd.Json::Json]))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: scalar,
+  parameters: [which : Nat, content : Bytes],
+  result: (Option LexLeanStd.Json::Json),
+  body: (if (which =? 0) then (ctor Option.some [LexLeanStd.Json::Json] (ctor LexLeanStd.Json::Json.JStr content)) else (if (which =? 1) then (integer content) else (if (same content (text "true")) then (ctor Option.some [LexLeanStd.Json::Json] (ctor LexLeanStd.Json::Json.JBool true)) else (if (same content (text "false")) then (ctor Option.some [LexLeanStd.Json::Json] (ctor LexLeanStd.Json::Json.JBool false)) else (ctor Option.none [LexLeanStd.Json::Json]))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: scalarAt,
+  parameters: [which : Nat, written : Bytes, place : Nat],
+  result: (Option (LexLeanStd.Json::Json * Nat)),
+  body: (if (byteIs written place 32) then (match (atomAt written (place + 1))
+    | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+    | Option.some found => (if (byteIs written (second found) 41) then (match (scalar which (first found))
+      | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+      | Option.some stated => (ctor Option.some [(LexLeanStd.Json::Json * Nat)] (stated, ((second found) + 1)))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)]))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)])),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: tagAt,
+  parameters: [written : Bytes, place : Nat],
+  result: (Option (Bytes * Nat)),
+  body: (if (byteIs written place 40) then (atomAt written (place + 1)) else (ctor Option.none [(Bytes * Nat)])),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readValue,
+  parameters: [fuel : Nat, written : Bytes, place : Nat],
+  result: (Option (LexLeanStd.Json::Json * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+    | Nat.succ less => (match (tagAt written place)
+      | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+      | Option.some tagged => (if (same (first tagged) (text "str")) then (scalarAt 0 written (second tagged)) else (if (same (first tagged) (text "int")) then (scalarAt 1 written (second tagged)) else (if (same (first tagged) (text "bool")) then (scalarAt 2 written (second tagged)) else (if (same (first tagged) (text "list")) then (match (readItems less written (second tagged))
+        | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+        | Option.some held => (if (byteIs written (second held) 41) then (ctor Option.some [(LexLeanStd.Json::Json * Nat)] ((ctor LexLeanStd.Json::Json.JArr (first held)), ((second held) + 1))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)]))) else (if (same (first tagged) (text "obj")) then (match (readMembers less written (second tagged))
+        | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+        | Option.some held => (if (byteIs written (second held) 41) then (ctor Option.some [(LexLeanStd.Json::Json * Nat)] ((ctor LexLeanStd.Json::Json.JObj (first held)), ((second held) + 1))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)]))) else (if (same (first tagged) (text "call")) then (if (byteIs written (second tagged) 32) then (match (atomAt written ((second tagged) + 1))
+        | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+        | Option.some stated => (match (readMembers less written (second stated))
+          | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+          | Option.some held => (if (byteIs written (second held) 41) then (ctor Option.some [(LexLeanStd.Json::Json * Nat)] ((ctor LexLeanStd.Json::Json.JObj (ctor LexLeanStd.Json::Json.JMember (text "kind") (ctor LexLeanStd.Json::Json.JStr (first stated)) (first held))), ((second held) + 1))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)])))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)])) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)]))))))))),
+  axioms: [Quot.sound, propext],
+  mutual: Read,
+  recursive_argument: fuel
+}
+
+definition{
+  name: readItems,
+  parameters: [fuel : Nat, written : Bytes, place : Nat],
+  result: (Option (LexLeanStd.Json::Json * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+    | Nat.succ less => (if (byteIs written place 32) then (match (readValue less written (place + 1))
+      | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+      | Option.some found => (match (readItems less written (second found))
+        | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+        | Option.some later => (ctor Option.some [(LexLeanStd.Json::Json * Nat)] ((ctor LexLeanStd.Json::Json.JItem (first found) (first later)), (second later))))) else (ctor Option.some [(LexLeanStd.Json::Json * Nat)] ((ctor LexLeanStd.Json::Json.JNil), place)))),
+  axioms: [Quot.sound, propext],
+  mutual: Read,
+  recursive_argument: fuel
+}
+
+definition{
+  name: readMembers,
+  parameters: [fuel : Nat, written : Bytes, place : Nat],
+  result: (Option (LexLeanStd.Json::Json * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+    | Nat.succ less => (if (byteIs written place 32) then (match (tagAt written (place + 1))
+      | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+      | Option.some named => (if (byteIs written (second named) 32) then (match (readValue less written ((second named) + 1))
+        | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+        | Option.some found => (if (byteIs written (second found) 41) then (match (readMembers less written ((second found) + 1))
+          | Option.none => (ctor Option.none [(LexLeanStd.Json::Json * Nat)])
+          | Option.some later => (ctor Option.some [(LexLeanStd.Json::Json * Nat)] ((ctor LexLeanStd.Json::Json.JMember (first named) (first found) (first later)), (second later)))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)]))) else (ctor Option.none [(LexLeanStd.Json::Json * Nat)]))) else (ctor Option.some [(LexLeanStd.Json::Json * Nat)] ((ctor LexLeanStd.Json::Json.JNil), place)))),
+  axioms: [Quot.sound, propext],
+  mutual: Read,
+  recursive_argument: fuel
+}
+
+definition{
+  name: read,
+  parameters: [written : Bytes],
+  result: (Option LexLeanStd.Json::Json),
+  body: (match (tagAt written 0)
+    | Option.none => (ctor Option.none [LexLeanStd.Json::Json])
+    | Option.some tagged => (if (same (first tagged) (text "mod")) then (if (byteIs written (second tagged) 32) then (match (atomAt written ((second tagged) + 1))
+      | Option.none => (ctor Option.none [LexLeanStd.Json::Json])
+      | Option.some named => (if (same (first named) (version)) then (if (byteIs written (second named) 32) then (match (readValue ((prim length written : Nat) + 1) written ((second named) + 1))
+        | Option.none => (ctor Option.none [LexLeanStd.Json::Json])
+        | Option.some stated => (match (readItems ((prim length written : Nat) + 1) written (second stated))
+          | Option.none => (ctor Option.none [LexLeanStd.Json::Json])
+          | Option.some held => (if (byteIs written (second held) 41) then (if (((second held) + 1) =? (prim length written : Nat)) then (ctor Option.some [LexLeanStd.Json::Json] (ctor LexLeanStd.Json::Json.JObj (ctor LexLeanStd.Json::Json.JMember (text "spec") (first stated) (ctor LexLeanStd.Json::Json.JMember (text "declarations") (ctor LexLeanStd.Json::Json.JArr (first held)) (ctor LexLeanStd.Json::Json.JNil))))) else (ctor Option.none [LexLeanStd.Json::Json])) else (ctor Option.none [LexLeanStd.Json::Json])))) else (ctor Option.none [LexLeanStd.Json::Json])) else (ctor Option.none [LexLeanStd.Json::Json]))) else (ctor Option.none [LexLeanStd.Json::Json])) else (ctor Option.none [LexLeanStd.Json::Json]))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: valid,
+  parameters: [written : Bytes],
+  result: Bool,
+  body: (match (read written)
+    | Option.none => false
+    | Option.some stated => (match (tree stated)
+      | Option.none => false
+      | Option.some again => (same again written))),
+  axioms: [Quot.sound, propext]
+}
 \end{semanticmodule}
 \end{lexlean}

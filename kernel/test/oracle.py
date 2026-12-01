@@ -186,6 +186,46 @@ def module_of(written):
     return {'spec': decode(node[2]), 'declarations': [decode(n) for n in node[3:]]}
 
 
+def valid(written):
+    """whether bytes are a tree of the mapping: they read as a module, and that module's tree is those bytes."""
+    try:
+        return tree_of(module_of(written)) == written
+    except (AssertionError, ValueError, IndexError, KeyError, TypeError, AttributeError, RecursionError):
+        return False
+
+
+def controls():
+    """bytes that are a tree, and bytes that are none though uor-addr labels most of them: its code-module
+    realization accepts any well-formed S-expression."""
+    spec = '(3:str 25:lexlean/semantic-module/3)'
+    head = '(3:mod 15:lexlean/ccmas/1 ' + spec
+    whole = tree(DOUBLE)
+    return [whole,                                              # the tree of a module
+            head + ')',                                         # a module of no declaration
+            head + ' (3:str 2:\u03ba))',                         # a scalar outside Latin-1
+            head + ' (3:int 2:-7) (4:bool 4:true) (4:list) (3:obj))',
+            head + ' (3:obj (1:a (3:int 1:1)) (1:b (3:int 1:2))))',
+            head + ' (4:call 3:add (4:left (3:int 1:1))))',
+            '(3:mod 5:empty)',                                  # a well-formed S-expression of another shape
+            '(3:mod 15:lexlean/ccmas/2 ' + spec + ')',          # another version of the mapping
+            '(3:mod 15:lexlean/ccmas/1 (3:int 1:3))',           # a spec that is no string
+            head + ' (3:obj (1:b (3:int 1:2)) (1:a (3:int 1:1))))',     # members out of order
+            head + ' (3:obj (1:a (3:int 1:1)) (1:a (3:int 1:2))))',     # a member stated twice
+            head + ' (4:call 3:add (4:kind (3:str 3:sub))))',   # a call that states its kind again
+            head + ' (3:int 2:05))', head + ' (3:int 2:-0))', head + ' (3:int 2:+5))', head + ' (3:int 0:))',
+            head + ' (4:bool 5:maybe))',
+            head + ' (4:what 1:x))',                            # a tag the mapping has not
+            head + '  (4:list))',                               # two spaces
+            head + ' (4:list ))',                               # a space before the close
+            head + ')\n',                                       # a byte after the tree
+            head,                                               # cut short
+            head + ' (3:str 9:short))',                         # an atom longer than what is there
+            head + ' (3:str 02:ab))',                           # a length that is not canonical
+            '(mod lexlean/ccmas/1 (str lexlean/semantic-module/3))',     # the token form uor-addr also reads
+            whole.replace('6:double', '6:tripled'),             # a length that lies about its atom
+            '']
+
+
 def entries(store):
     """the entries of a store in order, then whether the whole of it was entries."""
     out, at = [], 0
@@ -243,6 +283,10 @@ def conforms(media, artifact):
         return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
     if media == BUNDLE:
         return coherent(artifact)
+    if media == TREE:
+        return valid(artifact.encode())
+    if media == TREE_KAPPA:
+        return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
     return media == TEX and artifact in NOTATION_OF        # the notations the oracle knows by heart
 
 
@@ -380,7 +424,7 @@ def lines(repo):
     out = ['registry sha256:b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9']
     for r in requests():
         answer = generate(r)
-        marks = ''.join('1' if conforms(m, answer) else '0' for m in (JSON, TEX, KAPPA, BUNDLE))
+        marks = ''.join('1' if conforms(m, answer) else '0' for m in (JSON, TEX, KAPPA, BUNDLE, TREE))
         out.append(shown(r) + ' => ' + marks + ' ' + shown(answer))
     # the canonical form is its own seed; two spellings of one seed have one kappa; and a form's bundle is a store
     # that answers the form for its kappa
@@ -396,10 +440,11 @@ def lines(repo):
         out += ['at ' + shown(r) + ' => ' + shown(generate_from(store, r)) for r in asked]
     out += ['pair ' + ('1' if alike else '0') for _, _, alike in pairs()]
     out += ['judge ' + shown(r) + ' => ' + shown(judge(r)) for r in judged()]
+    out += ['tree ' + shown(c) + ' => ' + ('1' if valid(c.encode()) else '0') for c in controls()]
     # of a document: its notation conforms; the document and its notation have one kappa; its bundle conforms; and of
     # a small one, the form has that kappa, the form's notation is the document's, and the bundle, as a store, answers
     # the notation and the form for the kappa
-    out += ['document %d %s %s' % (n, d, ('1111111' if small(repo, d) else '111') if addressed(repo, d) else 'unaddressed ' + UNADDRESSED)
+    out += ['document %d %s %s' % (n, d, ('11111111' if small(repo, d) else '1111') if addressed(repo, d) else 'unaddressed ' + UNADDRESSED)
             for n, d in enumerate(documents_of(repo))]
     return out
 
@@ -412,6 +457,7 @@ def reads(repo):
     for one, two, _ in pairs():
         out += ['first ' + shown(one), 'second ' + shown(two)]
     out += ['judge ' + shown(r) for r in judged()]
+    out += ['tree ' + shown(c) for c in controls()]
     return out + ['document %d %s %s' % (n, 'small' if small(repo, d) else 'large', d) for n, d in enumerate(documents_of(repo))]
 
 

@@ -183,7 +183,7 @@ definition{
 }
 
 definition{
-  name: conformsFacet,
+  name: conformsForm,
   parameters: [mediaType : Bytes, artifact : Bytes],
   result: Bool,
   body: (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
@@ -193,6 +193,14 @@ definition{
     | Option.some value => (match (written value)
       | Option.none => false
       | Option.some printed => (same printed artifact))) else false))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: conformsFacet,
+  parameters: [mediaType : Bytes, artifact : Bytes],
+  result: Bool,
+  body: (if (same mediaType (treeType)) then (Ccmas::valid artifact) else (if (same mediaType (treeKey)) then (LexLeanKappa.Label::isLabel artifact) else (conformsForm mediaType artifact))),
   axioms: [Quot.sound, propext]
 }
 

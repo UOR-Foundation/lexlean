@@ -98,15 +98,20 @@ What the mapping is, and what it is not:
   (a name, parameters, a result, a body): a definition of language 1.2 states more than those (its axioms, whether
   it is executable, its production contract, its recursive argument), so a fixed form would lose them or refuse it.
   Whether the fixed cases should be used where they fit is the maintainers' to say, and would be another version.
-- **uor-addr does not check it.** `uor_addr::codemodule::address` accepts any well-formed S-expression. So a label
-  under that realization is no evidence that the bytes are a tree of this mapping, or a valid module. The validator
-  of a tree, which is the mapping's inverse as language-1.2 source, is not written yet.
+- **uor-addr does not check it, and the kernel does.** `uor_addr::codemodule::address` accepts any well-formed
+  S-expression, so a label under that realization is no evidence that the bytes are a tree of this mapping. `read`
+  is the mapping's inverse as language-1.2 source, and `valid`, which `conforms` asks of
+  `application/x.lexlean.ccmas`, holds of bytes that read as a module whose tree is those bytes. So a tree is valid
+  exactly when it is what the mapping writes of some module: another version's name, a spec that is no string,
+  members out of order or stated twice, a call that states its kind again, an integer that is not canonical, an
+  unknown tag, a second space, a byte after the end, and the token form uor-addr also reads are all refused.
+  It judges the tree and no more: that the module it states links is the linker's.
 - **The label is uor-addr's.** The test builds a small program on the pinned uor-addr (0.2.0, the sha256 axis) and
   requires it to give every tree the label the kernel gives.
 - **It reaches the modules the JSON label does not.** A tree's atoms are bytes, so the two modules of the
   repository that hold the letter κ in a string have a tree and a label, though `KA-03` refuses their JSON.
 - **The slice's stores and bundles are still keyed by the JSON label** (`kappa`). Making the tree's label the
-  identity a store resolves needs the validator first, so that a store's entry can be judged, and is the next change.
+  identity a store resolves is the next change, which the validator now allows: a store's entry can be judged.
 
 ## A kernel's lineage
 
@@ -149,7 +154,8 @@ compares every answer with the oracle's. The oracle is written without the kerne
   form's entry with a forged or a cut entry after it, and with a cut entry before it;
 - for the code-module tree, an encoder and a decoder of its own, and uor-addr: the tree the kernel writes of every
   module is read back and written again to the same bytes, states the module's form, and has the label the pinned
-  uor-addr gives it;
+  uor-addr gives it; and of twenty-seven byte strings, six that are trees and twenty-one that are none, the kernel's
+  validator says what the oracle's says;
 - for the lineage, the two admissions, each refusal, and the requests that are no request, judged by a table of its
   own;
 - for the scope of the identity, pairs of seeds: one body under two names and two import lists, a document and its
@@ -160,7 +166,7 @@ compares every answer with the oracle's. The oracle is written without the kerne
   entries of the form and of the body.
 
 The modules are those of language 1.2 in `bootstrap`, `kappa`, `kernel`, `stdlib`, `std-models`, `std-reasoning` and
-the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound): 84 modules with the two named above, and 289 cases in all. With the
+the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound): 84 modules with the two named above, and 315 cases in all. With the
 bound at 32,768 the 101 modules took 67 minutes, and all but the two below were answered as the oracle answers.
 
 Lean's `decide` does not reduce an operation on `Bytes` in the runtime of language 1.2 (the runtime's operations are

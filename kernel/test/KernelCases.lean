@@ -68,6 +68,9 @@ def main (args : List String) : IO Unit := do
     else if line.startsWith "judge " || line == "judge" then
       let asked := after line 6
       IO.println s!"judge {asked} => {shown (said (LexLeanKernel.Lineage.request (unshown asked).toUTF8))}"
+    else if line.startsWith "tree " || line == "tree" then
+      let stated := after line 5
+      IO.println s!"tree {stated} => {mark treeType (unshown stated).toUTF8}"
     else if line.startsWith "at " then
       let request := after line 3
       IO.println s!"at {request} => {shown (said (generateFrom store (unshown request).toUTF8))}"
@@ -86,16 +89,17 @@ def main (args : List String) : IO Unit := do
       IO.FS.writeBinFile s!"{out}/{n}.json" form
       IO.FS.writeBinFile s!"{out}/{n}.kappa" label
       IO.FS.writeBinFile s!"{out}/{n}.bundle" held
-      IO.FS.writeBinFile s!"{out}/{n}.ccmas" (ask "application/x.lexlean.ccmas" source)
+      let shaped := ask "application/x.lexlean.ccmas" source
+      IO.FS.writeBinFile s!"{out}/{n}.ccmas" shaped
       IO.FS.writeBinFile s!"{out}/{n}.ccmaskappa" (if small then ask "kappa.ccmas" source else ByteArray.empty)
       if form.isEmpty then
         IO.println s!"document {n} {path} unaddressed {shown (said written)}"
         continue
-      let always := [conforms texType written, ask "kappa" written == label, conforms bundleType held]
+      let always := [conforms texType written, ask "kappa" written == label, conforms bundleType held, conforms treeType shaped]
       let more := if small then [ask "kappa" form == label, ask "application/x-tex" form == written,
         askFrom held "application/x-tex" label == written, askFrom held "application/json" label == form] else []
       IO.println s!"document {n} {path} {String.join ((always ++ more).map yes)}"
       (← IO.getStdout).flush
     else
       let answer := generate (unshown line).toUTF8
-      IO.println s!"{line} => {mark jsonType answer}{mark texType answer}{mark kappaKey answer}{mark bundleType answer} {shown (said answer)}"
+      IO.println s!"{line} => {mark jsonType answer}{mark texType answer}{mark kappaKey answer}{mark bundleType answer}{mark treeType answer} {shown (said answer)}"
