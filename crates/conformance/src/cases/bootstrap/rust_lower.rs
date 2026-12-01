@@ -46,10 +46,12 @@ const ROOTS: [(&str, &[&str]); 3] = [
 /// quarters of a `max_file_bytes` of 4,194,304; with the front end's
 /// modules in the project, `CalculusCheck.siteTrees`'s largest part measured
 /// 3,145,827 bytes (its module and the standard library unchanged), and
-/// 3,472,292 with certificate B's lookup rows (SPEC.md §17.17, *Lookups*);
+/// 3,472,292 with certificate B's lookup rows (SPEC.md §17.17, *Lookups*),
+/// and 3,478,027 in the forward merge into release/v0.5, whose certificate text
+/// adds that line's decoder import and `decide +kernel` to the same closure;
 /// the budget is that size rounded up to a 64 KiB multiple. The project's own
 /// limit, `max_file_bytes`, is what generation enforces.
-const CERTIFICATE_BUDGET: u64 = 3_473_408;
+const CERTIFICATE_BUDGET: u64 = 3_538_944;
 
 /// The module of the typing root, which is `CalculusCheck`'s own.
 const TYPING: &str = "LexLeanBoot.CalculusCheck";
@@ -77,7 +79,7 @@ fn check_certificate_rows<'a>(
         eprintln!("BS-07: {root}: largest certificate part {largest} bytes");
         if largest > CERTIFICATE_BUDGET {
             return Err(format!(
-                "BS-07: {root}: a certificate part of {largest} bytes is beyond {CERTIFICATE_BUDGET}"
+                "BS-07: {root}: a certificate part of {largest} bytes is beyond {CERTIFICATE_BUDGET}, the measured budget of SPEC.md §17.16"
             ));
         }
     }
@@ -99,7 +101,10 @@ pub(crate) fn check_bs07_certificate_budget(
     let mut rows = Vec::new();
     for root in result.roots.iter().filter(|root| budgeted_root(&root.root)) {
         if root.outputs.is_empty()
-            || root.outputs.iter().any(|output| output.certification.certificates.is_empty())
+            || root
+                .outputs
+                .iter()
+                .any(|output| output.certification.certificates.is_empty())
         {
             return Err(format!("BS-07: {}: missing certified output", root.root));
         }
@@ -1215,16 +1220,24 @@ mod certificate_budget_tests {
         for index in 0..4 {
             let mut missing = rows(1);
             missing.remove(index);
-            assert!(check_certificate_rows(missing).unwrap_err().contains("missing certificate root"));
+            assert!(check_certificate_rows(missing)
+                .unwrap_err()
+                .contains("missing certificate root"));
             let mut duplicate = rows(1);
             duplicate.push(duplicate[index].clone());
-            assert!(check_certificate_rows(duplicate).unwrap_err().contains("duplicate"));
+            assert!(check_certificate_rows(duplicate)
+                .unwrap_err()
+                .contains("duplicate"));
             let mut empty = rows(1);
             empty[index].1.clear();
-            assert!(check_certificate_rows(empty).unwrap_err().contains("missing or empty"));
+            assert!(check_certificate_rows(empty)
+                .unwrap_err()
+                .contains("missing or empty"));
             let mut zero = rows(1);
             zero[index].1.push(0);
-            assert!(check_certificate_rows(zero).unwrap_err().contains("missing or empty"));
+            assert!(check_certificate_rows(zero)
+                .unwrap_err()
+                .contains("missing or empty"));
         }
         assert!(check_certificate_rows([]).is_err());
     }
@@ -1235,6 +1248,8 @@ mod certificate_budget_tests {
         records.push(("LexLeanBoot.Other.root", vec![CERTIFICATE_BUDGET + 1]));
         assert!(check_certificate_rows(records.clone()).is_ok());
         records.push(("LexLeanBoot.RustLower.extra", vec![CERTIFICATE_BUDGET + 1]));
-        assert!(check_certificate_rows(records).unwrap_err().contains("beyond"));
+        assert!(check_certificate_rows(records)
+            .unwrap_err()
+            .contains("beyond"));
     }
 }
