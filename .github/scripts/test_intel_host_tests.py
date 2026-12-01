@@ -830,7 +830,8 @@ class FactoryTests(unittest.TestCase):
             "file and directory": (archive(prefix, ("a", regular, b"x"), ("a/", directory, b"")), "duplicate archive member"),
             "NUL in member": (archive(prefix, ("badXname", regular, b"x")).replace(b"badXname", b"bad\x00name"), "unsafe artifact path"),
         }
-        root = self.directory
+        # Match fetch's resolved output root (macOS temp paths may use /var).
+        root = self.directory.resolve()
         factory.extract_zip(valid, root / "valid")
         self.assertEqual((root / "valid/logs/result").read_bytes(), b"ok")
         for name, (data, reason) in cases.items():
