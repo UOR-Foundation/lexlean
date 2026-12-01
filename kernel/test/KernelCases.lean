@@ -2,12 +2,12 @@ import LexLeanKernel.Generation
 import LexLeanKernel.Lineage
 import LexLeanKappa.Label
 
-/-! Runs the kernel's generation on what `oracle.py REPO requests` writes, and prints what `oracle.py REPO` prints.
+/-! Runs the kernel on what `oracle.py REPO requests` writes, and prints what `oracle.py REPO` prints.
 
     cases REQUESTS REPO OUT
 
-Of a document it also writes the facets to `OUT/<n>.tex`, `OUT/<n>.json`, `OUT/<n>.kappa` and `OUT/<n>.bundle`, which
-`oracle.py REPO documents OUT` judges against the committed source. -/
+Of a document it also writes the facets to `OUT/<n>.ccmas`, `OUT/<n>.kappa`, `OUT/<n>.tex`, `OUT/<n>.json` and
+`OUT/<n>.bundle`, which `oracle.py REPO documents OUT` judges against the committed source. -/
 
 open LexLeanKernel.Generation
 
@@ -35,6 +35,9 @@ def yes (holds : Bool) : String := if holds then "1" else "0"
 def mark (mediaType : ByteArray) (artifact : ByteArray) : String :=
   yes (conforms mediaType artifact)
 
+def marks (artifact : ByteArray) : String :=
+  String.join ([treeType, jsonType, texType, kappaKey, bundleType].map (mark · artifact))
+
 def ask (mediaType : String) (seed : ByteArray) : ByteArray :=
   generate ((mediaType ++ "\t").toUTF8 ++ seed)
 
@@ -54,10 +57,12 @@ def main (args : List String) : IO Unit := do
   for line in lines do
     if line.startsWith "seed " then
       let seed := (unshown (after line 5)).toUTF8
-      let form := ask "application/json" seed
       let label := ask "kappa" seed
       let held := ask "application/x.lexlean.bundle" seed
-      IO.println s!"fixed {yes (ask "application/json" form == form)}{yes (ask "kappa" form == label)}{yes (askFrom held "application/json" label == form)}"
+      let flags := [ask "kappa" (ask "application/json" seed) == label,
+        askFrom held "application/x.lexlean.ccmas" label == ask "application/x.lexlean.ccmas" seed,
+        askFrom held "application/x-tex" label == ask "application/x-tex" seed]
+      IO.println s!"fixed {String.join (flags.map yes)}"
     else if line.startsWith "store " || line == "store" then
       store := (unshown (after line 6)).toUTF8
       IO.println s!"store {yes (sound store)}{mark bundleType store}"
@@ -82,24 +87,19 @@ def main (args : List String) : IO Unit := do
       let source := ((← IO.FS.readFile s!"{repo}/{path}").replace "\r\n" "\n").toUTF8
       let written := ask "application/x-tex" source
       -- the other facets from one admission of the document, as `generate` routes them
-      let (form, label, held) := match admitted source with
-        | some seed => (route jsonType seed, route kappaKey seed, route bundleType seed)
-        | none => (ByteArray.empty, ByteArray.empty, ByteArray.empty)
+      let (shaped, label, form, held) := match admitted source with
+        | some seed => (route treeType seed, route kappaKey seed, route jsonType seed, route bundleType seed)
+        | none => (ByteArray.empty, ByteArray.empty, ByteArray.empty, ByteArray.empty)
+      IO.FS.writeBinFile s!"{out}/{n}.ccmas" shaped
+      IO.FS.writeBinFile s!"{out}/{n}.kappa" label
       IO.FS.writeBinFile s!"{out}/{n}.tex" written
       IO.FS.writeBinFile s!"{out}/{n}.json" form
-      IO.FS.writeBinFile s!"{out}/{n}.kappa" label
       IO.FS.writeBinFile s!"{out}/{n}.bundle" held
-      let shaped := ask "application/x.lexlean.ccmas" source
-      IO.FS.writeBinFile s!"{out}/{n}.ccmas" shaped
-      IO.FS.writeBinFile s!"{out}/{n}.ccmaskappa" (if small then ask "kappa.ccmas" source else ByteArray.empty)
-      if form.isEmpty then
-        IO.println s!"document {n} {path} unaddressed {shown (said written)}"
-        continue
-      let always := [conforms texType written, ask "kappa" written == label, conforms bundleType held, conforms treeType shaped]
-      let more := if small then [ask "kappa" form == label, ask "application/x-tex" form == written,
-        askFrom held "application/x-tex" label == written, askFrom held "application/json" label == form] else []
+      let always := [conforms texType written, ask "kappa" written == label, conforms treeType shaped, conforms bundleType held,
+        askFrom held "application/x-tex" label == written, askFrom held "application/x.lexlean.ccmas" label == shaped]
+      let more := if small then [ask "kappa" form == label] else []
       IO.println s!"document {n} {path} {String.join ((always ++ more).map yes)}"
       (← IO.getStdout).flush
     else
       let answer := generate (unshown line).toUTF8
-      IO.println s!"{line} => {mark jsonType answer}{mark texType answer}{mark kappaKey answer}{mark bundleType answer}{mark treeType answer} {shown (said answer)}"
+      IO.println s!"{line} => {marks answer} {shown (said answer)}"

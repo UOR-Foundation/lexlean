@@ -1,17 +1,18 @@
-"""What the kernel's generation must answer, written without the kernel.
+"""What the kernel must answer, written without the kernel.
 
-    python3 oracle.py REPO                  prints every line the driver must print
-    python3 oracle.py REPO requests         prints what the driver reads: the requests, the seeds, the stores and the
-                                            requests to each, and the documents
-    python3 oracle.py REPO documents OUT    judges what the driver wrote of each document (see `documents`)
+    python3 oracle.py REPO                        prints every line the driver must print
+    python3 oracle.py REPO requests               prints what the driver reads
+    python3 oracle.py REPO documents OUT [LABELLER]   judges what the driver wrote of each document (see `documents`)
 
-A case is a media type and a seed. The seeds are JSON of integers, ASCII strings, arrays and objects only, where the
-canonical form of uor-addr is `json.dumps(sort_keys=True, separators=(',', ':'))`, with Python's own SHA-256 for the
-label. None is a semantic module, so none has a notation, and the seeds that are no JSON are no notation either (a
-bare word is one: the generic notation reads it as a declaration).
+The kernel's subject is a semantic module of language 1.2, and its identity is the label of its code-module tree
+(the mapping lexlean/ccmas/1 into uor-addr's code-module realization). The oracle has its own encoder and decoder of
+that tree, Python's own JSON and SHA-256, and, where it is built, a program on the pinned uor-addr (LABELLER).
+
+A seed is a JSON document or the notation of SPEC.md 17.21. The oracle cannot read the notation, so the notations it
+answers for are those it knows by heart, with the module each states. Every other seed here is one the kernel refuses.
 
 A store is entries, each a media type, a tab, the label of its content, a tab, the content's length in decimal, a line
-feed, the content, and a line feed. A bundle is the entries of a form's facets, so a bundle is a store.
+feed, the content, and a line feed. A bundle is the entries of a module's tree and of the facets generated from it.
 
 A document is a committed module of language 1.2 of the repository, which `lexlean fmt --check` holds canonical. Of
 each the kernel must answer its body for `application/x-tex`, byte for byte: the oracle of the notation is the
@@ -22,24 +23,15 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 
-JSON, TEX, KAPPA, BUNDLE = 'application/json', 'application/x-tex', 'kappa', 'application/x.lexlean.bundle'
-TREE, TREE_KAPPA = 'application/x.lexlean.ccmas', 'kappa.ccmas'
-# A module's form and notation, and another module's notation, as kernel/EXAMPLE.md records the kernel's answers. The
-# oracle cannot read a notation, so it knows these three by heart: which notation is one, and which form it is of.
-DOUBLE = ('{"declarations":[{"body":{"kind":"add","left":{"kind":"var","name":"n"},"right":{"kind":"var","name":"n"}},'
-          '"kind":"definition","name":"double","parameters":[{"name":"n","type":{"kind":"nat"}}],"result":{"kind":"nat"}}],'
-          '"spec":"lexlean/semantic-module/3"}')
-DOUBLE_NOTATION = 'definition{name: double, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
-TWICE_NOTATION = 'definition{name: twice, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
-NOTATION_OF = {DOUBLE_NOTATION: DOUBLE, TWICE_NOTATION: DOUBLE.replace('"name":"double"', '"name":"twice"')}
-SEEDS = [DOUBLE, '[3,1,2]', '[ 3, 1 ,2 ]', '{"b":1,"a":[2,{"d":"x","c":0}]}', '{ "a" : [ 2 , { "c" : 0 , "d" : "x" } ] , "b" : 1 }',
-         '0', '"lexlean"', '[]', '{}', '[1', '{"a":}', ')(', '']
-TYPES = [JSON, TEX, KAPPA, BUNDLE, TREE, TREE_KAPPA, '', 'text/plain', 'application/jso']
-SHAPELESS = ['[1]', 'application/json', '']
-OPEN, CLOSE = '\\begin{semanticmodule}\n', '\\end{semanticmodule}'
+TREE, JSON, TEX, KAPPA, BUNDLE = 'application/x.lexlean.ccmas', 'application/json', 'application/x-tex', 'kappa', 'application/x.lexlean.bundle'
+FACETS = (TREE, JSON, TEX, KAPPA, BUNDLE)
+TYPES = [TREE, JSON, TEX, KAPPA, BUNDLE, '', 'text/plain', 'application/jso']
 SPEC = 'lexlean/semantic-module/3'
+MAPPING = 'lexlean/ccmas/1'
+OPEN, CLOSE = '\\begin{semanticmodule}\n', '\\end{semanticmodule}'
 PROJECTS = ['bootstrap', 'kappa', 'kernel', 'std-models', 'std-reasoning', 'stdlib', 'examples/*']
 # A document larger than LARGEST is left out, and one larger than SMALL is not asked back from its JSON: the standard
 # library's `JsonRead` and the readers of the notation take time that grows faster than the text they read (README.md).
@@ -47,61 +39,41 @@ LARGEST = int(os.environ.get('KERNEL_LARGEST', '16384'))
 SMALL = 8192
 ALWAYS = ['bootstrap/src/RustPackage.lex.tex', 'examples/collections/src/Main.lex.tex']     # the two with a scalar outside Latin-1
 
+# Two modules and the notation of each, as kernel/EXAMPLE.md records the kernel's answers.
+DOUBLE = ('{"declarations":[{"body":{"kind":"add","left":{"kind":"var","name":"n"},"right":{"kind":"var","name":"n"}},'
+          '"kind":"definition","name":"double","parameters":[{"name":"n","type":{"kind":"nat"}}],"result":{"kind":"nat"}}],'
+          '"spec":"lexlean/semantic-module/3"}')
+TWICE = DOUBLE.replace('"name":"double"', '"name":"twice"')
+DOUBLE_NOTATION = 'definition{name: double, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
+TWICE_NOTATION = 'definition{name: twice, parameters: [n : Nat], result: Nat, body: (n + n)}\n'
+DOUBLE_SPREAD = 'definition{\n  name: double,\n  parameters: [n : Nat],\n  result: Nat,\n  body: (n + n)\n}\n'    # another spelling
+STATES = {DOUBLE_NOTATION: DOUBLE, TWICE_NOTATION: TWICE, DOUBLE_SPREAD: DOUBLE}       # a notation, and the form it states
+WRITTEN = {DOUBLE: DOUBLE_NOTATION, TWICE: TWICE_NOTATION}                             # a form, and its notation
+SEEDS = [DOUBLE, json.dumps(json.loads(DOUBLE), indent=1), DOUBLE_NOTATION, DOUBLE_SPREAD, TWICE,
+         '[3,1,2]', '[ 3, 1 ,2 ]', '{"b":1,"a":2}', '{ "a" : 1 }', '0', '"lexlean"', '[]', '{}', '{"spec":"' + SPEC + '"}',
+         '{"declarations":[],"spec":7}', '[1', '{"a":}', ')(', '']
+SHAPELESS = ['[1]', 'application/json', '']
 
-def canonical(seed):
+
+def canonical(text):
+    """the canonical JSON of uor-addr, for the documents here: integers, ASCII strings, arrays and objects."""
     try:
-        return json.dumps(json.loads(seed), sort_keys=True, separators=(',', ':'))
+        return json.dumps(json.loads(text), sort_keys=True, separators=(',', ':'))
     except ValueError:
         return None
 
 
 def label(content):
-    return 'sha256:' + hashlib.sha256(content.encode()).hexdigest()
+    data = content.encode() if isinstance(content, str) else content
+    return 'sha256:' + hashlib.sha256(data).hexdigest()
 
 
 def entry(media, content):
     return media + '\t' + label(content) + '\t' + str(len(content.encode())) + '\n' + content + '\n'
 
 
-def route(media, form):
-    if media == JSON:
-        return form
-    if media == KAPPA:
-        return label(form)
-    known = [written for written, of in NOTATION_OF.items() if of == form]      # the modules the oracle knows by heart
-    if media == TEX:
-        return known[0] if known else 'refused: the seed\'s canonical form is no semantic module of language 1.2, so it has no notation'
-    if media == BUNDLE:
-        return entry(JSON, form) + (entry(TEX, known[0]) if known else '')
-    if media == '':
-        return JSON + '\n' + TEX + '\n' + BUNDLE + '\n' + TREE + '\n'
-    return ('refused: the kernel has no facet of media type ' + media
-            + ', and its facets are application/json, application/x-tex, application/x.lexlean.bundle and application/x.lexlean.ccmas')
-
-
-def generate(request):
-    if '\t' not in request:
-        return 'refused: a request is a media type, a tab, then the seed, and an empty media type asks for the kernel\'s facets'
-    media, seed = request.split('\t', 1)
-    if seed == '':
-        return 'refused: the seed is empty, so there is nothing to generate from'
-    if media in (TREE, TREE_KAPPA):
-        written = tree(seed)
-        if written is None:
-            return 'refused: the seed is no semantic module of language 1.2, so it has no code-module tree'
-        return written if media == TREE else label(written)
-    form = canonical(seed)
-    if form is None:
-        return ('refused: the seed is neither one JSON document nor a semantic module of language 1.2, '
-                'so it has no canonical form and no kappa')
-    return route(media, form)
-
-
-# The code-module tree of a semantic module (the mapping lexlean/ccmas/1), in canonical S-expressions as uor-addr
-# writes them: an atom is its length in bytes, a colon and its bytes, and a list is its parts between parentheses,
-# one space apart.
-MAPPING = 'lexlean/ccmas/1'
-
+# ---- the code-module tree: canonical S-expressions as uor-addr writes them. An atom is its length in bytes, a colon
+# and its bytes; a list is its parts between parentheses, one space apart.
 
 def atom(content):
     data = content.encode() if isinstance(content, str) else content
@@ -133,15 +105,6 @@ def tree_of(value):
             and isinstance(value['spec'], str) and isinstance(value['declarations'], list)):
         return None
     return listed([atom('mod'), atom(MAPPING), encode(value['spec'])] + [encode(d) for d in value['declarations']])
-
-
-def tree(seed):
-    try:
-        value = json.loads(seed)
-    except ValueError:
-        value = json.loads(NOTATION_OF[seed]) if seed in NOTATION_OF else None      # the notations the oracle knows
-    written = tree_of(value)
-    return None if written is None else written.decode()
 
 
 def parse(data, at=0):
@@ -194,12 +157,156 @@ def valid(written):
         return False
 
 
+# ---- a seed, and the facets of the module it states
+
+def form_of(seed):
+    """the canonical JSON of the module a seed states, or None when the kernel refuses the seed."""
+    if seed in STATES:
+        return STATES[seed]
+    form = canonical(seed)
+    return form if form is not None and tree_of(json.loads(form)) is not None else None
+
+
+def facets(form):
+    """the facets of a module, by media type; the oracle knows the notation of two modules only."""
+    written = tree_of(json.loads(form)).decode()
+    out = {TREE: written, KAPPA: label(written), JSON: form, TEX: WRITTEN[form]}
+    out[BUNDLE] = entry(TREE, written) + entry(JSON, form) + entry(TEX, WRITTEN[form])
+    return out
+
+
+def route(media, form):
+    if media in FACETS:
+        return facets(form)[media]
+    if media == '':
+        return TREE + '\n' + JSON + '\n' + TEX + '\n' + BUNDLE + '\n'
+    return ('refused: the kernel has no facet of media type ' + media
+            + ', and its facets are application/x.lexlean.ccmas, application/json, application/x-tex and application/x.lexlean.bundle')
+
+
+def generate(request):
+    if '\t' not in request:
+        return 'refused: a request is a media type, a tab, then the seed, and an empty media type asks for the kernel\'s facets'
+    media, seed = request.split('\t', 1)
+    if seed == '':
+        return 'refused: the seed is empty, so there is nothing to generate from'
+    form = form_of(seed)
+    if form is None:
+        return 'refused: the seed is no semantic module of language 1.2, so it has no code-module tree and no kappa'
+    return route(media, form)
+
+
+# ---- a store, and a request to it by kappa alone
+
+def entries(store):
+    """the entries of a store in order, then whether the whole of it was entries."""
+    out, at = [], 0
+    while at < len(store):
+        found = re.compile(r'([^\t]*)\t([^\t]*)\t(0|[1-9][0-9]*)\n').match(store, at)
+        if found is None:
+            return out, False
+        count = int(found.group(3))
+        content = store[found.end():found.end() + count]
+        if len(content) != count or store[found.end() + count:found.end() + count + 1] != '\n':
+            return out, False
+        out.append((found.group(1), found.group(2), content))
+        at = found.end() + count + 1
+    return out, True
+
+
+def generate_from(store, request):
+    if '\t' not in request:
+        return 'refused: a request to a store is a media type, a tab, then a kappa'
+    media, name = request.split('\t', 1)
+    if re.fullmatch(r'sha256:[0-9a-f]{64}', name) is None:
+        return 'refused: ' + name + ' is no kappa, which is sha256: and 64 lowercase hexadecimal digits'
+    for kind, named, content in entries(store)[0]:
+        if named == name and kind == TREE:
+            if label(content) == name and valid(content.encode()):
+                return route(media, canonical(json.dumps(module_of(content.encode()))))
+            return 'refused: the store\'s entry of ' + name + ' is not a code-module tree of that kappa, so nothing is generated from it'
+    return 'refused: the store holds no code-module tree of ' + name
+
+
+def entry_conforms(kind, content):
+    if kind == TREE:
+        return valid(content.encode())
+    if kind == JSON:
+        return canonical(content) == content
+    return kind == TEX and content in WRITTEN.values()          # the notations the oracle knows by heart
+
+
+def sound(store):
+    """a store's integrity: it is entries to its last byte, each content under its own label and of its media type."""
+    found, whole = entries(store)
+    return bool(store) and whole and all(label(c) == n and entry_conforms(k, c) for k, n, c in found)
+
+
+def coherent(store):
+    """a bundle: exactly what the kernel writes of the module its first entry, a tree, states."""
+    found, _ = entries(store)
+    if not found or found[0][0] != TREE or label(found[0][2]) != found[0][1] or not valid(found[0][2].encode()):
+        return False
+    form = canonical(json.dumps(module_of(found[0][2].encode())))
+    return form in WRITTEN and facets(form)[BUNDLE] == store
+
+
+def conforms(media, artifact):
+    if media == TREE:
+        return valid(artifact.encode())
+    if media == JSON:
+        return canonical(artifact) == artifact
+    if media == TEX:
+        return artifact in WRITTEN.values()
+    if media == KAPPA:
+        return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
+    return media == BUNDLE and coherent(artifact)
+
+
+def stores():
+    """each store with the requests made to it."""
+    double, twice = facets(DOUBLE), facets(TWICE)
+    k, k2 = double[KAPPA], twice[KAPPA]
+    held = entry(TREE, double[TREE]) + entry(TREE, twice[TREE])
+    asked = [m + '\t' + n for n in (k, k2) for m in TYPES]
+    asked += [TEX + '\t' + label('[4]'), TEX + '\tsha256:XYZ', TEX + '\t', 'nokappa', KAPPA + '\t' + k.upper()]
+    other = '(3:mod 5:empty)'                                          # a well-formed S-expression that is no tree
+    forged = TREE + '\t' + k + '\t' + str(len(twice[TREE])) + '\n' + twice[TREE] + '\n'      # another tree under a module's label
+    loose = entry(TREE, other)                                         # bytes that are no tree, under their own true label
+    cut = entry(TREE, double[TREE])[:-2]                               # an entry shorter than it says
+    out = [(held, asked), (forged, [TEX + '\t' + k]), (loose, [TEX + '\t' + label(other)]), (cut, [TEX + '\t' + k]), ('', [TEX + '\t' + k])]
+    # a bundle is what the kernel writes of one module: the bundle; the tree alone; the tree of one module with the
+    # facets of another, each under its own true label; the facets in another order; a facet alone; and a bundle with
+    # an entry after it
+    whole = double[BUNDLE]
+    out += [(whole, [TEX + '\t' + k, JSON + '\t' + k]), (entry(TREE, double[TREE]), [TEX + '\t' + k]),
+            (entry(TREE, double[TREE]) + entry(JSON, TWICE) + entry(TEX, TWICE_NOTATION), [TEX + '\t' + k]),
+            (entry(TREE, double[TREE]) + entry(TEX, DOUBLE_NOTATION) + entry(JSON, DOUBLE), [TEX + '\t' + k]),
+            (entry(TEX, DOUBLE_NOTATION), [TEX + '\t' + k]), (whole + entry(TREE, twice[TREE]), [TEX + '\t' + k])]
+    # resolution is of one entry: the tree's entry answers though a later entry is forged or cut short, and it does not
+    # answer when an entry before it is cut short, which is where the reading of a store stops
+    out += [(entry(TREE, double[TREE]) + forged.replace(k, label('another')), [TEX + '\t' + k]), (entry(TREE, double[TREE]) + cut, [TEX + '\t' + k]),
+            (entry(TREE, twice[TREE])[:-2] + entry(TREE, double[TREE]), [TEX + '\t' + k])]
+    return out
+
+
+def pairs():
+    """two seeds and whether they have one kappa. The identity is of a module's body: its name and its imports are
+    no part of it."""
+    head = '\\begin{lexlean}{%s}\n\\useglossary{lexlean.std.nat@1.2.0}\n%s\\title{Natural number addition}\n'
+    body = '\\begin{semanticmodule}\n%s\\end{semanticmodule}\n\\end{lexlean}\n'
+    one = head % ('One', '') + body % DOUBLE_NOTATION
+    two = head % ('Two', '\\importmodule{LexLeanStd.Text}\n') + body % DOUBLE_NOTATION
+    return [(one, two, True), (one, DOUBLE_NOTATION, True), (one, DOUBLE_SPREAD, True), (one, DOUBLE, True),
+            (one, head % ('One', '') + body % TWICE_NOTATION, False)]
+
+
 def controls():
     """bytes that are a tree, and bytes that are none though uor-addr labels most of them: its code-module
     realization accepts any well-formed S-expression."""
     spec = '(3:str 25:lexlean/semantic-module/3)'
     head = '(3:mod 15:lexlean/ccmas/1 ' + spec
-    whole = tree(DOUBLE)
+    whole = facets(DOUBLE)[TREE]
     return [whole,                                              # the tree of a module
             head + ')',                                         # a module of no declaration
             head + ' (3:str 2:\u03ba))',                         # a scalar outside Latin-1
@@ -226,108 +333,7 @@ def controls():
             '']
 
 
-def entries(store):
-    """the entries of a store in order, then whether the whole of it was entries."""
-    out, at = [], 0
-    while at < len(store):
-        found = re.compile(r'([^\t]*)\t([^\t]*)\t(0|[1-9][0-9]*)\n').match(store, at)
-        if found is None:
-            return out, False
-        count = int(found.group(3))
-        content = store[found.end():found.end() + count]
-        if len(content) != count or store[found.end() + count:found.end() + count + 1] != '\n':
-            return out, False
-        out.append((found.group(1), found.group(2), content))
-        at = found.end() + count + 1
-    return out, True
-
-
-def generate_from(store, request):
-    if '\t' not in request:
-        return 'refused: a request to a store is a media type, a tab, then a kappa'
-    media, name = request.split('\t', 1)
-    if re.fullmatch(r'sha256:[0-9a-f]{64}', name) is None:
-        return 'refused: ' + name + ' is no kappa, which is sha256: and 64 lowercase hexadecimal digits'
-    for kind, named, content in entries(store)[0]:
-        if named == name and kind == JSON:
-            if label(content) == name and canonical(content) == content:
-                return route(media, content)
-            return 'refused: the store\'s entry of ' + name + ' is not a canonical form of that kappa, so nothing is generated from it'
-    return 'refused: the store holds no canonical form of ' + name
-
-
-
-
-def entry_conforms(kind, content):
-    return canonical(content) == content if kind == JSON else kind == TEX and content in NOTATION_OF
-
-
-def sound(store):
-    """a store's integrity: it is entries to its last byte, each content under its own label and of its media type."""
-    found, whole = entries(store)
-    return bool(store) and whole and all(label(c) == n and entry_conforms(k, c) for k, n, c in found)
-
-
-def coherent(store):
-    """a bundle: a form, and at most the notation of that form, and nothing else."""
-    found, whole = entries(store)
-    if not (sound(store) and found[0][0] == JSON and len(found) <= 2):
-        return False
-    return len(found) == 1 or (found[1][0] == TEX and NOTATION_OF[found[1][2]] == found[0][2])
-
-
-def conforms(media, artifact):
-    if media == JSON:
-        return canonical(artifact) == artifact
-    if media == KAPPA:
-        return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
-    if media == BUNDLE:
-        return coherent(artifact)
-    if media == TREE:
-        return valid(artifact.encode())
-    if media == TREE_KAPPA:
-        return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
-    return media == TEX and artifact in NOTATION_OF        # the notations the oracle knows by heart
-
-
-def requests():
-    return [m + '\t' + s for s in SEEDS for m in TYPES] + SHAPELESS
-
-
-def stores():
-    """each store with the requests made to it."""
-    forms = [canonical(s) for s in SEEDS if s and canonical(s) is not None]
-    held = ''.join(entry(JSON, f) for f in forms)
-    asked = [m + '\t' + label(f) for f in forms[:3] for m in TYPES]
-    asked += [JSON + '\t' + label('[4]'), JSON + '\tsha256:XYZ', JSON + '\t', 'nokappa', KAPPA + '\t' + label('{}').upper()]
-    one, two = label('[1]'), label('[ 1 ]')
-    forged = JSON + '\t' + one + '\t3\n[2]\n'                       # another content under a form's label
-    loose = JSON + '\t' + two + '\t5\n[ 1 ]\n'                      # a content that is not canonical, under its own label
-    cut = entry(JSON, '[1]')[:-2]                                   # an entry shorter than it says
-    out = [(held, asked), (forged, [JSON + '\t' + one]), (loose, [JSON + '\t' + two]), (cut, [JSON + '\t' + one]),
-           ('', [JSON + '\t' + one])]
-    # a bundle is bound to one form: the form and its notation; the form alone; the form of one module with the
-    # notation of another, each under its own true label; a notation alone; and a bundle with an entry after it
-    of = TEX + '\t' + label(DOUBLE)
-    whole = entry(JSON, DOUBLE) + entry(TEX, DOUBLE_NOTATION)
-    out += [(whole, [of]), (entry(JSON, DOUBLE), []), (entry(JSON, DOUBLE) + entry(TEX, TWICE_NOTATION), [of]),
-            (entry(TEX, DOUBLE_NOTATION), [of]), (whole + entry(JSON, '[1]'), [of])]
-    # resolution is of one entry: the form's entry answers though a later entry is forged or cut short, and it does
-    # not answer when an entry before it is cut short, which is where the reading of a store stops
-    out += [(entry(JSON, '[1]') + forged.replace(one, two), [JSON + '\t' + one]), (entry(JSON, '[1]') + cut, [JSON + '\t' + one]),
-            (entry(JSON, '[7]')[:-2] + entry(JSON, '[1]'), [JSON + '\t' + one])]
-    return out
-
-
-def pairs():
-    """two seeds and whether they have one kappa. The identity is of a module's body: its name and its imports are
-    no part of it."""
-    head = '\\begin{lexlean}{%s}\n\\useglossary{lexlean.std.nat@1.2.0}\n%s\\title{Natural number addition}\n'
-    body = '\\begin{semanticmodule}\n%s\\end{semanticmodule}\n\\end{lexlean}\n'
-    one = head % ('One', '') + body % DOUBLE_NOTATION
-    two = head % ('Two', '\\importmodule{LexLeanStd.Text}\n') + body % DOUBLE_NOTATION
-    return [(one, two, True), (one, DOUBLE_NOTATION, True), (one, DOUBLE, True), (one, head % ('One', '') + body % TWICE_NOTATION, False)]
-
+# ---- a kernel's lineage
 
 def judge(request):
     """the lineage's table: whether a kernel is admitted, from what the caller states of it. The verdict of the checks,
@@ -381,8 +387,18 @@ def judged():
             'admit', '']
 
 
+# ---- what the driver reads and what it must print
+
+def requests():
+    return [m + '\t' + s for s in SEEDS for m in TYPES] + SHAPELESS
+
+
 def shown(text):
     return text.replace('\\', '\\\\').replace('\n', '\\n').replace('\t', '\\t')
+
+
+def source_of(path):
+    return open(path, 'rb').read().replace(b'\r\n', b'\n').decode()
 
 
 def documents_of(repo):
@@ -400,13 +416,12 @@ def documents_of(repo):
     return out
 
 
-UNADDRESSED = ('refused: the seed is a semantic module, but its form holds a number that is no integer, '
-               'a repeated member name, or a scalar outside ASCII and Latin-1, '
-               'and the kappa of such a form is not defined (KA-03)')
+JSON_REFUSAL = ('refused: the module holds a number that is no integer, a repeated member name, or a scalar outside ASCII and '
+                'Latin-1, so it has no canonical JSON (KA-03); its tree and its kappa do not depend on that')
 
 
-def addressed(repo, path):
-    """whether the module's form has a kappa: the canonical JSON of the kappa project refuses a scalar outside ASCII
+def in_latin(repo, path):
+    """whether the module has a canonical JSON: the canonical JSON of the kappa project refuses a scalar outside ASCII
     and Latin-1 (SPEC.md KA-03), and no module of the repository holds the other two things it refuses."""
     return all(ord(c) <= 0xff for c in source_of(os.path.join(repo, path)))
 
@@ -415,42 +430,38 @@ def small(repo, path):
     return len(source_of(os.path.join(repo, path)).encode()) <= SMALL
 
 
-def source_of(path):
-    return open(path, 'rb').read().replace(b'\r\n', b'\n').decode()
-
-
 def lines(repo):
     # kappa-registry's label of the blob `hello world` (its conformance test `blob_kappa_is_sha256`)
     out = ['registry sha256:b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9']
     for r in requests():
         answer = generate(r)
-        marks = ''.join('1' if conforms(m, answer) else '0' for m in (JSON, TEX, KAPPA, BUNDLE, TREE))
+        marks = ''.join('1' if conforms(m, answer) else '0' for m in FACETS)
         out.append(shown(r) + ' => ' + marks + ' ' + shown(answer))
-    # the canonical form is its own seed; two spellings of one seed have one kappa; and a form's bundle is a store
-    # that answers the form for its kappa
+    # of a seed that states a module: its form is a seed of the same kappa, and its bundle is a store that answers
+    # the tree and the notation for the kappa
     for s in SEEDS:
-        form = canonical(s) if s else None
+        form = form_of(s) if s else None
         if form is not None:
-            held = generate(BUNDLE + '\t' + s)
+            mine = facets(form)
             out.append('fixed ' + ''.join('1' if b else '0' for b in (
-                generate(JSON + '\t' + form) == form, generate(KAPPA + '\t' + form) == generate(KAPPA + '\t' + s),
-                generate_from(held, JSON + '\t' + label(form)) == form)))
+                generate(KAPPA + '\t' + form) == mine[KAPPA], generate_from(mine[BUNDLE], TREE + '\t' + mine[KAPPA]) == mine[TREE],
+                generate_from(mine[BUNDLE], TEX + '\t' + mine[KAPPA]) == mine[TEX])))
     for store, asked in stores():
         out.append('store ' + ('1' if sound(store) else '0') + ('1' if coherent(store) else '0'))
         out += ['at ' + shown(r) + ' => ' + shown(generate_from(store, r)) for r in asked]
     out += ['pair ' + ('1' if alike else '0') for _, _, alike in pairs()]
     out += ['judge ' + shown(r) + ' => ' + shown(judge(r)) for r in judged()]
     out += ['tree ' + shown(c) + ' => ' + ('1' if valid(c.encode()) else '0') for c in controls()]
-    # of a document: its notation conforms; the document and its notation have one kappa; its bundle conforms; and of
-    # a small one, the form has that kappa, the form's notation is the document's, and the bundle, as a store, answers
-    # the notation and the form for the kappa
-    out += ['document %d %s %s' % (n, d, ('11111111' if small(repo, d) else '1111') if addressed(repo, d) else 'unaddressed ' + UNADDRESSED)
+    # of a document: its notation conforms; the notation alone is a seed of the same kappa; its tree is valid; its
+    # bundle conforms; the bundle, as a store, answers the notation and the tree for the kappa; and of a small one
+    # that has a canonical JSON, that JSON is a seed of the same kappa
+    out += ['document %d %s %s' % (n, d, '111111' + ('1' if small(repo, d) and in_latin(repo, d) else ''))
             for n, d in enumerate(documents_of(repo))]
     return out
 
 
 def reads(repo):
-    out = [shown(r) for r in requests()] + ['seed ' + shown(s) for s in SEEDS if s and canonical(s) is not None]
+    out = [shown(r) for r in requests()] + ['seed ' + shown(s) for s in SEEDS if s and form_of(s) is not None]
     for store, asked in stores():
         out.append('store ' + shown(store))
         out += ['at ' + shown(r) for r in asked]
@@ -458,50 +469,25 @@ def reads(repo):
         out += ['first ' + shown(one), 'second ' + shown(two)]
     out += ['judge ' + shown(r) for r in judged()]
     out += ['tree ' + shown(c) for c in controls()]
-    return out + ['document %d %s %s' % (n, 'small' if small(repo, d) else 'large', d) for n, d in enumerate(documents_of(repo))]
+    return out + ['document %d %s %s' % (n, 'small' if small(repo, d) and in_latin(repo, d) else 'large', d)
+                  for n, d in enumerate(documents_of(repo))]
 
 
 def documents(repo, out, labeller=None):
-    """what the driver wrote of each document, judged: `<n>.tex` is the document's body; `<n>.json` is canonical JSON
-    of a semantic module of language 1.2; `<n>.kappa` is the label of `<n>.json`; and `<n>.bundle` is the entries of
-    the form and of the notation."""
-    bad = []
-    for n, path in enumerate(documents_of(repo)):
-        if not addressed(repo, path):
-            continue
+    """what the driver wrote of each document, judged. `<n>.ccmas` is a tree of the mapping that states a module of the
+    spec of language 1.2, and it is the tree of the module it states, so nothing is lost and nothing is added.
+    `<n>.kappa` is the label of the tree, and uor-addr gives the tree that label. `<n>.tex` is the document's body.
+    `<n>.json` is the canonical JSON of the module the tree states, or the refusal of KA-03 where the module holds a
+    scalar outside Latin-1. `<n>.bundle` is the entries of the tree, of that JSON where there is one, and of the body."""
+    bad, files, listing = [], [], documents_of(repo)
+    for n, path in enumerate(listing):
         source = source_of(os.path.join(repo, path))
-        body = source[source.index(OPEN) + len(OPEN):source.index(CLOSE)]
+        body = source[source.index(OPEN) + len(OPEN):source.index(CLOSE)]      # after the opening's line
 
         def read(kind):
-            return open(os.path.join(out, '%d.%s' % (n, kind)), 'rb').read().decode()
-        if read('tex') != body:
-            bad.append(path + ': the notation is not the committed body')
-        form = read('json')
-        try:
-            value = json.loads(form)
-            if not isinstance(value, dict) or value.get('spec') != SPEC:
-                bad.append(path + ': the form names another spec')
-            if json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False) != form:
-                bad.append(path + ': the form is not canonical')
-        except ValueError:
-            bad.append(path + ': the form is no JSON')
-        if read('kappa') != label(form):
-            bad.append(path + ': the kappa is not the label of the form')
-        if read('bundle') != entry(JSON, form) + entry(TEX, body):
-            bad.append(path + ': the bundle is not the entries of the form and the notation')
-    return bad + trees(repo, out, labeller)
-
-
-def trees(repo, out, labeller):
-    """the code-module tree the driver wrote of every document, those with no kappa of JSON included: it states a module
-    of the spec of language 1.2; it is the tree of the module it states, so nothing is lost and nothing is added; it is
-    the tree of the form, where there is one; its label is as written; and uor-addr gives it that label."""
-    bad, files = [], []
-    listing = documents_of(repo)
-    for n, path in enumerate(listing):
-        file = os.path.join(out, '%d.ccmas' % n)
-        written = open(file, 'rb').read()
-        files.append(file)
+            return open(os.path.join(out, '%d.%s' % (n, kind)), 'rb').read()
+        written = read('ccmas')
+        files.append(os.path.join(out, '%d.ccmas' % n))
         try:
             module = module_of(written)
         except (AssertionError, ValueError, IndexError):
@@ -511,17 +497,26 @@ def trees(repo, out, labeller):
             bad.append(path + ': the tree names another spec')
         if tree_of(module) != written:
             bad.append(path + ': the tree is not the tree of the module it states')
-        if addressed(repo, path) and module != json.loads(open(os.path.join(out, '%d.json' % n), 'rb').read().decode()):
-            bad.append(path + ': the tree does not state the form')
-        stated = open(os.path.join(out, '%d.ccmaskappa' % n), 'rb').read().decode()
-        if stated and stated != 'sha256:' + hashlib.sha256(written).hexdigest():
-            bad.append(path + ': the label of the tree is not as written')
+        if read('kappa').decode() != label(written):
+            bad.append(path + ': the kappa is not the label of the tree')
+        if read('tex').decode() != body:
+            bad.append(path + ': the notation is not the committed body')
+        form = read('json').decode()
+        if in_latin(repo, path):
+            if json.dumps(module, sort_keys=True, separators=(',', ':'), ensure_ascii=False) != form:
+                bad.append(path + ': the JSON is not the canonical JSON of the module the tree states')
+            held = entry(TREE, written.decode()) + entry(JSON, form) + entry(TEX, body)
+        else:
+            if form != JSON_REFUSAL:
+                bad.append(path + ': a module with a scalar outside Latin-1 has a canonical JSON')
+            held = entry(TREE, written.decode()) + entry(TEX, body)
+        if read('bundle').decode() != held:
+            bad.append(path + ': the bundle is not the entries of the tree and its facets')
     if labeller:
-        import subprocess
         given = subprocess.run([labeller] + files, capture_output=True, text=True).stdout.split()
-        for path, file, label_ in zip(listing, files, given + ['missing'] * len(files)):
-            if label_ != 'sha256:' + hashlib.sha256(open(file, 'rb').read()).hexdigest():
-                bad.append(path + ': uor-addr gives the tree ' + label_)
+        for path, file, stated in zip(listing, files, given + ['missing'] * len(files)):
+            if stated != label(open(file, 'rb').read()):
+                bad.append(path + ': uor-addr gives the tree ' + stated)
     else:
         sys.stderr.write('kernel: no uor-addr labeller was built, so the labels of the trees are Python\'s alone\n')
     return bad
