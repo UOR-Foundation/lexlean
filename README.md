@@ -50,6 +50,61 @@ evidence for the tagged commit. A binary alone can `init`, `lock`, `fmt`,
 `check`, and `build`; `verify` additionally needs the pinned toolchain
 installed through [elan](https://github.com/leanprover/elan).
 
+### Verifying a release
+
+A release tag attests its assembly (`RP-21`, SPEC.md §30.3). After the gate evidence and the
+release criterion are read, and before the crate upload and the GitHub Release,
+`release.yml` signs a SLSA provenance attestation through GitHub's OIDC
+identity for that run. The attestation covers every file attached to the
+GitHub Release, each binary inside `lexlean-<version>-binaries.tar.gz`, and
+the container image's multi-architecture digest. The release notes print these commands with the
+release's own values. Take the source commit from the repository, not from the
+downloaded assets:
+
+```bash
+set -euo pipefail
+repo=UOR-Foundation/lexlean
+tag=v<version>
+source_commit="$(git ls-remote "https://github.com/$repo" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)"
+[ -n "$source_commit" ]
+verify() {
+  gh attestation verify "$1" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+    --deny-self-hosted-runners
+}
+verify "lexlean-${tag#v}-binaries.tar.gz"   # and each other downloaded asset
+tar -xzf "lexlean-${tag#v}-binaries.tar.gz"
+for binary in bin/*/lexlean bin/*/lexlean.exe; do verify "$binary"; done
+verify "oci://ghcr.io/uor-foundation/lexlean@<digest from the release notes>"
+```
+
+A tampered asset has a digest no attestation names. An attestation from
+another repository, workflow, tag, or commit does not match the policy above,
+so `gh attestation verify` refuses both. To get the reason for a refusal, run
+[`.github/scripts/release_provenance.py`](.github/scripts/release_provenance.py)
+on the bundle that `gh attestation download` saves. It names the digest,
+repository, workflow, ref, commit, or runner that differs:
+
+```bash
+gh attestation download "$asset" --repo "$repo"   # writes sha256:<digest>.jsonl
+python3 release_provenance.py check "sha256:$(sha256sum "$asset" | cut -d' ' -f1).jsonl" \
+  --file "$asset" --repo "$repo" --workflow .github/workflows/release.yml \
+  --ref "refs/tags/$tag" --commit "$source_commit"
+```
+
+It reads the statement only, so run it after `gh attestation verify`, which
+checks the signature. The crate on crates.io has the same bytes as `lexlean.crate`, so
+the same command verifies it. The per-architecture image tags are covered
+through the index digest, not attested on their own.
+
+What this establishes is narrow. It is provenance of the release assembly on
+a GitHub-hosted runner. It is not a signature from each native builder. The
+binaries have no Authenticode signature and no Apple Developer ID signature or
+notarization: platform code signing is not supported and not tracked. Nor does
+it say that any Lean proof is valid; only `lexlean verify` and its kernel
+replay decide that.
+
 From source, with the prerequisites below:
 
 ```text
@@ -195,7 +250,7 @@ just vv        # the complete normative acceptance gate (SPEC.md §9.2)
 just release   # vv, then the §30 release criterion; refused until 1.0.0
 ```
 
-All 524 registered conformance IDs have their named tests; `just vv` checks them with the pinned toolchain installed.
+All 525 registered conformance IDs have their named tests; `just vv` checks them with the pinned toolchain installed.
 
 The differential against the independent generator `lean4-prod` (SPEC.md §17.19, `OR-01`..`OR-08`) acquires it at its pinned commit: from the checkout `LEXLEAN_ORACLE_DIR` names, or by fetching the commit with `git` into the Cargo target directory (`LEXLEAN_ORACLE_CACHE` overrides), and builds it with the pinned Lean and Rust toolchains. It is validation evidence only and no input to any identity. An oracle that cannot be acquired, is not the pinned files, or fails is unavailable: that fails the gate on Linux x86-64 and is printed as `NOT VALIDATED` elsewhere, and is never reported as agreement.
 
@@ -209,7 +264,7 @@ Every row is validated by `just vv`; the IDs link the claim to its register row,
 
 | Capability | IDs | Level |
 | --- | --- | --- |
-| Exact repository identity, layout, generated documents, release gate, total classification of every closed enum by every consumer, the devcontainer pinned to the toolchains, a check-only build without the production data, and the browser prover's runtime `.olean` files, driver, and WASI executable, labelled by BLAKE3 κ, on every release | `RP-01`..`RP-20` | `build` |
+| Exact repository identity, layout, generated documents, release gate, total classification of every closed enum by every consumer, the devcontainer pinned to the toolchains, a check-only build without the production data, the browser prover's runtime `.olean` files, driver, and WASI executable, labelled by BLAKE3 κ, on every release, and release-assembly provenance of every published asset, verified before publication | `RP-01`..`RP-21` | `build` |
 | Closed project configuration, canonical lock file, and offline dependency policy | `CF-01`..`CF-18` | `build` |
 | Total lexical closure: every accepted atom is covered by exactly one declared origin | `LX-01`..`LX-14` | `build` |
 | Versioned lexicon packages with closed schemas, denotations, and renderer tokens | `GL-01`..`GL-18` | `build` |
