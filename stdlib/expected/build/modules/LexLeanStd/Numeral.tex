@@ -33,7 +33,7 @@
 \noindent Parameters: \texttt{(table : ByteArray) (radix : Nat) (state : (Prod (Nat) (ByteArray)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (ByteArray)))}.\par
-\noindent Definition: \texttt{(let rest : Nat := (state).1; (if (Nat.beq (rest) (0)) then Option.none else Option.some (((LexLeanRuntime.quotient (rest) (radix) (0) : Nat), (LexLeanRuntime.append (pick (table) ((LexLeanRuntime.remainder (rest) (radix) (0) : Nat))) ((state).2) : ByteArray)))))}.\par
+\noindent Definition: \texttt{(let rest : Nat := (state).1; (if (Nat.beq (rest) (0)) then (Option.none : Option ((Prod (Nat) (ByteArray)))) else (Option.some (((LexLeanRuntime.quotient (rest) (radix) (0) : Nat), (LexLeanRuntime.append (pick (table) ((LexLeanRuntime.remainder (rest) (radix) (0) : Nat))) ((state).2) : ByteArray))) : Option ((Prod (Nat) (ByteArray))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{digits}}
 \noindent Kind: \texttt{definition}.\par
@@ -79,7 +79,7 @@
 \noindent Closure 1: binds \texttt{(position)}, captures \texttt{(subject)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Nat}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (match (LexLeanRuntime.index (subject) (position) : Option (UInt8)) with | Option.some byte => (if isDecimal (byte) then Option.some ((position + 1)) else Option.none) | Option.none => Option.none))) ((LexLeanRuntime.length (subject) : Nat)) (0) : (Prod (Nat) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (match (LexLeanRuntime.index (subject) (position) : Option (UInt8)) with | Option.some byte => (if isDecimal (byte) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))) | Option.none => (Option.none : Option (Nat))))) ((LexLeanRuntime.length (subject) : Nat)) (0) : (Prod (Nat) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{canonicalDecimal}}
 \noindent Kind: \texttt{definition}.\par
@@ -93,7 +93,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (state : (Prod (Nat) (Nat)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (Nat)))}.\par
-\noindent Definition: \texttt{(match (LexLeanRuntime.index (subject) ((state).1) : Option (UInt8)) with | Option.some byte => Option.some ((((state).1 + 1), ((LexLeanRuntime.multiply ((state).2) (10) : Nat) + decimalValue (byte)))) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match (LexLeanRuntime.index (subject) ((state).1) : Option (UInt8)) with | Option.some byte => (Option.some ((((state).1 + 1), ((LexLeanRuntime.multiply ((state).2) (10) : Nat) + decimalValue (byte)))) : Option ((Prod (Nat) (Nat)))) | Option.none => (Option.none : Option ((Prod (Nat) (Nat)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{parseDecimal}}
 \noindent Kind: \texttt{definition}.\par
@@ -102,7 +102,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(if canonicalDecimal (subject) then Option.some ((((LexLeanCollections.iterateUntil ((fun (state : (Prod (Nat) (Nat))) => accumulate (subject) (state))) ((LexLeanRuntime.length (subject) : Nat)) ((0, 0)) : (Prod ((Prod (Nat) (Nat))) (Bool)))).1).2) else Option.none)}.\par
+\noindent Definition: \texttt{(if canonicalDecimal (subject) then (Option.some ((((LexLeanCollections.iterateUntil ((fun (state : (Prod (Nat) (Nat))) => accumulate (subject) (state))) ((LexLeanRuntime.length (subject) : Nat)) ((0, 0)) : (Prod ((Prod (Nat) (Nat))) (Bool)))).1).2) : Option (Nat)) else (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{hexByte}}
 \noindent Kind: \texttt{definition}.\par
@@ -116,7 +116,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (state : (Prod (Nat) (ByteArray)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (ByteArray)))}.\par
-\noindent Definition: \texttt{(match (LexLeanRuntime.index (subject) ((state).1) : Option (UInt8)) with | Option.some byte => Option.some ((((state).1 + 1), (LexLeanRuntime.append ((state).2) (hexByte (byte)) : ByteArray))) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match (LexLeanRuntime.index (subject) ((state).1) : Option (UInt8)) with | Option.some byte => (Option.some ((((state).1 + 1), (LexLeanRuntime.append ((state).2) (hexByte (byte)) : ByteArray))) : Option ((Prod (Nat) (ByteArray)))) | Option.none => (Option.none : Option ((Prod (Nat) (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{hex}}
 \noindent Kind: \texttt{definition}.\par
@@ -146,7 +146,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (state : (Prod (Nat) (Option (ByteArray))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (Option (ByteArray))))}.\par
-\noindent Definition: \texttt{(let position : Nat := (state).1; (match (state).2 with | Option.none => Option.none | Option.some sofar => (match (LexLeanRuntime.index (subject) (position) : Option (UInt8)) with | Option.none => Option.none | Option.some high => (match (LexLeanRuntime.index (subject) ((position + 1)) : Option (UInt8)) with | Option.none => Option.some ((position, Option.none)) | Option.some low => (if (isHex (high) \&\& isHex (low)) then Option.some (((position + 2), Option.some ((LexLeanRuntime.append (sofar) (pick (byteValues) (((LexLeanRuntime.multiply (hexValue (high)) (16) : Nat) + hexValue (low)))) : ByteArray)))) else Option.some ((position, Option.none)))))))}.\par
+\noindent Definition: \texttt{(let position : Nat := (state).1; (match (state).2 with | Option.none => (Option.none : Option ((Prod (Nat) (Option (ByteArray))))) | Option.some sofar => (match (LexLeanRuntime.index (subject) (position) : Option (UInt8)) with | Option.none => (Option.none : Option ((Prod (Nat) (Option (ByteArray))))) | Option.some high => (match (LexLeanRuntime.index (subject) ((position + 1)) : Option (UInt8)) with | Option.none => (Option.some ((position, (Option.none : Option (ByteArray)))) : Option ((Prod (Nat) (Option (ByteArray))))) | Option.some low => (if (isHex (high) \&\& isHex (low)) then (Option.some (((position + 2), (Option.some ((LexLeanRuntime.append (sofar) (pick (byteValues) (((LexLeanRuntime.multiply (hexValue (high)) (16) : Nat) + hexValue (low)))) : ByteArray)) : Option (ByteArray)))) : Option ((Prod (Nat) (Option (ByteArray))))) else (Option.some ((position, (Option.none : Option (ByteArray)))) : Option ((Prod (Nat) (Option (ByteArray))))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{parseHex}}
 \noindent Kind: \texttt{definition}.\par
@@ -155,6 +155,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(let total : Nat := (LexLeanRuntime.length (subject) : Nat); (if (Nat.beq ((LexLeanRuntime.remainder (total) (2) (0) : Nat)) (0)) then (((LexLeanCollections.iterateUntil ((fun (state : (Prod (Nat) (Option (ByteArray)))) => pairStep (subject) (state))) (total) ((0, Option.some (ByteArray.mk \#[]))) : (Prod ((Prod (Nat) (Option (ByteArray)))) (Bool)))).1).2 else Option.none))}.\par
+\noindent Definition: \texttt{(let total : Nat := (LexLeanRuntime.length (subject) : Nat); (if (Nat.beq ((LexLeanRuntime.remainder (total) (2) (0) : Nat)) (0)) then (((LexLeanCollections.iterateUntil ((fun (state : (Prod (Nat) (Option (ByteArray)))) => pairStep (subject) (state))) (total) ((0, (Option.some (ByteArray.mk \#[]) : Option (ByteArray)))) : (Prod ((Prod (Nat) (Option (ByteArray)))) (Bool)))).1).2 else (Option.none : Option (ByteArray))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}
