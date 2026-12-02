@@ -639,6 +639,92 @@ class WriterCollisionTests(unittest.TestCase):
         finally:
             regen_lifecycle.DELIVERY = saved
 
+    # CI-18: the production-export writer refuses an oversize, missing,
+    # duplicate, empty or stale BS-07 certificate record in
+    # `production_export::write_expected`. That refusal keeps a set from
+    # delivery only while the writer fails its job and every later job,
+    # `deliver` and its `gh workflow run ci.yml` included, needs it.
+    PREFLIGHT_RECIPE = 'production-export) recipes="production-export-write" ;;'
+    PREFLIGHT_JUST = "production-export-write:\n    cargo xtask check-production-export --write\n"
+    PREFLIGHT_RUST = (
+        "repo_conformance::production_export::check(write)?;",
+        "write_expected(example, &exported, &fixture_dir(example).join(\"packages\"))?;",
+        "        preflight_bootstrap(exported)?;\n",
+        "let _ = std::fs::remove_dir_all(expected_root.as_std_path());",
+        "crate::cases::check_bs07_certificate_budget(result)",
+    )
+
+    @classmethod
+    def check_preflight_wiring(cls, source, deliver, tool, justfile, rust):
+        cls.check_workflow(source, deliver, tool)
+        jobs = cls.jobs(source)
+        chain = {"combine": "writer", "finish": "combine", "deliver": "finish"}
+        for name, needed in chain.items():
+            header = jobs[name][0]
+            if "    needs: [" + needed + "]\n" not in header or "\n    if:" in header:
+                raise ValueError("CI-18: " + name + " must need " + needed + " unconditionally")
+        recipes = [step for step in jobs["writer"][1] if step.startswith("name: Run the write recipes\n")]
+        if len(recipes) != 1 or cls.PREFLIGHT_RECIPE not in recipes[0] or \
+                "          set -euo pipefail\n" not in recipes[0] or "$recipes ||" in recipes[0]:
+            raise ValueError("CI-18: the production-export writer must run its write recipe strictly")
+        if "gh workflow run" in source or \
+                sum(".github/scripts/deliver-regenerated.sh" in step for job in jobs.values()
+                    for step in job[1]) != 1 or \
+                not any(".github/scripts/deliver-regenerated.sh" in step for step in jobs["deliver"][1]) or \
+                'gh workflow run ci.yml --repo "$repo" --ref "$branch"' not in deliver:
+            raise ValueError("CI-18: the gate is dispatched only by deliver")
+        if justfile.count(cls.PREFLIGHT_JUST) != 1:
+            raise ValueError("CI-18: production-export-write must run the writer with --write")
+        # Each once; the refusal ahead of the first write it guards.
+        if any(rust.count(line) != 1 for line in cls.PREFLIGHT_RUST) or \
+                rust.index(cls.PREFLIGHT_RUST[2]) > rust.index(cls.PREFLIGHT_RUST[3]):
+            raise ValueError("CI-18: the writer must refuse before it writes")
+
+    def test_the_bs07_preflight_fails_the_writer_before_delivery(self):
+        source, deliver, tool = self.sources()
+        repo = Path(__file__).resolve().parents[2]
+        justfile = (repo / "Justfile").read_text(encoding="utf-8")
+        rust = "\n".join((repo / path).read_text(encoding="utf-8") for path in (
+            "xtask/src/main.rs", "crates/conformance/src/production_export.rs"))
+        self.check_preflight_wiring(source, deliver, tool, justfile, rust)
+        workflow_plants = (
+            ("    needs: [writer]\n", "    needs: [writer]\n    if: always()\n"),
+            ("    needs: [combine]\n", "    needs: [combine]\n    if: always()\n"),
+            ("    needs: [finish]\n", "    needs: [finish]\n    if: ${{ !cancelled() }}\n"),
+            ("      fail-fast: false\n", "      fail-fast: false\n    continue-on-error: true\n"),
+            (self.PREFLIGHT_RECIPE, 'production-export) recipes="production-export" ;;'),
+            ("'%s%.3f' $recipes\n", "'%s%.3f' $recipes || true\n"),
+        )
+        for old, new in workflow_plants:
+            with self.subTest(workflow=old, replacement=new):
+                self.assertIn(old, source)
+                with self.assertRaisesRegex(ValueError, "fail closed|CI-18"):
+                    self.check_preflight_wiring(source.replace(old, new, 1), deliver, tool,
+                                                justfile, rust)
+        source_plants = (
+            (justfile, "check-production-export --write\n", "check-production-export\n"),
+            (rust, "        preflight_bootstrap(exported)?;\n", ""),
+            (rust, "repo_conformance::production_export::check(write)?;",
+             "let _ = repo_conformance::production_export::check(write);"),
+            (rust, "    crate::cases::check_bs07_certificate_budget(result)\n", "    Ok(())\n"),
+        )
+        # The refusal moved after the write it guards.
+        removal = "    let _ = std::fs::remove_dir_all(expected_root.as_std_path());\n"
+        late = rust.replace(removal, "", 1).replace(
+            "    if example == BOOTSTRAP {\n        preflight_bootstrap", removal +
+            "    if example == BOOTSTRAP {\n        preflight_bootstrap", 1)
+        self.assertNotEqual(late, rust)
+        with self.assertRaisesRegex(ValueError, "CI-18: the writer must refuse before it writes"):
+            self.check_preflight_wiring(source, deliver, tool, justfile, late)
+        for text, old, new in source_plants:
+            with self.subTest(source=old, replacement=new):
+                self.assertIn(old, text)
+                planted = text.replace(old, new, 1)
+                with self.assertRaisesRegex(ValueError, "CI-18"):
+                    self.check_preflight_wiring(source, deliver, tool,
+                                                planted if text is justfile else justfile,
+                                                planted if text is rust else rust)
+
     def test_incomplete_binary_numstat_is_refused(self):
         with self.assertRaisesRegex(ValueError, "truncated"):
             patch_names(b"-\t-\tfile", "test.patch")
