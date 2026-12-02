@@ -192,6 +192,156 @@ merge is not regenerated. These are projections; no hosted run of the route has 
 and applies the real `--jq` filters; the route starts only once a qualified commit of a line
 carries the classifier, and is sound only on a line whose rules require `qualification`.
 
+### The documentation classes can be wrong (RP-14, #598: inventory, classes, latency)
+
+The README route of #647 named its paths in the classifier's code. The route now reads them
+from a committed inventory, `.github/documentation-inventory.tsv`, as the qualified baseline
+commits it, and admits a guide added or deleted under `docs/` under explicit controls
+(SPEC.md §9.4).
+
+*The inventory* classes every path Git tracks that looks like documentation, an asset, a
+license or a site configuration (by extension: `md`, `markdown`, `mdx`, `rst`, `adoc`, `txt`,
+`html`, `htm`, `pdf`, `png`, `svg`, `jpg`, `jpeg`, `gif`, `webp`, `ico`; by name: `LICENSE*`,
+`LICENCE*`, `COPYING`, `NOTICE`, `CHANGELOG`, `CHANGES`, `AUTHORS`, `CONTRIBUTING`, `SECURITY`,
+`CODEOWNERS`; by place: under `docs/` or `assets/`; by a site configuration's name), each with
+its readers. At this commit it holds 107 paths:
+
+| Class | Paths | Route | Readers that decide it |
+| --- | --- | --- | --- |
+| `readme` | 1 (`README.md`) | documentation, in place | audit-documentation, audit-deferral, audit-source-authority, the R2 vocabulary (honesty); RP-11, RP-12 (crate `readme`), RP-03 (`documentation`) |
+| `guide` | 5 (`docs/LEAN-CONSUMER.md`, the four `docs/proposals/*.md`) | documentation, in place, added or deleted under the controls | audit-documentation (every tracked Markdown file under `docs/`), audit-deferral, audit-source-authority (honesty); RP-03 (`documentation`) |
+| `logo` | 2 (`assets/lexlean-logo.png`, `.svg`) | documentation, in place | audit-documentation (README's image, each logo's type) (honesty); RP-03 (`documentation`) |
+| `generated` | 3 (`SPEC.md`, `CONFORMANCE.md`, `ERRORS.md`) | full | written from `spec/src` (NS-02, NS-05); validate-model, check-freshness |
+| `contract` | 2 (`AGENTS.md`, `VERIFICATION.md`) | full | the rule table and pinned template commit; cases and the release stage read them |
+| `release` | 1 (`CHANGELOG.md`) | full | `xtask bump` (the cut), `tag.yml`, `crates/model/src/release.rs` |
+| `license` | 4 (root and `crates/lexlean/` copies) | full | the crate package (RP-12, audit-shipped, `just deny`) |
+| `ci` | 3 (`.github/CODEOWNERS`, the two `.github/CI-*.md`) | full | CI governance; every `.github/` path is the full gate |
+| `authority` | 3 (`model/authorities/*`) | full | pinned by digest (R6), rehashed by validate-model |
+| `compiled` | 7 (`language/runtime-1.2/frozen/*.txt`, `tests/golden/{axiom-parser,canonical-json}/*`, `rust_std_harness.txt`) | full | `crates/lexlean/build.rs` (compiler-semantics ID, RP-10), `include_str!` in `rust_std.rs` |
+| `fixture` | 76 (`examples/**`, `tests/**`, `bootstrap/*.md`, every `expected/verify` oracle) | full | the examples recipe, check-golden, reproducibility, cases (`packages.rs`, `perf.rs`), audit-errors |
+
+The classifier confines each documentation class to one shape of path whatever a row says
+(`documentation_class`), so a row that classes `src/lib.rs` or `CHANGELOG.md` as a guide changes
+nothing. `.github/scripts/check_documentation_inventory.py`, in the `documentation` job of every
+whole gate and every run on the route, refuses an unclassed documentation-shaped path, a row
+of an untracked path, a class that does not fit its path or a §9.4 path left out of its class,
+a documentation path that is not a regular file of mode 100644, a manifest `readme` or
+`license-file` that reads a documentation path (but `README.md` as the `readme` of
+`crates/lexlean`, which RP-12 runs on the route), an `include_str!`, `include_bytes!` or
+`include!` naming a documentation path's file name, and an `xtask/src/audit.rs` whose link-audit
+lists do not read every documentation path. So the inventory a later classification reads as
+its baseline's is one a qualified run checked.
+
+*Portability (review 7355087317).* The documentation route does not run the Windows host, so a
+documentation path it admits must be one every supported host can check out. Both the classifier
+(`portable_path`, called by `plain_path`) and the checker (`portable`) refuse two kinds of component:
+- a component ending in `.`, because Windows drops the dot and `dir.` collides with `dir`;
+- a component whose stem, the part before its first `.`, is a reserved device name in any case: `CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`. So `docs/CON.md`, `docs/aux/guide.md` and `docs/con.notes.md` are all refused.
+
+Plain ASCII already excludes the reserved characters and trailing spaces. Names that only resemble
+a device are admitted (`console`, `com10`, `lpt`, `auxiliary`, `nul-handling`), and the tests check
+both directions. The case-fold, mode, inventory and reader controls are unchanged.
+
+*The consumer scan is bounded.* The checker recognizes a fixed set of reader forms:
+- Cargo `readme` and `license-file`;
+- `include_str!`, `include_bytes!` and `include!` with a literal argument;
+- the link-audit lists of `xtask/src/audit.rs`.
+
+It does not see a generated, computed or dynamic reader (a path built at run time, or read by a
+build script through `std::fs`). Such readers are covered by the `compiled` class, whose paths are
+listed by hand, and by the full gate. A change that introduces a new class of reader must be
+re-audited on a trusted full gate before any documentation path it reads can be admitted to the
+route; the route does not detect that case by itself.
+
+*Additions, deletions, renames.* An addition is documentation only as a regular file of mode
+100644 named as a Markdown file under `docs/` with plain ASCII components (no leading `.` or
+`-`, no space, newline, tab, backslash or non-ASCII byte), equal to no other path under `docs/`
+but for case (a case-folding checkout would lose one), and added to the candidate's inventory
+as exactly one `guide` row. A deletion is documentation only of a baseline `guide` that no file
+of the candidate names by its file name (`git grep -F` on the candidate tree; an error of the
+search is `full`), with its row dropped. The candidate's inventory may differ from the
+baseline's by those rows and nothing else; an inventory edit alone is `full`. A rename is a
+deletion and an addition and needs both. New documentation remains readable by the gate only
+because audit-documentation, audit-deferral and audit-source-authority read every tracked
+Markdown file under `docs/`, and those run in honesty on the route.
+
+*Adversarial cases* (`.github/scripts/test_documentation_inventory.py`, 33 tests, in honesty;
+real `git`, the real classifier and checker, no network): README-only, guide-only (shallow and
+deep), logo-only, a guide added with its row, a guide deleted that nothing names, a guide
+renamed: `docs`. `full`: CHANGELOG-only (`release`), SPEC.md and CONFORMANCE.md edited
+(`generated`), docs and code, an example's and the bootstrap README (`fixture`), the
+`include_str!`ed text (`compiled`), the Cargo manifest that names the README, `.github/ci-plan.sh`
+and `.github/ci-impact.sh` (as executables and as plain files), a workflow added, CODEOWNERS
+(`ci`), an inventory edit alone, an inventory that widens itself (by `classify` and
+`classify-as`; once a baseline carried it, the shape still refuses), wrong-shape rows, a
+missing or malformed baseline inventory (a path twice, an unknown class, a fourth field, no
+readers, a name with a space, no row), an executable renamed to `docs/tool.md` and over
+`README.md`, a README made executable, a guide made a link, a link added as a guide, eleven
+malicious names (space, leading dash, newline, `é`, leading dot, a newline before `src`,
+`.MD`, `.md.sh`, a trailing space, a tab, a backslash), a guide added without its row, as a
+`fixture` row, with two rows, with a row reclassed beside it, Markdown added outside `docs/`, a
+text file added under `docs/`, an asset added, a guide equal to another but for case (file and
+directory), a guide deleted that README still names (also renamed), a guide deleted with its row
+kept, the README, a logo and CHANGELOG deleted, and an identical tree. The checker's cases: the
+planted repository and this repository's `HEAD` pass; eight unclassed documents (Markdown,
+a guide, a license, an image, `mkdocs.yml`, an extensionless CHANGELOG, `.rst`, a JSON file
+under `docs/`), a row of no path, a guide classed `fixture`, code classed `guide`, an executable
+guide, four malformed rows, five outside readers (`include_str!`, `include_bytes!` through
+`concat!`, a guide as `readme`, a second crate packaging README, a workspace `license-file`),
+and three link-audit lists that miss a documentation path are refused. The two encodings of the
+class shapes (bash and Python) agree on twelve paths in five classes.
+
+*Plants, each refused* (the suite above unless RP-14 is named; each restored after):
+
+| Plant | Refused by |
+| --- | --- |
+| `guide` admits any Markdown file | `test_added_guide_controls`, `test_inventory_never_widens_itself`, the encodings agree; RP-14 (the class shapes) |
+| the classifier reads the candidate's inventory | five cases, among them `test_malicious_names` and the deleted-guide controls |
+| an added guide needs no plain name | `test_malicious_names` |
+| an added guide may have any mode | the renamed executable; the link added as a guide |
+| no case-fold control | `test_added_guide_controls` |
+| no reference control on a deletion | `test_deleted_guide_controls` |
+| the inventory may change beside an addition | `test_added_guide_controls` |
+| an addition needs no inventory row | the added- and deleted-guide controls |
+| a deletion of any class | `test_deleted_guide_controls` |
+| a malformed inventory row is skipped | `test_baseline_inventory_missing_or_malformed` |
+| the checker misses unclassed documents | `test_a_new_document_must_be_classed` |
+| the checker ignores `include_str!` | `test_readers_outside_the_route` |
+| the checker ignores manifests | `test_readers_outside_the_route` |
+| the checker ignores rows of untracked paths | `test_rows_name_tracked_paths` |
+| the checker accepts any class shape | `test_classes_fit_their_paths` |
+| the checker ignores the link audit | `test_the_link_audit_reads_every_documentation_path` |
+| the `documentation` job without the inventory check | RP-14 (the job checks the inventory) |
+| honesty needs the `documentation` job | RP-14 (honesty follows the plan alone; the existing honesty-dependency check fires first) |
+| the classes' suite dropped from honesty | RP-14 (regression controls cannot be bypassed) |
+| an added guide may have a Windows device stem or a component ending in `.` (`portable_path` not called) | `test_windows_reserved_names` |
+| the checker accepts a documentation row that Windows cannot check out (`portable` not applied) | `test_documentation_paths_are_portable` |
+
+The qualification side (`qualify-run.sh`, the receipts) is unchanged, so its existing plants
+(absent, pending, skipped, failed and forged results, above) still stand and none was added.
+
+*Latency: measured, and what changes.* #656's gate (ci 46905635377) read from GitHub's job
+records: `plan` queued 79 s and ran 2.0 min; `documentation` and `honesty` were both created at
+14:45:20 when the plan ended (each `needs: [plan]` already); `documentation` waited 81 s for a
+runner and ran 4.9 min; `honesty` waited 6 min 16 s and started 2 s after `documentation`
+finished, then ran 5.6 min (3.4 of them `check-freshness`); `qualification` waited 2 min 49 s and
+ran 1.4 min: 19.5 min from creation to verdict, about 11.5 of them waiting for runners. The two
+jobs were serialized by runner availability at that moment, not by a dependency, so there is no
+`needs` to remove. RP-14 now pins that honesty and `documentation` each need only the plan
+(a plant making honesty need `documentation` is refused). The route adds one Python step of
+about 4 s locally (it reads each tracked Rust source once) to `documentation`; with runners free its critical path is expected to be
+plan, then the longer of honesty and `documentation` (about 5.6 min), then the qualification:
+roughly 9 to 10 minutes. That is expected, not measured: no hosted run of this change exists.
+Shortening honesty itself on the route (its `check-freshness` and probe steps read no
+documentation path) would change what the `honesty` receipt means and is left to the owner.
+
+*What was run.* Locally on Linux: the 33 tests above; `bash -n` on the classifier; the checker
+on this commit; `cargo fmt --all -- --check`; `conformance_rp_14` (pass, and each RP-14 plant
+above refused); `cargo xtask validate-model` after `validate-model --write`;
+`cargo xtask validate-spec-links`; `cargo xtask check-freshness`; `lexlean fmt --check` in
+`spec/`. The route with these classes starts only once a qualified commit of a line carries
+this classifier and inventory.
+
 ### Regression shell execution is not command presence (RP-14, #609/#607)
 
 Independent offline review of the combined tree `96f35dce` found a
