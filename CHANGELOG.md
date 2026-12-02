@@ -36,7 +36,7 @@ and Unreleased holds what has landed since.
   std differential (`RB-20`). The preservation library's `RustCorr`, `RustLemmas`, and `Primitives`
   modules gain the cases of the new constructors; the compiler-semantics ID moves, and the records
   bound to it are regenerated.
-- Conversions of a `Nat` in language 1.2 (#652, `SM-45`, the register holds 552 IDs):
+- Conversions of a `Nat` in language 1.2 (#652, `SM-45`):
   `to_int` takes a `Nat` to the `Int` it denotes, rendered as `Int.ofNat`, and
   `checked_convert` takes a `Nat` to `Option` of a fixed-width type, rendered as the runtime's
   existing checked conversion of that `Int`. This is a range check on the mathematical value,
