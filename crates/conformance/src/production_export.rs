@@ -383,26 +383,88 @@ pub fn differences(example: &str, exported: &Exported) -> Vec<String> {
     unmet
 }
 
+/// CI-18: refuse the bootstrap export before the writer delivers it when its
+/// certificate records are not this export's, or a part of a certificate is
+/// beyond BS-07's budget. It reads only the records the writer has just made
+/// and replayed: no cached measurement and no second export.
+///
+/// # Errors
+///
+/// The first stale binding or BS-07 refusal, as text.
+pub fn preflight_bootstrap(exported: &Exported) -> Result<(), String> {
+    let result = &exported.output.result;
+    // Staleness is judged by the identities the result itself binds, the
+    // ones regeneration's tree determines: the records are the result's own
+    // content, the result is the bundle just replayed, and it was made by
+    // this compiler from this tree's lock.
+    let content = result.recomputed_id();
+    if content != result.result_id {
+        return Err(format!(
+            "CI-18: stale certificate evidence: the records identify result {content}, not {}",
+            result.result_id
+        ));
+    }
+    if exported.report.result_id != result.result_id {
+        return Err(format!(
+            "CI-18: stale certificate evidence: the replay of this export names result {}, the records are of {}",
+            exported.report.result_id, result.result_id
+        ));
+    }
+    let compiler = lexlean::compiler_semantics_id_for(lexlean::LANGUAGE_1_2);
+    if result.compiler.semantics != compiler {
+        return Err(format!(
+            "CI-18: stale certificate evidence: the records are of compiler {}, this tree's is {compiler}",
+            result.compiler.semantics
+        ));
+    }
+    let lock_path = exported.project.root.join("lexlean.lock");
+    let lock =
+        std::fs::read(lock_path.as_std_path()).map_err(|error| format!("{lock_path}: {error}"))?;
+    let lock = Kappa::of(&lock);
+    if result.source.lock_kappa != lock {
+        return Err(format!(
+            "CI-18: stale certificate evidence: the records bind lock {}, this tree's is {lock}",
+            result.source.lock_kappa
+        ));
+    }
+    crate::cases::check_bs07_certificate_budget(result)
+}
+
+/// Replace `expected_root` with the packages of one export. The bootstrap
+/// export passes [`preflight_bootstrap`] first, so a refused set writes none
+/// of its packages and the writer fails before its tree can be delivered and
+/// a whole qualification run allocated.
+fn write_expected(
+    example: &str,
+    exported: &Exported,
+    expected_root: &Utf8Path,
+) -> Result<(), String> {
+    if example == BOOTSTRAP {
+        preflight_bootstrap(exported)?;
+    }
+    let packages = tree(&exported.bundle().join("packages"));
+    let _ = std::fs::remove_dir_all(expected_root.as_std_path());
+    for (relative, bytes) in &packages {
+        let path = expected_root.join(relative);
+        std::fs::create_dir_all(path.parent().expect("parent").as_std_path())
+            .map_err(|error| error.to_string())?;
+        std::fs::write(path.as_std_path(), bytes).map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
 /// Compare every exported package with the committed expected packages, or
 /// with `write`, replace the expected packages with the exported ones.
 ///
 /// # Errors
 ///
-/// Every difference, or the export's failure.
+/// Every difference, the export's failure, or the writer's CI-18 refusal.
 pub fn check(write: bool) -> Result<(), String> {
     let mut unmet = Vec::new();
     for example in EXPORTED {
         let exported = export(example)?;
-        let packages = tree(&exported.bundle().join("packages"));
-        let expected_root = fixture_dir(example).join("packages");
         if write {
-            let _ = std::fs::remove_dir_all(expected_root.as_std_path());
-            for (relative, bytes) in &packages {
-                let path = expected_root.join(relative);
-                std::fs::create_dir_all(path.parent().expect("parent").as_std_path())
-                    .map_err(|error| error.to_string())?;
-                std::fs::write(path.as_std_path(), bytes).map_err(|error| error.to_string())?;
-            }
+            write_expected(example, &exported, &fixture_dir(example).join("packages"))?;
             continue;
         }
         unmet.extend(differences(example, &exported));
@@ -411,5 +473,328 @@ pub fn check(write: bool) -> Result<(), String> {
         Ok(())
     } else {
         Err(unmet.join("\n"))
+    }
+}
+
+/// A bootstrap export shaped like the real one, for exercising the writer
+/// without a production export: one `rust-std` output per root of the
+/// committed `roots.json`, each with certificates A, B and E, a replay that
+/// names the result, and a lock the result binds.
+#[cfg(test)]
+pub(crate) mod fixture {
+    use lexlean::api::production::{
+        CertificateRef, CertificateRole, Certification, CertificationStatus, CompilerBinding,
+        Entry, FileDigest, Optimality, PackageOutput, ProductionOutput, ProductionResult,
+        ReplayReport, ReplayStatus, RootOutput, SourceBinding, TargetOutput, TargetRef,
+        VerificationBinding, EXPORT_NAME, REPLAY_SPEC, RESULT_SPEC,
+    };
+    use lexlean::Kappa;
+
+    use super::{application, Exported, BOOTSTRAP};
+    use crate::support::P;
+
+    /// The largest part `CalculusCheck.siteTrees` measured in #650.
+    pub(crate) const SITE_TREES_PART: u64 = 3_478_027;
+
+    const LOCK: &str = "# the bootstrap lock of this tree\n";
+
+    fn file(path: &str, byte_length: u64) -> FileDigest {
+        FileDigest {
+            path: path.to_owned(),
+            byte_length,
+            kappa: Kappa::of(path.as_bytes()),
+        }
+    }
+
+    /// The certificate B part of `root`: the measured size for the typing
+    /// root, a large part for the other budgeted roots, a small one elsewhere.
+    fn part(root: &str) -> u64 {
+        if root == "LexLeanBoot.CalculusCheck.siteTrees" {
+            SITE_TREES_PART
+        } else if root.starts_with("LexLeanBoot.RustLower.") {
+            2_000_000
+        } else {
+            200_000
+        }
+    }
+
+    /// The result of the committed bootstrap application, identified.
+    pub(crate) fn result() -> ProductionResult {
+        let roots = application(BOOTSTRAP)
+            .roots
+            .iter()
+            .enumerate()
+            .map(|(index, root)| {
+                let certificate = |role, letter: &str, byte_length| CertificateRef {
+                    role,
+                    module: format!("Cert{letter}{index}"),
+                    theorem: format!("cert{letter}{index}"),
+                    file: file(
+                        &format!("evidence/certificates/{}/{letter}.lean", root.name),
+                        byte_length,
+                    ),
+                };
+                RootOutput {
+                    root: root.root.clone(),
+                    index: index as u64,
+                    program: file(&format!("programs/{}.json", root.name), 4_096),
+                    optimality: Optimality::NotClaimed,
+                    outputs: vec![TargetOutput {
+                        target: TargetRef {
+                            id: "rust-std".to_owned(),
+                            digest: Kappa::of(b"rust-std"),
+                        },
+                        package: PackageOutput {
+                            name: root.name.clone(),
+                            version: root.version.clone(),
+                            directory: format!("packages/rust-std/{}", root.name),
+                            export: EXPORT_NAME.to_owned(),
+                            files: Vec::new(),
+                        },
+                        krate: file(&format!("crates/{}.json", root.name), 8_192),
+                        entry: Entry {
+                            function: 0,
+                            symbol: "f0".to_owned(),
+                        },
+                        certification: Certification {
+                            status: CertificationStatus::KernelChecked,
+                            axioms: Vec::new(),
+                            certificates: vec![
+                                certificate(CertificateRole::A, "A", 150_000),
+                                certificate(CertificateRole::B, "B", part(&root.root)),
+                                certificate(CertificateRole::E, "E", 20_000),
+                            ],
+                        },
+                        effects: Vec::new(),
+                    }],
+                }
+            })
+            .collect();
+        let mut result = ProductionResult {
+            spec: RESULT_SPEC.to_owned(),
+            result_id: Kappa::ZERO,
+            compiler: CompilerBinding {
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+                semantics: lexlean::compiler_semantics_id_for(lexlean::LANGUAGE_1_2),
+                lean_toolchain: lexlean::LEAN_TOOLCHAIN.to_owned(),
+            },
+            source: SourceBinding {
+                source_id: Kappa::of(b"source"),
+                semantic_id: Kappa::of(b"semantic"),
+                lock_kappa: Kappa::of(LOCK.as_bytes()),
+            },
+            verification: VerificationBinding {
+                build_id: Kappa::of(b"build"),
+                attestation_id: Kappa::of(b"attestation"),
+                attestation: file("evidence/attestation.json", 1_024),
+                compiler_input: file("evidence/compiler-input.json", 1_024),
+                preservation: file("evidence/preservation.json", 1_024),
+            },
+            roots,
+        };
+        result.result_id = result.recomputed_id();
+        result
+    }
+
+    /// An export of `result` with a package per root, replayed and locked.
+    pub(crate) fn exported(result: ProductionResult) -> Exported {
+        let project = P::empty();
+        std::fs::write(project.root.join("lexlean.lock").as_std_path(), LOCK).expect("lock");
+        for root in &result.roots {
+            let directory = project
+                .root
+                .join("bundle/packages/rust-std")
+                .join(root.root.rsplit('.').next().expect("a name"));
+            std::fs::create_dir_all(directory.as_std_path()).expect("package directory");
+            std::fs::write(directory.join("package.json").as_std_path(), &root.root)
+                .expect("package");
+        }
+        let report = ReplayReport {
+            spec: REPLAY_SPEC.to_owned(),
+            result_id: result.result_id,
+            status: ReplayStatus::BindingsVerified,
+            outputs: result.roots.len() as u64,
+            not_rechecked: Vec::new(),
+        };
+        Exported {
+            project,
+            output: ProductionOutput {
+                result,
+                bundle: "bundle".into(),
+            },
+            report,
+            gnaf: None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod ci18_writer_tests {
+    use super::fixture::{self, SITE_TREES_PART};
+    use super::{tree, write_expected, Exported, BOOTSTRAP};
+    use lexlean::api::production::ProductionResult;
+    use lexlean::Kappa;
+
+    const BUDGET: u64 = 3_538_944;
+    const SITE_TREES: &str = "LexLeanBoot.CalculusCheck.siteTrees";
+    const DEAD: &str = "LexLeanBoot.RustLower.deadFunctions";
+    const LOWER_TYPES: &str = "LexLeanBoot.RustLower.lowerTypes";
+    const SENTINEL: &str = "rust-std/committed/package.json";
+
+    fn certificate_b<'a>(result: &'a mut ProductionResult, root: &str) -> &'a mut u64 {
+        &mut result
+            .roots
+            .iter_mut()
+            .find(|candidate| candidate.root == root)
+            .expect("the root")
+            .outputs[0]
+            .certification
+            .certificates[1]
+            .file
+            .byte_length
+    }
+
+    fn identified(mut result: ProductionResult) -> ProductionResult {
+        result.result_id = result.recomputed_id();
+        result
+    }
+
+    /// The writer over `exported`, into committed packages holding one
+    /// sentinel: on refusal the committed packages must be untouched.
+    fn write(exported: &Exported) -> (Result<(), String>, Vec<String>) {
+        let committed = tempfile::tempdir().expect("tempdir");
+        let root = camino::Utf8Path::from_path(committed.path())
+            .expect("utf8")
+            .to_owned();
+        std::fs::create_dir_all(root.join("rust-std/committed").as_std_path()).expect("dir");
+        std::fs::write(root.join(SENTINEL).as_std_path(), b"committed").expect("sentinel");
+        let outcome = write_expected(BOOTSTRAP, exported, &root);
+        (outcome, tree(&root).into_keys().collect())
+    }
+
+    fn refused(exported: &Exported, expected: &str) {
+        let (outcome, files) = write(exported);
+        eprintln!("CI-18 plant: {outcome:?}");
+        assert_eq!(outcome, Err(expected.to_owned()));
+        assert_eq!(
+            files,
+            vec![SENTINEL.to_owned()],
+            "a refused set writes nothing"
+        );
+    }
+
+    #[test]
+    fn ci18_writer_accepts_a_passing_set() {
+        let result = fixture::result();
+        let roots = result.roots.len();
+        let (outcome, files) = write(&fixture::exported(result));
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(files.len(), roots, "the committed packages are replaced");
+        assert!(!files.contains(&SENTINEL.to_owned()));
+    }
+
+    #[test]
+    fn ci18_writer_budget_boundary() {
+        let mut result = fixture::result();
+        *certificate_b(&mut result, SITE_TREES) = BUDGET;
+        let (outcome, _) = write(&fixture::exported(identified(result.clone())));
+        assert_eq!(outcome, Ok(()), "a part exactly at the budget is accepted");
+        *certificate_b(&mut result, SITE_TREES) = BUDGET + 1;
+        refused(
+            &fixture::exported(identified(result)),
+            &format!("BS-07: {SITE_TREES}: a certificate part of {} bytes is beyond {BUDGET}, the measured budget of SPEC.md §17.16", BUDGET + 1),
+        );
+    }
+
+    #[test]
+    fn ci18_writer_refuses_missing_duplicate_and_empty_records() {
+        let mut missing = fixture::result();
+        missing.roots.retain(|root| root.root != LOWER_TYPES);
+        refused(
+            &fixture::exported(identified(missing)),
+            &format!("BS-07: missing certificate root {LOWER_TYPES}"),
+        );
+        let mut duplicate = fixture::result();
+        let again = duplicate
+            .roots
+            .iter()
+            .find(|root| root.root == DEAD)
+            .cloned();
+        duplicate.roots.push(again.expect("the root"));
+        refused(
+            &fixture::exported(identified(duplicate)),
+            &format!("BS-07: duplicate certificate root {DEAD}"),
+        );
+        let mut empty = fixture::result();
+        for root in &mut empty.roots {
+            if root.root == DEAD {
+                root.outputs[0].certification.certificates.clear();
+            }
+        }
+        refused(
+            &fixture::exported(identified(empty)),
+            &format!("BS-07: {DEAD}: missing certified output"),
+        );
+        let mut zero = fixture::result();
+        *certificate_b(&mut zero, DEAD) = 0;
+        refused(
+            &fixture::exported(identified(zero)),
+            &format!("BS-07: {DEAD}: missing or empty certificate part"),
+        );
+    }
+
+    #[test]
+    fn ci18_writer_refuses_stale_certificate_evidence() {
+        // Records altered after the export: the result no longer identifies
+        // them, even though the part is within the budget.
+        let fresh = fixture::result();
+        let mut edited = fresh.clone();
+        *certificate_b(&mut edited, SITE_TREES) = SITE_TREES_PART - 1;
+        refused(
+            &fixture::exported(edited.clone()),
+            &format!(
+                "CI-18: stale certificate evidence: the records identify result {}, not {}",
+                edited.recomputed_id(),
+                fresh.result_id
+            ),
+        );
+        // Records of another export than the one the writer replayed.
+        let mut other = fixture::exported(fresh.clone());
+        other.report.result_id = Kappa::of(b"an earlier export");
+        refused(
+            &other,
+            &format!(
+                "CI-18: stale certificate evidence: the replay of this export names result {}, the records are of {}",
+                Kappa::of(b"an earlier export"),
+                fresh.result_id
+            ),
+        );
+        // Records of another compiler identity.
+        let mut compiler = fresh.clone();
+        compiler.compiler.semantics = Kappa::of(b"another compiler");
+        let compiler = identified(compiler);
+        refused(
+            &fixture::exported(compiler),
+            &format!(
+                "CI-18: stale certificate evidence: the records are of compiler {}, this tree's is {}",
+                Kappa::of(b"another compiler"),
+                lexlean::compiler_semantics_id_for(lexlean::LANGUAGE_1_2)
+            ),
+        );
+        // Records of another tree's lock.
+        let another = fixture::exported(fresh.clone());
+        std::fs::write(
+            another.project.root.join("lexlean.lock").as_std_path(),
+            "# another tree's lock\n",
+        )
+        .expect("lock");
+        refused(
+            &another,
+            &format!(
+                "CI-18: stale certificate evidence: the records bind lock {}, this tree's is {}",
+                fresh.source.lock_kappa,
+                Kappa::of(b"# another tree's lock\n")
+            ),
+        );
     }
 }

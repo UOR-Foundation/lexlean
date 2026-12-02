@@ -23839,3 +23839,110 @@ into the real script, each run alone against the two suites:
 | the census is read after the build and the records write | 3 failures |
 | `CENSUS_ID` is #648's `[a-z0-9]+:[0-9a-f]+` | 5 failures |
 | `CENSUS_ID` equals the recognising grammar | 11 failures |
+
+## CI-18: the regeneration writer refuses a BS-07 certificate it cannot deliver (release/v0.5, 2026-12-01)
+
+`conformance_bs_07` checks that no certificate part of
+`LexLeanBoot.CalculusCheck.siteTrees` or of a `LexLeanBoot.RustLower.*` root
+is beyond `CERTIFICATE_BUDGET` (3,538,944, SPEC.md §17.16, #650). It runs in
+the gate, so an oversize part was found only after `regenerate.yml` had
+delivered the tree and dispatched a whole qualification run. CI-18 runs the
+same predicate in the writer that made the export.
+
+**Where.** `production_export::write_expected`, reached by
+`cargo xtask check-production-export --write` (`just
+production-export-write`, the `production-export` leg of `regenerate.yml`'s
+`writer` job), calls `preflight_bootstrap` on the bootstrap export it has just
+made and replayed, before any of its packages is written. The preflight reads
+only that export's `ProductionResult` (its 95 roots and their certificate
+records A, B and E), never a cached measurement, and starts no second export.
+It refuses:
+
+- stale certificate evidence, judged by the identities the result itself
+  binds: records whose content is not the result's `result_id`, a result the
+  replay of this export does not name, a compiler-semantics ID other than this
+  tree's, or a lock other than the exported project's;
+- then, through `cases::check_bs07_certificate_budget`, the predicate
+  `conformance_bs_07` asserts: a budgeted root missing or listed twice, an
+  output with no certificate, a zero-byte part, or a part beyond the budget.
+
+**Before delivery.** A refusal is the xtask's error: `gate failed: …`, exit 1,
+under the step's `set -euo pipefail`, so the `production-export` writer job
+fails and uploads no part. `combine` needs `[writer]`, `finish` needs
+`[combine]` and `deliver` needs `[finish]`, none with an `if:`, so none runs,
+and the only `gh workflow run ci.yml` is in `deliver-regenerated.sh`, which
+only `deliver` runs. `test_check_regen_writers.py`
+(`test_the_bs07_preflight_fails_the_writer_before_delivery`) requires that
+wiring, from the workflow through the `Justfile` recipe and the xtask to the
+refusal ahead of the first write.
+
+**Plants.** The writer tests drive `write_expected` over an export shaped
+like the real one (the committed `roots.json`, one `rust-std` output per root,
+certificates A, B and E, a replay, a lock), into committed packages holding a
+sentinel; every refusal leaves the sentinel alone and writes nothing.
+
+| Plant | Result |
+| --- | --- |
+| the passing set (siteTrees at its measured 3,478,027) | accepted, 95 packages written (`ci18_writer_accepts_a_passing_set`) |
+| a siteTrees part exactly 3,538,944 | accepted (`ci18_writer_budget_boundary`) |
+| a siteTrees part of 3,538,945 | `BS-07: LexLeanBoot.CalculusCheck.siteTrees: a certificate part of 3538945 bytes is beyond 3538944, the measured budget of SPEC.md §17.16` |
+| `RustLower.lowerTypes` missing | `BS-07: missing certificate root LexLeanBoot.RustLower.lowerTypes` |
+| `RustLower.deadFunctions` twice | `BS-07: duplicate certificate root LexLeanBoot.RustLower.deadFunctions` |
+| `RustLower.deadFunctions` with no certificates | `BS-07: LexLeanBoot.RustLower.deadFunctions: missing certified output` |
+| a zero-byte certificate B | `BS-07: LexLeanBoot.RustLower.deadFunctions: missing or empty certificate part` |
+| a part edited after the export, within the budget | `CI-18: stale certificate evidence: the records identify result <content>, not <result_id>` |
+| a replay of another export | `CI-18: stale certificate evidence: the replay of this export names result <id>, the records are of <result_id>` |
+| another compiler's records | `CI-18: stale certificate evidence: the records are of compiler <id>, this tree's is blake3:70995069…` |
+| another tree's lock | `CI-18: stale certificate evidence: the records bind lock <id>, this tree's is <id>` |
+| in the shared predicate, `> CERTIFICATE_BUDGET + 1` | 4 failures: the writer's boundary test and BS-07's (`bs07_assertion_fails_on_an_oversized_part`, `bs07_budget_refuses_each_oversize_root`, `bs07_budget_ignores_unrelated_roots_but_checks_extra_lower_roots`) |
+| in the shared predicate, the duplicate check dropped | 2 failures, writer and predicate |
+| `if: always()` on `combine` or `finish`, `if: ${{ !cancelled() }}` on `deliver`, `continue-on-error` on the writer, the recipe `\|\| true`, the read-only `production-export` recipe, `--write` dropped from the `Justfile`, the xtask's error discarded, the preflight call removed or moved after the write, the budget check replaced by `Ok(())` | `test_the_bs07_preflight_fails_the_writer_before_delivery` |
+
+**Overhead.** Over that export (95 roots, 285 certificate records), in the
+unoptimized test build: 14 to 18 ms per preflight in three runs, of which
+recomputing `result_id` is 14 ms and the budget predicate 23 µs. The compiler
+ID it compares is the one the export computed in the same process. The real
+result lists each package's files, which the fixture leaves empty, so its
+`result_id` takes somewhat longer; no production export was run to measure
+it.
+
+**What BS-07 still enforces.** `conformance_bs_07` asserts the same predicate
+over the export it consumes, with the same budget and the #650 wording
+(`assert_certificate_budget`; its refusal now begins `BS-07: `). It is the
+normative check: CI-18 only refuses earlier, and
+BS-07's packages, closure and Rust harness checks are unchanged. BS-07 itself
+was not run here: it exceeds this session's memory.
+
+## The Intel `lower` lane gives three bootstrap cases to a fifth lane, `core` (release/v0.5, 2026-12-01)
+
+The push run of #650's merge, 46573314471 on `ef26cc2a`, earned no
+`INTEL_COMPLETION`: `Intel conformance (lower)` was cancelled at its
+240-minute bound (job wall 14,520 s) with `conformance_bs_39`, `_43`, `_50`
+and `_51` unfinished. The other lanes' job walls were `validate` 9,296 s,
+`print` 6,417 s and `moves` 5,906 s (its 426 tests passed; its evidence
+upload then failed with `ENOTFOUND`, which this change does not address).
+Before #650, on `2603b6c9` (run 46228502861), the lanes took 9,583, 6,307,
+13,995 and 7,637 s: `lower` was already at 97% of the bound. Recorded on
+#637 (CI-04b, CI-23).
+
+Each lane runs its cases four at a time, in name order, and each bootstrap
+case sizes its own workers from `available_parallelism()`
+(`cases/bootstrap.rs`), so cases that overlap on the four-vCPU runner slow
+one another. In `lower`, `conformance_bs_36` ran 11,427 s before #650 and
+11,978 s after, while `conformance_bs_07` and then `_39`, `_43` and `_50`
+ran beside it; those three waited for `_07`'s thread and then ran 9,184 to
+9,438 s before #650, and more than 9,900 s after.
+
+`bootstrap-core-print`, `bootstrap-proposition-terms` and
+`bootstrap-lexicon-schema` (BS-39, BS-43, BS-50) leave `lower` for a new lane,
+`core`, in `.github/intel-host-lanes.json`, and the Windows, macOS AArch64 and
+Linux AArch64 matrices name it (RP-14 requires each matrix to equal the
+producer and the partition's lanes; a matrix without `core` was refused). The
+partition stays complete and disjoint, the join still requires every lane's
+receipt, and `moves` is unchanged. Each host runs one more lane job.
+
+What this does not establish: no lane's wall under the new partition is
+measured. `conformance_bs_36` alone exceeded the 192-minute warning
+(11,520 s) in the last run while contended; whether it stays under it with
+only `conformance_bs_07` and the light cases beside it is what the first
+Intel push run after this lands measures, lane by lane.
