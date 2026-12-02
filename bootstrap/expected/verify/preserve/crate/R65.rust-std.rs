@@ -1012,6 +1012,7 @@ pub enum Adt6 {
     C39,
     C40(Adt1),
     C41(std::rc::Rc<Adt0>),
+    C42,
 }
 
 #[derive(Clone)]
@@ -2365,6 +2366,9 @@ pub fn f29(v0: Adt6) -> bool {
             let a160 = f38(v2);
             let a161 = 3u64;
             nat_eq(a160, a161)
+        }
+        Adt6::C42 => {
+            false
         }
     }
 }

@@ -34,17 +34,17 @@ const CAPACITY: usize = 1 << 24;
 /// bytes. Under rustc every library is rendered.
 const EVALUATOR_LIBRARY: usize = 16_384;
 
-const MANIFESTS: usize = 385;
-const ACCEPTED: usize = 366;
+const MANIFESTS: usize = 387;
+const ACCEPTED: usize = 368;
 const HEADER_RULES: usize = 186;
 const RENDER_RULES: usize = 137;
 const HEADER_MUTANTS: usize = 2_000;
-const RENDER_MUTANTS: usize = 366;
+const RENDER_MUTANTS: usize = 368;
 const EVALUATOR_RENDERS: usize = 241;
 /// The runs the rustc differential is given: every header input and every
 /// render. The statements give this total, and a total nothing checked went
 /// stale while its parts were kept current (#412).
-const RUSTC_RUNS: usize = 3_440;
+const RUSTC_RUNS: usize = 3_446;
 
 fn nat(value: usize) -> Value {
     Value::Nat {

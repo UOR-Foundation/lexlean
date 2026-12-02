@@ -1012,6 +1012,7 @@ pub enum Adt6 {
     C39,
     C40(Adt1),
     C41(std::rc::Rc<Adt0>),
+    C42,
 }
 
 #[derive(Clone)]
