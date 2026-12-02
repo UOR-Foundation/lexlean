@@ -47,6 +47,7 @@ mod rust_assemble;
 mod rust_bodies;
 mod rust_loops;
 mod rust_lower;
+pub(crate) use rust_lower::check_bs07_certificate_budget;
 mod rust_moves;
 mod rust_package;
 mod rust_print;

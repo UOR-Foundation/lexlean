@@ -1660,7 +1660,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [producer, lower, print, validate, moves]
+        lane: [producer, lower, core, print, validate, moves]
     runs-on: windows-2022
     timeout-minutes: 240
     steps:
@@ -1728,7 +1728,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [producer, lower, print, validate, moves]
+        lane: [producer, lower, core, print, validate, moves]
     runs-on: macos-15
     timeout-minutes: 240
     steps:
@@ -1798,7 +1798,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [producer, lower, print, validate, moves]
+        lane: [producer, lower, core, print, validate, moves]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
     steps:
