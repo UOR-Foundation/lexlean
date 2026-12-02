@@ -18,6 +18,20 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- Every string has one canonical notation, NFC and free of the scalars §12.1 forbids (`AU-15`,
+  #653): `quote` writes the scalars of the new escape set `language/notation-1.2.toml` (what §12.1
+  forbids, and every scalar whose Unicode 17.0.0 NFC quick check is not Yes or whose canonical
+  combining class is not zero) as `\uhhhh`, or as the new `\Uhhhhhhhh` beyond the Basic
+  Multilingual Plane, and the reader takes `\U` with exactly eight digits, refusing a surrogate or
+  a value beyond U+10FFFF with `LLP2001`. The escape set is a file of the language-1.2
+  compiler-semantics tree, so the language-1.2 ID moves; the certified bootstrap roots `lexText`
+  and `quoteText` (`BS-22`) implement the same contract over the same set. A reader of language
+  1.2 from before this release (v0.4.3) refuses `\U` with `LLP2001`. Canonical JSON is unchanged.
+- `fmt` and `migrate` never change the value of a string (`LX-02`, #653): a source whose NFC
+  normalization would rewrite a scalar inside a quoted string of a module payload (a notation or
+  data-form string) is refused with `LLL1003` at that string, its help naming the `\u` and `\U`
+  escapes; prose still folds. Before, `fmt` normalized before it computed the IR it compared, so
+  it rewrote such a string (raw U+F900 to U+8C48) unseen.
 - `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
   backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
   new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`
