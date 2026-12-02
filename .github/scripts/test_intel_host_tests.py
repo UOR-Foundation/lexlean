@@ -749,6 +749,26 @@ class FactoryTests(unittest.TestCase):
         with self.assertRaisesRegex(factory.Invalid, "an Intel artifact not named by its execution: intel-"):
             factory.resolve_lineage(recorded["lineage"], recorded["lanes"], recorded["trusted"])
 
+    def test_provider_two_attempt_retention_reaches_artifact_boundary(self):
+        """Real historical retry of a non-Intel job: every Intel execution
+        was retained, but the provider assigned new job IDs. These old
+        artifacts must still be refused; never promote a historical receipt."""
+        recorded = json.loads(Path(__file__).with_name("intel_lineage_45520831037.json").read_text())
+        pages = recorded["lineage"]["attempts"]
+        jobs = [{j["name"]: j for page in attempt["jobs"] for j in page["jobs"]}
+                for attempt in pages]
+        names = [factory.CONSTRUCTION_JOB] + [f"Intel conformance ({lane})" for lane in recorded["lanes"]]
+        for name in names:
+            self.assertNotEqual(jobs[0][name]["id"], jobs[1][name]["id"])
+            self.assertEqual(factory.execution(jobs[0][name]), factory.execution(jobs[1][name]))
+        with self.assertRaisesRegex(factory.Invalid, "an Intel artifact not named by its execution: intel-"):
+            factory.resolve_lineage(recorded["lineage"], recorded["lanes"], recorded["trusted"])
+        # A provider record changed under a retained job's original times
+        # must fail before it reaches the historical artifact-name boundary.
+        jobs[1][names[0]]["runner_name"] += "-plant"
+        with self.assertRaisesRegex(factory.Invalid, "a retained execution whose record changed"):
+            factory.resolve_lineage(recorded["lineage"], recorded["lanes"], recorded["trusted"])
+
     def test_a_replaced_construction_invalidates_every_earlier_lane(self):
         fixture = Fixture(self.directory)
         fixture.rerun_lane("lower")
