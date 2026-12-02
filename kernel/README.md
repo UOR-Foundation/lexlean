@@ -211,7 +211,7 @@ compares every answer with the oracle's. The oracle is written without the kerne
 
 The modules are those of language 1.2 in `bootstrap`, `kappa`, `kernel`, `stdlib`, `std-models`, `std-reasoning` and
 the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound), with the two that hold the letter κ:
-83 modules, and 394 cases in all. The whole test takes about 41 minutes.
+86 modules, and 396 cases in all. The whole test takes about 49 minutes.
 
 Lean's `decide` does not reduce an operation on `Bytes` in the runtime of language 1.2 (the runtime's operations are
 opaque), so the laws are tested by running and are not theorems of the module.

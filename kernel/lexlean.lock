@@ -1,6 +1,6 @@
 spec = "lexlean/lock/4"
 language = "1.2"
-compiler_semantics = "blake3:ccb147883807678b975239e2d603f2a296e8fae42223edbf0a7d9b1d1f893c6b"
+compiler_semantics = "blake3:70995069e14da8c7eac9c3594b1b4a2820da8d8b3b5adbdf9de982adb6c2b20a"
 project_config_kappa = "blake3:1119b9450c9b640bead9e1ac96fef644bb52d29e49d426cb96743f9ecfa3175f"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 
@@ -52,8 +52,8 @@ version = "1.0.0"
 kind = "path"
 source = "bootstrap"
 module_prefix = "LexLeanBoot"
-tree_kappa = "blake3:10f1e0977ea0b74596a63ec6218cc5ebb605c5ac9071c531972a6bdfac5793fb"
-manifest_kappa = "blake3:9d6d011283fbd09248aced42424b2cb35f26918499c798ed93a6a1cfc806636e"
+tree_kappa = "blake3:b6ba4f613a334f507bb7eaf7880fa693311ac0323450994cc8da8299f581d41e"
+manifest_kappa = "blake3:1d0f81748ac18bcbc910284abefbefe8ebd4c6c0b4efda6e4e3fcea936c3d30c"
 imports = ["std@1.0.0"]
 
 [[source_package]]
@@ -72,6 +72,6 @@ version = "1.0.0"
 kind = "path"
 source = "stdlib"
 module_prefix = "LexLeanStd"
-tree_kappa = "blake3:c00c75a36697f59b19781b02a9c5c5855afafa6a3ee0b56739e11f96a1fe2e44"
-manifest_kappa = "blake3:1a0ee4ee16e15e5e6c1d176c935d64c656afaa6a0b8c70e55ec408746267fbc7"
+tree_kappa = "blake3:90005a9e914bd82a06afd35723ea6a31591b0ff67b156112317ca9ff6e717e91"
+manifest_kappa = "blake3:2812f6a9abb8ac688a0f17dc6934469d55aeebd11d5177244021d08c97ae6999"
 imports = []
