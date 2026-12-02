@@ -16189,13 +16189,19 @@ attempts are refused for release-assembly custody. The bounded provider
 probe must confirm the real certificate and statement field encoding
 before release; the synthetic tests do not establish provider behavior.
 Consumer source-origin commands remain separate from exact assembly-run
-admission.
+admission. The release notes name the assembly invocation, and the README
+provides exact-invocation commands for a downloaded file and the digest-
+addressed index. The expected run/attempt must be independently confirmed
+against repository Actions history. The release regression also checks that
+a cryptographic verifier which emits matching JSON and then fails cannot
+pass the pipeline. Full candidate qualification and provider validation
+remain pending.
 
 `test_release_provenance.py` reads these steps out of `release.yml` and runs
 them in bash against a fixture release, with a stub `gh`. The previously
 qualified RP-21 suite ran at least 30 tests; the invocation-binding
-candidate adds two test methods (including multiple same-source swap
-controls). Its full suite and provider validation are pending. They cover:
+candidate adds three test methods (including multiple same-source swap
+controls and a failed-verifier-after-output control). Its full suite and provider validation are pending. They cover:
 
 - a missing, empty, symbolic-link, directory or unlisted subject;
 - a tampered artifact (digest mismatch);

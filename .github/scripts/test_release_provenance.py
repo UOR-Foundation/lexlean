@@ -407,6 +407,7 @@ uri = os.environ.get("GH_CERT_INVOCATION", uri)
 print(json.dumps([{"verificationResult": {"statement": body,
                  "signature": {"certificate": {"runInvocationURI": uri}}}}]))
 PY_STUB
+exit "${GH_STATUS_AFTER_OUTPUT:-0}"
 """)
 
     def write_bundle(self, name, body):
@@ -415,7 +416,7 @@ PY_STUB
         return path
 
     def verify(self, files_body=None, image_body=None, subjects=None, gh_status="0", image_status="0",
-               cert_invocation=INVOCATION):
+               cert_invocation=INVOCATION, status_after_output="0"):
         files = self.write_bundle("files.json", files_body or statement(
             [(Path(s).name, sha256(self.work / s)) for s in self.subjects]))
         image = self.write_bundle("image.json", image_body or statement(
@@ -429,6 +430,7 @@ PY_STUB
             "GH_VERIFY_STATUS": gh_status,
             "GH_IMAGE_STATUS": image_status,
             "GH_CERT_INVOCATION": cert_invocation,
+            "GH_STATUS_AFTER_OUTPUT": status_after_output,
         })
 
     def test_every_subject_is_verified_against_repository_workflow_tag_and_commit(self):
@@ -450,6 +452,11 @@ PY_STUB
         result = self.verify(gh_status="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(self.calls_of("gh")), 1, "the first refusal ends the step")
+
+    def test_failed_crypto_exit_after_matching_json_is_refused(self):
+        result = self.verify(status_after_output="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.calls_of("gh")), 1, "pipefail stops after first signature failure")
 
     def test_image_signature_refusal_stops_the_release(self):
         result = self.verify(image_status="1")
@@ -628,6 +635,9 @@ class Notes(Fixture):
         notes = (self.tmp / "notes.md").read_text()
         for needle in (
             "### Release-assembly provenance",
+            f"Assembly invocation: {INVOCATION}",
+            "independently confirm the assembly invocation",
+            "They require the certificate and the verified statement",
             f"repo={REPO}", f"tag=v{VERSION}",
             'gh attestation verify "$1" --repo "$repo" \\',
             '--signer-workflow "$repo/.github/workflows/release.yml" \\',

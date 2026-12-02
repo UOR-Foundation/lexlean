@@ -632,6 +632,8 @@ jobs:
             echo "this release. Pin the source commit from the repository, not from these assets,"
             echo "then verify with an authenticated GitHub CLI:"
             echo
+            echo "Assembly invocation: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}"
+            echo
             echo '```bash'
             echo 'set -euo pipefail'
             echo "repo=${GITHUB_REPOSITORY}"
@@ -651,6 +653,14 @@ jobs:
             echo "for binary in bin/*/lexlean bin/*/lexlean.exe; do verify \"\$binary\"; done"
             echo "verify oci://${IMAGE}@${DIGEST}"
             echo '```'
+            echo
+            echo "The commands above verify source origin. For exact assembly-run verification,"
+            echo "independently confirm the assembly invocation in the repository's Actions"
+            echo "history (workflow, tag, commit, successful publication and attempt), rather"
+            echo "than trusting a run number from downloaded assets. Use the verifier from"
+            echo "the pinned source commit and the exact-invocation commands in its README."
+            echo "They require the certificate and the verified statement to agree with the"
+            echo "expected run and attempt."
             echo
             echo "The crate on crates.io is byte-identical to \`lexlean.crate\`, so the same"
             echo "command verifies a downloaded \`lexlean-${VERSION}.crate\`. The per-architecture"

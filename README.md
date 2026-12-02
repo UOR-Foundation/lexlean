@@ -98,6 +98,52 @@ checks the signature. The crate on crates.io has the same bytes as `lexlean.crat
 the same command verifies it. The per-architecture image tags are covered
 through the index digest, not attested on their own.
 
+#### Verify the exact assembly invocation
+
+The commands above verify source origin, not a particular execution of the
+release workflow. For exact invocation custody, independently confirm the
+release's Actions run and attempt against the pinned tag, commit, workflow
+and successful publication in the repository's Actions history. The release
+notes identify the claimed invocation; they do not independently establish
+it. In a checkout at the already pinned source commit, use the verifier from
+that commit. Set `asset` to a downloaded file, and `run_id` and `run_attempt`
+to the independently confirmed values (positive decimal integers).
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "$asset" --repo "$repo" \
+  --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified --file "$asset" \
+    --repo "$repo" --workflow .github/workflows/release.yml \
+    --ref "refs/tags/$tag" --commit "$source_commit" \
+    --run "$run_id" --attempt "$run_attempt"
+```
+
+For the container index, set `image_digest` to its independently pinned
+`sha256:…` digest, not a mutable image tag, and verify the same invocation:
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "oci://ghcr.io/uor-foundation/lexlean@$image_digest" \
+  --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified \
+    --sha256 "${image_digest#sha256:}" --repo "$repo" \
+    --workflow .github/workflows/release.yml --ref "refs/tags/$tag" \
+    --commit "$source_commit" --run "$run_id" --attempt "$run_attempt"
+```
+
+Both commands require the signing certificate and its own verified
+statement to name the expected invocation. Do not run `check-verified`
+against downloaded or independently supplied JSON; it trusts the output
+of successful cryptographic verification, not arbitrary text. Repeat the
+file command for every asset and extracted binary.
+
 What this establishes is narrow. It is provenance of the release assembly on
 a GitHub-hosted runner. It is not a signature from each native builder. The
 binaries have no Authenticode signature and no Apple Developer ID signature or

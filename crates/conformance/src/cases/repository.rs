@@ -5963,8 +5963,8 @@ fn release_provenance_decisions() {
         .and_then(|count| count.parse::<usize>().ok())
         .unwrap_or(0);
     assert!(
-        ran >= 32,
-        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 32:\n{report}"
+        ran >= 33,
+        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 33:\n{report}"
     );
 }
 
