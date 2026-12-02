@@ -18,6 +18,15 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- Conversions of a `Nat` in language 1.2 (#652, `SM-45`, the register holds 552 IDs):
+  `to_int` takes a `Nat` to the `Int` it denotes, rendered as `Int.ofNat`, and
+  `checked_convert` takes a `Nat` to `Option` of a fixed-width type, rendered as the runtime's
+  existing checked conversion of that `Int`. This is a range check on the mathematical value,
+  never a reinterpretation of bits, and adds no runtime declaration or axiom. Production
+  refuses both (`LLT4005`): production `Nat` is 64-bit unsigned and `Int` 64-bit signed.
+  Language 1.1 refuses both (`LLT4001`). Every other conversion is unchanged. `semantic_ir`
+  moves from 17 to 18 and `lean_backend` from 23 to 24, so the language-1.2
+  compiler-semantics ID moves.
 - `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
   backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
   new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`
