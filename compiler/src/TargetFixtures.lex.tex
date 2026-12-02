@@ -2591,7 +2591,7 @@ definition{
   name: stringEscapesProgram,
   parameters: [],
   result: TargetSyntax::Program,
-  body: (record TargetSyntax::Program {adts := (nil TargetSyntax::Adt), functions := (cons (record TargetSyntax::Function {parameters := (cons 0 (nil Nat)), types := (cons (ctor TargetSyntax::Ty.nat) (nil TargetSyntax::Ty)), result := (ctor TargetSyntax::Ty.pair (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Ty.nat)), body := (ctor TargetSyntax::Expr.build (ctor TargetSyntax::Shape.pair) (ctor TargetSyntax::Ty.pair (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Ty.nat)) (cons (ctor TargetSyntax::Expr.value (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Value.string "quote\" backslash\\ newline\n tab\t nul\u0000 é x́ ☃ 😀")) (cons (ctor TargetSyntax::Expr.prim (ctor TargetSyntax::Prim.natAdd) (cons (ctor TargetSyntax::Expr.prim (ctor TargetSyntax::Prim.length) (cons (ctor TargetSyntax::Expr.value (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Value.string "quote\" backslash\\ newline\n tab\t nul\u0000 é x́ ☃ 😀")) (nil TargetSyntax::Expr))) (cons (ctor TargetSyntax::Expr.var 0) (nil TargetSyntax::Expr)))) (nil TargetSyntax::Expr))))}) (nil TargetSyntax::Function))})
+  body: (record TargetSyntax::Program {adts := (nil TargetSyntax::Adt), functions := (cons (record TargetSyntax::Function {parameters := (cons 0 (nil Nat)), types := (cons (ctor TargetSyntax::Ty.nat) (nil TargetSyntax::Ty)), result := (ctor TargetSyntax::Ty.pair (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Ty.nat)), body := (ctor TargetSyntax::Expr.build (ctor TargetSyntax::Shape.pair) (ctor TargetSyntax::Ty.pair (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Ty.nat)) (cons (ctor TargetSyntax::Expr.value (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Value.string "quote\" backslash\\ newline\n tab\t nul\u0000 é x\u0301 ☃ 😀")) (cons (ctor TargetSyntax::Expr.prim (ctor TargetSyntax::Prim.natAdd) (cons (ctor TargetSyntax::Expr.prim (ctor TargetSyntax::Prim.length) (cons (ctor TargetSyntax::Expr.value (ctor TargetSyntax::Ty.string) (ctor TargetSyntax::Value.string "quote\" backslash\\ newline\n tab\t nul\u0000 é x\u0301 ☃ 😀")) (nil TargetSyntax::Expr))) (cons (ctor TargetSyntax::Expr.var 0) (nil TargetSyntax::Expr)))) (nil TargetSyntax::Expr))))}) (nil TargetSyntax::Function))})
 }
 
 definition{
@@ -2605,7 +2605,7 @@ definition{
 theorem{
   name: stringEscapesOutcome,
   parameters: [],
-  statement: ((stringEscapesRun) = (ctor TargetSemantics::Outcome.value (ctor TargetSyntax::Value.pair (ctor TargetSyntax::Value.string "quote\" backslash\\ newline\n tab\t nul\u0000 é x́ ☃ 😀") (ctor TargetSyntax::Value.nat 46)) 56)),
+  statement: ((stringEscapesRun) = (ctor TargetSemantics::Outcome.value (ctor TargetSyntax::Value.pair (ctor TargetSyntax::Value.string "quote\" backslash\\ newline\n tab\t nul\u0000 é x\u0301 ☃ 😀") (ctor TargetSyntax::Value.nat 46)) 56)),
   proof: reflexivity{},
   axioms: [Classical.choice, Quot.sound, propext]
 }
