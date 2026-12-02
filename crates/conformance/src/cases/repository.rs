@@ -5861,7 +5861,11 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
     let image_gh = shell_command(verify, "gh attestation verify \"$image_index\"")
         .map_err(|error| format!("the image verification step: {error}"))?;
     position_of(&gh, "--bundle \"$BUNDLE\"", "file signature verification")?;
-    position_of(&image_gh, "--bundle \"$IMAGE_BUNDLE\"", "image signature verification")?;
+    position_of(
+        &image_gh,
+        "--bundle \"$IMAGE_BUNDLE\"",
+        "image signature verification",
+    )?;
     for flag in [
         "--repo \"$GITHUB_REPOSITORY\"",
         "--signer-workflow \"$GITHUB_REPOSITORY/$workflow\"",
