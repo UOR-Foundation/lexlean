@@ -2900,6 +2900,62 @@ language-1.1 project is accepted and the case fails at `check fails`); the induc
 (the same).
 
 
+### a conversion of a Nat can fail (SM-45)
+
+`to_int` and `checked_convert` of a `Nat` operand in language 1.2 (`SM-45`, §17.11, §17.12
+*Widening conversions* rule 3, LexLean#652, option C1). The case is
+`cases/semantic_ir/nat_convert.rs`. Its accepted project has these parts:
+
+- definitions `exact n := to_int n` and `narrow n := checked_convert n : Option UInt8`;
+- one closed `reflexivity` theorem per vector. `checked_convert` of 0 is some 0 at every width,
+  of each width's greatest value it is some of that value, and of the value after it, none.
+  `to_int` of 0, of each of those values, and of 2^100 is the same value as an `Int`;
+- a theorem `from_int` that converts an `Int` 255 under the same policy as the `Nat` vectors.
+
+The case checks the following:
+
+- The module satisfies `semantic-module-v2`.
+- The generated Lean states `(Int.ofNat (n) : Int)`, the runtime's `checkedConvert` of that
+  `Int`, and `Int.ofNat` of 2^100. It contains no `__widen`, `toInt` or `toNat`.
+- The canonical LaTeX states `toInt`.
+- The pinned Lean verifies the project. Each `to_int` theorem has policy `[]`; each
+  `checked_convert` theorem, `from_int` included, has policy `[Quot.sound, propext]`. A `Nat`
+  source therefore observes exactly what an `Int` source does.
+- Three planted false equations each fail with `LLV7002`: wrapping (256 to some 0 : UInt8),
+  reinterpretation (128 to some -128 : Int8) and truncation (2^100 to 2^100 - 1).
+- The production-coverage example, relocked, still elaborates its fixed-width conversions to
+  bit sums and names no `Int.ofNat`.
+- These planted projects each fail `check` and `build` with `LLT4001`: a `Nat` converted to
+  `Option Nat` or `Option Int`, a result that is not an `Option`, two operands to either
+  operation, and `to_int` with result `Nat`.
+- A production root over `to_int` of a `Nat` and one over `checked_convert` of a `Nat` each fail
+  with `LLT4005` naming `` `to_int` of `Nat` ``.
+- In the 1.1 example, `checked_convert` of a `Nat` literal fails with `LLT4001`. It is planted in
+  `convertInt64`, where it is otherwise well typed, so only the language gate can refuse it.
+  `to_int` of a `Nat` also fails with `LLT4001`.
+
+Plants, each run with `cargo test -p repo-conformance --test conformance conformance_sm_45 --
+--exact` on the change (before the identity bump) and each restored afterwards:
+
+- P1. The Lean backend's `Int.ofNat` spelling made `toInt`. The case fails at the generated-Lean
+  assertion, `missing "(Int.ofNat (n) : Int)"`.
+- P2. The eligibility refusal for `to_int` of a `Nat` made `if false`. The generic
+  widening violation still refuses the root, but with "a widening conversion is realized only
+  through its elaboration", and the case fails at the message assertion.
+- P3. The language-1.1 gate in `infer_term` made `&& false`. The 1.1 project links, and the case
+  fails at `check fails`. A first version planted the conversion in place of `format_decimal`,
+  where the body's type mismatch refused it anyway. The case was moved to `convertInt64`
+  because of that.
+- P4. `checked_convert` of a `Nat` left unelaborated. The case fails at the generated-Lean
+  assertion for `LexLeanRuntime.checkedConvert ((Int.ofNat (n) : Int))`.
+- P5. `Int.ofNat` spelled `Int.negSucc`. The case fails at the same generated-Lean assertion as
+  P1.
+
+The unit tests `nat_sources_of_to_int_and_checked_convert` and
+`checked_convert_of_nat_is_language_1_2_only` cover the typing matrix and the 1.1 gate, in
+`ir/semantic.rs`. `a_natural_source_is_converted_through_its_exact_int` covers the elaboration,
+in `ir/semantic/widen.rs`. `parse_decimal` and `format_decimal` still refuse `Nat`.
+
 ### an equality proved by evaluation can fail (SM-44)
 
 A language-1.2 theorem may be proved by `evaluation` (`SM-44`, §17.10, LexLean#553). The case

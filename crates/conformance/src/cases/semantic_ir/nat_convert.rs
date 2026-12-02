@@ -292,21 +292,24 @@ pub fn run() {
     }
 
     // Language 1.1 refuses both forms: `to_int` is itself a 1.2 primitive,
-    // and `checked_convert` admits a Nat only in 1.2.
-    let from = r#"{"arguments":[{"kind":"var","name":"value"}],"kind":"primitive","operation":"format_decimal","result":{"kind":"string"}}"#;
-    for (replacement, message) in [
+    // and `checked_convert` admits a Nat only in 1.2. The checked conversion
+    // is planted where it is otherwise well typed (the example's own
+    // `convertInt64` body), so only the language gate can refuse it.
+    for (from, replacement, message) in [
         (
-            r#"{"arguments":[{"kind":"nat","value":"7"}],"kind":"primitive","operation":"checked_convert","result":{"kind":"option","value":{"kind":"uint8"}}}"#,
+            r#"{"arguments":[{"kind":"var","name":"value"}],"kind":"primitive","operation":"checked_convert","result":{"kind":"option","value":{"kind":"int64"}}}"#,
+            r#"{"arguments":[{"kind":"nat","value":"7"}],"kind":"primitive","operation":"checked_convert","result":{"kind":"option","value":{"kind":"int64"}}}"#,
             "`checked_convert of a Nat` is a language-1.2 construct",
         ),
         (
+            r#"{"arguments":[{"kind":"var","name":"value"}],"kind":"primitive","operation":"format_decimal","result":{"kind":"string"}}"#,
             r#"{"arguments":[{"kind":"nat","value":"7"}],"kind":"primitive","operation":"to_int","result":{"kind":"int"}}"#,
             "`widening primitive` is a language-1.2 construct",
         ),
     ] {
         let planted = P::copy_example("semantic-1.1");
         let source = planted.read("src/Portable.lex.tex");
-        assert!(source.contains(from), "the 1.1 example formats a decimal");
+        assert!(source.contains(from), "the 1.1 example holds {from}");
         planted.write(
             "src/Portable.lex.tex",
             &source.replacen(from, replacement, 1),
