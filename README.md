@@ -200,6 +200,7 @@ Range rows abbreviate consecutive registered IDs; every individual ID in each ra
 
 - `check` and `build` never claim verification (`VR-18`); only `verify` runs Lean, and its attestation records toolchain hashes, process records, and observed axiom sets (`VR-01`..`VR-14`).
 - Facts about external tools (Lean 4.32.2, Lake, leanchecker, `#print axioms` output shapes) are level `some-true` rows in [`model/ledger.toml`](model/ledger.toml): reproduced from cited authorities, not established here.
+- A successful `verify` establishes the stated Lean theorem under its observed axiom policy and pinned toolchain, not the correctness of behavior outside that theorem's model. `leanchecker` replays with the same kernel; it is not an independent proof checker. Production preservation certificates apply to the declared machine model; the printer, export wrappers, and `rustc` are outside that model and are checked by differential evidence, not by the preservation theorem.
 - The acceptance gate is `just vv` (SPEC.md §9.2); a release is refused until the complete §30 criterion holds (`RP-12`).
 
 All 553 registered conformance IDs are implemented. `just vv` runs the complete normative acceptance gate (SPEC.md §9.2). `just release` runs `vv` and the §30 criterion; it is refused until 1.0.0.
