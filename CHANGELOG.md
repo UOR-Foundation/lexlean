@@ -18,6 +18,11 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `fmt` and `migrate` never change the value of a string (`LX-02`, #653): a source whose NFC
+  normalization would rewrite a scalar inside a quoted string of a module payload (a notation or
+  data-form string) is refused with `LLL1003` at that string, its help naming the `\u` and `\U`
+  escapes; prose still folds. Before, `fmt` normalized before it computed the IR it compared, so
+  it rewrote such a string (raw U+F900 to U+8C48) unseen.
 - `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
   backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
   new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`

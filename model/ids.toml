@@ -248,7 +248,7 @@ statement = "Source decoding and line normalization enforce valid UTF-8, LF, fin
 id = "LX-02"
 level = "build"
 suite = "lexical-closure"
-statement = "Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change."
+statement = "Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change; formatting and migration never change the value of a string, and refuse with `LLL1003` a source whose normalization would change a scalar inside a quoted string of a module payload."
 
 [[id]]
 id = "LX-03"

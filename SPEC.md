@@ -1041,6 +1041,11 @@ Only `lexicon.toml` and files under `entries/` participate. Symlinks, device fil
 Every `.lex.tex` file MUST be valid UTF-8.
 
 Compilation normalizes CRLF and lone CR to LF, then requires Unicode NFC. A non-NFC file is rejected by `check` with a fix-it; `fmt` rewrites it canonically.
+`fmt` never changes the value of a string: when NFC would rewrite a scalar
+inside a quoted string of a module payload (a string of the authoring notation,
+§17.21.2, or of a data-form argument), `fmt` refuses the source with `LLL1003`
+at that string, its help naming the `\u` and `\U` escapes, and rewrites
+nothing (`LX-02`); NFC is applied to the rest of the source, prose included.
 
 A source file MUST end in one LF and MUST NOT contain:
 
@@ -11268,7 +11273,9 @@ failed), and a refusal writes nothing and creates no build root:
 not a language-1.1 data-form semantic module (a data form that is not canonical
 JSON included, as language 1.1 `check` refuses it) or whose notation does not
 read back to it, and the diagnostics of the scratch check for a project that does not
-check as language 1.2. With `--check` the same proof runs and nothing is
+check as language 1.2. A source that is not NFC is read as `fmt` reads it, so a
+fold inside a quoted string is refused with `LLL1003` and never made (§12.1).
+With `--check` the same proof runs and nothing is
 written. The command result names the migrated modules.
 
 #### `clean`
@@ -11314,6 +11321,10 @@ Canonical source formatting:
 - one final LF.
 
 Formatting MUST preserve linked IR. The formatter compares pre- and post-render canonical IR and fails if they differ.
+The pre-render IR is that of the NFC-normalized source, so the comparison cannot
+see a string NFC folded; formatting therefore never folds one, and a source that
+NFC would change inside a quoted string is refused with `LLL1003` before
+anything is compared (§12.1).
 
 ### 23.6 Exit codes
 
@@ -12612,7 +12623,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `CF-17` | `configuration-lock` | Language 1.2 declaration support accepts language 1.2 and rejects unsupported or malformed language versions. | §10.1 |
 | `CF-18` | `configuration-lock` | Lockfile v2 schema migration validates 1.2 locks while preserving exact byte-stability for language 1.0 and 1.1 projects. | §11.1, §11.2 |
 | `LX-01` | `lexical-closure` | Source decoding and line normalization enforce valid UTF-8, LF, final LF, and forbidden-scalar rules. | §12.1 |
-| `LX-02` | `lexical-closure` | Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change. | §12.1, §23.5 |
+| `LX-02` | `lexical-closure` | Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change; formatting and migration never change the value of a string, and refuse with `LLL1003` a source whose normalization would change a scalar inside a quoted string of a module payload. | §12.1, §23.5 |
 | `LX-03` | `lexical-closure` | Raw percent, comments, tabs, trailing spaces, and non-ASCII whitespace are rejected. | §12.1 |
 | `LX-04` | `lexical-closure` | The primitive scanner recognizes exactly the specified atom classes and records exact spans. | §12.2 |
 | `LX-05` | `lexical-closure` | Core braces, controls, punctuation, and grammar tokens receive glossary coverage rather than TeX trust. | §12.3 |

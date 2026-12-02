@@ -23946,3 +23946,39 @@ measured. `conformance_bs_36` alone exceeded the 192-minute warning
 (11,520 s) in the last run while contended; whether it stays under it with
 only `conformance_bs_07` and the light cases beside it is what the first
 Intel push run after this lands measures, lane by lane.
+
+## `fmt` and `migrate` never fold a string (`LX-02`, #653, release/v0.5, 2026-12-02)
+
+Before this change `Engine::format` NFC-normalized every staged module
+(`normalize(…, true)`) before it computed the "before" IR that the LLI9001
+comparison reads, so the comparison saw only the folded text. A language-1.2
+module with the definition `body: "\u{F900}"` written raw (the CJK
+compatibility ideograph, NFC quick check No, which NFC maps to U+8C48) was
+rewritten by `fmt` to the different string U+8C48 and reported as a
+formatting; `migrate` reads its sources through the same normalization and
+folded a data-form string the same way.
+
+`normalize` in fmt mode now splits the unfolded text at NFC boundaries
+(a starter whose NFC quick check is Yes), and when a run NFC rewrites holds a
+byte of a quoted string of a module payload (`scan::payload_string_bytes`, the
+scanner's own string tracking, which covers notation and data-form strings)
+refuses with `LLL1003` at the first such byte, its help naming the `\u` and
+`\U` escapes. Prose and notation words still fold. A text the scanner refuses
+is refused with the scanner's diagnostic rather than folded.
+
+Falsified, on this commit's tree, with the refusal disabled
+(`if false && folded && …` in `normalize`):
+
+```text
+$ cargo test -p repo-conformance --test conformance conformance_lx_02 -- --exact
+thread 'conformance_lx_02' panicked at crates/conformance/src/cases/lexical_closure.rs:109:9:
+fmt folded a string
+test result: FAILED. 0 passed; 1 failed
+```
+
+With the refusal: `test result: ok. 1 passed`. The unit test
+`source::normalize::tests::fmt_never_changes_the_value_of_a_string` covers a
+CJK compatibility ideograph, the angstrom sign, a supplementary compatibility
+ideograph, a decomposed letter, marks out of canonical order, and a fold after
+an escape, and that prose, a notation word after a closed string, a data-form
+string, and a quotation mark in prose are treated as stated.

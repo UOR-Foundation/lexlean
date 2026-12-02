@@ -11,11 +11,15 @@ Feature: lexical-closure
     And the BOM copy fails with LLL1001
 
   @LX-02 @build
-  Scenario: Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change.
+  Scenario: Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change; formatting and migration never change the value of a string, and refuse with `LLL1003` a source whose normalization would change a scalar inside a quoted string of a module payload.
     Given the example project with the title word `addition` spelled with a decomposed n plus combining tilde
+    And a language-1.2 example whose notation adds a string of the raw compatibility ideograph U+F900
+    And a language-1.1 project whose data-form string holds the same raw scalar
     When `lexlean check` runs and then normalize runs in fmt mode on a `\title{}` line with the same sequence
+    And `lexlean fmt` runs on the language-1.2 copy and `lexlean migrate --to 1.2` on the language-1.1 copy
     Then check fails with LLL1003
     And the fmt-mode output contains the composed U+00F1 character
+    And fmt and migrate each refuse with LLL1003 at the string and rewrite no byte
 
   @LX-03 @build
   Scenario: Raw percent, comments, tabs, trailing spaces, and non-ASCII whitespace are rejected.

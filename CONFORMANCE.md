@@ -345,7 +345,7 @@ the error registry does not sanction (R5, `ERRORS.md`).
 | ID | Level | Statement |
 | --- | --- | --- |
 | `LX-01` | `build` | Source decoding and line normalization enforce valid UTF-8, LF, final LF, and forbidden-scalar rules. |
-| `LX-02` | `build` | Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change. |
+| `LX-02` | `build` | Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change; formatting and migration never change the value of a string, and refuse with `LLL1003` a source whose normalization would change a scalar inside a quoted string of a module payload. |
 | `LX-03` | `build` | Raw percent, comments, tabs, trailing spaces, and non-ASCII whitespace are rejected. |
 | `LX-04` | `build` | The primitive scanner recognizes exactly the specified atom classes and records exact spans. |
 | `LX-05` | `build` | Core braces, controls, punctuation, and grammar tokens receive glossary coverage rather than TeX trust. |
