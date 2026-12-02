@@ -51,8 +51,9 @@ The module's name in the tree is the mapping's own name and version, so a tree s
   test builds a small program on the pinned uor-addr (0.2.0, `codemodule::address_blake3`) and requires it to give
   every tree the label the kernel gives. BLAKE3 is the axis uor-addr 0.4.0 takes by default, the one LexLean's own
   identities are on (SPEC.md §21), and the one Prism and Holospace name everything by. A label of another axis is
-  refused. **This departs from the ruling on issue 92**, which kept sha256 for now: it is proposed here for the
-  maintainer to accept or turn back, and turning it back is the one call that makes the label.
+  refused. **This departs from the ruling on issue 92**, which kept sha256 for now. It is settled on the
+  contributor's side, so that a thing has one label everywhere and nothing is hashed twice, and it is the
+  maintainer's to turn back at review; turning it back is the one call that makes the label.
 - **It uses two of the five cases of uor-addr's grammar**: the module, and the expression (an atom, or a call). A
   declaration is a call of its kind. It does not use the function, type and constant cases, whose places are fixed
   (a name, parameters, a result, a body): a definition of language 1.2 states more than those (its axioms, whether
