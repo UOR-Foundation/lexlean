@@ -489,7 +489,13 @@ exit "${GH_STATUS_AFTER_OUTPUT:-0}"
         all_subjects = [(Path(s).name, sha256(self.work / s)) for s in self.subjects]
         for body, says in (
             (statement(all_subjects, ref="refs/tags/v0.4.8"), "its workflow ref is"),
-            (statement(all_subjects, repo="someone/lexlean"), "its workflow repository is"),
+            # A statement of another repository whose invocation was left
+            # pointing here reaches the repository check; one that names its
+            # own invocation is refused before it, by the invocation binding.
+            (statement(all_subjects, repo="someone/lexlean",
+                       invocation=f"https://github.com/{REPO}/actions/runs/{RUN_ID}/attempts/{ATTEMPT}"),
+             "its workflow repository is"),
+            (statement(all_subjects, repo="someone/lexlean"), "statement invocation is"),
         ):
             with self.subTest(says=says):
                 result = self.verify(files_body=body)

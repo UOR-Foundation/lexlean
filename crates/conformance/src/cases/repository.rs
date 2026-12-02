@@ -5899,7 +5899,9 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
         "--run \"$GITHUB_RUN_ID\" --attempt \"$GITHUB_RUN_ATTEMPT\"",
     ] {
         if verify.matches(needle).count() != 2 {
-            return Err(format!("the verification step: both subjects require {needle}"));
+            return Err(format!(
+                "the verification step: both subjects require {needle}"
+            ));
         }
     }
     let policy = "--repo \"$GITHUB_REPOSITORY\" --workflow \"$workflow\" --ref \"$GITHUB_REF\" --commit \"$GITHUB_SHA\"";
