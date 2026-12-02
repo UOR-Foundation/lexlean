@@ -183,10 +183,20 @@ impl SemanticPrimitive {
     }
 
     /// Whether linking elaborates the operation to ordinary terms, so that
-    /// no backend, production analysis, or certificate receives it.
+    /// no backend, production analysis, or certificate receives it, when its
+    /// operand is fixed-width.
     #[must_use]
     pub const fn widening(self) -> bool {
         matches!(self, Self::ToInt | Self::ToNat)
+    }
+
+    /// Whether an application of the operation can survive linking as
+    /// itself: `to_int` of a `Nat` (`SM-45`), which no finite bit sum states
+    /// exactly, so every elaborated `to_int` is one and no elaborated
+    /// `to_nat` exists (§17.12, *Widening conversions* rule 3).
+    #[must_use]
+    pub const fn kept_by_linking(self) -> bool {
+        matches!(self, Self::ToInt)
     }
 
     /// Whether the operation is a bitwise primitive or shift read over
@@ -7728,8 +7738,12 @@ fn infer_primitive(
             require_observed(arguments, core::slice::from_ref(&first), operation)?;
             exact_result(first)
         }
+        // A `Nat` source (language 1.2, §17.11) is admitted here and not by
+        // widening `integer_representation`, which also decides decimal
+        // parsing, formatting, and ordering; the language gate is in
+        // `infer_term`, which knows the language.
         P::CheckedConvert => {
-            if integer_representation(&first).is_none() {
+            if integer_representation(&first).is_none() && first != SemanticType::Nat {
                 return Err("primitive CheckedConvert requires an integer input".to_owned());
             }
             let SemanticType::Option { value } = result else {
@@ -8139,12 +8153,14 @@ fn infer_primitive(
             require_observed(arguments, &[first.clone(), first.clone()], operation)?;
             exact_result(SemanticType::Bool)
         }
-        // Total: every fixed-width value is an `Int`, and every unsigned one a
-        // `Nat`, so neither returns an `Option`.
+        // Total: every fixed-width value and every `Nat` is an `Int`, and
+        // every unsigned fixed-width value a `Nat`, so neither returns an
+        // `Option`. `ToInt` is itself language-1.2-only, so its `Nat` source
+        // needs no language gate of its own (§17.12).
         P::ToInt => {
-            if !fixed_integer(&first) {
+            if !fixed_integer(&first) && first != SemanticType::Nat {
                 return Err(format!(
-                    "primitive ToInt requires a fixed-width integer, not {first}"
+                    "primitive ToInt requires a fixed-width integer or Nat, not {first}"
                 ));
             }
             require_observed(arguments, core::slice::from_ref(&first), operation)?;
@@ -8476,6 +8492,17 @@ fn infer_term(
             result,
         } => {
             let argument_types = arguments.iter().map(infer).collect::<Result<Vec<_>, _>>()?;
+            // The operand's type decides this construct's language, so the
+            // syntactic gate of `language_1_2_construct` cannot see it.
+            if *operation == SemanticPrimitive::CheckedConvert
+                && !env.language_1_2
+                && argument_types.first() == Some(&Some(SemanticType::Nat))
+            {
+                return Err(
+                    "`checked_convert of a Nat` is a language-1.2 construct; language 1.1 rejects it"
+                        .to_owned(),
+                );
+            }
             infer_primitive(*operation, &argument_types, result).map(Some)
         }
         SemanticTerm::Bool { .. } => Ok(Some(SemanticType::Bool)),
@@ -10881,8 +10908,8 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use super::{
-        check_integer_literal, check_term, infer_primitive, Environment, SemanticInteger,
-        SemanticModule, SemanticPrimitive, SemanticTerm, SemanticType,
+        check_integer_literal, check_term, infer_primitive, infer_term, Environment,
+        SemanticInteger, SemanticModule, SemanticPrimitive, SemanticTerm, SemanticType,
     };
 
     const EMPTY_POLICY: &str = r#"{"declarations":[{"kind":"theorem","name":"zero_refl","parameters":[],"proof":{"kind":"reflexivity"},"statement":{"kind":"eq","left":{"kind":"nat","value":"0"},"right":{"kind":"nat","value":"0"}}}],"spec":"lexlean/semantic-module/1"}"#;
@@ -11204,11 +11231,74 @@ mod tests {
                 infer_primitive(P::ToNat, &typed(core::slice::from_ref(&ty)), &T::Nat).is_err()
             );
         }
-        for ty in [T::Int, T::Nat, T::Bool, T::Bytes, T::String] {
+        for ty in [T::Int, T::Bool, T::Bytes, T::String] {
             assert!(
                 infer_primitive(P::ToInt, &typed(core::slice::from_ref(&ty)), &T::Int).is_err()
             );
         }
+    }
+
+    /// `SM-45`: a `Nat` source of `to_int` (exact, to `Int`) and of
+    /// `checked_convert` (to `Option` of a fixed-width type only), without
+    /// admitting `Nat` anywhere `integer_representation` decides.
+    #[test]
+    fn nat_sources_of_to_int_and_checked_convert() {
+        use SemanticPrimitive as P;
+        use SemanticType as T;
+        accepts(P::ToInt, &[T::Nat], T::Int);
+        for target in [
+            T::Int8,
+            T::Int16,
+            T::Int32,
+            T::Int64,
+            T::UInt8,
+            T::UInt16,
+            T::UInt32,
+            T::UInt64,
+        ] {
+            accepts(P::CheckedConvert, &[T::Nat], option(target));
+        }
+        let nat = typed(&[T::Nat]);
+        for result in [option(T::Nat), option(T::Int), T::UInt8, T::Int, T::Nat] {
+            assert!(
+                infer_primitive(P::CheckedConvert, &nat, &result).is_err(),
+                "checked_convert of Nat to {result} must be refused"
+            );
+        }
+        for result in [T::Nat, option(T::Int)] {
+            assert!(infer_primitive(P::ToInt, &nat, &result).is_err());
+        }
+        assert!(infer_primitive(P::ToNat, &nat, &T::Nat).is_err());
+        assert!(infer_primitive(P::ToInt, &typed(&[T::Nat, T::Nat]), &T::Int).is_err());
+        // The predicate decimal text and ordering read is unchanged.
+        assert!(infer_primitive(P::ParseDecimal, &typed(&[T::String]), &option(T::Nat)).is_err());
+        assert!(infer_primitive(P::FormatDecimal, &nat, &T::String).is_err());
+    }
+
+    /// `SM-45`: language 1.1 refuses `checked_convert` of a `Nat`, which it
+    /// refused before as an unsupported source, and keeps every other source.
+    #[test]
+    fn checked_convert_of_nat_is_language_1_2_only() {
+        let term = |argument: SemanticTerm| SemanticTerm::Primitive {
+            operation: SemanticPrimitive::CheckedConvert,
+            arguments: vec![argument],
+            result: SemanticType::Option {
+                value: Box::new(SemanticType::UInt8),
+            },
+        };
+        let nat = term(SemanticTerm::Nat {
+            value: "255".to_owned(),
+        });
+        let int = term(SemanticTerm::Integer {
+            representation: SemanticInteger::Int,
+            value: "255".to_owned(),
+        });
+        let mut env = Environment::default();
+        let error = infer_term(&nat, &BTreeMap::new(), &env).expect_err("1.1 refuses");
+        assert!(error.contains("language 1.1 rejects it"), "{error}");
+        assert!(infer_term(&int, &BTreeMap::new(), &env).is_ok());
+        env.language_1_2 = true;
+        assert!(infer_term(&nat, &BTreeMap::new(), &env).is_ok());
     }
 
     #[test]
