@@ -124,7 +124,26 @@ documentation_class() {
 # option, no space, newline, quote or other script), at most 200 bytes.
 plain_path() {
   local LC_ALL=C
-  [ "${#1}" -le 200 ] && [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$ ]]
+  [ "${#1}" -le 200 ] && [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$ ]] \
+    && portable_path "$1"
+}
+
+# Whether every component of PATH can be checked out on Windows, a supported
+# host the documentation route does not run: no component ends in `.` (Windows
+# drops it, so `dir.` and `dir` collide), and no component's stem, the part
+# before its first `.`, is a reserved device name in any case (`CON.md` and
+# `aux.notes.md` name the device). PATH is already plain ASCII, so the
+# reserved characters and trailing spaces cannot occur.
+portable_path() {
+  local LC_ALL=C part stem
+  local -a parts
+  IFS=/ read -r -a parts <<< "$1"
+  for part in "${parts[@]}"; do
+    [[ "$part" != *. ]] || return 1
+    stem=${part%%.*}
+    stem=${stem^^}
+    [[ ! "$stem" =~ ^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$ ]] || return 1
+  done
 }
 
 # Whether PATH may be a row of the inventory: a plain name, but that a

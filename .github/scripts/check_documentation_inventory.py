@@ -86,6 +86,20 @@ def is_doclike(path: str) -> bool:
     )
 
 
+WINDOWS_DEVICE = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])", re.ASCII | re.IGNORECASE)
+
+
+def portable(path: str) -> bool:
+    """Whether every component of path can be checked out on Windows, as
+    `portable_path` in `.github/ci-impact.sh` decides it: no component ends in
+    `.`, and no component's stem (the part before its first `.`) is a reserved
+    device name in any case."""
+    return all(
+        not part.endswith(".") and not WINDOWS_DEVICE.fullmatch(part.split(".", 1)[0])
+        for part in path.split("/")
+    )
+
+
 def fits(klass: str, path: str) -> bool:
     """The shape of path each documentation class may hold, as the classifier
     (`documentation_class` in `.github/ci-impact.sh`) confines it."""
@@ -177,6 +191,8 @@ def check(commit: str) -> tuple[list[str], Counter]:
         if klass in DOCUMENTATION_CLASSES:
             if not fits(klass, path):
                 problems.append(f"{path}: does not fit the documentation class `{klass}`")
+            if not portable(path):
+                problems.append(f"{path}: classed `{klass}` but not a name every supported host can check out")
             if entries[path] != "100644":
                 problems.append(f"{path}: classed `{klass}` but of mode {entries[path]}, not a regular file of mode 100644")
     for path in sorted(entries):

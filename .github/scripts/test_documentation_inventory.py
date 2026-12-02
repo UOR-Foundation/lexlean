@@ -302,6 +302,25 @@ class Classes(unittest.TestCase):
             verdict = self.repo.classify(self.base, self.candidate(change))
             self.assertTrue(verdict.startswith("full\t") and "status A" in verdict, f"{name!r}: {verdict!r}")
 
+    def test_windows_reserved_names(self):
+        # A device stem in any case and with any extension, or a component
+        # ending in `.`, is no name a Windows checkout can hold.
+        for name in ("docs/CON.md", "docs/con.md", "docs/Aux.md", "docs/nul.md", "docs/PRN.md",
+                     "docs/COM1.md", "docs/lpt9.md", "docs/con.notes.md", "docs/aux/guide.md",
+                     "docs/dir./guide.md", "docs/NUL.backup.md"):
+            def change(r: Repo, name=name) -> None:
+                r.write(name, "# Planted\n")
+                r.inventory_edit(add=[name])
+            verdict = self.repo.classify(self.base, self.candidate(change))
+            self.assertTrue(verdict.startswith("full\t") and "status A" in verdict, f"{name!r}: {verdict!r}")
+        # Names that only resemble a device stay admitted.
+        for name in ("docs/console.md", "docs/com10.md", "docs/lpt.md", "docs/auxiliary.md",
+                     "docs/connect.md", "docs/nul-handling.md"):
+            def change(r: Repo, name=name) -> None:
+                r.write(name, "# Fine\n")
+                r.inventory_edit(add=[name])
+            self.assert_docs(change, f"{name}, a portable guide added with its row")
+
     def test_added_guide_controls(self):
         self.assert_full(lambda r: r.write("docs/new.md", "# New\n"),
                          "does not record the documentation paths added or deleted", "a guide added without its row")
@@ -401,6 +420,13 @@ class Inventory(unittest.TestCase):
         rows = ROWS + [("guide", "src/lib.rs")]
         self.refused(lambda r: r.write(".github/documentation-inventory.tsv", inventory(rows)),
                      "src/lib.rs: does not fit the documentation class `guide`", "code classed as a guide")
+
+    def test_documentation_paths_are_portable(self):
+        for name in ("docs/CON.md", "docs/lpt1.notes.md", "docs/dir./guide.md"):
+            def planted(r: Repo, name=name) -> None:
+                r.write(name, "# Planted\n")
+                r.write(".github/documentation-inventory.tsv", inventory(ROWS + [("guide", name)]))
+            self.refused(planted, "not a name every supported host can check out", name)
 
     def test_documentation_paths_are_regular_files(self):
         def executable(r: Repo) -> None:

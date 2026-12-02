@@ -232,6 +232,27 @@ a documentation path that is not a regular file of mode 100644, a manifest `read
 lists do not read every documentation path. So the inventory a later classification reads as
 its baseline's is one a qualified run checked.
 
+*Portability (review 7355087317).* The documentation route does not run the Windows host, so a
+documentation path it admits must be one every supported host can check out. Both the classifier
+(`portable_path`, called by `plain_path`) and the checker (`portable`) refuse two kinds of component:
+- a component ending in `.`, because Windows drops the dot and `dir.` collides with `dir`;
+- a component whose stem, the part before its first `.`, is a reserved device name in any case: `CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`. So `docs/CON.md`, `docs/aux/guide.md` and `docs/con.notes.md` are all refused.
+
+Plain ASCII already excludes the reserved characters and trailing spaces. Names that only resemble
+a device are admitted (`console`, `com10`, `lpt`, `auxiliary`, `nul-handling`), and the tests check
+both directions. The case-fold, mode, inventory and reader controls are unchanged.
+
+*The consumer scan is bounded.* The checker recognizes a fixed set of reader forms:
+- Cargo `readme` and `license-file`;
+- `include_str!`, `include_bytes!` and `include!` with a literal argument;
+- the link-audit lists of `xtask/src/audit.rs`.
+
+It does not see a generated, computed or dynamic reader (a path built at run time, or read by a
+build script through `std::fs`). Such readers are covered by the `compiled` class, whose paths are
+listed by hand, and by the full gate. A change that introduces a new class of reader must be
+re-audited on a trusted full gate before any documentation path it reads can be admitted to the
+route; the route does not detect that case by itself.
+
 *Additions, deletions, renames.* An addition is documentation only as a regular file of mode
 100644 named as a Markdown file under `docs/` with plain ASCII components (no leading `.` or
 `-`, no space, newline, tab, backslash or non-ASCII byte), equal to no other path under `docs/`
@@ -293,6 +314,8 @@ class shapes (bash and Python) agree on twelve paths in five classes.
 | the `documentation` job without the inventory check | RP-14 (the job checks the inventory) |
 | honesty needs the `documentation` job | RP-14 (honesty follows the plan alone; the existing honesty-dependency check fires first) |
 | the classes' suite dropped from honesty | RP-14 (regression controls cannot be bypassed) |
+| an added guide may have a Windows device stem or a component ending in `.` (`portable_path` not called) | `test_windows_reserved_names` |
+| the checker accepts a documentation row that Windows cannot check out (`portable` not applied) | `test_documentation_paths_are_portable` |
 
 The qualification side (`qualify-run.sh`, the receipts) is unchanged, so its existing plants
 (absent, pending, skipped, failed and forged results, above) still stand and none was added.
