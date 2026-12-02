@@ -548,13 +548,16 @@ An execution is followed back to the attempt that ran it by its whole record, ne
 | Fetched bytes not compared with the provider's size and digest | `test_fetch_takes_exactly_the_selected_bytes_by_id` (`substituted-bytes`, `short-bytes`) |
 | The join does not compare the fetched identities with the selection | `test_join_refuses_artifacts_that_are_not_the_fetched_selection` (`substituted-id`, `missing-entry`) |
 | The join downloads by name, an artifact name loses its attempt, or the fetch step is not run | `RP-14` |
+| The join's `actions: read` permission is removed while the comment explaining it stays, or the join gains a `download-artifact` step | `RP-14` |
 
 **The second review of #628 (6062796147) found four more histories accepted.** Each is now refused:
 - **Step placement:** every step of a role's execution must be completed and named, numbered in strictly increasing order, and must lie within its job. An accepted artifact's upload step and creation must satisfy `job.started ≤ upload.started ≤ created ≤ upload.completed ≤ job.completed`, and the upload must be `completed` with `success`.
 - **Runner identity:** the execution each role's latest attempt accepted must name a positive runner ID, a non-empty runner name and the `macos-15-intel` label. Retention compares a record with itself; this check validates the execution it retains.
 - **Repository:** each attempt header's repository, and the run's repository ID, must equal the job's own `GITHUB_REPOSITORY` and `GITHUB_REPOSITORY_ID`.
 
-**Recovery boundary.** A role that GitHub skipped or never started in any attempt (conclusion `skipped`, or no start time) left no execution. It is refused by name ("recovery from a nonexecution is not supported"), never modelled as evidence. Such a run is recovered only by rerunning it whole.
+**Recovery boundary.** A role that GitHub skipped or never started in any attempt (conclusion `skipped`, or no start time) left no execution. It is refused by name ("recovery from a nonexecution is not supported"), never modelled as evidence. The refused attempt stays in the run's lineage, so no later attempt of the same run, a whole rerun included, can join: such a run is recovered only by a new run. The same holds for a superseded execution whose step records are abnormal (an unfinished or unnamed step): every attempt's records get the strict step checks, not only the executions accepted. Both refuse; neither accepts. Relaxing either for superseded attempts would need real records of such a failure, which no run has yet produced.
+
+**Real-record gap.** Every multi-attempt path is tested against synthetic records only. Two assumptions are untested on real records: a retained job's copy in attempt N reports `run_attempt` N, and it keeps every `EXECUTION` field unchanged. If either is false, every partial rerun is refused, so the failure fails closed. A real lineage from the first eligible partial rerun is to be recorded as a fixture.
 
 **Real records.** `intel_lineage_45553276269.json` holds run 45553276269 attempt 1 as the provider served it: each record's fields narrowed, pages and totals whole. Its artifacts predate the attempt suffixes, so resolution must pass every run, attempt, job, step and runner check on those records and stop at the first artifact name, and nowhere earlier.
 

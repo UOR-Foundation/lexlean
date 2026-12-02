@@ -2960,6 +2960,14 @@ pub(crate) fn run(id: &str) {
                     "intel_host_tests.py fetch --output",
                     "intel_host_tests.py join --output",
                 ),
+                (
+                    "      contents: read\n      actions: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      # The provider's records of every attempt are read whole",
+                    "      contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      # The provider's records of every attempt are read whole",
+                ),
+                (
+                    "      # The provider's records of every attempt are read whole",
+                    "      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n      # The provider's records of every attempt are read whole",
+                ),
             ] {
                 assert!(
                     ci.contains(from),
@@ -4786,7 +4794,9 @@ fn intel_host_workflow(ci: &str) -> Result<(), String> {
             "name: intel-${{ matrix.lane }}-a${{ github.run_attempt }}",
         ),
         (&part, "--lane ${{ matrix.lane }}"),
-        (&join, "actions: read"),
+        // Indented as a permission, so the comment that explains it cannot
+        // stand in for it.
+        (&join, "      actions: read\n"),
         (
             &join,
             "intel_host_tests.py fetch --output \"$RUNNER_TEMP/intel-input\"",
