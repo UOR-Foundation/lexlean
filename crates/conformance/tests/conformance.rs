@@ -631,6 +631,11 @@ fn conformance_sm_44() {
 }
 
 #[test]
+fn conformance_sm_45() {
+    repo_conformance::cases::run("SM-45");
+}
+
+#[test]
 fn conformance_sm_39() {
     repo_conformance::cases::run("SM-39");
 }

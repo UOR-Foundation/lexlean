@@ -2665,7 +2665,12 @@ backend-independent.
 Unbounded subtraction and multiplication accept only equal `Nat` or `Int`
 operands; unbounded negation accepts `Int`. Quotient and remainder accept two
 equal `Nat` or `Int` operands and an explicit same-typed zero-divisor result.
-Fixed-width conversion produces `Option` of the explicit target type. Fixed
+Fixed-width conversion produces `Option` of the explicit target type from an
+`Int` or fixed-width operand, and in language 1.2 also from a `Nat` operand
+(`SM-45`): the result is some of the operand's mathematical value exactly when
+that value lies in the target's range and none otherwise, a range check and
+never a reinterpretation of bits, and a target that is not a fixed-width type
+is rejected. Language 1.1 rejects a `Nat` operand. Fixed
 addition, subtraction, multiplication, signed negation, and quotient produce
 `Option` and return none for overflow or, for quotient, a zero divisor.
 Bitwise operations preserve one fixed-width type. A shift amount is `UInt32`,
@@ -2911,7 +2916,7 @@ backend runs.
 | `map_literal`, `set_literal`, `graph_literal` terms | `lexlean/semantic-module/3` | Literal collections of literal keys, canonicalized in linking under the collection rules below. |
 | collection primitives | `lexlean/semantic-module/3` | The `primitive` operations `map_insert`, `map_remove`, `map_lookup`, `map_contains`, `map_size`, `map_keys`, `map_values`, `map_entries`, `map_fold`, `set_insert`, `set_remove`, `set_contains`, `set_size`, `set_elements`, `set_union`, `set_intersection`, `set_difference`, `set_fold`, `list_fold`, `iterate`, `iterate_until`, `graph_successors`, `graph_reachable`, and `graph_topological`, under the collection rules below. |
 | `less_than` primitive | `lexlean/semantic-module/3` | `{"kind":"primitive","operation":"less_than","arguments":[a,b],"result":{"kind":"bool"}}` over two values of one ordered key type (rule 1 under *Collections and state threading*): `true` exactly when `a` precedes `b` in that type's fixed order. It lowers to `LexLeanCollections.lessThan`. |
-| `to_int`, `to_nat` primitives | `lexlean/semantic-module/3` | `{"kind":"primitive","operation":"to_int","arguments":[v],"result":{"kind":"int"}}` over any fixed-width integer `v` (`int8`..`int64`, `uint8`..`uint64`), and `{"kind":"primitive","operation":"to_nat","arguments":[v],"result":{"kind":"nat"}}` over any unsigned fixed-width integer `v` (`uint8`..`uint64`), under the widening-conversion rules below. |
+| `to_int`, `to_nat` primitives | `lexlean/semantic-module/3` | `{"kind":"primitive","operation":"to_int","arguments":[v],"result":{"kind":"int"}}` over any fixed-width integer `v` (`int8`..`int64`, `uint8`..`uint64`) or any `nat` `v` (`SM-45`), and `{"kind":"primitive","operation":"to_nat","arguments":[v],"result":{"kind":"nat"}}` over any unsigned fixed-width integer `v` (`uint8`..`uint64`), under the widening-conversion rules below. |
 | `array` type | `lexlean/semantic-module/3` | `{"kind":"array","element":T}`, a sequence of values of one fixed-width integer type `T`, lowered to the pinned Lean's `Array (T)`, under the array rules below. |
 | array primitives | `lexlean/semantic-module/3` | The `primitive` operations `array_from_list`, `array_to_list`, and `array_set`, and `length` and `index` applied to an array, under the array rules below. |
 | `artifact` declaration | `lexlean/semantic-module/3` | A typed constant decoded from content-addressed project bytes, under the model rules below. |
@@ -4389,13 +4394,14 @@ is `LLV7002`, and a production root that reaches an array is `LLT4005`.
 
 1. **Typing.** `to_int` takes one operand of a fixed-width integer type
    (`Int8`, `Int16`, `Int32`, `Int64`, `UInt8`, `UInt16`, `UInt32`, or
-   `UInt64`) and has result `Int`. `to_nat` takes one operand of an unsigned
-   fixed-width integer type (`UInt8`, `UInt16`, `UInt32`, or `UInt64`) and has
-   result `Nat`. Any other operand type, result type, or argument count is
-   rejected in linking (`LLT4001`) before either backend runs.
+   `UInt64`) or of type `Nat` and has result `Int`. `to_nat` takes one operand
+   of an unsigned fixed-width integer type (`UInt8`, `UInt16`, `UInt32`, or
+   `UInt64`) and has result `Nat`. Any other operand type, result type, or
+   argument count is rejected in linking (`LLT4001`) before either backend
+   runs.
 2. **Elaboration.** A widening conversion is a total, exact conversion of its
    operand's value in Lean (`Int` and `Nat` are unbounded). Linking elaborates
-   each application into an ordinary language-1.2 term before Lean rendering,
+   each application to a fixed-width operand into an ordinary language-1.2 term before Lean rendering,
    production eligibility, or production lowering runs: the operand is bound
    once to a generated local `__widen<n>` (`n` counted in evaluation order
    within each declaration), each bit $k$ of the width is tested with `bit_and`
@@ -4414,6 +4420,16 @@ is `LLV7002`, and a production root that reaches an array is `LLT4005`.
    `format_decimal`). The canonical LaTeX document renders the source
    conversion (`toInt`, `toNat`), and the snapshot records the declaration's
    `elaboration` alongside the source declaration (`SM-32`).
+3. **A `Nat` source** (`SM-45`). No finite bit sum is exact for every `Nat`,
+   so `to_int` of a `Nat` is not elaborated: generated Lean states it as the
+   core constructor `Int.ofNat`, and a `checked_convert` of a `Nat` operand is
+   elaborated to the `checked_convert` of that operand's `to_int`, which the
+   runtime's existing `Int` conversion decides; neither adds a runtime
+   declaration or an axiom. Production `Nat` is 64-bit unsigned and production
+   `Int` 64-bit signed, so production eligibility refuses a root whose closure
+   applies either form (`LLT4005`), naming `primitive.to_int`. Every
+   conversion from another source is elaborated and realized exactly as
+   before.
 
 Routing is fixed by the project language and is never inferred from module
 content, so no byte sequence has two meanings:
@@ -12700,6 +12716,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `SM-39` | `semantic-ir` | Language 1.2 has arrays of one fixed-width integer type: the type lowers to the pinned Lean's `Array`, `length` and `index` apply to an array, and the primitives `array_from_list`, `array_to_list`, and `array_set` convert a list to an array, an array to the list of its elements, and replace one element, leaving the array as it is when the offset is at or past its length; the runtime module `LexLeanRuntime.Arrays` states the two instances, the three primitives, and the laws that relate an array to its list as LexLean source, every row within `propext`, and a `law` proof applies a registered array law and imports the module that states it; the committed arrays example proves, for all arrays, that an int8 dot product computed by index equals its list definition and that an in-place rectification keeps the length, and verifies with exactly the axioms its policies state; a use in language 1.1, an element type that is not a fixed-width integer, an ill-typed primitive, and a pattern match on an array are each refused as LLT4001, a production root whose closure reaches an array is refused as LLT4005, and Lean refuses a loop that skips an element with LLV7002. | §17.12, §17.13 |
 | `SM-42` | `semantic-ir` | A language-1.2 definition may apply bit_and, bit_or and bit_xor to two Nat operands and shift_left and shift_right to a Nat operand and a Nat amount, each with result Nat and no Option, and the backend lowers them to Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft and Nat.shiftRight, so that reflexivity evaluates them inside a verified module; the registered laws nat_bit_and, nat_bit_or, nat_bit_xor, nat_bit_shift_left, nat_bit_shift_right, nat_or_xor_and, nat_witt_step and nat_bit_ext state the bit read of each under an exact axiom policy, and a theorem that applies one verifies while a false bit equation is rejected; a use in language 1.1, bit_not of a Nat, a Nat operand mixed with an integer of another type, and a production root over a Nat form are each refused. | §17.11, §17.12 |
 | `SM-44` | `semantic-ir` | A language-1.2 theorem may be proved by `evaluation`, an equality checked by the kernel alone: the proof carries no argument, the backend lowers it to `MVarId.refl` with `check := false` run as a finishing tactic, so the elaborator's unifier never compares the two sides, and the module imports as `meta` exactly the two Lean modules that tactic needs; a true equation verifies with exactly the axioms its policy states, a false one and a policy that states more axioms are refused at verification by the pinned Lean, the schema, the linker, the notation, the Lean backend, and the formatter accept it, and a use in language 1.1 is refused. | §17.10 |
+| `SM-45` | `semantic-ir` | In language 1.2, to_int also takes a Nat operand to the Int it denotes, and checked_convert also takes a Nat operand to Option of any fixed-width integer type, some of the value exactly when it lies within the target type's range and none otherwise, a range check on the mathematical value and never a reinterpretation of bits; generated Lean states the first as Int.ofNat and the second as the runtime's checked conversion of that Int, with no new runtime declaration, so the kernel decides each at zero, at every width's greatest value and the value after it, and at a Nat far beyond 64 bits, under an exact axiom policy; every conversion from another source is unchanged, a checked_convert of a Nat whose result is not Option of a fixed-width type, a wrong argument count, and a use of either Nat form in language 1.1 are refused as LLT4001, and a production root that applies either Nat form is refused as LLT4005. | §17.11, §17.12 |
 | `DF-01` | `declarations` | A valid type-definition sentence emits one nonrecursive sort-valued Lean def linked to its document entry. | §15.7, §18.6 |
 | `DF-02` | `declarations` | A valid term-definition sentence emits one nonrecursive explicitly typed Lean def. | §15.7, §18.6 |
 | `DF-03` | `declarations` | A valid predicate-definition sentence emits one nonrecursive Prop-valued Lean def. | §15.7, §18.6 |
@@ -13125,7 +13142,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `NS-06` | `normative-source` | The hand-edited normative inputs of the repository are the `.lex.tex` modules of the specification project: `model/` holds only the projected files and the copies an authority row vendors, every Markdown file at the root is a projection or is on the closed list of hand-written documents, the projections carry the notice that names their source, and no hand-written document restates a registered statement, a plant of each being refused naming R1. | §27.2, §27.5, §27.10 |
 | `NS-07` | `normative-source` | `cargo xtask spec` changes the chapter modules of the specification project by item: it replaces a block, inserts one after a block, and ports the hunks of a merged SPEC.md that lie outside derived regions, each through the authoring SDK, and it writes nothing unless the regenerated SPEC.md equals the intended text outside derived regions, refusing a first line that matches no block or two and a hunk that spans two blocks. | §24.8, §27.5 |
 
-**Total required capability IDs:** 551.
+**Total required capability IDs:** 552.
 
 No row may be downgraded to `some-true` or `open`. Upstream Lean facts are ledger/authority rows, not substitutions for these build behaviors.
 

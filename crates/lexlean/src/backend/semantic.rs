@@ -412,9 +412,10 @@ fn reflected_iff(fields: &[SemanticReflectionField]) -> String {
 
 /// How a primitive is spelled in generated Lean.
 enum Spelling {
-    /// A widening conversion, printed bare: linking elaborates every one
-    /// before Lean is rendered (§17.12), and the canonical document states the
-    /// conversion itself, by a name no Lean runtime declares.
+    /// A widening conversion, printed bare: linking elaborates every
+    /// fixed-width one before Lean is rendered (§17.12), and the canonical
+    /// document states the conversion itself, by a name no Lean runtime
+    /// declares.
     Widening(&'static str),
     /// A function of `LexLeanRuntime`, and for a checked operation the
     /// specialization that replaces it when the result is an `Option Int64`.
@@ -953,6 +954,14 @@ impl Render<'_> {
                 ),
                 Spelling::Runtime { name, .. } => {
                     (format!("LexLeanRuntime.{name}"), self.ty(result))
+                }
+                // Linking elaborates every fixed-width widening, so the only
+                // one generated Lean meets is `to_int` of a `Nat` (§17.12,
+                // `SM-45`), the core constructor; should a fixed-width one
+                // ever reach here, `Int.ofNat` of it fails to elaborate rather
+                // than mean something else.
+                Spelling::Widening("toInt") if !self.document => {
+                    ("Int.ofNat".to_owned(), self.ty(result))
                 }
                 Spelling::Widening(name) => (name.to_owned(), self.ty(result)),
                 Spelling::Collection(name) => {
