@@ -190,6 +190,7 @@ fn is_v1_2_file(path: &str) -> bool {
         || path.starts_with("language/std/bool-1.2/")
         || path == "language/bootstrap-1.2.toml"
         || path == "language/semantics-1.2.toml"
+        || path == "language/notation-1.2.toml"
         || path == "schemas/attestation-v2.schema.json"
         || path == "schemas/core-module-v2.schema.json"
         || path == "schemas/build-manifest-v2.schema.json"

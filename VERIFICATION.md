@@ -24042,3 +24042,93 @@ measured. `conformance_bs_36` alone exceeded the 192-minute warning
 (11,520 s) in the last run while contended; whether it stays under it with
 only `conformance_bs_07` and the light cases beside it is what the first
 Intel push run after this lands measures, lane by lane.
+
+## `fmt` and `migrate` never fold a string (`LX-02`, #653, release/v0.5, 2026-12-02)
+
+Before this change `Engine::format` NFC-normalized every staged module
+(`normalize(…, true)`) before it computed the "before" IR that the LLI9001
+comparison reads, so the comparison saw only the folded text. A language-1.2
+module with the definition `body: "\u{F900}"` written raw (the CJK
+compatibility ideograph, NFC quick check No, which NFC maps to U+8C48) was
+rewritten by `fmt` to the different string U+8C48 and reported as a
+formatting; `migrate` reads its sources through the same normalization and
+folded a data-form string the same way.
+
+`normalize` in fmt mode now splits the unfolded text at NFC boundaries
+(a starter whose NFC quick check is Yes), and when a run NFC rewrites holds a
+byte of a quoted string of a module payload (`scan::payload_string_bytes`, the
+scanner's own string tracking, which covers notation and data-form strings)
+refuses with `LLL1003` at the first such byte, its help naming the `\u` and
+`\U` escapes. Prose and notation words still fold. A text the scanner refuses
+is refused with the scanner's diagnostic rather than folded.
+
+Falsified, on this commit's tree, with the refusal disabled
+(`if false && folded && …` in `normalize`):
+
+```text
+$ cargo test -p repo-conformance --test conformance conformance_lx_02 -- --exact
+thread 'conformance_lx_02' panicked at crates/conformance/src/cases/lexical_closure.rs:109:9:
+fmt folded a string
+test result: FAILED. 0 passed; 1 failed
+```
+
+With the refusal: `test result: ok. 1 passed`. The unit test
+`source::normalize::tests::fmt_never_changes_the_value_of_a_string` covers a
+CJK compatibility ideograph, the angstrom sign, a supplementary compatibility
+ideograph, a decomposed letter, marks out of canonical order, and a fold after
+an escape, and that prose, a notation word after a closed string, a data-form
+string, and a quotation mark in prose are treated as stated.
+
+## The canonical notation of a string (`AU-15`, `BS-22`, #653, release/v0.5, 2026-12-02)
+
+`surface::lex::quote` wrote every scalar but `"`, `\` and the controls raw, so
+a string whose value held `%`, U+007F, a non-ASCII white-space scalar, or a
+scalar NFC changes printed as a source that §12.1 or the NFC check refuses, and
+a scalar beyond the Basic Multilingual Plane had no escape at all (`\u` takes
+four digits, and a surrogate is refused). The escape set is now the committed
+file `language/notation-1.2.toml` (Unicode 17.0.0: 2,229 scalars in 306
+merged ranges, 13 `forbidden` entries and 295 `unstable` ones), compiled into
+`quote` by `crates/lexlean/build.rs`, and the reader takes `\U` with exactly
+eight digits. The file is part of the language-1.2 compiler-semantics tree and
+is excluded from the 1.1 and 1.0 trees as a file introduced for 1.2, so the
+1.2 ID moves and the older two do not.
+
+Falsified: with the entry `"0300..034e"` deleted from the file, the unit test
+that recomputes the set over every scalar fails at its first scalar:
+
+```text
+$ cargo test -p lexlean --lib surface::lex
+thread 'surface::lex::tests::every_scalar_has_a_canonical_notation' panicked at crates/lexlean/src/surface/lex.rs:435:13:
+assertion `left == right` failed: U+0300
+test result: FAILED. 4 passed; 2 failed
+```
+
+`conformance_au_15` recomputes both lists over every scalar value from the
+`toml` crate's read of the file and the pinned `unicode-normalization`
+0.1.25 tables (`UNICODE_VERSION` is `(17, 0, 0)`), compares the compiled
+tables and the bootstrap's `escapeTable` with them, and quotes and reads back
+every one-scalar string. Run here with the example's lock relocked locally
+for the moved ID (the relocked lock is not committed):
+`AU-15: 2229 scalars escaped in 306 ranges, every scalar value read back`,
+six malformed escapes refused with `LLP2001`, `test result: ok`.
+
+`BS-22`: `quoteText` writes plain ASCII runs as they are and each other scalar
+one at a time, deciding by a binary search over `escapeTable`, the same set as
+one byte string of three-byte bounds; `lexText` reads `\U`. Nineteen plants
+were added, one for each new decision. Run here with `bootstrap/lexlean.lock`
+relocked locally (not committed):
+
+```text
+BS-22: 273 vectors (205 lexed, 134 accepted, 68 quoted), 1513 committed sources, 600 and 2400 seeded runs
+BS-22: lexText: the evaluator agrees on 2318 runs
+BS-22: quoteText: the evaluator agrees on 1847 runs
+BS-22: plant detected: … (65 of 65)
+BS-22: 6713 rustc runs agree
+```
+
+Not established here: the export step of `BS-22` (the certificate budget of
+3,145,728 bytes per part and the committed packages). The bootstrap
+production export was stopped when the session's disk fell below 1 GB free
+with the test at 12.9 GB resident; no certificate of the new `quoteText` was
+measured. The committed packages under `bootstrap/expected/` are those of the
+old source and are regenerated by `regenerate.yml`.

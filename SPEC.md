@@ -430,6 +430,7 @@ The completed repository MUST have this layout. Additional files are allowed onl
 │   ├── semantics-1.1.toml
 │   ├── semantics-1.2.toml
 │   ├── production-1.2.toml
+│   ├── notation-1.2.toml
 │   ├── renderer-tokens.toml
 │   ├── lcnf-1.2/
 │   │   └── tooling/
@@ -1041,6 +1042,11 @@ Only `lexicon.toml` and files under `entries/` participate. Symlinks, device fil
 Every `.lex.tex` file MUST be valid UTF-8.
 
 Compilation normalizes CRLF and lone CR to LF, then requires Unicode NFC. A non-NFC file is rejected by `check` with a fix-it; `fmt` rewrites it canonically.
+`fmt` never changes the value of a string: when NFC would rewrite a scalar
+inside a quoted string of a module payload (a string of the authoring notation,
+§17.21.2, or of a data-form argument), `fmt` refuses the source with `LLL1003`
+at that string, its help naming the `\u` and `\U` escapes, and rewrites
+nothing (`LX-02`); NFC is applied to the rest of the source, prose included.
 
 A source file MUST end in one LF and MUST NOT contain:
 
@@ -7739,8 +7745,8 @@ data form is refused (`AU-13`). The text is the module's source
 bytes between the two markers: it is not scanned for prose, glossary entries,
 or comments, every atom of it is covered as metadata owned by
 `lexlean.core::semanticsource` (§20), and it writes a backslash only inside a
-string, where it is the escape `\\` (so the first `\end` control atom is the
-environment's end). A numeral with a redundant leading zero outside a string
+string, where it begins an escape of §17.21.2 (so the first `\end` control
+atom is the environment's end). A numeral with a redundant leading zero outside a string
 is `LLL1003` (§12.4); inside a string it is string data.
 
 The notation is read to the canonical JSON of the module, with the schema
@@ -7756,9 +7762,49 @@ The text is UTF-8 over the characters space and line feed (§12.1). A token is:
 
 ```ebnf
 delimiter = "{" | "}" | "[" | "]" | "(" | ")" | "," | ":" | ";" | ":=" | "::" ;
-string    = '"' { scalar | escape } '"' ;           (* escapes of §21.7 JSON *)
+string    = '"' { scalar | escape } '"' ;  (* scalar: not '"', '\', or U+0000..U+001F *)
+escape    = '\"' | '\\' | '\/' | '\b' | '\f' | '\n' | '\r' | '\t'
+          | '\u' hex hex hex hex
+          | '\U' hex hex hex hex hex hex hex hex ;
+hex       = "0".."9" | "a".."f" | "A".."F" ;
 word      = ( scalar not white space, a delimiter, or '"' ) { the same } ;
 ```
+
+The short escapes and `\uhhhh` are those of §21.7 JSON; `\uhhhh` denotes the
+scalar value hhhh and `\Uhhhhhhhh` the scalar value hhhhhhhh, so a scalar
+beyond the Basic Multilingual Plane has one fixed-width escape and no
+surrogate pair. A surrogate, a value beyond U+10FFFF, a `\u` or `\U` with
+fewer digits or a digit that is not hexadecimal, and any other character after
+a backslash are refused with `LLP2001` at the escape. §12.1 governs the source
+around and inside a string alike, so a raw scalar it forbids, and raw text that
+leaves the source not NFC, are refused before the notation is read; the
+escapes are how a string holds such a value. The `\U` escape was added to
+language 1.2 in release 0.5: a reader of language 1.2 that predates it refuses
+`\U` with `LLP2001` as an escape it does not know, so a string it cannot read
+is refused and never read as another value.
+
+*The canonical notation of a string (`AU-15`).* `quote` writes `\"`, `\\`, `\b`,
+`\f`, `\n`, `\r`, and `\t` for the quotation mark, the backslash, and those five
+controls; `\uhhhh` for every other scalar of the escape set within the Basic
+Multilingual Plane and `\Uhhhhhhhh` for one beyond it, in lower-case
+hexadecimal (`\U0002f800`); and every other scalar raw. The escape set is the
+committed file `language/notation-1.2.toml`, a file of the compiler-semantics
+tree (§21.2) pinned to Unicode 17.0.0, the version of the pinned
+`unicode-normalization` tables: the scalars §12.1 forbids in a source (the C0
+controls, `%`, U+007F, and the twenty non-ASCII white-space scalars, U+2028,
+U+2029, and U+FEFF among them), and every scalar whose `NFC_Quick_Check` is not
+`Yes` or whose `Canonical_Combining_Class` is not 0. Every scalar written raw is
+therefore a starter that NFC leaves alone, and every scalar that could compose
+with the one before it is escaped, so the canonical notation of every string
+is NFC, contains no scalar §12.1 forbids, and is NFC beside any text; a module
+`fmt` writes is a source whatever its strings hold. The compiler compiles the
+file into `quote`, and the certified bootstrap root `quoteText` (`BS-22`)
+carries the same set, which the conformance suite compares with the file. A
+value may be spelled other ways (an upper-case digit, `\U` for a scalar of the
+Basic Multilingual Plane, an escape of a scalar written raw canonically), which
+read to the same value and which `fmt` respells; `fmt` changes the spelling of
+a string and never its value (§12.1). Canonical JSON (§21.7) is a separate
+contract and is unchanged: it escapes only what JSON requires.
 
 White space separates tokens and is otherwise not significant. Everything the
 notation spells, other than a string, is a word; what a word means is decided
@@ -7935,6 +7981,16 @@ survive `fmt`.
   are exact inverses over every module; and language 1.1 still links the
   semantic example in the data form while the Atlas (language 1.0) is still
   written as `\coredata`.
+- **The notation of a string (`AU-15`).** §17.21.2: over every scalar value,
+  the escape set of `language/notation-1.2.toml` is exactly the scalars §12.1
+  forbids and those the pinned Unicode 17.0.0 data gives an NFC quick check
+  other than Yes or a nonzero canonical combining class; the one-scalar string
+  `quote` writes is NFC beside a letter and a combining mark, holds no
+  forbidden scalar, and reads back to the scalar; `\U` reads eight digits of
+  either case and its malformed, surrogate, and out-of-range forms are refused
+  with `LLP2001` in a module; `fmt` respells a string and keeps its value; the
+  certified `quoteText` carries the same set; and canonical JSON writes the
+  same scalars as it did.
 - **The module a source holds (`AU-14`).** A source's module is the
   environment the structural parser opens (§15.1): the first environment after
   the header, whose body ends at the first `\end` control atom, found over
@@ -9264,7 +9320,7 @@ roots for `rust-std`:
 | Root | Takes | Returns | Oracle |
 | --- | --- | --- | --- |
 | `LexLeanBoot.SurfaceLex.lexText` | a text | its tokens, each with its byte range, or the offset and message of the first lexical error | `surface::lex::lex` |
-| `LexLeanBoot.SurfaceLex.quoteText` | a text | the text between quotation marks, with the quotation mark, the backslash, and every control character escaped | `surface::lex::quote` |
+| `LexLeanBoot.SurfaceLex.quoteText` | a text | the text between quotation marks, with the quotation mark, the backslash, every control character, and every other scalar of the escape set of §17.21.2 escaped | `surface::lex::quote` |
 
 A token is a delimiter (`{ } [ ] ( ) , ; :`, with `:=` and `::` one token each),
 a quoted string with its escapes decoded, or a word, the longest run of scalars
@@ -9277,9 +9333,16 @@ byte at a time and takes a scalar's width only where the oracle's message names
 the scalar. A string is read by a loop over its pieces (a run of raw bytes or
 one escape), joined once at the end, so reading it costs its length and not its
 square. The lexical errors are an unterminated string, a `\u` escape without four
-hexadecimal digits (either case), a `\u` escape of a surrogate, an escape that is
+hexadecimal digits (either case), a `\u` escape of a surrogate, a `\U` escape
+without eight hexadecimal digits, a `\U` escape of a surrogate or of a value
+beyond U+10FFFF, an escape that is
 none, and a control character in a string; each is reported at the offset of the
-byte the oracle names, the first one standing.
+byte the oracle names, the first one standing. `quoteText` writes a run of
+ASCII that needs no escape as it is and every other scalar one at a time, and
+finds whether a scalar beyond ASCII is escaped by a binary search of the
+escape set of §17.21.2, which the module holds as one byte string of
+three-byte bounds; the conformance suite compares that string with
+`language/notation-1.2.toml`.
 
 The layout algebra of the authoring notation (§17.21) is the third component of
 the front end (`BS-23`, issue 269), the module `SurfaceDoc` with one production
@@ -10425,17 +10488,23 @@ canonical_json = "1"
 semantic IR, snapshot, proof forms, and fixed backends. A 1.1-only change
 updates that file and therefore the 1.1 compiler-semantics ID without changing
 the historical 1.0 ID. `language/semantics-1.2.toml` versions language 1.2 in
-the same way. The authoring notation of §17.21 is not part of any
+the same way. Which form of §17.21 a module is written in is not part of any
 compiler-semantics ID: a module in the notation and in its data form have the
 same semantic ID and the same generated bytes (`AU-02`), so which of them a
 source is written in changes its source ID and source maps and nothing a build
-or a verification derives from the module.
+or a verification derives from the module. The notation's escape set,
+`language/notation-1.2.toml` (§17.21.2), is part of the language-1.2 ID: it
+decides how every string is spelled, and therefore the text `fmt` writes and
+the sources it accepts, and it is a file of the tree like any other, so a
+change to it moves the ID. No component of `language/semantics-1.2.toml`
+versions it, because none versions the notation: the file's own bytes are its
+version.
 
 Each language's compiler-semantics ID is the §11.5 tree digest of a fixed,
 nested partition of the embedded tree. The language-1.2 ID covers the whole
 tree. The language-1.1 ID excludes the files introduced solely for 1.2:
 `language/bootstrap-1.2.toml`, `language/semantics-1.2.toml`,
-`language/production-1.2.toml`, `language/lcnf-1.2/`,
+`language/production-1.2.toml`, `language/notation-1.2.toml`, `language/lcnf-1.2/`,
 `language/package-1.2/`, `language/preservation-1.2/`, `language/runtime-1.2/`, `language/text-1.2/`, `language/core-1.2/`,
 `language/std/{bool,int,nat}-1.2/`, `schemas/attestation-v2.schema.json`,
 `schemas/build-manifest-v2.schema.json`,
@@ -11284,7 +11353,9 @@ failed), and a refusal writes nothing and creates no build root:
 not a language-1.1 data-form semantic module (a data form that is not canonical
 JSON included, as language 1.1 `check` refuses it) or whose notation does not
 read back to it, and the diagnostics of the scratch check for a project that does not
-check as language 1.2. With `--check` the same proof runs and nothing is
+check as language 1.2. A source that is not NFC is read as `fmt` reads it, so a
+fold inside a quoted string is refused with `LLL1003` and never made (§12.1).
+With `--check` the same proof runs and nothing is
 written. The command result names the migrated modules.
 
 #### `clean`
@@ -11330,6 +11401,10 @@ Canonical source formatting:
 - one final LF.
 
 Formatting MUST preserve linked IR. The formatter compares pre- and post-render canonical IR and fails if they differ.
+The pre-render IR is that of the NFC-normalized source, so the comparison cannot
+see a string NFC folded; formatting therefore never folds one, and a source that
+NFC would change inside a quoted string is refused with `LLL1003` before
+anything is compared (§12.1).
 
 ### 23.6 Exit codes
 
@@ -12628,7 +12703,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `CF-17` | `configuration-lock` | Language 1.2 declaration support accepts language 1.2 and rejects unsupported or malformed language versions. | §10.1 |
 | `CF-18` | `configuration-lock` | Lockfile v2 schema migration validates 1.2 locks while preserving exact byte-stability for language 1.0 and 1.1 projects. | §11.1, §11.2 |
 | `LX-01` | `lexical-closure` | Source decoding and line normalization enforce valid UTF-8, LF, final LF, and forbidden-scalar rules. | §12.1 |
-| `LX-02` | `lexical-closure` | Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change. | §12.1, §23.5 |
+| `LX-02` | `lexical-closure` | Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change; formatting and migration never change the value of a string, and refuse with `LLL1003` a source whose normalization would change a scalar inside a quoted string of a module payload. | §12.1, §23.5 |
 | `LX-03` | `lexical-closure` | Raw percent, comments, tabs, trailing spaces, and non-ASCII whitespace are rejected. | §12.1 |
 | `LX-04` | `lexical-closure` | The primitive scanner recognizes exactly the specified atom classes and records exact spans. | §12.2 |
 | `LX-05` | `lexical-closure` | Core braces, controls, punctuation, and grammar tokens receive glossary coverage rather than TeX trust. | §12.3 |
@@ -13046,6 +13121,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `AU-12` | `authoring` | A core module written with names for its statements and its variables reads to exactly the module its canonical notation reads to, and the canonical notation keeps the names of the binders and writes the numbers of the statements: a variable is written by the name of its binder exactly when no nearer binder has the name, a constant a binder in scope is named like is written as a string, a theorem added to the certification library by name reads to the committed module and is written as the committed bytes, and an unknown or repeated statement name and a variable given universe levels are refused with a position. | §17.21.8 |
 | `AU-13` | `authoring` | Under language 1.2 a module written with a data argument (`\semanticdata{…}`, `\toolingdata{…}`, or `\coredata{…}`) is refused with LLP2003 at the position of the data argument and naming the authoring notation, whichever of the three environments holds it; fmt does not rewrite it and reports the same refusal; lexlean::sdk::to_data_form is the one conversion into the data form and to_notation the one out of it; and the data form is still accepted under language 1.1, where the semantic example links, and is still the form of the Atlas under language 1.0. | §17.11, §17.21, §24.8 |
 | `AU-14` | `authoring` | A source's module is the environment the structural parser opens: lexlean::surface::module::locate takes the first environment after the header and ends its body at the first end control atom, so a tooling or core module whose strings quote the begin and end markers of another kind is read by the authoring API, formatted, and decoded as its own kind and contributes its data form to the compiler-semantics ID, a module whose body holds an unescaped end marker is refused with LLP2003 and is found as no module, and on every committed source the parser reads the module found is the one it opens. | §17.21, §21.2, §24.8 |
+| `AU-15` | `authoring` | Every string has one canonical notation that is NFC and free of the scalars SPEC.md §12.1 forbids: `quote` writes the quotation mark, the backslash, and the five controls that have a short escape with that escape, every other scalar of the escape set `language/notation-1.2.toml` (the scalars §12.1 forbids and every scalar whose Unicode 17.0.0 NFC quick check is not Yes or whose canonical combining class is not zero) as `\uhhhh` within the Basic Multilingual Plane and as `\Uhhhhhhhh` beyond it, in lower-case hexadecimal, and every other scalar raw; a `\U` escape reads exactly eight hexadecimal digits of either case denoting a scalar value, and a surrogate, a value beyond U+10FFFF, or a malformed escape is refused with `LLP2001`; over every scalar value the escape set agrees with the pinned `unicode-normalization` tables, and the one-scalar string is written NFC and free of forbidden scalars and read back equal; `fmt` respells a string and never changes its value; the certified `quoteText` carries the same set; and canonical JSON is unchanged. | §12.1, §17.21.2, §17.21.6, §21.2 |
 | `RT-01` | `runtime` | The runtime of language 1.2 is LexLean source: every module of its registry is one native core module of the runtime's own project, which holds no file of Lean source, the registry lists only the modules in dependency order, every declaration pins its exact axioms, and a source that is missing, weakened to an inexact policy, or imports anything but `Init` and an earlier runtime module is refused; the one-time migration input is absent, no native source names a runtime copy inside a module, and no Lean file declares a runtime namespace but the released output of a language-1.0 or 1.1 project. | §17.12 |
 | `RT-02` | `runtime` | The runtime text of languages 1.0 and 1.1 is the one declared exception: the portable runtime and the decoder of core module 1 are the released bytes, held as data under `language/runtime-1.2/frozen/`, read by the language-1.0 and 1.1 backends alone, excluded from the language-1.0 and 1.1 identities, and reproduced byte for byte by the released language-1.1 and 1.0 output; a one-byte change of either is not the released output. | §17.12, §21.2 |
 | `RT-03` | `runtime` | A verification compiles every runtime module that a project's generated modules, or the calculus modules its certificates are checked against, import before the project's modules, replays it with `leanchecker`, and audits each of its declarations against the axioms its row pins; the committed verification of a project that uses the collections prints them, the runtime's own project verifies under the pinned Lean, and a row that pins another axiom set than its declaration observes fails with LLV7005. | §17.12, §22.3, §22.5, §22.6 |
@@ -13091,7 +13167,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `BS-16` | `bootstrap` | The GNAF request validation of SPEC.md §17.15 (`gnaf::validate`, with `universe_size`) is language-1.2 source in the `bootstrap/` project: `validateRequest` of `GnafValidate` is a production root eligible for `rust-std` with exactly its declared effects, over the projection of a request that validation reads (the length of the domain, the machine, the carrier's kind with each plan's preparations and the thresholds, the completeness evidence, the objective, the claim's class, and the scope) as first-order data, and returns the first violated rule in the model's order as the oracle's `serde_json` bytes, or nothing; on every host, its rendered `rust-std` package under the pinned rustc agrees with the Rust oracle `gnaf::validate` on the acceptance and on the rejection, to the byte, on the committed requests of `compiler/gnaf/`, the requests the committed certificate fixtures name, hand-built requests that reach each rejection, and seeded mutants of the committed requests; on the normative host, the root's lowered program under the calculus evaluator agrees with the oracle on the same corpus, each planted defect in the source is detected, and the certified package the production export publishes for the project is the committed one; loading a request (`gnaf::load`), the universe identity, the answer, and certification are outside the claim. | §17.15, §17.23 |
 | `BS-20` | `bootstrap` | The canonical LaTeX of a tooling module of SPEC.md §17.20 (`backend::tooling::render_latex`: the fixed document frame and, for each declaration in order, its title, its kind, and the lines the Lean printer of the same file spells for its types, signatures, and terms, every line escaped by `tex_escape`) is language-1.2 source in the `bootstrap/` project: `renderToolingLatex` of `ToolingLatex`, over the tooling module as first-order data with each list carried as a chain of its own `Nil` and `Cons` constructors and with the typings the checker infers as an argument, writing through the standard library's `Buffer` with an explicit capacity, is a production root eligible for `rust-std` with exactly its declared effects; its rendered `rust-std` package under the pinned rustc and its lowered program under the calculus evaluator agree with the Rust oracle on the text, to the byte, and on the refusal of a write past the capacity, on the committed tooling modules (whose committed `.tex` is equal to the text), on hand-built modules that reach every declaration, type, signature, and term form and every byte class of the escaper, and on seeded mutants, every planted defect is detected, and the certified package the production export publishes for the project is the committed one; the checker, the decoder of the module, and the source map of the emitted pieces stay in the host. | §17.20, §17.23 |
 | `BS-21` | `bootstrap` | The fixed structural grammar of SPEC.md §15.1 and §15.2 (`grammar::structural::parse_module`: the module header, the blocks and declarations, the axiom policies, the sentences, the structured proof environments, and the closed data forms, with the coverage rows of every structural atom it consumes) is language-1.2 source in the `bootstrap/` project: `parseModule` of `StructuralGrammar`, for the atoms `scanSource` of `BS-03` returns, the path, the name the path gives the module, and `max_scope_depth`, is a production root eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and has no part of its certificate beyond 3,735,552 bytes; it returns the module with its rows, or the refusal's code, message, and span, and on 267 hand-built vectors, 146 of them refused, which reach every refusal of `parse_module`, and on the committed modules, whole or by the atoms of both their ends, its lowered program under the calculus evaluator on the normative host and its rendered package under the pinned rustc on every host agree with the oracle to the byte; on the normative host both also agree on 2,000 seeded edits of those texts, each of 44 planted defects in the source is detected by the one vector it names, and the certified package the production export publishes for the project is the committed one; the grammars of mathematical islands, propositions, and proof sentences, which read the lexicon's closure, and the interpretation of the module this root returns are outside the claim. | §17.23, §15.1, §15.2 |
-| `BS-22` | `bootstrap` | The lexing of the authoring notation of SPEC.md §17.21 (`surface::lex::lex`: a text into its delimiters, `:=` and `::`, quoted strings with their escapes decoded, and words, which end at white space in the sense of `char::is_whitespace` or at a delimiter, each with its byte range, or the offset and message of the first lexical error; and `surface::lex::quote`: a text as the notation quotes it, with the quotation mark, the backslash, and every control character escaped) is language-1.2 source in the `bootstrap/` project, as two production roots of `SurfaceLex`: `lexText` and `quoteText`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and with no part of its certificate beyond 3,145,728 bytes; on every host their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every lexical error and every escape, on windows of the committed sources, and on seeded edits of those texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the readers of the tokens (the generic notation and the sugar of the closed schemas), the pretty-printing algebra, and canonical JSON are outside the claim. | §17.23, §17.21 |
+| `BS-22` | `bootstrap` | The lexing of the authoring notation of SPEC.md §17.21 (`surface::lex::lex`: a text into its delimiters, `:=` and `::`, quoted strings with their escapes decoded (`\U` and eight hexadecimal digits among them), and words, which end at white space in the sense of `char::is_whitespace` or at a delimiter, each with its byte range, or the offset and message of the first lexical error; and `surface::lex::quote`: a text as the notation quotes it, with the quotation mark, the backslash, every control character, and every other scalar of the escape set of `AU-15` escaped, beyond the Basic Multilingual Plane as `\U` and eight digits) is language-1.2 source in the `bootstrap/` project, as two production roots of `SurfaceLex`: `lexText` and `quoteText`, each eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and with no part of its certificate beyond 3,145,728 bytes; on every host their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every lexical error and every escape, on windows of the committed sources, and on seeded edits of those texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the readers of the tokens (the generic notation and the sugar of the closed schemas), the pretty-printing algebra, and canonical JSON are outside the claim. | §17.23, §17.21 |
 | `BS-23` | `bootstrap` | The layout algebra of the authoring notation of SPEC.md §17.21 (`surface::doc::render`: a document of text, concatenation, indentation, lines, soft breaks, and groups, laid out at a width, a group on one line when it and what follows it up to the next line break fit in the rest of the line and its lines broken otherwise, with the width of a text counted in scalars) is language-1.2 source in the `bootstrap/` project, as the production root `renderDoc` of `SurfaceDoc`, which takes the document, the width, and the number of nodes of the document, is eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and has no part of its certificate beyond 3,145,728 bytes; a concatenation is a chain of cells, so that the root pops one node at a time under loops bounded by the number of nodes; its rendered `rust-std` package under the pinned rustc, and on the normative host its lowered program under the calculus evaluator, agree with the oracle to the byte on the hand-built documents, on the documents the printer builds from the committed JSON files at three widths, and on seeded documents; each planted defect in the source is detected by the one vector it names, and the certified package the production export publishes for the project is the committed one; the printers that build documents (the generic notation and the sugar of the closed schemas) are outside the claim. | §17.23, §17.21 |
 | `BS-24` | `bootstrap` | The generic notation of SPEC.md §17.21 (`surface::generic::parse`: a text, lexed as `BS-22` lexes it, read as one value of the notation, a number, `true`, `false`, a string, a bare word, an array, or an object with an optional tag whose members come in any order, or the offset and message of the first error; and `surface::generic::print`: a value as the notation prints it, an object's members in the order of its priority keys and a tag in place of its `kind` member, laid out at a width of 100 by the layout algebra of `BS-23`) is language-1.2 source in the `bootstrap/` project, as two production roots of `SurfaceGeneric` over the standard library's `Json`: `parseGeneric`, eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and `printGeneric`, which admits `recursion` as the standard library's writer does, each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every error of the reader and the limit on nesting, on the committed JSON files printed and read back, and on seeded values and seeded edits of their texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the sugar of the closed schemas (`surface::core`, `surface::semantic`, `surface::tooling`), which reads this notation at a cursor, is outside the claim. | §17.23, §17.21 |
 | `BS-25` | `bootstrap` | The reading and the canonical printing of LexLean Semantic Expressions of SPEC.md §13.8 (`lexicon::lse::parse`: a text, tokenized into parentheses and atoms separated by ASCII spaces and LF, read as one S-expression whose nesting the configured `max_scope_depth` bounds, and converted into an expression, a sort, a constant with its universes, a local, an application, a `pi` or `lam` with its binders, a `let`, or a natural number, or the kind and message of the first error, in the order the oracle finds them; and `Lse::print`: an expression as its canonical text, one ASCII space between atoms and no redundant grouping, with its binders renamed `x0`, `x1`, ... in printing order when asked) is language-1.2 source in the `bootstrap/` project, as two production roots of `LexiconLse`: `parseLse`, eligible for `rust-std` with exactly its declared effects, none of them `recursion`, and `printLse`, which admits `recursion`, each with no part of its certificate beyond 3,145,728 bytes; their rendered `rust-std` packages under the pinned rustc, and on the normative host their lowered programs under the calculus evaluator, agree with the oracle to the byte on the hand-built vectors, which reach every error of the reader and the limit on nesting, on every `signature` and `value` of the committed lexicon entries read, printed both ways, and read back, and on seeded expressions and seeded edits of their texts; each planted defect in the source is detected by the one vector it names, and the certified packages the production export publishes for the project are the committed ones; the scope check, the conservative checker, and the rendering expressions (`check_scopes`, `check_signature`, `check_value`, `lre`) are outside the claim. | §17.23, §13.8 |

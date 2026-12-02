@@ -7,6 +7,7 @@
 mod artifacts;
 mod authoring;
 mod authoring_core;
+mod authoring_notation;
 mod binder_arm;
 mod bootstrap;
 pub(crate) use bootstrap::check_bs07_certificate_budget;

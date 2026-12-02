@@ -2291,6 +2291,11 @@ fn conformance_au_14() {
 }
 
 #[test]
+fn conformance_au_15() {
+    repo_conformance::cases::run("AU-15");
+}
+
+#[test]
 fn conformance_rt_01() {
     repo_conformance::cases::run("RT-01");
 }
