@@ -113,7 +113,10 @@ jobs:
             fi
             echo "refused, as it must be: $why"
           }
-          verify "$subject" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$BUNDLE"
+          verify "$subject" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$BUNDLE" --format json | \
+            python3 .github/scripts/release_provenance.py check-verified --file "$subject" \
+              --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+              --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
           echo "accepted from the bundle"
           verify "$subject" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA"
           echo "accepted from the attestation API"
@@ -161,7 +164,10 @@ jobs:
             exit 1
           fi
           test "sha256:$(sha256sum "$index" | cut -d' ' -f1)" = "$INDEX_DIGEST"
-          verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$INDEX_BUNDLE"
+          verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA" --bundle "$INDEX_BUNDLE" --format json | \
+            python3 .github/scripts/release_provenance.py check-verified --file "$index" \
+              --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+              --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
           verify "$index" "$GITHUB_REPOSITORY" "$signer" "$GITHUB_REF" "$GITHUB_SHA"
           cp "$index" "$bad_index"
           printf '\n' >> "$bad_index"

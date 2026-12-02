@@ -519,9 +519,10 @@ jobs:
             [ -n "$subject" ] || continue
             gh attestation verify "$subject" --bundle "$BUNDLE" \
               --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/$workflow" \
-              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
-            python3 .github/scripts/release_provenance.py check "$BUNDLE" --file "$subject" \
-              --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA"
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners --format json | \
+            python3 .github/scripts/release_provenance.py check-verified --file "$subject" \
+              --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+              --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
             verified=$((verified + 1))
           done <<< "$SUBJECTS"
           if [ "$verified" -ne 23 ]; then
@@ -542,9 +543,10 @@ jobs:
           fi
           gh attestation verify "$image_index" --bundle "$IMAGE_BUNDLE" \
             --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/$workflow" \
-            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
-          python3 .github/scripts/release_provenance.py check "$IMAGE_BUNDLE" --sha256 "${DIGEST#sha256:}" \
-            --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA"
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners --format json | \
+          python3 .github/scripts/release_provenance.py check-verified --sha256 "${DIGEST#sha256:}" \
+            --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
       - name: Decide how the upload is authorised
         id: upload
         shell: bash

@@ -145,7 +145,7 @@ class Run(unittest.TestCase):
         ACCEPT names the swap it lets through."""
         script = textwrap.dedent(f"""\
             #!/usr/bin/env python3
-            import hashlib, sys
+            import base64, hashlib, json, sys
             args = sys.argv[1:]
             assert args[:2] == ["attestation", "verify"], args
             file = args[2]
@@ -168,6 +168,12 @@ class Run(unittest.TestCase):
                     sys.exit(flag)
             if "--bundle" in flags and digest in attested and flags["--bundle"] != attested[digest]:
                 sys.exit("bundle")
+            if flags.get("--format") == "json":
+                with open(flags["--bundle"]) as stream:
+                    body = json.loads(base64.b64decode(json.load(stream)["dsseEnvelope"]["payload"]))
+                uri = {fixture.INVOCATION!r}
+                print(json.dumps([{{"verificationResult": {{"statement": body,
+                                   "signature": {{"certificate": {{"runInvocationURI": uri}}}}}}}}]))
             """)
         gh = self.bin / "gh"
         gh.write_text(script, encoding="utf-8")
@@ -183,6 +189,8 @@ class Run(unittest.TestCase):
             "GITHUB_REPOSITORY": REPO,
             "GITHUB_REF": REF,
             "GITHUB_SHA": COMMIT,
+            "GITHUB_RUN_ID": fixture.RUN_ID,
+            "GITHUB_RUN_ATTEMPT": fixture.ATTEMPT,
             "GITHUB_STEP_SUMMARY": str(summary),
             "GH_TOKEN": "stub",
             "BUNDLE": str(self.bundle),
@@ -221,7 +229,7 @@ class Run(unittest.TestCase):
         self.bundle.write_text(json.dumps(fixture.bundle(body)) + "\n", encoding="utf-8")
         result = self.run_step()
         self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn("does not bind", result.stderr)
+        self.assertIn("its workflow ref", result.stderr)
 
     def test_a_verification_that_skips_the_policy_fails(self):
         self.stub()

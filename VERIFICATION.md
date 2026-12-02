@@ -16179,7 +16179,17 @@ would. Each subject goes through `gh attestation verify --bundle` with
 `--deny-self-hosted-runners`. Then `release_provenance.py check` compares the
 statement's subject digest, repository, workflow path, ref, commit, builder
 and runner with the run. The step refuses unless exactly 23 subjects were
-verified.
+verified. The file and index checks now consume the successful GitHub CLI
+JSON verification result directly: the signing certificate's
+`runInvocationURI` and that same verified statement's SLSA
+`invocationId` must both equal this repository, run ID and attempt. This
+prevents a matching but unverified bundle record from satisfying the
+invocation check. Same-source/digest attestations from other runs or
+attempts are refused for release-assembly custody. The bounded provider
+probe must confirm the real certificate and statement field encoding
+before release; the synthetic tests do not establish provider behavior.
+Consumer source-origin commands remain separate from exact assembly-run
+admission.
 
 `test_release_provenance.py` reads these steps out of `release.yml` and runs
 them in bash against a fixture release, with a stub `gh`. Its 27 tests pass.
