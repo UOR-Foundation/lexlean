@@ -30,8 +30,9 @@ step that can be run against planted inputs without GitHub or Sigstore:
 
 `check` reads the in-toto statement and does not verify its signature: that
 is `gh attestation verify`, which checks the Sigstore certificate against the
-same repository, workflow, ref and commit. release.yml runs both, the
-signature first; this one also gives a refusal a reason a test can pin.
+same repository, workflow, ref and commit. The standalone check gives a
+diagnostic only; release.yml uses check-verified on the direct successful
+cryptographic verifier output, rather than trusting a separately read bundle.
 
     release_provenance.py check-verified (--file PATH | --sha256 HEX)
             --repo OWNER/REPO --workflow PATH --ref REF --commit SHA
