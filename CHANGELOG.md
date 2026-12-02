@@ -18,6 +18,13 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- A core module 2 row's `eqn_info` is checked against the row it belongs to, not only for
+  range (#552): its group names the row, its type is the row's type (compared as a term, up to a
+  `let` the constant writes as a `have`), and its universe parameters are the row's, as the pinned
+  Lean's `Structural.registerEqnsInfo` records it. A record left on other in-range nodes was
+  accepted and refused only by Lean's equation generation at certification; it is now refused at
+  link (`LLI9001`). Its value is still checked for range only: a recursive call made only inside a
+  proof leaves the recorded value naming no definition of its group.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,
