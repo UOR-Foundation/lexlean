@@ -104,6 +104,8 @@ fn main() {
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("cargo sets this"));
     fs::write(out_dir.join("embedded.rs"), out).expect("write embedded.rs");
 
+    notation_escapes(&files, &out_dir);
+
     // The closed error registry, for `lexlean explain` (§23.4). Resolved
     // through the same link mechanism and copied to OUT_DIR so the CLI
     // includes one path in every layout.
@@ -123,6 +125,132 @@ fn main() {
     fs::write(out_dir.join("errors.toml"), bytes).expect("write errors.toml");
 
     rustc_identity(&out_dir);
+}
+
+/// The embedded file that states the scalars the authoring notation escapes.
+const NOTATION_ESCAPES: &str = "language/notation-1.2.toml";
+
+/// Compile the notation's escape set (SPEC.md §17.21.2) from the embedded
+/// file into `notation_escapes.rs`, so that `surface::lex::quote` reads the
+/// one committed table rather than a second copy, and cannot fail at run
+/// time over it. The file is read as the strict subset it is written in:
+/// anything else in it is a build failure, never a table read in part.
+fn notation_escapes(files: &[(String, PathBuf)], out_dir: &Path) {
+    let path = &files
+        .iter()
+        .find(|(rel, _)| rel == NOTATION_ESCAPES)
+        .unwrap_or_else(|| {
+            panic!("{NOTATION_ESCAPES}: the notation's escape set is missing (SPEC.md §17.21.2)")
+        })
+        .1;
+    let text =
+        fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let fail = |line: &str, why: &str| -> ! { panic!("{NOTATION_ESCAPES}: {why}: `{line}`") };
+    let mut unicode = None;
+    let mut lists: Vec<(String, Vec<(u32, u32)>)> = Vec::new();
+    let mut open: Option<(String, Vec<(u32, u32)>)> = None;
+    for line in text.lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some((name, entries)) = open.as_mut() {
+            if line == "]" {
+                lists.push((name.clone(), std::mem::take(entries)));
+                open = None;
+                continue;
+            }
+            let entry = line
+                .strip_prefix("    \"")
+                .and_then(|rest| rest.strip_suffix("\","))
+                .unwrap_or_else(|| {
+                    fail(line, "an entry is `    \"hhhh\",` or `    \"hhhh..hhhh\",`")
+                });
+            let scalar = |digits: &str| -> u32 {
+                let canonical = digits.len() >= 4
+                    && digits.len() <= 6
+                    && (digits.len() == 4 || !digits.starts_with('0'))
+                    && digits
+                        .bytes()
+                        .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+                let value = u32::from_str_radix(digits, 16).ok().filter(|_| canonical);
+                match value.and_then(char::from_u32) {
+                    Some(c) => u32::from(c),
+                    None => fail(line, "a scalar value in lower-case hexadecimal, four to six digits, no leading zero beyond four"),
+                }
+            };
+            let range = match entry.split_once("..") {
+                Some((first, last)) => (scalar(first), scalar(last)),
+                None => (scalar(entry), scalar(entry)),
+            };
+            if range.0 > range.1 || (range.0 == range.1 && entry.contains("..")) {
+                fail(line, "a range runs upwards over at least two scalars");
+            }
+            if entries
+                .last()
+                .is_some_and(|last: &(u32, u32)| last.1.saturating_add(1) >= range.0)
+            {
+                fail(line, "entries ascend, and adjacent ones are one range");
+            }
+            entries.push(range);
+            continue;
+        }
+        if let Some(name) = line.strip_suffix(" = [") {
+            open = Some((name.to_owned(), Vec::new()));
+        } else if let Some(value) = line
+            .strip_prefix("unicode = \"")
+            .and_then(|rest| rest.strip_suffix('"'))
+        {
+            unicode = Some(value.to_owned());
+        } else if line != "spec = \"lexlean/notation-escapes/1\"" {
+            fail(line, "not a line of the escape set");
+        }
+    }
+    assert!(open.is_none(), "{NOTATION_ESCAPES}: an unterminated list");
+    let names: Vec<&str> = lists.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["forbidden", "unstable"],
+        "{NOTATION_ESCAPES}: the two lists, in order"
+    );
+    let unicode = unicode.unwrap_or_else(|| panic!("{NOTATION_ESCAPES}: no `unicode` version"));
+
+    // The union, as the ascending disjoint ranges `quote` searches.
+    let mut all: Vec<(u32, u32)> = lists
+        .iter()
+        .flat_map(|(_, list)| list.iter().copied())
+        .collect();
+    all.sort_unstable();
+    let mut union: Vec<(u32, u32)> = Vec::new();
+    for (first, last) in all {
+        match union.last_mut() {
+            Some(previous) if previous.1.saturating_add(1) >= first => {
+                previous.1 = previous.1.max(last)
+            }
+            _ => union.push((first, last)),
+        }
+    }
+    let table = |list: &[(u32, u32)]| -> String {
+        list.iter()
+            .map(|(first, last)| format!("(0x{first:x}, 0x{last:x}), "))
+            .collect()
+    };
+    fs::write(
+        out_dir.join("notation_escapes.rs"),
+        format!(
+            "/// The Unicode version of the escape set (`{NOTATION_ESCAPES}`).\n\
+             pub const UNICODE: &str = {unicode:?};\n\
+             /// The scalars §12.1 forbids, as inclusive ascending ranges.\n\
+             pub static FORBIDDEN: &[(u32, u32)] = &[{}];\n\
+             /// The scalars NFC may change, as inclusive ascending ranges.\n\
+             pub static UNSTABLE: &[(u32, u32)] = &[{}];\n\
+             /// Both, merged: the scalars the notation writes as escapes.\n\
+             pub static ESCAPED: &[(u32, u32)] = &[{}];\n",
+            table(&lists[0].1),
+            table(&lists[1].1),
+            table(&union)
+        ),
+    )
+    .expect("write notation_escapes.rs");
 }
 
 /// The address of the compiler that builds this crate (SPEC.md §22.11): the
