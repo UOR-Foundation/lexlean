@@ -46,11 +46,13 @@ The module's name in the tree is the mapping's own name and version, so a tree s
   what the mapping writes of some module: another version's name, a spec that is no string, members out of order or
   stated twice, a call that states its kind again, an integer that is not canonical, an unknown tag, a second space,
   a byte after the end, and the token form uor-addr also reads are all refused.
-- **The label is uor-addr's.** The κ-label is `sha256:` and the lowercase hexadecimal SHA-256 of the tree, at the
-  version this repository pins (uor-addr 0.2.0, the sha256 axis, SPEC.md `KA-02`). The test builds a small program
-  on that crate and requires it to give every tree the label the kernel gives. It is also the label kappa-registry
-  gives a blob (`kappa_from_bytes`), so a tree is stored there under its κ. uor-addr 0.4.0 makes BLAKE3 the default
-  axis; the ruling keeps the pinned version for now, and a later migration is to be recorded.
+- **The label is uor-addr's, on the BLAKE3 axis.** The κ-label is `blake3:` and the lowercase hexadecimal BLAKE3 of
+  the tree (the standard library's `Blake3`, and the `blake3` axis of the `kappa` project, SPEC.md `KA-05`). The
+  test builds a small program on the pinned uor-addr (0.2.0, `codemodule::address_blake3`) and requires it to give
+  every tree the label the kernel gives. BLAKE3 is the axis uor-addr 0.4.0 takes by default, the one LexLean's own
+  identities are on (SPEC.md §21), and the one Prism and Holospace name everything by. A label of another axis is
+  refused. **This departs from the ruling on issue 92**, which kept sha256 for now: it is proposed here for the
+  maintainer to accept or turn back, and turning it back is the one call that makes the label.
 - **It uses two of the five cases of uor-addr's grammar**: the module, and the expression (an atom, or a call). A
   declaration is a call of its kind. It does not use the function, type and constant cases, whose places are fixed
   (a name, parameters, a result, a body): a definition of language 1.2 states more than those (its axioms, whether
@@ -121,7 +123,7 @@ written on one line, its parts one space apart. The contract:
 - **A facet is a role, a media type and a label.** The roles are `json` and `notation`, each with its own media
   type. A role under another's media type, a role the manifest has not, a role stated twice, and the roles out of
   their order are refused. A module with no canonical JSON has a manifest with the one facet.
-- **It names its axis.** Every label is `sha256:` and its digest. A label of another axis is refused, so a change of
+- **It names its axis.** Every label is `blake3:` and its digest. A label of another axis is refused, so a change of
   axis is another version of the manifest and no silent change.
 - **It is canonical.** `Manifest::valid` holds of bytes that read as groups of atoms which write back to those
   bytes, so a second space, a part over, a byte after the end and the token form are refused.
@@ -138,6 +140,36 @@ What a manifest alone says and does not say:
 - The manifest does not use uor-addr's compositions of κ-labels. A sorted product of labels (its `G2`) carries no
   role, media type or source, which is what a bundle has to state. Where a composition's algebra fits, it can be
   added as another group in another version.
+
+## A document's linked κ
+
+A κ is of a module's body, so it says nothing of what the module imports. `generateLinked` gives a document the
+identity that does. It takes an environment and a request, which is a media type, a tab, then a document; the
+environment is lines of a module's name, a tab, and the linked κ of that module.
+
+- `application/x.lexlean.linked` is the record, version `lexlean/linked/1`, in the same canonical S-expressions:
+
+  ```
+  (6:linked 16:lexlean/linked/1 (4:body <the κ of the body>) (8:glossary <a glossary> ...) (6:import <a name> <its κ>) ...)
+  ```
+
+  with the glossaries in the byte order of their names, and one group for each import in the byte order of the
+  names. `kappa` is the label of the record, the document's linked κ.
+- So a document's linked κ changes when its body does, when a glossary it uses does, and when the linked κ of
+  anything it imports does, and not otherwise. The order of its header's lines, a line stated twice, and the
+  document's own name are no part of it: a name is bound where it is imported, beside its κ.
+- The kernel resolves no import. The caller states each import's linked κ, leaves first, and an import the
+  environment states no κ for is refused by its name. So an unchanged module is a lookup and never a call.
+- `conformsLinked` judges a record: it reads as groups of atoms that write back to those bytes; a body with a
+  label; the glossaries in their order and none twice; then the imports, each a name and a label, in the order of
+  their names and none twice. That the labels in a record are those of the modules named is the caller's, who states
+  the environment.
+- **The header is read by lines.** The kernel sees `\importmodule{...}` and `\useglossary{...}` where each is on a
+  line of its own before the semantic module, which is how `lexlean fmt` writes a document. In a document that is
+  not canonical a line it does not recognise is not bound. So a document is to be formatted before its linked κ is
+  asked for; the kernel cannot run the document's formatter.
+
+It is no `semantic_id`: that is the compiler's, over the linked IR and the lexicon's closure of a whole project.
 
 ## A kernel's lineage
 
@@ -163,9 +195,10 @@ such rule: who maintains LexLean's kernel is the maintainers' to say.
 
 ## What each claim covers
 
-- **Identity is of a module's body.** A κ is the label of the tree of a `semanticmodule`. The module's name, its
-  glossaries and its imports are no part of it, so two modules with one body and different imports have one κ. It is
-  no identity of a linked program, which SPEC.md §21 gives as `semantic_id` over the linked IR and the closure.
+- **A κ is of a module's body, and a linked κ binds what it uses.** A κ is the label of the tree of a
+  `semanticmodule`: the module's name, its glossaries and its imports are no part of it, so two modules with one
+  body and different imports have one κ. The linked κ binds the glossaries and the imports. Neither is the identity
+  of a linked program, which SPEC.md §21 gives as `semantic_id` over the linked IR and the closure.
 - **A module here is what the reader reads.** `SemanticRead` reads the notation of SPEC.md §17.21, whose generic form
   admits a bare word or a list as a declaration. So "a semantic module of language 1.2" in this README means a text
   that reader accepts, or a JSON object of a `spec` and `declarations`, and no module that links. That a module's
@@ -185,8 +218,12 @@ such rule: who maintains LexLean's kernel is the maintainers' to say.
 `test.sh` checks, builds and verifies the project, runs the built Lean modules on what `test/oracle.py` writes, and
 compares every answer with the oracle's. The oracle is written without the kernel:
 
-- for the tree, an encoder and a decoder of its own, Python's SHA-256, and a program on the pinned uor-addr
-  (`test/ccmas-oracle`), with kappa-registry's own vector for the blob `hello world`;
+- for the label, BLAKE3 written from its specification, held to the specification's first vector, with a program on
+  the pinned uor-addr (`test/ccmas-oracle`) that labels every tree and manifest;
+- for the tree, an encoder and a decoder of its own;
+- for the linked κ, a reading of a document's header of its own: one body under headers in another order, with a
+  line twice and under another name; an import whose κ changes; an import the environment does not state; and
+  twenty byte strings, three that are records and seventeen that are none;
 - for a seed, two modules whose notation it knows by heart, each as JSON in two spellings and as notation in two,
   and the seeds that state no module;
 - for the validator, twenty-seven byte strings, six that are trees and twenty-one that are none;
@@ -211,7 +248,7 @@ compares every answer with the oracle's. The oracle is written without the kerne
 
 The modules are those of language 1.2 in `bootstrap`, `kappa`, `kernel`, `stdlib`, `std-models`, `std-reasoning` and
 the examples, up to 16,384 bytes each (`KERNEL_LARGEST` sets the bound), with the two that hold the letter κ:
-86 modules, and 396 cases in all. The whole test takes about 49 minutes.
+86 modules, and 444 cases in all. The whole test takes about 50 minutes.
 
 Lean's `decide` does not reduce an operation on `Bytes` in the runtime of language 1.2 (the runtime's operations are
 opaque), so the laws are tested by running and are not theorems of the module.

@@ -1,6 +1,6 @@
 import LexLeanKernel.Generation
 import LexLeanKernel.Lineage
-import LexLeanKappa.Label
+import LexLeanStd.Blake3
 
 /-! Runs the kernel on what `oracle.py REPO requests` writes, and prints what `oracle.py REPO` prints.
 
@@ -50,10 +50,11 @@ def main (args : List String) : IO Unit := do
   let lines := (← IO.FS.lines (args[0]!)).toList
   let repo := args[1]!
   let out := args[2]!
-  -- the label of a blob in kappa-registry (`kappa_from_bytes`, its conformance test `blob_kappa_is_sha256`)
-  IO.println s!"registry {said (LexLeanKappa.Label.kappaLabel "hello world".toUTF8)}"
+  -- the label of no bytes, which is the first test vector of the BLAKE3 specification
+  IO.println s!"vector {said (LexLeanStd.Blake3.blake3Label ByteArray.empty)}"
   let mut store := ByteArray.empty
   let mut kept := ByteArray.empty
+  let mut environment := ByteArray.empty
   for line in lines do
     if line.startsWith "seed " then
       let seed := (unshown (after line 5)).toUTF8
@@ -66,6 +67,15 @@ def main (args : List String) : IO Unit := do
     else if line.startsWith "store " || line == "store" then
       store := (unshown (after line 6)).toUTF8
       IO.println s!"store {yes (sound store)}{mark bundleType store}"
+    else if line.startsWith "environment " || line == "environment" then
+      environment := (unshown (after line 12)).toUTF8
+    else if line.startsWith "linked " then
+      let request := after line 7
+      let answer := generateLinked environment (unshown request).toUTF8
+      IO.println s!"linked {request} => {yes (conformsLinked linkedType answer)} {shown (said answer)}"
+    else if line.startsWith "record " || line == "record" then
+      let stated := after line 7
+      IO.println s!"record {stated} => {yes (conformsLinked linkedType (unshown stated).toUTF8)}"
     else if line.startsWith "first " then
       kept := ask "kappa" (unshown (after line 6)).toUTF8
     else if line.startsWith "second " then

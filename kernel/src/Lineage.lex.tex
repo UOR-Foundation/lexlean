@@ -1,7 +1,7 @@
 \begin{lexlean}{Lineage}
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{LexLeanStd.Text}
-\importmodule{LexLeanKappa.Label}
+\importmodule{LexLeanKappa.Axis}
 \title{Natural number addition}
 \begin{semanticmodule}
 definition{
@@ -51,7 +51,7 @@ definition{
     verdict : Bytes
   ],
   result: Bytes,
-  body: (if (LexLeanKappa.Label::isLabel candidate) then (if (same signature (text "none")) then (if (same verdict (text "passed")) then (if (same parent (text "none")) then (genesisAdmitted candidate head verifier) else (successorAdmitted candidate parent head lineage verifier)) else (prim append (text "refused: the checks did not pass on kernel ") (prim append candidate (text ", so it is not admitted") : Bytes) : Bytes)) else (prim append (text "refused: kernel ") (prim append candidate (text " carries a signature, but a kernel is keyless: only the verification of the current kernel admits one") : Bytes) : Bytes)) else (prim append (text "refused: ") (prim append candidate (text " is no kappa, and a kernel is named by the kappa of its own record") : Bytes) : Bytes)),
+  body: (if (LexLeanKappa.Axis::isLabelOn (text "blake3") candidate) then (if (same signature (text "none")) then (if (same verdict (text "passed")) then (if (same parent (text "none")) then (genesisAdmitted candidate head verifier) else (successorAdmitted candidate parent head lineage verifier)) else (prim append (text "refused: the checks did not pass on kernel ") (prim append candidate (text ", so it is not admitted") : Bytes) : Bytes)) else (prim append (text "refused: kernel ") (prim append candidate (text " carries a signature, but a kernel is keyless: only the verification of the current kernel admits one") : Bytes) : Bytes)) else (prim append (text "refused: ") (prim append candidate (text " is no kappa, and a kernel is named by the kappa of its own record") : Bytes) : Bytes)),
   axioms: [Quot.sound, propext]
 }
 

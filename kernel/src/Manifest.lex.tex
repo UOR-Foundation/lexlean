@@ -1,6 +1,7 @@
 \begin{lexlean}{Manifest}
 \useglossary{lexlean.std.nat@1.2.0}
-\importmodule{LexLeanKappa.Label}
+\importmodule{LexLeanKappa.Axis}
+\importmodule{LexLeanStd.Blake3}
 \importmodule{Ccmas}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -34,10 +35,17 @@ definition{
 }
 
 definition{
+  name: writeTagged,
+  parameters: [tag : Bytes, naming : Bytes, groups : (List (List Bytes))],
+  result: Bytes,
+  body: (Ccmas::listed (cons (Ccmas::atom tag) (cons (Ccmas::atom naming) (groupTexts groups))))
+}
+
+definition{
   name: write,
   parameters: [groups : (List (List Bytes))],
   result: Bytes,
-  body: (Ccmas::listed (cons (Ccmas::atom (text "manifest")) (cons (Ccmas::atom (version)) (groupTexts groups))))
+  body: (writeTagged (text "manifest") (version) groups)
 }
 
 definition{
@@ -46,7 +54,7 @@ definition{
   result: (List (List Bytes)),
   body: (match content
     | Option.none => (nil (List Bytes))
-    | Option.some given => (cons (cons (text "facet") (cons (text role) (cons mediaType (cons (LexLeanKappa.Label::kappaLabel given) (nil Bytes))))) (nil (List Bytes)))),
+    | Option.some given => (cons (cons (text "facet") (cons (text role) (cons mediaType (cons (LexLeanStd.Blake3::blake3Label given) (nil Bytes))))) (nil (List Bytes)))),
   axioms: [Quot.sound, propext]
 }
 
@@ -104,16 +112,24 @@ definition{
 }
 
 definition{
-  name: read,
-  parameters: [written : Bytes],
+  name: readTagged,
+  parameters: [written : Bytes, tag : Bytes, naming : Bytes],
   result: (Option (List (List Bytes))),
   body: (match (Ccmas::tagAt written 0)
     | Option.none => (ctor Option.none [(List (List Bytes))])
-    | Option.some tagged => (if (prim equal (first tagged) (text "manifest") : Bool) then (if (Ccmas::byteIs written (second tagged) 32) then (match (Ccmas::atomAt written ((second tagged) + 1))
+    | Option.some tagged => (if (prim equal (first tagged) tag : Bool) then (if (Ccmas::byteIs written (second tagged) 32) then (match (Ccmas::atomAt written ((second tagged) + 1))
       | Option.none => (ctor Option.none [(List (List Bytes))])
-      | Option.some named => (if (prim equal (first named) (version) : Bool) then (match (readGroups ((prim length written : Nat) + 1) written (second named))
+      | Option.some named => (if (prim equal (first named) naming : Bool) then (match (readGroups ((prim length written : Nat) + 1) written (second named))
         | Option.none => (ctor Option.none [(List (List Bytes))])
         | Option.some held => (if (Ccmas::byteIs written (second held) 41) then (if (((second held) + 1) =? (prim length written : Nat)) then (ctor Option.some [(List (List Bytes))] (first held)) else (ctor Option.none [(List (List Bytes))])) else (ctor Option.none [(List (List Bytes))]))) else (ctor Option.none [(List (List Bytes))]))) else (ctor Option.none [(List (List Bytes))])) else (ctor Option.none [(List (List Bytes))]))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: read,
+  parameters: [written : Bytes],
+  result: (Option (List (List Bytes))),
+  body: (readTagged written (text "manifest") (version)),
   axioms: [Quot.sound, propext]
 }
 
@@ -142,7 +158,7 @@ definition{
   result: Bool,
   body: (match groups
     | List.nil => true
-    | List.cons head tail => (let stated : Nat := (rank (item head 1) (item head 2) jsonMedia texMedia); (if ((prim length head : Nat) =? 4) then (if (prim equal (item head 0) (text "facet") : Bool) then (if (above <? stated) then (if (LexLeanKappa.Label::isLabel (item head 3)) then (facetsStated tail stated jsonMedia texMedia) else false) else false) else false) else false))),
+    | List.cons head tail => (let stated : Nat := (rank (item head 1) (item head 2) jsonMedia texMedia); (if ((prim length head : Nat) =? 4) then (if (prim equal (item head 0) (text "facet") : Bool) then (if (above <? stated) then (if (LexLeanKappa.Axis::isLabelOn (text "blake3") (item head 3)) then (facetsStated tail stated jsonMedia texMedia) else false) else false) else false) else false))),
   axioms: [Quot.sound, propext],
   recursive_argument: groups
 }
@@ -151,7 +167,7 @@ definition{
   name: sourceStated,
   parameters: [group : (List Bytes), treeMedia : Bytes],
   result: Bool,
-  body: (if ((prim length group : Nat) =? 4) then (if (prim equal (item group 0) (text "source") : Bool) then (if (LexLeanKappa.Label::isLabel (item group 1)) then (if (prim equal (item group 2) treeMedia : Bool) then (prim equal (item group 3) (Ccmas::version) : Bool) else false) else false) else false) else false),
+  body: (if ((prim length group : Nat) =? 4) then (if (prim equal (item group 0) (text "source") : Bool) then (if (LexLeanKappa.Axis::isLabelOn (text "blake3") (item group 1)) then (if (prim equal (item group 2) treeMedia : Bool) then (prim equal (item group 3) (Ccmas::version) : Bool) else false) else false) else false) else false),
   axioms: [Quot.sound, propext]
 }
 

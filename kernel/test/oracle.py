@@ -65,9 +65,70 @@ def canonical(text):
         return None
 
 
+# ---- BLAKE3, written from its specification: Python's hashlib has none. `test.sh` holds it to `b3sum` where that is
+# at hand, and uor-addr labels every tree and manifest with its own.
+IV = [0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19]
+PERMUTATION = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8]
+CHUNK_START, CHUNK_END, PARENT, ROOT = 1, 2, 4, 8
+M32 = 0xFFFFFFFF
+
+
+def compress(chaining, words, counter, length, flags):
+    """the sixteen words BLAKE3's compression leaves of a chaining value and a block."""
+    v = chaining + IV[:4] + [counter & M32, counter >> 32, length, flags]
+    m = list(words)
+
+    def g(a, b, c, d, x, y):
+        v[a] = (v[a] + v[b] + x) & M32
+        v[d] = ((v[d] ^ v[a]) >> 16 | (v[d] ^ v[a]) << 16) & M32
+        v[c] = (v[c] + v[d]) & M32
+        v[b] = ((v[b] ^ v[c]) >> 12 | (v[b] ^ v[c]) << 20) & M32
+        v[a] = (v[a] + v[b] + y) & M32
+        v[d] = ((v[d] ^ v[a]) >> 8 | (v[d] ^ v[a]) << 24) & M32
+        v[c] = (v[c] + v[d]) & M32
+        v[b] = ((v[b] ^ v[c]) >> 7 | (v[b] ^ v[c]) << 25) & M32
+    for turn in range(7):
+        g(0, 4, 8, 12, m[0], m[1]); g(1, 5, 9, 13, m[2], m[3]); g(2, 6, 10, 14, m[4], m[5]); g(3, 7, 11, 15, m[6], m[7])
+        g(0, 5, 10, 15, m[8], m[9]); g(1, 6, 11, 12, m[10], m[11]); g(2, 7, 8, 13, m[12], m[13]); g(3, 4, 9, 14, m[14], m[15])
+        m = [m[i] for i in PERMUTATION]
+    return [v[i] ^ v[i + 8] for i in range(8)] + [v[i + 8] ^ chaining[i] for i in range(8)]
+
+
+def block_words(block):
+    padded = block + b'\0' * (64 - len(block))
+    return [int.from_bytes(padded[i:i + 4], 'little') for i in range(0, 64, 4)]
+
+
+def chunk_value(chunk, counter, root):
+    """a chunk's chaining value: its blocks of 64 bytes compressed in turn, the last one closing it."""
+    blocks = [chunk[i:i + 64] for i in range(0, len(chunk), 64)] or [b'']
+    value = IV
+    for n, block in enumerate(blocks):
+        flags = (CHUNK_START if n == 0 else 0) | (CHUNK_END if n == len(blocks) - 1 else 0)
+        flags |= ROOT if root and n == len(blocks) - 1 else 0
+        value = compress(value, block_words(block), counter, len(block), flags)[:8]
+    return value
+
+
+def subtree(data, counter, root):
+    """the chaining value of the chunks of `data`: a chunk, or a parent of a left subtree that is a power of two of
+    chunks and of what is left."""
+    if len(data) <= 1024:
+        return chunk_value(data, counter, root)
+    left = 1024
+    while left * 2 < len(data):
+        left *= 2
+    words = subtree(data[:left], counter, False) + subtree(data[left:], counter + left // 1024, False)
+    return compress(IV, words, 0, 64, PARENT | (ROOT if root else 0))[:8]
+
+
+def blake3(data):
+    return b''.join(word.to_bytes(4, 'little') for word in subtree(data, 0, True)).hex()
+
+
 def label(content):
     data = content.encode() if isinstance(content, str) else content
-    return 'sha256:' + hashlib.sha256(data).hexdigest()
+    return 'blake3:' + blake3(data)
 
 
 def entry(media, content):
@@ -180,7 +241,7 @@ def valid_manifest(written):
     """whether bytes are a manifest: they read as groups of atoms that write back to those bytes; the first is the
     source, a label, the tree's media type and the mapping's version; the rest are facets, each of a known role with
     its own media type and a label, the roles in their order and none twice."""
-    is_label = lambda b: re.fullmatch(rb'sha256:[0-9a-f]{64}', b) is not None
+    is_label = lambda b: re.fullmatch(rb'blake3:[0-9a-f]{64}', b) is not None
     try:
         node, end = parse(written)
         if end != len(written) or node[:2] != [b'manifest', MANIFEST_VERSION.encode()] or len(node) < 3:
@@ -222,9 +283,9 @@ def manifests():
             head + source + ' (5:facet 4:json 17:application/x-tex 71:%s) ' % j + fx + ')',     # a role under another's media type
             head + source + ' (5:facet 8:notation 16:application/json 71:%s))' % j,             # the roles swapped
             head + source + ' (5:facet 4:lean 11:text/x-lean 71:%s))' % j,                      # a role the manifest has not
-            head + source + ' (5:facet 4:json 16:application/json 71:%s))' % j.replace('sha256:', 'blake3:'),   # another axis
-            head + source.replace('sha256:', 'blake3:') + ' ' + fj + ')',
-            head + source + ' (5:facet 4:json 16:application/json 6:sha256))',                  # a label cut short
+            head + source + ' (5:facet 4:json 16:application/json 71:%s))' % j.replace('blake3:', 'sha256:'),   # another axis
+            head + source.replace('blake3:', 'sha256:') + ' ' + fj + ')',
+            head + source + ' (5:facet 4:json 16:application/json 6:blake3))',                  # a label cut short
             head + fj + ' ' + fx + ')',                             # no source
             head + source + ' ' + source + ')',                     # two sources
             head + source.replace('15:lexlean/ccmas/1', '15:lexlean/ccmas/2') + ' ' + fj + ')',     # another version of the mapping
@@ -278,6 +339,141 @@ def generate(request):
     return route(media, form)
 
 
+# ---- a document's linked kappa: the kappa of its body, its glossaries, and each import with the kappa the
+# environment states for it
+
+LINKED, LINKED_VERSION = 'application/x.lexlean.linked', 'lexlean/linked/1'
+
+
+def stated_in(header, control):
+    """the names a header states with a control, as `\\importmodule{Name}` on a line of its own."""
+    out = []
+    for line in header.split('\n'):
+        line = line[:-1] if line.endswith('\r') else line
+        if line.startswith(control) and line.endswith('}'):
+            out.append(line[len(control):-1])
+    return sorted(set(out), key=lambda n: n.encode())
+
+
+def generate_linked(environment, request):
+    if '\t' not in request:
+        return 'refused: a request is a media type, a tab, then the seed, and an empty media type asks for the kernel\'s facets'
+    media, seed = request.split('\t', 1)
+    opening = '\\begin{semanticmodule}'
+    if opening not in seed or CLOSE not in seed:
+        return ('refused: a linked kappa is of a document, whose glossaries and imports stand before its semantic module, '
+                'and the seed is none')
+    body = seed[seed.index(opening) + len(opening):seed.index(CLOSE)].lstrip('\n') if False else seed[seed.index(OPEN) + len(OPEN):seed.index(CLOSE)]
+    form = form_of(body)
+    if form is None:
+        return 'refused: the seed is no semantic module of language 1.2, so it has no code-module tree and no kappa'
+    known = {}
+    for line in environment.split('\n'):
+        name, tab, given = line.partition('\t')
+        if tab and name not in known and re.fullmatch(r'blake3:[0-9a-f]{64}', given):
+            known[name] = given
+    header = seed[:seed.index(opening) + len(opening)]
+    imports = stated_in(header, '\\importmodule{')
+    for name in imports:
+        if name not in known:
+            return 'refused: the document imports ' + name + ', and the environment states no kappa for it'
+    record = linked_text([[b'body', facets(form)[KAPPA].encode()],
+                          [b'glossary'] + [g.encode() for g in stated_in(header, '\\useglossary{')]]
+                         + [[b'import', n.encode(), known[n].encode()] for n in imports]).decode()
+    if media == LINKED:
+        return record
+    if media == KAPPA:
+        return label(record)
+    return route(media, form) if media not in FACETS and media != '' else route('text/none', form).replace('text/none', media)
+
+
+def linked_text(groups):
+    return listed([atom('linked'), atom(LINKED_VERSION)] + [listed([atom(a) for a in g]) for g in groups])
+
+
+def valid_linked(written):
+    """whether bytes are a linked record: groups of atoms that write back to those bytes; a body with a label; the
+    glossaries, in their order and none twice; then the imports, each a name and a label, in the order of their names
+    and none twice."""
+    is_label = lambda b: re.fullmatch(rb'blake3:[0-9a-f]{64}', b) is not None
+    try:
+        node, end = parse(written)
+        if end != len(written) or node[:2] != [b'linked', LINKED_VERSION.encode()] or len(node) < 4:
+            return False
+        groups = node[2:]
+        if not all(isinstance(g, list) and g and all(isinstance(a, bytes) for a in g) for g in groups):
+            return False
+        if linked_text(groups) != written:
+            return False
+        body, glossary, imports = groups[0], groups[1], groups[2:]
+        if len(body) != 2 or body[0] != b'body' or not is_label(body[1]):
+            return False
+        if glossary[0] != b'glossary' or any(a >= b for a, b in zip(glossary[1:], glossary[2:])):
+            return False
+        above = b''
+        for g in imports:
+            if len(g) != 3 or g[0] != b'import' or not above < g[1] or not is_label(g[2]):
+                return False
+            above = g[1]
+        return True
+    except (AssertionError, ValueError, IndexError, TypeError):
+        return False
+
+
+def linkeds():
+    """bytes that are a linked record, and bytes that are none."""
+    k, a, b = facets(DOUBLE)[KAPPA], label('text one'), label('order one')
+    head = '(6:linked 16:lexlean/linked/1 '
+    body = '(4:body 71:%s)' % k
+    nat, boo = '21:lexlean.std.nat@1.2.0', '22:lexlean.std.bool@1.2.0'
+    order = '(6:import 16:LexLeanStd.Order 71:%s)' % b
+    text = '(6:import 15:LexLeanStd.Text 71:%s)' % a
+    return [head + body + ' (8:glossary ' + nat + '))',                          # no import
+            head + body + ' (8:glossary ' + boo + ' ' + nat + ') ' + order + ' ' + text + ')',
+            head + body + ' (8:glossary))',                                      # no glossary
+            head + body + ' (8:glossary ' + nat + ') ' + text + ' ' + order + ')',     # the imports out of their order
+            head + body + ' (8:glossary ' + nat + ') ' + text + ' ' + text + ')',      # an import twice
+            head + body + ' (8:glossary ' + nat + ' ' + boo + '))',              # the glossaries out of their order
+            head + body + ' (8:glossary ' + nat + ' ' + nat + '))',              # a glossary twice
+            head + body + ')',                                                   # no glossaries stated
+            head + '(8:glossary ' + nat + ') ' + text + ')',                     # no body
+            head + body.replace('blake3:', 'sha256:') + ' (8:glossary))',        # a body of another axis
+            head + body + ' (8:glossary) ' + text.replace('blake3:', 'sha256:') + ')',
+            head + body + ' (8:glossary) (6:import 15:LexLeanStd.Text))',        # an import with no kappa
+            head + body + ' (8:glossary) (6:import (15:LexLeanStd.Text 71:%s)))' % a,   # an import nested
+            head + body + ' (8:glossary) (7:exports 1:x 71:%s))' % a,            # a group the record has not
+            head.replace('linked/1', 'linked/2') + body + ' (8:glossary))',      # another version
+            head + body + '  (8:glossary))',                                     # two spaces
+            head + body + ' (8:glossary))\n',                                    # a byte after the record
+            head + body,                                                         # cut short
+            '(linked lexlean/linked/1)',                                         # the token form
+            '']
+
+
+def linkings():
+    """each environment with the requests made in it."""
+    head = '\\begin{lexlean}{%s}\n%s\\title{Natural number addition}\n'
+    body = '\\begin{semanticmodule}\n%s\\end{semanticmodule}\n\\end{lexlean}\n'
+    nat, boolean = '\\useglossary{lexlean.std.nat@1.2.0}\n', '\\useglossary{lexlean.std.bool@1.2.0}\n'
+    text, order = '\\importmodule{LexLeanStd.Text}\n', '\\importmodule{LexLeanStd.Order}\n'
+    alone = head % ('One', nat) + body % DOUBLE_NOTATION                     # no import
+    one = head % ('Two', nat + text) + body % DOUBLE_NOTATION                # one import
+    two = head % ('Two', nat + boolean + text + order) + body % DOUBLE_NOTATION
+    other = head % ('Three', boolean + nat + order + text + text) + body % DOUBLE_NOTATION   # the same, in another order, one twice
+    renamed = head % ('Four', nat + text) + body % DOUBLE_NOTATION           # another name, the same header and body
+    twice = head % ('Two', nat + text) + body % TWICE_NOTATION               # another body
+    absent = head % ('Five', nat + '\\importmodule{Absent}\n') + body % DOUBLE_NOTATION
+    empty = head % ('Six', nat) + body % ')('                                # no module
+    docs = [alone, one, two, other, renamed, twice, absent, empty, DOUBLE_NOTATION, DOUBLE]
+    a, b, c = label('text one'), label('order one'), label('text two')
+    first = 'LexLeanStd.Text\t%s\nLexLeanStd.Order\t%s\n' % (a, b)
+    second = 'LexLeanStd.Text\t%s\nLexLeanStd.Order\t%s\n' % (c, b)       # an import changed
+    third = 'LexLeanStd.Text\tsha256:%s\nLexLeanStd.Order\t%s\n' % ('0' * 64, b)   # a label of another axis
+    asked = [m + '\t' + d for d in docs for m in (LINKED, KAPPA)] + ['text/plain\t' + one, 'nothing']
+    return [(first, asked), (second, [KAPPA + '\t' + alone, KAPPA + '\t' + one, KAPPA + '\t' + two]), (third, [KAPPA + '\t' + one]),
+            ('', [KAPPA + '\t' + alone, KAPPA + '\t' + one])]
+
+
 # ---- a store, and a request to it by kappa alone
 
 def entries(store):
@@ -300,8 +496,8 @@ def generate_from(store, request):
     if '\t' not in request:
         return 'refused: a request to a store is a media type, a tab, then a kappa'
     media, name = request.split('\t', 1)
-    if re.fullmatch(r'sha256:[0-9a-f]{64}', name) is None:
-        return 'refused: ' + name + ' is no kappa, which is sha256: and 64 lowercase hexadecimal digits'
+    if re.fullmatch(r'blake3:[0-9a-f]{64}', name) is None:
+        return 'refused: ' + name + ' is no kappa, which is blake3: and 64 lowercase hexadecimal digits'
     for kind, named, content in entries(store)[0]:
         if named == name and kind == TREE:
             if label(content) == name and valid(content.encode()):
@@ -347,7 +543,7 @@ def conforms(media, artifact):
     if media == TEX:
         return artifact in WRITTEN.values()
     if media == KAPPA:
-        return re.fullmatch(r'sha256:[0-9a-f]{64}', artifact) is not None
+        return re.fullmatch(r'blake3:[0-9a-f]{64}', artifact) is not None
     return media == BUNDLE and coherent(artifact)
 
 
@@ -357,7 +553,7 @@ def stores():
     k, k2 = double[KAPPA], twice[KAPPA]
     held = entry(TREE, double[TREE]) + entry(TREE, twice[TREE])
     asked = [m + '\t' + n for n in (k, k2) for m in TYPES]
-    asked += [TEX + '\t' + label('[4]'), TEX + '\tsha256:XYZ', TEX + '\t', 'nokappa', KAPPA + '\t' + k.upper()]
+    asked += [TEX + '\t' + label('[4]'), TEX + '\tblake3:XYZ', TEX + '\t', 'nokappa', KAPPA + '\t' + k.upper()]
     other = '(3:mod 5:empty)'                                          # a well-formed S-expression that is no tree
     forged = TREE + '\t' + k + '\t' + str(len(twice[TREE])) + '\n' + twice[TREE] + '\n'      # another tree under a module's label
     loose = entry(TREE, other)                                         # bytes that are no tree, under their own true label
@@ -438,7 +634,7 @@ def judge(request):
         return ('refused: a request is admit, then a candidate, a parent, the current kernel, the lineage, a verifier, '
                 'a signature and a verdict, each after a tab')
     _, candidate, parent, head, lineage, verifier, signature, verdict = parts
-    if re.fullmatch(r'sha256:[0-9a-f]{64}', candidate) is None:
+    if re.fullmatch(r'blake3:[0-9a-f]{64}', candidate) is None:
         return 'refused: ' + candidate + ' is no kappa, and a kernel is named by the kappa of its own record'
     if signature != 'none':
         return ('refused: kernel ' + candidate + ' carries a signature, but a kernel is keyless: only the verification of '
@@ -526,8 +722,8 @@ def small(repo, path):
 
 
 def lines(repo):
-    # kappa-registry's label of the blob `hello world` (its conformance test `blob_kappa_is_sha256`)
-    out = ['registry sha256:b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9']
+    # the label of no bytes, which is the first test vector of the BLAKE3 specification
+    out = ['vector blake3:af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262']
     for r in requests():
         answer = generate(r)
         marks = ''.join('1' if conforms(m, answer) else '0' for m in FACETS)
@@ -544,10 +740,15 @@ def lines(repo):
     for store, asked in stores():
         out.append('store ' + ('1' if sound(store) else '0') + ('1' if coherent(store) else '0'))
         out += ['at ' + shown(r) + ' => ' + shown(generate_from(store, r)) for r in asked]
+    for environment, asked in linkings():
+        for r in asked:
+            answer = generate_linked(environment, r)
+            out.append('linked ' + shown(r) + ' => ' + ('1' if valid_linked(answer.encode()) else '0') + ' ' + shown(answer))
     out += ['pair ' + ('1' if alike else '0') for _, _, alike in pairs()]
     out += ['judge ' + shown(r) + ' => ' + shown(judge(r)) for r in judged()]
     out += ['tree ' + shown(c) + ' => ' + ('1' if valid(c.encode()) else '0') for c in controls()]
     out += ['manifest ' + shown(c) + ' => ' + ('1' if valid_manifest(c.encode()) else '0') for c in manifests()]
+    out += ['record ' + shown(c) + ' => ' + ('1' if valid_linked(c.encode()) else '0') for c in linkeds()]
     # of a document: its notation conforms; the notation alone is a seed of the same kappa; its tree is valid; its
     # bundle conforms; the bundle, as a store, answers the notation and the tree for the kappa; and of a small one
     # that has a canonical JSON, that JSON is a seed of the same kappa
@@ -561,11 +762,15 @@ def reads(repo):
     for store, asked in stores():
         out.append('store ' + shown(store))
         out += ['at ' + shown(r) for r in asked]
+    for environment, asked in linkings():
+        out.append('environment ' + shown(environment))
+        out += ['linked ' + shown(r) for r in asked]
     for one, two, _ in pairs():
         out += ['first ' + shown(one), 'second ' + shown(two)]
     out += ['judge ' + shown(r) for r in judged()]
     out += ['tree ' + shown(c) for c in controls()]
     out += ['manifest ' + shown(c) for c in manifests()]
+    out += ['record ' + shown(c) for c in linkeds()]
     return out + ['document %d %s %s' % (n, 'small' if small(repo, d) and in_latin(repo, d) else 'large', d)
                   for n, d in enumerate(documents_of(repo))]
 

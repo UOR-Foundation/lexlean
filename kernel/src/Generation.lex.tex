@@ -2,7 +2,9 @@
 \useglossary{lexlean.std.nat@1.2.0}
 \importmodule{LexLeanStd.Text}
 \importmodule{LexLeanStd.Numeral}
-\importmodule{LexLeanKappa.Label}
+\importmodule{LexLeanStd.Order}
+\importmodule{LexLeanKappa.Axis}
+\importmodule{LexLeanStd.Blake3}
 \importmodule{LexLeanKappa.Json}
 \importmodule{LexLeanStd.Json}
 \importmodule{LexLeanStd.JsonRead}
@@ -210,7 +212,7 @@ definition{
   name: entry,
   parameters: [mediaType : Bytes, content : Bytes],
   result: Bytes,
-  body: (prim append (prim append (prim append mediaType 0x09 : Bytes) (prim append (LexLeanKappa.Label::kappaLabel content) 0x09 : Bytes) : Bytes) (prim append (prim append (LexLeanStd.Numeral::decimal (prim length content : Nat)) 0x0a : Bytes) (prim append content 0x0a : Bytes) : Bytes) : Bytes),
+  body: (prim append (prim append (prim append mediaType 0x09 : Bytes) (prim append (LexLeanStd.Blake3::blake3Label content) 0x09 : Bytes) : Bytes) (prim append (prim append (LexLeanStd.Numeral::decimal (prim length content : Nat)) 0x0a : Bytes) (prim append content 0x0a : Bytes) : Bytes) : Bytes),
   axioms: [Quot.sound, propext]
 }
 
@@ -226,7 +228,7 @@ definition{
   name: manifestOf,
   parameters: [found : Admitted],
   result: Bytes,
-  body: (Manifest::of (LexLeanKappa.Label::kappaLabel (project found shaped)) (treeType) (jsonType) (jsonOf found) (texType) (written (project found value))),
+  body: (Manifest::of (LexLeanStd.Blake3::blake3Label (project found shaped)) (treeType) (jsonType) (jsonOf found) (texType) (written (project found value))),
   axioms: [Quot.sound, propext]
 }
 
@@ -242,7 +244,7 @@ definition{
   name: route,
   parameters: [mediaType : Bytes, found : Admitted],
   result: Bytes,
-  body: (if (same mediaType (treeType)) then (project found shaped) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::kappaLabel (project found shaped)) else (if (same mediaType (jsonType)) then (match (jsonOf found)
+  body: (if (same mediaType (treeType)) then (project found shaped) else (if (same mediaType (kappaKey)) then (LexLeanStd.Blake3::blake3Label (project found shaped)) else (if (same mediaType (jsonType)) then (match (jsonOf found)
     | Option.none => (jsonRefusal)
     | Option.some form => form) else (if (same mediaType (texType)) then (match (written (project found value))
     | Option.none => (notationRefusal)
@@ -281,7 +283,7 @@ definition{
   name: conformsFacet,
   parameters: [mediaType : Bytes, artifact : Bytes],
   result: Bool,
-  body: (if (same mediaType (manifestType)) then (Manifest::valid artifact (treeType) (jsonType) (texType)) else (if (same mediaType (treeType)) then (Ccmas::valid artifact) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Label::isLabel artifact) else (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
+  body: (if (same mediaType (manifestType)) then (Manifest::valid artifact (treeType) (jsonType) (texType)) else (if (same mediaType (treeType)) then (Ccmas::valid artifact) else (if (same mediaType (kappaKey)) then (LexLeanKappa.Axis::isLabelOn (text "blake3") artifact) else (if (same mediaType (jsonType)) then (match (LexLeanKappa.Json::canonicalJson artifact)
     | Option.none => false
     | Option.some form => (same form artifact)) else (if (same mediaType (texType)) then (match (readValue artifact)
     | Option.none => false
@@ -319,7 +321,7 @@ definition{
   name: truly,
   parameters: [found : Entry],
   result: Bool,
-  body: (same (LexLeanKappa.Label::kappaLabel (project found content)) (project found label)),
+  body: (same (LexLeanStd.Blake3::blake3Label (project found content)) (project found label)),
   axioms: [Quot.sound, propext]
 }
 
@@ -380,7 +382,7 @@ definition{
   name: labelRefusal,
   parameters: [label : Bytes],
   result: Bytes,
-  body: (prim append (prim append (text "refused: ") label : Bytes) (text " is no kappa, which is sha256: and 64 lowercase hexadecimal digits") : Bytes)
+  body: (prim append (prim append (text "refused: ") label : Bytes) (text " is no kappa, which is blake3: and 64 lowercase hexadecimal digits") : Bytes)
 }
 
 definition{
@@ -401,9 +403,9 @@ definition{
   name: facetFrom,
   parameters: [store : Bytes, mediaType : Bytes, label : Bytes],
   result: Bytes,
-  body: (if (LexLeanKappa.Label::isLabel label) then (match (resolve store label)
+  body: (if (LexLeanKappa.Axis::isLabelOn (text "blake3") label) then (match (resolve store label)
     | Option.none => (absentRefusal label)
-    | Option.some shaped => (if (same (LexLeanKappa.Label::kappaLabel shaped) label) then (match (stated shaped)
+    | Option.some shaped => (if (same (LexLeanStd.Blake3::blake3Label shaped) label) then (match (stated shaped)
       | Option.none => (forgedRefusal label)
       | Option.some found => (route mediaType found)) else (forgedRefusal label))) else (labelRefusal label)),
   axioms: [Quot.sound, propext]
@@ -446,6 +448,204 @@ definition{
   parameters: [mediaType : Bytes, artifact : Bytes],
   result: Bool,
   body: (if (same mediaType (bundleType)) then (coherent artifact) else (conformsFacet mediaType artifact)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: linkedType,
+  parameters: [],
+  result: Bytes,
+  body: (text "application/x.lexlean.linked")
+}
+
+definition{name: linkedVersion, parameters: [], result: Bytes, body: (text "lexlean/linked/1")}
+
+definition{
+  name: nameIn,
+  parameters: [line : Bytes, control : Bytes],
+  result: (Option Bytes),
+  body: (if (LexLeanStd.Text::startsWith line control) then (if (LexLeanStd.Text::endsWith line 0x7d) then (ctor Option.some [Bytes] (LexLeanStd.Text::sliceOr line (prim length control : Nat) (prim subtract (prim subtract (prim length line : Nat) (prim length control : Nat) : Nat) 1 : Nat))) else (ctor Option.none [Bytes])) else (ctor Option.none [Bytes]))
+}
+
+definition{
+  name: namesIn,
+  parameters: [lines : (List Bytes), control : Bytes],
+  result: (List (Bytes * Bytes)),
+  body: (match lines
+    | List.nil => (nil (Bytes * Bytes))
+    | List.cons head tail => (match (nameIn (LexLeanStd.Text::chomp head) control)
+      | Option.none => (namesIn tail control)
+      | Option.some stating => (cons (stating, 0x) (namesIn tail control)))),
+  recursive_argument: lines
+}
+
+definition{
+  name: kappaIn,
+  parameters: [lines : (List Bytes), name : Bytes],
+  result: (Option Bytes),
+  body: (match lines
+    | List.nil => (ctor Option.none [Bytes])
+    | List.cons head tail => (let line : Bytes := (LexLeanStd.Text::chomp head); (if (LexLeanStd.Text::startsWith line (prim append name 0x09 : Bytes)) then (let given : Bytes := (tailFrom line ((prim length name : Nat) + 1)); (if (LexLeanKappa.Axis::isLabelOn (text "blake3") given) then (ctor Option.some [Bytes] given) else (kappaIn tail name))) else (kappaIn tail name)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: lines
+}
+
+definition{
+  name: unique,
+  parameters: [pairs : (List (Bytes * Bytes))],
+  result: (List (Bytes * Bytes)),
+  body: (prim list_fold (fun (kept : (List (Bytes * Bytes))) (each : (Bytes * Bytes)) => (cons each kept)) (nil (Bytes * Bytes)) (prim list_fold (fun (kept : (List (Bytes * Bytes))) (each : (Bytes * Bytes)) => (LexLeanStd.Json::keepLast kept each)) (nil (Bytes * Bytes)) (LexLeanStd.Order::sortEntries pairs) : (List (Bytes * Bytes))) : (List (Bytes * Bytes))),
+  axioms: [propext]
+}
+
+definition{
+  name: firstMissing,
+  parameters: [imports : (List (Bytes * Bytes)), environment : (List Bytes)],
+  result: (Option Bytes),
+  body: (match imports
+    | List.nil => (ctor Option.none [Bytes])
+    | List.cons head tail => (match (kappaIn environment (first head))
+      | Option.none => (ctor Option.some [Bytes] (first head))
+      | Option.some given => (firstMissing tail environment))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: imports
+}
+
+definition{
+  name: glossaryTexts,
+  parameters: [glossaries : (List (Bytes * Bytes))],
+  result: (List Bytes),
+  body: (match glossaries
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (Ccmas::atom (first head)) (glossaryTexts tail))),
+  recursive_argument: glossaries
+}
+
+definition{
+  name: importTexts,
+  parameters: [imports : (List (Bytes * Bytes)), environment : (List Bytes)],
+  result: (List Bytes),
+  body: (match imports
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (match (kappaIn environment (first head))
+      | Option.none => (importTexts tail environment)
+      | Option.some given => (cons (Ccmas::listed (cons (Ccmas::atom (text "import")) (cons (Ccmas::atom (first head)) (cons (Ccmas::atom given) (nil Bytes))))) (importTexts tail environment)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: imports
+}
+
+definition{
+  name: linkedRecord,
+  parameters: [
+    kappa : Bytes,
+    glossaries : (List (Bytes * Bytes)),
+    imports : (List (Bytes * Bytes)),
+    environment : (List Bytes)
+  ],
+  result: Bytes,
+  body: (Ccmas::listed (cons (Ccmas::atom (text "linked")) (cons (Ccmas::atom (linkedVersion)) (cons (Ccmas::listed (cons (Ccmas::atom (text "body")) (cons (Ccmas::atom kappa) (nil Bytes)))) (cons (Ccmas::listed (cons (Ccmas::atom (text "glossary")) (glossaryTexts glossaries))) (importTexts imports environment)))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: ascending,
+  parameters: [parts : (List Bytes)],
+  result: Bool,
+  body: (match parts
+    | List.nil => true
+    | List.cons head tail => (match tail
+      | List.nil => true
+      | List.cons next later => (if (LexLeanStd.Order::lessBytes head next) then (ascending tail) else false))),
+  axioms: [propext],
+  recursive_argument: parts
+}
+
+definition{
+  name: importsStated,
+  parameters: [groups : (List (List Bytes)), above : Bytes],
+  result: Bool,
+  body: (match groups
+    | List.nil => true
+    | List.cons head tail => (if ((prim length head : Nat) =? 3) then (if (same (Manifest::item head 0) (text "import")) then (if (LexLeanStd.Order::lessBytes above (Manifest::item head 1)) then (if (LexLeanKappa.Axis::isLabelOn (text "blake3") (Manifest::item head 2)) then (importsStated tail (Manifest::item head 1)) else false) else false) else false) else false)),
+  axioms: [Quot.sound, propext],
+  recursive_argument: groups
+}
+
+definition{
+  name: glossaryStated,
+  parameters: [group : (List Bytes)],
+  result: Bool,
+  body: (match group
+    | List.nil => false
+    | List.cons head tail => (if (same head (text "glossary")) then (ascending tail) else false)),
+  axioms: [propext]
+}
+
+definition{
+  name: bodyStated,
+  parameters: [group : (List Bytes)],
+  result: Bool,
+  body: (if ((prim length group : Nat) =? 2) then (if (same (Manifest::item group 0) (text "body")) then (LexLeanKappa.Axis::isLabelOn (text "blake3") (Manifest::item group 1)) else false) else false),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: linkedValid,
+  parameters: [artifact : Bytes],
+  result: Bool,
+  body: (match (Manifest::readTagged artifact (text "linked") (linkedVersion))
+    | Option.none => false
+    | Option.some groups => (if (same (Manifest::writeTagged (text "linked") (linkedVersion) groups) artifact) then (match groups
+      | List.nil => false
+      | List.cons head tail => (if (bodyStated head) then (match tail
+        | List.nil => false
+        | List.cons next later => (if (glossaryStated next) then (importsStated later 0x) else false)) else false)) else false)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: documentRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: a linked kappa is of a document, whose glossaries and imports stand before its semantic module, and the seed is none")
+}
+
+definition{
+  name: missingRefusal,
+  parameters: [name : Bytes],
+  result: Bytes,
+  body: (prim append (prim append (text "refused: the document imports ") name : Bytes) (text ", and the environment states no kappa for it") : Bytes)
+}
+
+definition{
+  name: linkedFacet,
+  parameters: [environment : Bytes, mediaType : Bytes, seed : Bytes],
+  result: Bytes,
+  body: (match (LexLeanBoot.SurfaceModule::locateModule seed)
+    | Option.none => (documentRefusal)
+    | Option.some located => (match (admitted seed)
+      | Option.none => (seedRefusal)
+      | Option.some found => (let header : (List Bytes) := (LexLeanStd.Text::lines (LexLeanStd.Text::sliceOr seed 0 (project located bodyStart))); (let known : (List Bytes) := (LexLeanStd.Text::lines environment); (let imports : (List (Bytes * Bytes)) := (unique (namesIn header (text "\\importmodule{"))); (match (firstMissing imports known)
+        | Option.some name => (missingRefusal name)
+        | Option.none => (let whole : Bytes := (linkedRecord (LexLeanStd.Blake3::blake3Label (project found shaped)) (unique (namesIn header (text "\\useglossary{"))) imports known); (if (same mediaType (linkedType)) then whole else (if (same mediaType (kappaKey)) then (LexLeanStd.Blake3::blake3Label whole) else (unknownRefusal mediaType)))))))))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: generateLinked,
+  parameters: [environment : Bytes, request : Bytes],
+  result: Bytes,
+  body: (match (LexLeanStd.Text::find request 0x09)
+    | Option.none => (shapeRefusal)
+    | Option.some at => (linkedFacet environment (LexLeanStd.Text::sliceOr request 0 at) (tailFrom request (at + 1)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: conformsLinked,
+  parameters: [mediaType : Bytes, artifact : Bytes],
+  result: Bool,
+  body: (if (same mediaType (linkedType)) then (linkedValid artifact) else (conforms mediaType artifact)),
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}
