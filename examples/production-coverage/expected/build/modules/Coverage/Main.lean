@@ -22,7 +22,7 @@ namespace Coverage.Main
 
 @[expose] public def options (v : Option (Nat)) (r : Except (Bool) (Nat)) : Nat := ((match v with | Option.none => 0 | Option.some x => x) + (match r with | Except.ok y => y | Except.error flag => (if flag then 1 else 2)))
 
-@[expose] public def builders (n : Nat) : (Prod (Option (Nat)) (Except (Unit) (Nat))) := (Option.some (Nat.succ (n)), (if (Nat.blt (n) (3)) then Except.ok (Nat.zero) else Except.error (())))
+@[expose] public def builders (n : Nat) : (Prod (Option (Nat)) (Except (Unit) (Nat))) := ((Option.some (Nat.succ (n)) : Option (Nat)), (if (Nat.blt (n) (3)) then (Except.ok (Nat.zero) : Except (Unit) (Nat)) else (Except.error (()) : Except (Unit) (Nat))))
 
 @[expose] public def pairs (p : (Prod (Nat) (Bool))) : (Prod (Bool) (Nat)) := ((p).2, (p).1)
 

@@ -56,7 +56,7 @@
 \noindent Parameters: \texttt{(key : ByteArray) (found : Option (ByteArray)) (entry : (Prod (ByteArray) (ByteArray)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(if (LexLeanRuntime.equal (key) ((entry).1) : Bool) then Option.some ((entry).2) else found)}.\par
+\noindent Definition: \texttt{(if (LexLeanRuntime.equal (key) ((entry).1) : Bool) then (Option.some ((entry).2) : Option (ByteArray)) else found)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{mapGet}}
 \noindent Kind: \texttt{definition}.\par
@@ -65,7 +65,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (entry : (Prod (ByteArray) (ByteArray))) => getStep (key) (found) (entry))) (Option.none) (entries) : Option (ByteArray))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (entry : (Prod (ByteArray) (ByteArray))) => getStep (key) (found) (entry))) ((Option.none : Option (ByteArray))) (entries) : Option (ByteArray))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{removeEntryStep}}
 \noindent Kind: \texttt{definition}.\par
