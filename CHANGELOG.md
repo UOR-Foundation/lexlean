@@ -33,6 +33,12 @@ and Unreleased holds what has landed since.
   for it, so a caller that repairs a model from a `check` result needs no second call per code
   (`CL-33`, §20.6, #665). Nothing else in the result changes, a result without the option is
   byte for byte what it was, and human mode ignores the option.
+- `lexlean lexicon [--entry <ID>]... [--search <TEXT>]` reads and searches the project's lexicon
+  (`CL-34`, §23.4, #667). It prints the canonical `lexlean/lexicon-entries/1` document: the packages
+  the lock pins with their κ-labels, and each selected entry with its category, frame, signature,
+  and surface forms. The vocabulary is closed and a guessed form is refused, so a caller can now ask
+  what exists. No module is checked, no lock is taken and nothing is written, so it runs in the
+  `wasm32-wasip1` build.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,

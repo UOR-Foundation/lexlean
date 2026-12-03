@@ -167,6 +167,15 @@ enum CommandKind {
         /// The diagnostic code.
         code: String,
     },
+    /// Print entries of the project's lexicon.
+    Lexicon {
+        /// Only the entry with this qualified ID, `<package>::<entry>`.
+        #[arg(long, value_name = "ID")]
+        entry: Vec<String>,
+        /// Only entries whose qualified ID or a form's spelling contains TEXT.
+        #[arg(long, value_name = "TEXT")]
+        search: Option<String>,
+    },
     /// Export production roots to certified Rust packages (§24.7).
     Production {
         #[command(subcommand)]
@@ -193,7 +202,7 @@ enum ProductionAction {
 }
 
 /// The command names, in the order of §23.4.
-const COMMAND_NAMES: [&str; 12] = [
+const COMMAND_NAMES: [&str; 13] = [
     "init",
     "lock",
     "check",
@@ -205,6 +214,7 @@ const COMMAND_NAMES: [&str; 12] = [
     "migrate",
     "clean",
     "explain",
+    "lexicon",
     "production",
 ];
 
@@ -658,6 +668,7 @@ pub fn run(
         CommandKind::Migrate { .. } => "migrate",
         CommandKind::Clean => "clean",
         CommandKind::Explain { .. } => "explain",
+        CommandKind::Lexicon { .. } => "lexicon",
         CommandKind::Production { .. } => "production",
     };
 
@@ -894,6 +905,13 @@ pub fn run(
                         )
                     };
                     outcome.modules = result.modules.into_iter().collect();
+                    Ok(())
+                }
+                CommandKind::Lexicon { entry, search } => {
+                    // The lexicon the lock pins, as `check` reads it: no
+                    // module, no lock, no write (§23.4).
+                    let ids: BTreeSet<String> = entry.into_iter().collect();
+                    outcome.document = Some(engine.lexicon(&ids, search.as_deref())?);
                     Ok(())
                 }
                 CommandKind::Clean => {

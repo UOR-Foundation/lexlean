@@ -1284,6 +1284,7 @@ pub(crate) fn run(id: &str) {
         "CL-31" => super::wasi::fmt_stdout(),
         "CL-32" => super::wasi::build_stdout(),
         "CL-33" => super::wasi::explain_diagnostics(),
+        "CL-34" => super::wasi::lexicon(),
         other => panic!("no cli-api case is wired for {other}"),
     }
 }

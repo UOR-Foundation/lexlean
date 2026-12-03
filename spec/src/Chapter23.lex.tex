@@ -645,7 +645,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [4, 1, "`production`"],
+    arguments: [4, 1, "`lexicon`"],
     constructor: DocRows::Item.heading,
     type_arguments: []
   },
@@ -654,6 +654,44 @@ definition{
 
 definition{
   name: i0052,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: ["text", (cons "lexlean lexicon [--entry <ID>]... [--search <TEXT>]" (nil String))],
+    constructor: DocRows::Item.fence,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0053,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "Prints entries of the project's lexicon: the packages the current lock pins, read as `check` reads them. It runs no part of the check pipeline on a module, takes no lock, and writes nothing. In human mode a project whose lock is current writes to stdout exactly one canonical JSON document and nothing else, `lexlean/lexicon-entries/1`, with the members `spec`; `packages`, every package of the lexicon in ID order, each with `id`, `version`, `manifest_kappa`, and `tree_kappa`, the values a lexicon closure records for it (§21.6); and `entries`, the selected entries in package order and then entry order. Each entry has `id`, its qualified ID `<package>::<entry>`; `package`, `version`, and `entry`; `category`, `frame`, and `surface_arity`; `signature`, its canonical signature, and `signature_kappa`, that signature's κ-label, when the category has one; `precedence` and `associativity` when the entry states them; and `forms`, its surface forms in the entry's order, each with `id`, `channel`, `surface`, `canonical_source`, and `features` (§13). With no option every entry is selected. `--entry`, which may repeat, selects the entries with those qualified IDs, and an ID the lexicon does not hold is `LLC0001`. `--search` selects the entries whose qualified ID, or the surface of one of whose forms, contains the text, compared by code point with no folding; with `--entry` an entry must satisfy both. In JSON mode it writes one command result with `command` set to `lexicon`. A project whose lock `check` refuses exits and reports as `check` does and writes no document (`CL-34`)." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0054,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [4, 1, "`production`"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0055,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -668,7 +706,7 @@ definition{
 }
 
 definition{
-  name: i0053,
+  name: i0056,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -682,7 +720,7 @@ definition{
 }
 
 definition{
-  name: i0054,
+  name: i0057,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -694,7 +732,7 @@ definition{
 }
 
 definition{
-  name: i0055,
+  name: i0058,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -706,7 +744,7 @@ definition{
 }
 
 definition{
-  name: i0056,
+  name: i0059,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -720,7 +758,7 @@ definition{
 }
 
 definition{
-  name: i0057,
+  name: i0060,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -734,7 +772,7 @@ definition{
 }
 
 definition{
-  name: i0058,
+  name: i0061,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -746,7 +784,7 @@ definition{
 }
 
 definition{
-  name: i0059,
+  name: i0062,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -760,7 +798,7 @@ definition{
 }
 
 definition{
-  name: i0060,
+  name: i0063,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -774,7 +812,7 @@ definition{
 }
 
 definition{
-  name: i0061,
+  name: i0064,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -786,7 +824,7 @@ definition{
 }
 
 definition{
-  name: i0062,
+  name: i0065,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -798,7 +836,7 @@ definition{
 }
 
 definition{
-  name: i0063,
+  name: i0066,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -812,7 +850,7 @@ definition{
 }
 
 definition{
-  name: i0064,
+  name: i0067,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -824,7 +862,7 @@ definition{
 }
 
 definition{
-  name: i0065,
+  name: i0068,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -838,7 +876,7 @@ definition{
 }
 
 definition{
-  name: i0066,
+  name: i0069,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
