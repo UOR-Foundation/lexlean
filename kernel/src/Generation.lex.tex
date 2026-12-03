@@ -627,7 +627,7 @@ definition{
       | Option.none => (seedRefusal)
       | Option.some found => (let header : (List Bytes) := (LexLeanStd.Text::lines (LexLeanStd.Text::sliceOr seed 0 (project located bodyStart))); (let known : (List Bytes) := (LexLeanStd.Text::lines environment); (let imports : (List (Bytes * Bytes)) := (unique (namesIn header (text "\\importmodule{"))); (match (firstMissing imports known)
         | Option.some name => (missingRefusal name)
-        | Option.none => (let whole : Bytes := (linkedRecord (LexLeanStd.Blake3::blake3Label (project found shaped)) (unique (namesIn header (text "\\useglossary{"))) imports known); (if (same mediaType (linkedType)) then whole else (if (same mediaType (kappaKey)) then (LexLeanStd.Blake3::blake3Label whole) else (unknownRefusal mediaType)))))))))),
+        | Option.none => (let whole : Bytes := (linkedRecord (LexLeanStd.Blake3::blake3Label (project found shaped)) (unique (namesIn header (prim append (text "\\useglossary") 0x7b : Bytes))) imports known); (if (same mediaType (linkedType)) then whole else (if (same mediaType (kappaKey)) then (LexLeanStd.Blake3::blake3Label whole) else (unknownRefusal mediaType)))))))))),
   axioms: [Quot.sound, propext]
 }
 

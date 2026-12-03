@@ -1,6 +1,6 @@
 spec = "lexlean/lock/4"
 language = "1.2"
-compiler_semantics = "blake3:70995069e14da8c7eac9c3594b1b4a2820da8d8b3b5adbdf9de982adb6c2b20a"
+compiler_semantics = "blake3:8b37b7e7bbe32b69f79c750b1585df40bee422950edb61b3ad3df4af9a94a2d5"
 project_config_kappa = "blake3:1119b9450c9b640bead9e1ac96fef644bb52d29e49d426cb96743f9ecfa3175f"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 
@@ -52,7 +52,7 @@ version = "1.0.0"
 kind = "path"
 source = "bootstrap"
 module_prefix = "LexLeanBoot"
-tree_kappa = "blake3:b6ba4f613a334f507bb7eaf7880fa693311ac0323450994cc8da8299f581d41e"
+tree_kappa = "blake3:6025dc8e93e0887baa2d5520f29846fa2118e50b3b84aa5b444ffe1e0302135c"
 manifest_kappa = "blake3:1d0f81748ac18bcbc910284abefbefe8ebd4c6c0b4efda6e4e3fcea936c3d30c"
 imports = ["std@1.0.0"]
 
