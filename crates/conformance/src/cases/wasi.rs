@@ -1,4 +1,5 @@
-//! The `cli-api` suite, `check` on WASI: CL-25 (SPEC.md §8.3).
+//! The `cli-api` suite, `check` on WASI: CL-25 (SPEC.md §8.3), and the
+//! commands that print one document on either host: CL-26 to CL-29.
 //!
 //! The executable is built for `wasm32-wasip1` from this tree and run by
 //! Node's `node:wasi`, a WASI host over the real file system, so a project
@@ -966,4 +967,233 @@ pub(crate) fn lean_module_policies() {
             attested.len()
         );
     }
+}
+
+/// CL-29.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn production_project() {
+    use lexlean::api::production::{
+        Evidence, EvidenceKind, Expectation, PackageName, ProductionRequest, RootRequest,
+    };
+    use lexlean::artifact::content_id::Kappa;
+
+    // The certified bundle of the production example, and the request that
+    // names each of its packages and offers no evidence.
+    let exported = crate::production_export::exported("production");
+    let result = &exported.output.result;
+    let bundle = exported.bundle();
+    let request = ProductionRequest {
+        spec: "lexlean/production-request/2".to_owned(),
+        roots: result
+            .roots
+            .iter()
+            .map(|root| RootRequest {
+                root: root.root.clone(),
+                package: PackageName {
+                    name: root.outputs[0].package.name.clone(),
+                    version: root.outputs[0].package.version.clone(),
+                },
+                targets: root
+                    .outputs
+                    .iter()
+                    .map(|output| output.target.clone())
+                    .collect(),
+            })
+            .collect(),
+        expect: Expectation::default(),
+        evidence: Vec::new(),
+    };
+    let certified: std::collections::BTreeMap<String, Vec<u8>> =
+        crate::production_export::tree(&bundle.join("packages"))
+            .into_iter()
+            .map(|(path, bytes)| (format!("packages/{path}"), bytes))
+            .collect();
+    assert!(
+        certified.len() >= 4,
+        "CL-29: the bundle holds {} package files",
+        certified.len()
+    );
+
+    let project = P::copy_example("production");
+    let text = |request: &ProductionRequest| {
+        String::from_utf8(request.to_json()).expect("a request is UTF-8")
+    };
+    project.write("project.json", &text(&request));
+    // Evidence the command must not read: a path that leaves the project,
+    // which `build` refuses before it does anything else.
+    let mut with_evidence = request.clone();
+    with_evidence.evidence = vec![Evidence {
+        root: request.roots[0].root.clone(),
+        kind: EvidenceKind::Gnaf,
+        request: "../outside.json".to_owned(),
+        certificate: "../outside.json".to_owned(),
+        certificate_id: Kappa::of(b"x"),
+    }];
+    project.write("with-evidence.json", &text(&with_evidence));
+    let mut unknown = request.clone();
+    unknown.roots[0].root = "Production.Main.absent".to_owned();
+    unknown.roots.truncate(1);
+    project.write("unknown-root.json", &text(&unknown));
+    project.write(
+        "malformed.json",
+        "{\"spec\":\"lexlean/production-request/2\",\"roots\":[],\"lean\":1}",
+    );
+    let before = support::file_set(&project.root);
+
+    // Human mode: one canonical document, nothing on stderr, nothing written.
+    let (exit, document, stderr) = native(
+        &project.root,
+        &["production", "project", "--request", "project.json"],
+    );
+    assert_eq!(exit, 0, "CL-29: production project exits 0: {stderr}");
+    assert!(stderr.is_empty(), "CL-29: nothing on stderr: {stderr}");
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-29: nothing is written, so no lock is taken and no build root is made"
+    );
+    assert_eq!(
+        lexlean::artifact::canonical_json::Json::parse(document.as_bytes())
+            .expect("canonical JSON")
+            .to_file_bytes(),
+        document.as_bytes(),
+        "CL-29: the document is canonical JSON"
+    );
+    let parsed: serde_json::Value = serde_json::from_str(&document).expect("document JSON");
+    assert_eq!(parsed["spec"], "lexlean/production-projection/1", "CL-29");
+    assert_eq!(parsed["certified"], false, "CL-29: it certifies nothing");
+    assert_eq!(
+        parsed["source_id"],
+        result.source.source_id.label(),
+        "CL-29: the source ID of the certified result"
+    );
+    assert_eq!(
+        parsed["semantic_id"],
+        result.source.semantic_id.label(),
+        "CL-29: the semantic ID of the certified result"
+    );
+    // Each file is the one `build` published, and there is no other.
+    let files = parsed["files"].as_array().expect("files");
+    let mut paths = Vec::new();
+    for file in files {
+        let path = file["path"].as_str().expect("path").to_owned();
+        let text = file["text"].as_str().expect("text").as_bytes();
+        let published = certified
+            .get(&path)
+            .unwrap_or_else(|| panic!("CL-29: {path} is not a file of the certified bundle"));
+        assert!(
+            published.as_slice() == text,
+            "CL-29: {path} is byte for byte the file production build publishes"
+        );
+        assert_eq!(
+            file["kappa"],
+            Kappa::of(text).label(),
+            "CL-29: {path}: the label of its text"
+        );
+        assert_eq!(
+            file["byte_length"].as_u64(),
+            Some(text.len() as u64),
+            "CL-29: {path}: its length"
+        );
+        paths.push(path);
+    }
+    assert_eq!(
+        paths,
+        certified.keys().cloned().collect::<Vec<_>>(),
+        "CL-29: every package file of the bundle, in path order"
+    );
+
+    // The request's evidence is not read: the same document.
+    let (exit, again, stderr) = native(
+        &project.root,
+        &["production", "project", "--request", "with-evidence.json"],
+    );
+    assert_eq!(exit, 0, "CL-29: evidence is not read: {stderr}");
+    assert_eq!(again, document, "CL-29: evidence changes no byte");
+
+    // JSON mode: one command result that lists the paths and the two IDs.
+    let (exit, stdout, _) = native(
+        &project.root,
+        &[
+            "--diagnostic-format",
+            "json",
+            "production",
+            "project",
+            "--request",
+            "project.json",
+        ],
+    );
+    assert_eq!(exit, 0, "CL-29: JSON mode exits 0");
+    let outcome: serde_json::Value = serde_json::from_str(&stdout).expect("command result");
+    assert_eq!(outcome["command"], "production", "CL-29");
+    assert_eq!(outcome["success"], true, "CL-29");
+    assert_eq!(
+        outcome["artifacts"]
+            .as_array()
+            .expect("artifacts")
+            .iter()
+            .map(|path| path.as_str().expect("path").to_owned())
+            .collect::<Vec<_>>(),
+        paths,
+        "CL-29: the command result lists the projected paths"
+    );
+    assert_eq!(outcome["source_id"], parsed["source_id"], "CL-29");
+    assert_eq!(outcome["semantic_id"], parsed["semantic_id"], "CL-29");
+    assert!(
+        outcome["build_id"].is_null() && outcome["attestation_id"].is_null(),
+        "CL-29: no build and no attestation is claimed"
+    );
+
+    // Refusals: the code `build` gives, the exit code of its class, and no
+    // document.
+    for (file, code) in [("unknown-root.json", "LLC0202"), ("malformed.json", "LLC0201")] {
+        let (exit, stdout, stderr) = native(
+            &project.root,
+            &["production", "project", "--request", file],
+        );
+        assert_eq!(exit, 2, "CL-29: {file} is a usage refusal: {stderr}");
+        assert!(stdout.is_empty(), "CL-29: {file}: no document: {stdout}");
+        assert!(stderr.contains(code), "CL-29: {file}: {code}: {stderr}");
+    }
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-29: a refusal writes nothing either"
+    );
+
+    // The same document from the executable built for wasm32-wasip1.
+    if !wasi_backed("CL-29") {
+        return;
+    }
+    let module = build();
+    // A host that only checks and projects sets no file's times, so the
+    // module asks no host for that call.
+    let wasm = std::fs::read(module.as_std_path()).expect("the module reads");
+    let call = b"fd_filestat_set_times";
+    assert!(
+        !wasm.windows(call.len()).any(|window| window == call),
+        "CL-29: the module imports no `fd_filestat_set_times`"
+    );
+    let scratch = tempfile::Builder::new()
+        .prefix("lexlean-wasi-host-")
+        .tempdir()
+        .expect("tempdir");
+    let host = Utf8PathBuf::from_path_buf(scratch.path().join("host.mjs")).expect("utf8 path");
+    std::fs::write(host.as_std_path(), HOST).expect("write the host");
+    let (exit, hosted, stderr) = wasi(
+        &module,
+        &host,
+        &project.root,
+        &["production", "project", "--request", "project.json"],
+    );
+    assert_eq!(exit, 0, "CL-29: the WASI host exits 0: {stderr}");
+    assert!(
+        hosted == document,
+        "CL-29: the WASI host prints the document the native host prints"
+    );
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-29: the WASI host writes nothing"
+    );
 }
