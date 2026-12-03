@@ -3155,9 +3155,25 @@ mod tests {
 fn lean_error(output: &str) -> String {
     const LINES: usize = 12;
     const BYTES: usize = 1500;
+    const LINE_CHARS: usize = 300;
     let lines: Vec<&str> = output.lines().collect();
     let Some(start) = lines.iter().position(|line| line.contains("error")) else {
-        return "no error was reported".to_owned();
+        // Lean can fail and name no error, as an uncaught exception does. What
+        // it did say is then the only account of the failure there is.
+        return match lines
+            .iter()
+            .map(|line| line.trim())
+            .find(|line| !line.is_empty())
+        {
+            Some(first) => {
+                let mut said: String = first.chars().take(LINE_CHARS).collect();
+                if said.len() < first.len() {
+                    said.push_str(" ...");
+                }
+                format!("no error was reported; the output begins: {said}")
+            }
+            None => "no error was reported".to_owned(),
+        };
     };
     let first = lines[start];
     let mut out = first[first.find("error").unwrap_or(0)..].trim().to_owned();
@@ -3310,6 +3326,27 @@ mod resource_tests {
         assert!(text.starts_with("error: Application type mismatch"));
         assert!(text.contains("has type"));
         assert!(text.len() <= 1600);
-        assert_eq!(lean_error("fine"), "no error was reported");
+        assert_eq!(lean_error(""), "no error was reported");
+        assert_eq!(
+            lean_error(
+                "
+  
+"
+            ),
+            "no error was reported"
+        );
+        assert_eq!(
+            lean_error("fine"),
+            "no error was reported; the output begins: fine"
+        );
+        assert_eq!(
+            lean_error("
+uncaught exception: Could not find any oleans for: A.B
+more"),
+            "no error was reported; the output begins: uncaught exception: Could not find any oleans for: A.B"
+        );
+        let wide = "x".repeat(400);
+        assert!(lean_error(&wide).ends_with(" ..."));
+        assert!(lean_error(&wide).len() < 360);
     }
 }
