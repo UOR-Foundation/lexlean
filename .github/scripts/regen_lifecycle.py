@@ -52,6 +52,10 @@ HEADERS = {
         '      contents: write\n'
         '      actions: write\n'
         '      pull-requests: read\n'
+        "    # The link between the delivery step's `head` and the workflow's declared\n"
+        "    # output: a job passes on only the step outputs it maps.\n"
+        '    outputs:\n'
+        '      head: ${{ steps.deliver.outputs.head }}\n'
         '    steps:\n'
     ),
 }
@@ -483,6 +487,7 @@ STEPS = {
         ),
         (
             'name: Commit the regenerated tree to the pull request and run the gate there\n'
+            '        id: deliver\n'
             '        shell: bash\n'
             '        env:\n'
             '          GH_TOKEN: ${{ github.token }}\n'

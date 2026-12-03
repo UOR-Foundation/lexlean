@@ -46,6 +46,15 @@ on:
       atlas:
         type: boolean
         default: false
+    # A called workflow gives its caller only the outputs it declares here:
+    # `deliver-regenerated.sh` writing `head` to its step's GITHUB_OUTPUT is
+    # not enough, and without this `cut.yml` reads
+    # `needs.regenerate.outputs.head` as empty and skips its gate, landing and
+    # tag (cut run 47109735950, #673).
+    outputs:
+      head:
+        description: The commit the gate was dispatched on; empty when nothing was delivered
+        value: ${{ jobs.deliver.outputs.head }}
 
 permissions:
   contents: read
@@ -460,6 +469,10 @@ jobs:
       contents: write
       actions: write
       pull-requests: read
+    # The link between the delivery step's `head` and the workflow's declared
+    # output: a job passes on only the step outputs it maps.
+    outputs:
+      head: ${{ steps.deliver.outputs.head }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -469,6 +482,7 @@ jobs:
           name: regenerated-${{ inputs.ref || github.sha }}
           path: ${{ runner.temp }}/regenerated
       - name: Commit the regenerated tree to the pull request and run the gate there
+        id: deliver
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
