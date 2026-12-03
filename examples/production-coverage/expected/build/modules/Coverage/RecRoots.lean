@@ -8,7 +8,7 @@ set_option maxHeartbeats 1000000000
 set_option linter.constructorNameAsVariable false
 namespace Coverage.RecRoots
 
-@[expose] public def roseTotal (n : Nat) : Nat := Coverage.Recur.roseSize (Nat) (Coverage.Syntax.Rose.node (n) ((Coverage.Syntax.Rose.node (1) (([] : List (Coverage.Syntax.Rose (Nat)))) :: ([] : List (Coverage.Syntax.Rose (Nat))))))
+@[expose] public def roseTotal (n : Nat) : Nat := Coverage.Recur.roseSize (Nat) ((Coverage.Syntax.Rose.node (n) (((Coverage.Syntax.Rose.node (1) (([] : List (Coverage.Syntax.Rose (Nat)))) : Coverage.Syntax.Rose (Nat)) :: ([] : List (Coverage.Syntax.Rose (Nat))))) : Coverage.Syntax.Rose (Nat)))
 
 @[expose] public def syntaxTotal (e : Coverage.Syntax.Expr) : Nat := Coverage.Recur.exprSize (e)
 
