@@ -419,7 +419,7 @@ const TERM_SAMPLES: [&str; 42] = [
 /// allocation, overflowing representations, and recursion. A changed column
 /// is a change to LexLean's production contract, so it must change here too.
 #[rustfmt::skip]
-const REGISTRY_ROWS: [(&str, &str, bool, &[&str], bool); 152] = [
+const REGISTRY_ROWS: [(&str, &str, bool, &[&str], bool); 153] = [
     ("type.type", "formal-only", false, &[], false),
     ("type.parameter", "runtime", false, &[], false),
     ("type.nat", "runtime", false, &[], false),
@@ -551,6 +551,7 @@ const REGISTRY_ROWS: [(&str, &str, bool, &[&str], bool); 152] = [
     ("primitive.array_from_list", "formal-only", false, &[], false),
     ("primitive.array_to_list", "formal-only", false, &[], false),
     ("primitive.array_set", "formal-only", false, &[], false),
+    ("primitive.update", "runtime", true, &[], false),
     ("declaration.structure", "runtime", false, &[], false),
     ("declaration.class", "runtime", false, &[], false),
     ("declaration.instance", "runtime", false, &[], false),

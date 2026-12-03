@@ -294,6 +294,17 @@ fn primitive(operation: &Prim, values: &[Rv]) -> Out {
         (Prim::Utf8Decode, [Bytes(a)]) => {
             option(std::str::from_utf8(a).ok().map(|text| Str(text.into())))
         }
+        (Prim::Update, [Bytes(a), Nat(i), Fixed(IntKind::U8, byte)]) => option(
+            usize::try_from(*i)
+                .ok()
+                .filter(|at| *at < a.len())
+                .zip(u8::try_from(*byte).ok())
+                .map(|(at, value)| {
+                    let mut out = a.to_vec();
+                    out[at] = value;
+                    Bytes(out.into())
+                }),
+        ),
         (Prim::CompareBytes, [Bytes(a), Bytes(b)]) => Out::Value(Rv::Ord(a.cmp(b)), 0),
         (Prim::SplitExact, [Str(text), Str(delimiter), Fixed(IntKind::U32, maximum)]) => {
             let fields: Seq = text
