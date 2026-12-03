@@ -977,6 +977,13 @@ pub(crate) fn production_project() {
     };
     use lexlean::artifact::content_id::Kappa;
 
+    // The document is held against the certified bundle, and certifying needs
+    // the pinned Lean: a platform-bound host without it has nothing to compare
+    // with, and says so (§8.3).
+    if !support::lean_backed("CL-29") {
+        return;
+    }
+
     // The certified bundle of the production example, and the request that
     // names each of its packages and offers no evidence.
     let exported = crate::production_export::exported("production");
