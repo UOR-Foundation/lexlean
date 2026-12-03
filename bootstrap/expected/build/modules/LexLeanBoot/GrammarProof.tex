@@ -94,14 +94,14 @@
 \noindent Parameters: \texttt{(path : ByteArray) (code : ByteArray) (message : ByteArray) (atom : LexLeanBoot.PrimitiveScan.Atom)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{LexLeanBoot.PrimitiveScan.Rejection}.\par
-\noindent Definition: \texttt{(\{ code := code, message := message, place := Option.some (LexLeanBoot.PrimitiveScan.placeOfAtom (path) (atom)), help := Option.none \} : LexLeanBoot.PrimitiveScan.Rejection)}.\par
+\noindent Definition: \texttt{(\{ code := code, message := message, place := (Option.some (LexLeanBoot.PrimitiveScan.placeOfAtom (path) (atom)) : Option (LexLeanBoot.PrimitiveScan.Place)), help := (Option.none : Option (ByteArray)) \} : LexLeanBoot.PrimitiveScan.Rejection)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{failed}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(scan : Scan) (problem : LexLeanBoot.PrimitiveScan.Rejection)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Scan}.\par
-\noindent Definition: \texttt{(\{ cursor := (scan).cursor, tokens := (scan).tokens, error := Option.some (problem) \} : Scan)}.\par
+\noindent Definition: \texttt{(\{ cursor := (scan).cursor, tokens := (scan).tokens, error := (Option.some (problem) : Option (LexLeanBoot.PrimitiveScan.Rejection)) \} : Scan)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{pushed}}
 \noindent Kind: \texttt{definition}.\par
@@ -115,7 +115,7 @@
 \noindent Parameters: \texttt{(atoms : List (LexLeanBoot.PrimitiveScan.Atom)) (closer : ByteArray) (stop : Nat) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(if (Nat.blt (position) (stop)) then (match (LexLeanRuntime.index (atoms) (position) : Option (LexLeanBoot.PrimitiveScan.Atom)) with | Option.some atom => (if isControl (atom) (closer) then Option.none else (if opens (atom) then Option.none else Option.some ((position + 1)))) | Option.none => Option.none) else Option.none)}.\par
+\noindent Definition: \texttt{(if (Nat.blt (position) (stop)) then (match (LexLeanRuntime.index (atoms) (position) : Option (LexLeanBoot.PrimitiveScan.Atom)) with | Option.some atom => (if isControl (atom) (closer) then (Option.none : Option (Nat)) else (if opens (atom) then (Option.none : Option (Nat)) else (Option.some ((position + 1)) : Option (Nat)))) | Option.none => (Option.none : Option (Nat))) else (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{islandAt}}
 \noindent Kind: \texttt{definition}.\par
@@ -137,7 +137,7 @@
 \noindent Parameters: \texttt{(path : ByteArray) (atoms : List (LexLeanBoot.PrimitiveScan.Atom)) (stop : Nat) (scan : Scan)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Scan)}.\par
-\noindent Definition: \texttt{(match (scan).error with | Option.some \_ => Option.none | Option.none => (let position : Nat := (scan).cursor; (if (Nat.blt (position) (stop)) then (match (LexLeanRuntime.index (atoms) (position) : Option (LexLeanBoot.PrimitiveScan.Atom)) with | Option.some atom => Option.some (tokenAt (path) (atoms) (stop) (scan) (position) (atom)) | Option.none => Option.none) else Option.none)))}.\par
+\noindent Definition: \texttt{(match (scan).error with | Option.some \_ => (Option.none : Option (Scan)) | Option.none => (let position : Nat := (scan).cursor; (if (Nat.blt (position) (stop)) then (match (LexLeanRuntime.index (atoms) (position) : Option (LexLeanBoot.PrimitiveScan.Atom)) with | Option.some atom => (Option.some (tokenAt (path) (atoms) (stop) (scan) (position) (atom)) : Option (Scan)) | Option.none => (Option.none : Option (Scan))) else (Option.none : Option (Scan)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{textTokens}}
 \noindent Kind: \texttt{definition}.\par
@@ -146,7 +146,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Except (LexLeanBoot.PrimitiveScan.Rejection) (List (TextToken))}.\par
-\noindent Definition: \texttt{(let final : Scan := ((LexLeanCollections.iterateUntil ((fun (scan : Scan) => tokenStep (path) (atoms) (stop) (scan))) (((LexLeanRuntime.subtract (stop) (start) : Nat) + 1)) ((\{ cursor := start, tokens := ([] : List (TextToken)), error := Option.none \} : Scan)) : (Prod (Scan) (Bool)))).1; (match (final).error with | Option.some problem => Except.error (problem) | Option.none => Except.ok (reverseTokens ((final).tokens))))}.\par
+\noindent Definition: \texttt{(let final : Scan := ((LexLeanCollections.iterateUntil ((fun (scan : Scan) => tokenStep (path) (atoms) (stop) (scan))) (((LexLeanRuntime.subtract (stop) (start) : Nat) + 1)) ((\{ cursor := start, tokens := ([] : List (TextToken)), error := (Option.none : Option (LexLeanBoot.PrimitiveScan.Rejection)) \} : Scan)) : (Prod (Scan) (Bool)))).1; (match (final).error with | Option.some problem => (Except.error (problem) : Except (LexLeanBoot.PrimitiveScan.Rejection) (List (TextToken))) | Option.none => (Except.ok (reverseTokens ((final).tokens)) : Except (LexLeanBoot.PrimitiveScan.Rejection) (List (TextToken)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{firstAtom}}
 \noindent Kind: \texttt{definition}.\par
@@ -215,7 +215,7 @@
 \noindent Parameters: \texttt{(atoms : List (LexLeanBoot.PrimitiveScan.Atom)) (state : Compose)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Compose)}.\par
-\noindent Definition: \texttt{(match (LexLeanRuntime.index (atoms) ((state).next) : Option (LexLeanBoot.PrimitiveScan.Atom)) with | Option.some atom => (let code : Nat := LexLeanBoot.PrimitiveScan.classCode (atom); (if both ((Nat.beq ((atom).byteStart) ((state).reach))) (both ((if (Nat.beq (code) (1)) then true else (if (Nat.beq (code) (2)) then true else (Nat.beq (code) (4))))) ((if separator ((atom).text) then false else true))) then Option.some ((\{ spelled := cat ((state).spelled) ((atom).text), reach := (atom).byteEnd, next := ((state).next + 1) \} : Compose)) else Option.none)) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match (LexLeanRuntime.index (atoms) ((state).next) : Option (LexLeanBoot.PrimitiveScan.Atom)) with | Option.some atom => (let code : Nat := LexLeanBoot.PrimitiveScan.classCode (atom); (if both ((Nat.beq ((atom).byteStart) ((state).reach))) (both ((if (Nat.beq (code) (1)) then true else (if (Nat.beq (code) (2)) then true else (Nat.beq (code) (4))))) ((if separator ((atom).text) then false else true))) then (Option.some ((\{ spelled := cat ((state).spelled) ((atom).text), reach := (atom).byteEnd, next := ((state).next + 1) \} : Compose)) : Option (Compose)) else (Option.none : Option (Compose)))) | Option.none => (Option.none : Option (Compose)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{composedAt}}
 \noindent Kind: \texttt{definition}.\par
@@ -230,14 +230,14 @@
 \noindent Parameters: \texttt{(atoms : List (LexLeanBoot.PrimitiveScan.Atom)) (position : Nat) (which : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Found)}.\par
-\noindent Definition: \texttt{(let atom : LexLeanBoot.PrimitiveScan.Atom := atomOr (atoms) (which); (let composed : ByteArray := composedAt (atoms) (atom) (which); (let hit : Found := (\{ word := composed, atom := which \} : Found); (if LexLeanBoot.PrimitiveScan.bytesInList (composed) (forbiddenWords) then Option.some (hit) else (if both ((Nat.beq (position) (0))) ((match LexLeanStd.Text.find (composed) (lit ("\_")) with | Option.some \_ => true | Option.none => false)) then Option.some (hit) else (if both ((Nat.beq (LexLeanBoot.PrimitiveScan.classCode (atom)) (4))) ((if LexLeanStd.Text.startsWith (composed) (lit ("<;>")) then true else (LexLeanRuntime.equal ((atom).text) (lit ("<U+00B7>")) : Bool))) then Option.some (hit) else Option.none))))))}.\par
+\noindent Definition: \texttt{(let atom : LexLeanBoot.PrimitiveScan.Atom := atomOr (atoms) (which); (let composed : ByteArray := composedAt (atoms) (atom) (which); (let hit : Found := (\{ word := composed, atom := which \} : Found); (if LexLeanBoot.PrimitiveScan.bytesInList (composed) (forbiddenWords) then (Option.some (hit) : Option (Found)) else (if both ((Nat.beq (position) (0))) ((match LexLeanStd.Text.find (composed) (lit ("\_")) with | Option.some \_ => true | Option.none => false)) then (Option.some (hit) : Option (Found)) else (if both ((Nat.beq (LexLeanBoot.PrimitiveScan.classCode (atom)) (4))) ((if LexLeanStd.Text.startsWith (composed) (lit ("<;>")) then true else (LexLeanRuntime.equal ((atom).text) (lit ("<U+00B7>")) : Bool))) then (Option.some (hit) : Option (Found)) else (Option.none : Option (Found))))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{forbidStep}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(atoms : List (LexLeanBoot.PrimitiveScan.Atom)) (state : Forbid) (token : TextToken)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Forbid}.\par
-\noindent Definition: \texttt{(let position : Nat := (state).cursor; (match (state).found with | Option.some \_ => (\{ cursor := (position + 1), found := (state).found \} : Forbid) | Option.none => (match token with | TextToken.TokenAtom which => (\{ cursor := (position + 1), found := forbiddenAt (atoms) (position) (which) \} : Forbid) | TextToken.TokenIsland \_ \_ \_ \_ \_ => (\{ cursor := (position + 1), found := Option.none \} : Forbid))))}.\par
+\noindent Definition: \texttt{(let position : Nat := (state).cursor; (match (state).found with | Option.some \_ => (\{ cursor := (position + 1), found := (state).found \} : Forbid) | Option.none => (match token with | TextToken.TokenAtom which => (\{ cursor := (position + 1), found := forbiddenAt (atoms) (position) (which) \} : Forbid) | TextToken.TokenIsland \_ \_ \_ \_ \_ => (\{ cursor := (position + 1), found := (Option.none : Option (Found)) \} : Forbid))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{forbiddenForm}}
 \noindent Kind: \texttt{definition}.\par
@@ -245,28 +245,28 @@
 \noindent Closure 1: binds \texttt{(state, token)}, captures \texttt{(atoms)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Found)}.\par
-\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : Forbid) (token : TextToken) => forbidStep (atoms) (state) (token))) ((\{ cursor := 0, found := Option.none \} : Forbid)) (tokens) : Forbid)).found}.\par
+\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : Forbid) (token : TextToken) => forbidStep (atoms) (state) (token))) ((\{ cursor := 0, found := (Option.none : Option (Found)) \} : Forbid)) (tokens) : Forbid)).found}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{failure}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(path : ByteArray) (atoms : List (LexLeanBoot.PrimitiveScan.Atom)) (tokens : List (TextToken))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{LexLeanBoot.PrimitiveScan.Rejection}.\par
-\noindent Definition: \texttt{(match forbiddenForm (atoms) (tokens) with | Option.some hit => refusal (path) (lit ("LLF5005")) (cat (cat (lit ("`")) ((hit).word)) (lit ("` is a forbidden proof form (<U+00A7>16.12): raw tactics, automation, tactic combinators, and proof holes are never accepted"))) (atomOr (atoms) ((hit).atom)) | Option.none => (let message : ByteArray := lit ("not a registered proof sentence; the exact simple sentences are fixed (<U+00A7>16.2)"); (match (LexLeanRuntime.index (tokens) (0) : Option (TextToken)) with | Option.some token => refusal (path) (lit ("LLF5005")) (message) (atomOr (atoms) (firstAtom (token))) | Option.none => (\{ code := lit ("LLF5005"), message := message, place := Option.some ((\{ path := path, byteStart := 0, byteEnd := 0, lineStart := 1, columnStart := 1, lineEnd := 1, columnEnd := 1 \} : LexLeanBoot.PrimitiveScan.Place)), help := Option.none \} : LexLeanBoot.PrimitiveScan.Rejection))))}.\par
+\noindent Definition: \texttt{(match forbiddenForm (atoms) (tokens) with | Option.some hit => refusal (path) (lit ("LLF5005")) (cat (cat (lit ("`")) ((hit).word)) (lit ("` is a forbidden proof form (<U+00A7>16.12): raw tactics, automation, tactic combinators, and proof holes are never accepted"))) (atomOr (atoms) ((hit).atom)) | Option.none => (let message : ByteArray := lit ("not a registered proof sentence; the exact simple sentences are fixed (<U+00A7>16.2)"); (match (LexLeanRuntime.index (tokens) (0) : Option (TextToken)) with | Option.some token => refusal (path) (lit ("LLF5005")) (message) (atomOr (atoms) (firstAtom (token))) | Option.none => (\{ code := lit ("LLF5005"), message := message, place := (Option.some ((\{ path := path, byteStart := 0, byteEnd := 0, lineStart := 1, columnStart := 1, lineEnd := 1, columnEnd := 1 \} : LexLeanBoot.PrimitiveScan.Place)) : Option (LexLeanBoot.PrimitiveScan.Place)), help := (Option.none : Option (ByteArray)) \} : LexLeanBoot.PrimitiveScan.Rejection))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{accepted}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(kind : SentenceKind) (keywords : List (Keyword))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (LexLeanBoot.PrimitiveScan.Rejection) (Sentence)}.\par
-\noindent Definition: \texttt{Except.ok ((\{ kind := kind, keywords := keywords \} : Sentence))}.\par
+\noindent Definition: \texttt{(Except.ok ((\{ kind := kind, keywords := keywords \} : Sentence)) : Except (LexLeanBoot.PrimitiveScan.Rejection) (Sentence))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{commaStep}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(atoms : List (LexLeanBoot.PrimitiveScan.Atom)) (tokens : List (TextToken)) (state : Commas)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Commas)}.\par
-\noindent Definition: \texttt{(let position : Nat := (state).cursor; (if both (commaIs (atoms) (tokens) (position)) (islandIs (tokens) ((position + 1))) then Option.some ((\{ cursor := (position + 2), islands := (tokenOr (tokens) ((position + 1)) :: (state).islands) \} : Commas)) else Option.none))}.\par
+\noindent Definition: \texttt{(let position : Nat := (state).cursor; (if both (commaIs (atoms) (tokens) (position)) (islandIs (tokens) ((position + 1))) then (Option.some ((\{ cursor := (position + 2), islands := (tokenOr (tokens) ((position + 1)) :: (state).islands) \} : Commas)) : Option (Commas)) else (Option.none : Option (Commas))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{assumed}}
 \noindent Kind: \texttt{definition}.\par
@@ -296,6 +296,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Except (LexLeanBoot.PrimitiveScan.Rejection) (Sentence)}.\par
-\noindent Definition: \texttt{(let count : Nat := (LexLeanRuntime.length (tokens) : Nat); (let refused : Except (LexLeanBoot.PrimitiveScan.Rejection) (Sentence) := Except.error (failure (path) (atoms) (tokens)); (if wordIs (atoms) (tokens) (0) (lit ("Assume")) then assumed (atoms) (tokens) (count) (refused) else (if wordIs (atoms) (tokens) (0) (lit ("Apply")) then (if both (islandIs (tokens) (1)) ((Nat.beq (count) (2))) then accepted (SentenceKind.Apply (tokenOr (tokens) (1))) ((keywordAt (tokens) (0) (lit ("apply-verb")) :: ([] : List (Keyword)))) else refused) else (if wordIs (atoms) (tokens) (0) (lit ("Close")) then closed (atoms) (tokens) (count) (refused) else (if wordIs (atoms) (tokens) (0) (lit ("Use")) then (if both (islandIs (tokens) (1)) (both (wordIs (atoms) (tokens) (2) (lit ("as"))) (both (wordIs (atoms) (tokens) (3) (lit ("the"))) (both (wordIs (atoms) (tokens) (4) (lit ("witness"))) ((Nat.beq (count) (5)))))) then accepted (SentenceKind.Witness (tokenOr (tokens) (1))) ((keywordAt (tokens) (0) (lit ("use")) :: (keywordAt (tokens) (2) (lit ("as")) :: (keywordAt (tokens) (3) (lit ("the")) :: (keywordAt (tokens) (4) (lit ("witness")) :: ([] : List (Keyword))))))) else refused) else (if wordIs (atoms) (tokens) (0) (lit ("Select")) then selected (atoms) (tokens) (count) (refused) else refused)))))))}.\par
+\noindent Definition: \texttt{(let count : Nat := (LexLeanRuntime.length (tokens) : Nat); (let refused : Except (LexLeanBoot.PrimitiveScan.Rejection) (Sentence) := (Except.error (failure (path) (atoms) (tokens)) : Except (LexLeanBoot.PrimitiveScan.Rejection) (Sentence)); (if wordIs (atoms) (tokens) (0) (lit ("Assume")) then assumed (atoms) (tokens) (count) (refused) else (if wordIs (atoms) (tokens) (0) (lit ("Apply")) then (if both (islandIs (tokens) (1)) ((Nat.beq (count) (2))) then accepted (SentenceKind.Apply (tokenOr (tokens) (1))) ((keywordAt (tokens) (0) (lit ("apply-verb")) :: ([] : List (Keyword)))) else refused) else (if wordIs (atoms) (tokens) (0) (lit ("Close")) then closed (atoms) (tokens) (count) (refused) else (if wordIs (atoms) (tokens) (0) (lit ("Use")) then (if both (islandIs (tokens) (1)) (both (wordIs (atoms) (tokens) (2) (lit ("as"))) (both (wordIs (atoms) (tokens) (3) (lit ("the"))) (both (wordIs (atoms) (tokens) (4) (lit ("witness"))) ((Nat.beq (count) (5)))))) then accepted (SentenceKind.Witness (tokenOr (tokens) (1))) ((keywordAt (tokens) (0) (lit ("use")) :: (keywordAt (tokens) (2) (lit ("as")) :: (keywordAt (tokens) (3) (lit ("the")) :: (keywordAt (tokens) (4) (lit ("witness")) :: ([] : List (Keyword))))))) else refused) else (if wordIs (atoms) (tokens) (0) (lit ("Select")) then selected (atoms) (tokens) (count) (refused) else refused)))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \end{document}

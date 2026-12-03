@@ -163,5 +163,13 @@ definition{
   body: (record Rows::IdRow {id := "RP-20", level := "build", suite := "repository", statement := "cargo xtask runtime-package writes the runtime modules this compiler generates, byte for byte, as a Lake package on the pinned Lean, which builds to the same .olean, .olean.server, .olean.private, .ir, and .ilean bytes from two directories; the WASM prover's driver under lean/wasm-prover/driver builds its elab and symlist executables with the pinned Lean; and a release tag builds both, with the wasm32-wasip1 executable without production-data from two clean builds, and attaches them with lean-wasm.json, which labels every file by the BLAKE3 κ of its raw bytes with the commit and Lean version.", sections := "§7, §30.3"}),
   executable: true
 }
+
+definition{
+  name: rp21,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "RP-21", level := "build", suite := "repository", statement := "A release tag attests every file its GitHub Release attaches, each host binary inside the binaries archive, and the container image index with GitHub OIDC-backed SLSA provenance bound to the repository, the release workflow, the tag ref, and the source commit, after the release criterion is read and before the crates.io upload and the GitHub Release, and verifies every attestation as a consumer would with gh attestation verify under that policy on a GitHub-hosted runner; a missing, empty, or unlisted subject, a failed attestation, or one that does not verify refuses publication; this is release-assembly provenance, not per-native-builder provenance, operating-system code signing, or proof validity; and a plant in each of these checks is refused.", sections := "§30.3"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

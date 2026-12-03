@@ -51,6 +51,107 @@ evidence for the tagged commit. A binary alone can `init`, `lock`, `fmt`,
 `check`, and `build`; `verify` additionally needs the pinned toolchain
 installed through [elan](https://github.com/leanprover/elan).
 
+### Verifying a release
+
+A release tag attests its assembly (`RP-21`, SPEC.md §30.3). After the gate evidence and the
+release criterion are read, and before the crate upload and the GitHub Release,
+`release.yml` signs a SLSA provenance attestation through GitHub's OIDC
+identity for that run. The attestation covers every file attached to the
+GitHub Release, each binary inside `lexlean-<version>-binaries.tar.gz`, and
+the container image's multi-architecture digest. The release notes print these commands with the
+release's own values. Take the source commit from the repository, not from the
+downloaded assets:
+
+```bash
+set -euo pipefail
+repo=UOR-Foundation/lexlean
+tag=v<version>
+source_commit="$(git ls-remote "https://github.com/$repo" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)"
+[ -n "$source_commit" ]
+verify() {
+  gh attestation verify "$1" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+    --deny-self-hosted-runners
+}
+verify "lexlean-${tag#v}-binaries.tar.gz"   # and each other downloaded asset
+tar -xzf "lexlean-${tag#v}-binaries.tar.gz"
+for binary in bin/*/lexlean bin/*/lexlean.exe; do verify "$binary"; done
+verify "oci://ghcr.io/uor-foundation/lexlean@<digest from the release notes>"
+```
+
+A tampered asset has a digest no attestation names. An attestation from
+another repository, workflow, tag, or commit does not match the policy above,
+so `gh attestation verify` refuses both. To get the reason for a refusal, run
+[`.github/scripts/release_provenance.py`](.github/scripts/release_provenance.py)
+on the bundle that `gh attestation download` saves. It names the digest,
+repository, workflow, ref, commit, or runner that differs:
+
+```bash
+gh attestation download "$asset" --repo "$repo"   # writes sha256:<digest>.jsonl
+python3 release_provenance.py check "sha256:$(sha256sum "$asset" | cut -d' ' -f1).jsonl" \
+  --file "$asset" --repo "$repo" --workflow .github/workflows/release.yml \
+  --ref "refs/tags/$tag" --commit "$source_commit"
+```
+
+It reads the statement only, so run it after `gh attestation verify`, which
+checks the signature. The crate on crates.io has the same bytes as `lexlean.crate`, so
+the same command verifies it. The per-architecture image tags are covered
+through the index digest, not attested on their own.
+
+#### Verify the exact assembly invocation
+
+The commands above verify source origin, not a particular execution of the
+release workflow. For exact invocation custody, independently confirm the
+release's Actions run and attempt against the pinned tag, commit, workflow
+and successful publication in the repository's Actions history. The release
+notes identify the claimed invocation; they do not independently establish
+it. In a checkout at the already pinned source commit, use the verifier from
+that commit. Set `asset` to a downloaded file, and `run_id` and `run_attempt`
+to the independently confirmed values (positive decimal integers).
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "$asset" --repo "$repo" \
+  --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified --file "$asset" \
+    --repo "$repo" --workflow .github/workflows/release.yml \
+    --ref "refs/tags/$tag" --commit "$source_commit" \
+    --run "$run_id" --attempt "$run_attempt"
+```
+
+For the container index, set `image_digest` to its independently pinned
+`sha256:…` digest, not a mutable image tag, and verify the same invocation:
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "oci://ghcr.io/uor-foundation/lexlean@$image_digest" \
+  --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified \
+    --sha256 "${image_digest#sha256:}" --repo "$repo" \
+    --workflow .github/workflows/release.yml --ref "refs/tags/$tag" \
+    --commit "$source_commit" --run "$run_id" --attempt "$run_attempt"
+```
+
+Both commands require the signing certificate and its own verified
+statement to name the expected invocation. Do not run `check-verified`
+against downloaded or independently supplied JSON; it trusts the output
+of successful cryptographic verification, not arbitrary text. Repeat the
+file command for every asset and extracted binary.
+
+What this establishes is narrow. It is provenance of the release assembly on
+a GitHub-hosted runner. It is not a signature from each native builder. The
+binaries have no Authenticode signature and no Apple Developer ID signature or
+notarization: platform code signing is not supported and not tracked. Nor does
+it say that any Lean proof is valid; only `lexlean verify` and its kernel
+replay decide that.
+
 From source, with the prerequisites below:
 
 ```text
@@ -149,7 +250,7 @@ Releases live on release lines (SPEC.md §9.4): `release/vX.Y` is the branch of 
 
 | Capability | IDs | Level |
 | --- | --- | --- |
-| Exact repository identity, layout, generated documents, release gate reading its criterion from the specification, total classification of every closed enum by every consumer, the devcontainer pinned to the toolchains, a check-only build without the production data, and the browser prover's runtime `.olean` files, driver, and WASI executable, labelled by BLAKE3 κ, on every release | `RP-01`..`RP-20` | `build` |
+| Exact repository identity, layout, generated documents, release gate reading its criterion from the specification, total classification of every closed enum by every consumer, the devcontainer pinned to the toolchains, a check-only build without the production data, and the browser prover's runtime `.olean` files, driver, and WASI executable, labelled by BLAKE3 κ, on every release, and release-assembly provenance of every published asset, verified before publication | `RP-01`..`RP-21` | `build` |
 | Closed project configuration, canonical lock file, and offline dependency policy | `CF-01`..`CF-18` | `build` |
 | Total lexical closure: every accepted atom is covered by exactly one declared origin | `LX-01`..`LX-14` | `build` |
 | Versioned lexicon packages with closed schemas, denotations, and renderer tokens | `GL-01`..`GL-18` | `build` |
@@ -203,7 +304,7 @@ Range rows abbreviate consecutive registered IDs; every individual ID in each ra
 - A successful `verify` establishes the stated Lean theorem under its observed axiom policy and pinned toolchain, not the correctness of behavior outside that theorem's model. `leanchecker` replays with the same kernel; it is not an independent proof checker. Production preservation certificates apply to the declared machine model; the printer, export wrappers, and `rustc` are outside that model and are checked by differential evidence, not by the preservation theorem.
 - The acceptance gate is `just vv` (SPEC.md §9.2); a release is refused until the complete §30 criterion holds (`RP-12`).
 
-All 553 registered conformance IDs are implemented. `just vv` runs the complete normative acceptance gate (SPEC.md §9.2). `just release` runs `vv` and the §30 criterion; it is refused until 1.0.0.
+All 554 registered conformance IDs are implemented. `just vv` runs the complete normative acceptance gate (SPEC.md §9.2). `just release` runs `vv` and the §30 criterion; it is refused until 1.0.0.
 
 - Generated Lean declares `public theorem` / `@[expose] public def` and `public import` where SPEC.md §18.1/§29.3 print bare `theorem` and `import`: under the Lean 4.32.2 module system a non-`public` declaration is module-private (the §18.9 axiom-audit module could not name it), and a non-`public` import may not contribute constants to a public declaration's signature, and a definition body is hidden from importing modules unless exposed (a theorem in another module could not unfold or eliminate a document definition). The committed oracles carry `public`.
 - The §21.5 `modules/<full-module-path>` artifact naming is realized as slash-separated directories (`modules/LexLeanExample/Main.lean`).

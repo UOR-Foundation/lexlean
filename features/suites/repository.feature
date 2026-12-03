@@ -152,3 +152,12 @@ Feature: repository
     Given the runtime package cargo xtask runtime-package writes twice into two directories, the driver under lean/wasm-prover/driver, and the release workflow
     When Lake builds both packages and the driver with the pinned Lean
     Then the package holds the compiler's runtime texts, the two builds are the same bytes, the driver's executables are built, and the release builds, labels, and attaches the assets
+
+  @RP-21 @build
+  Scenario: A release tag attests every file its GitHub Release attaches, each host binary inside the binaries archive, and the container image index with GitHub OIDC-backed SLSA provenance bound to the repository, the release workflow, the tag ref, and the source commit, after the release criterion is read and before the crates.io upload and the GitHub Release, and verifies every attestation as a consumer would with gh attestation verify under that policy on a GitHub-hosted runner; a missing, empty, or unlisted subject, a failed attestation, or one that does not verify refuses publication; this is release-assembly provenance, not per-native-builder provenance, operating-system code signing, or proof validity; and a plant in each of these checks is refused.
+    Given .github/workflows/release.yml, .github/scripts/release_provenance.py, and .github/scripts/test_release_provenance.py
+    When the publish job is read and the script and the job's verification steps run against planted release directories and attestation bundles with signing stubbed
+    Then the checked subject list is attested after the release criterion, the checksums, and the crate identity, and before the crates.io credential, the upload, and the GitHub Release
+    And every subject is verified with gh attestation verify bound to the repository, the release workflow, the tag ref, the source commit, and a GitHub-hosted runner, and the count of verified subjects is the count the release attaches
+    And the publish job alone holds the attestations write permission, every action it uses is pinned by commit, and the files the release attaches are exactly the attested files
+    And a removed, reordered, unguarded, or weakened provenance check is refused
