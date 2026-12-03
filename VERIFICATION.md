@@ -16170,7 +16170,8 @@ every workflow where `<job>` calls a local reusable workflow (today
 `sha256`): the callee must declare the key with a value naming
 `jobs.<J>.outputs.<key2>`, job `J` must map `key2` to `steps.<id>.outputs.<k>`, a
 step of `J` must carry that `id`, and that step, or a `.github/scripts/` file it
-names, must `echo "<k>=..." >>` an output. Each plant was refused:
+names, must `echo "<k>=..." >>` either `$GITHUB_OUTPUT` or a variable assigned from
+it in the same text. Each plant was refused:
 
 | Plant | Refused by |
 | --- | --- |
@@ -16178,11 +16179,14 @@ names, must `echo "<k>=..." >>` an output. Each plant was refused:
 | the declared output removed alone; the job mapping removed alone; the step `id` removed alone | `test_each_missing_link_is_refused` |
 | the declared output naming another job (`finish`); the job mapping naming another step key | `test_each_missing_link_is_refused` |
 | `deliver-regenerated.sh` writing `tip=` where it wrote `head=` | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
+| `deliver-regenerated.sh` redirecting its `head=` writes to `/dev/null`, or to another variable; its `output` alias assigned `/dev/null` instead of `${GITHUB_OUTPUT:-/dev/null}` (each refused by the destination check that review 6175139071 on #679 showed the first version lacked) | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
 
 The check reads text, because the honesty job has no YAML library: it understands
 block mappings at the indentation GitHub's own examples use, which every workflow
 here follows, and a workflow written otherwise reads as a missing link and is
 refused, never passed.
+It checks the supported syntax only; it is not proof that the output is delivered
+at run time.
 
 ## Release-assembly provenance (#583)
 

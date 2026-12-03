@@ -288,8 +288,18 @@ def wiring_faults(workflows, scripts):
                 continue
             written = found + "".join(scripts.get(path, "") for path in
                                       re.findall(r"\.github/scripts/[A-Za-z0-9_.-]+", found))
-            # An `echo "<key>=..." >> ...`, not a shell variable of that name.
-            if not re.search(r"(?m)^\s*echo\s+[\"']?" + re.escape(step_key) + r"=.*>>", written):
+            # An `echo "<key>=..." >> <destination>`, not a shell variable of
+            # that name, and the destination must be GITHUB_OUTPUT itself or a
+            # variable assigned from it in the same text (`out=${GITHUB_OUTPUT...}`
+            # or `out="$GITHUB_OUTPUT"`): a write redirected anywhere else leaves
+            # the output empty. This reads the supported syntax only; it is not
+            # proof of delivery at run time.
+            aliases = {"GITHUB_OUTPUT"} | set(re.findall(
+                r"(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)=[\"']?\$\{?GITHUB_OUTPUT[}:\"'\s-]", written))
+            destinations = re.findall(
+                r"(?m)^\s*echo\s+[\"']?" + re.escape(step_key) + r"=.*>>\s*\"?\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?\"?\s*$",
+                written)
+            if not any(d in aliases for d in destinations):
                 faults.append(f"{where}: step {step_id} never writes {step_key}")
     return traced, faults
 
@@ -348,6 +358,19 @@ class ReusableOutputs(unittest.TestCase):
         _, faults = wiring_faults(workflows, silent)
         self.assertIn("cut.yml: needs.regenerate.outputs.head (regenerate.yml): "
                       "step deliver never writes head", faults)
+        # So is one that writes `head` somewhere other than GITHUB_OUTPUT:
+        # the redirect sent elsewhere, or the alias pointed elsewhere (#679 review).
+        for label, (old, new) in {
+            "redirect to /dev/null": ('>> "$output"', '>> /dev/null'),
+            "redirect to another variable": ('>> "$output"', '>> "$elsewhere"'),
+            "alias not from GITHUB_OUTPUT": ('output=${GITHUB_OUTPUT:-/dev/null}', 'output=/dev/null'),
+        }.items():
+            with self.subTest(plant=label):
+                self.assertIn(old, scripts[script])
+                planted = dict(scripts, **{script: scripts[script].replace(old, new)})
+                _, faults = wiring_faults(workflows, planted)
+                self.assertIn("cut.yml: needs.regenerate.outputs.head (regenerate.yml): "
+                              "step deliver never writes head", faults)
 
 
 if __name__ == "__main__":
