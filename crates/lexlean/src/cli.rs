@@ -879,6 +879,32 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     }
     mismatches.sort_by(|left, right| left.0.cmp(right.0));
     let mismatches: Vec<Json> = mismatches.into_iter().map(|(_, row)| row).collect();
+    // What the answer was computed over, for the host: what was looked for,
+    // `present` or `absent`, with the label of its bytes for what was read,
+    // and the module paths the walk of the source roots found. A kept
+    // answer holds for as long as these do. They are in the question's
+    // label and are stated beside it, in no body.
+    let read = Json::Obj(
+        observed
+            .probed
+            .iter()
+            .map(|(path, there)| {
+                let state = if *there { "present" } else { "absent" };
+                (path.clone(), Json::Str(state.to_owned()))
+            })
+            .chain(
+                observed
+                    .read
+                    .iter()
+                    .map(|(path, kappa)| (path.clone(), Json::Str(kappa.label()))),
+            )
+            .collect(),
+    );
+    fields.push(("read", read.clone()));
+    fields.push((
+        "listed",
+        Json::Arr(observed.listed.iter().cloned().map(Json::Str).collect()),
+    ));
     if !mismatches.is_empty() {
         fields.push(("facets", Json::Arr(Vec::new())));
         fields.push(("mismatches", Json::Arr(mismatches)));
@@ -897,27 +923,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         ("compiler", Json::Str(serve_compiler())),
         ("media_types", Json::Arr(media_types)),
         ("params", request.params.clone()),
-        (
-            "read",
-            Json::Obj(
-                // What was looked for, `present` or `absent`, and for what
-                // was read the label of its bytes in their place.
-                observed
-                    .probed
-                    .iter()
-                    .map(|(path, there)| {
-                        let state = if *there { "present" } else { "absent" };
-                        (path.clone(), Json::Str(state.to_owned()))
-                    })
-                    .chain(
-                        observed
-                            .read
-                            .iter()
-                            .map(|(path, kappa)| (path.clone(), Json::Str(kappa.label()))),
-                    )
-                    .collect(),
-            ),
-        ),
+        ("read", read),
         (
             "listed",
             Json::Str(Kappa::of(listed.join("\n").as_bytes()).label()),

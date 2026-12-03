@@ -1138,8 +1138,10 @@ fn serve_answer(id: &str, line: &str) -> serde_json::Value {
         "elaborations",
         "facets",
         "id",
+        "listed",
         "mismatches",
         "modules",
+        "read",
         "refused",
         "request",
         "spec",
@@ -1571,6 +1573,39 @@ pub(crate) fn serve_labels() {
         .expect("the question's label")
         .to_owned();
 
+    // The answer states what it was computed over: every path the compiler
+    // read, with the label of its bytes, or looked for, and the module paths
+    // it found. Every module row is a row of it, and a host that holds the
+    // same labels holds the same answer.
+    let read = base["read"].as_object().expect("the read map");
+    for path in [
+        "lexlean.toml",
+        "lexlean.lock",
+        "lean-toolchain",
+        "src/Main.lex.tex",
+    ] {
+        assert_eq!(
+            read[path], files[path],
+            "CL-35: {path} was read, and its label is the file's"
+        );
+    }
+    assert_eq!(
+        read["src"], "present",
+        "CL-35: a path looked for and found is present"
+    );
+    for module in base["modules"].as_array().expect("the modules") {
+        assert_eq!(
+            read[module["path"].as_str().expect("a path")],
+            module["source"],
+            "CL-35: a module's source is its row of the read map"
+        );
+    }
+    assert_eq!(
+        base["listed"],
+        serde_json::json!(["src/Main.lex.tex"]),
+        "CL-35: the module paths found beneath the source roots"
+    );
+
     // The id is in no label.
     assert_eq!(
         without_id(ask(&files, &entrypoints, "again")),
@@ -1661,6 +1696,10 @@ pub(crate) fn serve_labels() {
         stale.get("request").is_none(),
         "CL-35: a mismatch asks no question"
     );
+    assert_eq!(
+        stale["read"]["src/Main.lex.tex"], changed["src/Main.lex.tex"],
+        "CL-35: an answer with a mismatch still states what was read"
+    );
     let mut unnamed = changed.clone();
     unnamed.remove("lexlean.lock");
     assert_eq!(
@@ -1709,6 +1748,25 @@ pub(crate) fn serve_labels() {
     assert_ne!(
         unlocked["request"], base["request"],
         "CL-35: an absent file the compiler looked for is another question"
+    );
+    assert_eq!(
+        unlocked["read"]["lexlean.lock"], "absent",
+        "CL-35: the read map says the lock was looked for and is absent"
+    );
+    // A span is counted from 1: the start of a file is line 1, column 1.
+    let primary = &result["diagnostics"][0]["primary"];
+    assert_eq!(
+        (
+            &primary["byte_start"],
+            &primary["line_start"],
+            &primary["column_start"]
+        ),
+        (
+            &serde_json::json!(0),
+            &serde_json::json!(1),
+            &serde_json::json!(1)
+        ),
+        "CL-35: a diagnostic at the start of a file is at byte 0, line 1, column 1: {primary}"
     );
     assert_eq!(
         ask(&files, &entrypoints, "named")["mismatches"],
