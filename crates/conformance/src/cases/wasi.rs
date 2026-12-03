@@ -1146,11 +1146,12 @@ pub(crate) fn production_project() {
 
     // Refusals: the code `build` gives, the exit code of its class, and no
     // document.
-    for (file, code) in [("unknown-root.json", "LLC0202"), ("malformed.json", "LLC0201")] {
-        let (exit, stdout, stderr) = native(
-            &project.root,
-            &["production", "project", "--request", file],
-        );
+    for (file, code) in [
+        ("unknown-root.json", "LLC0202"),
+        ("malformed.json", "LLC0201"),
+    ] {
+        let (exit, stdout, stderr) =
+            native(&project.root, &["production", "project", "--request", file]);
         assert_eq!(exit, 2, "CL-29: {file} is a usage refusal: {stderr}");
         assert!(stdout.is_empty(), "CL-29: {file}: no document: {stdout}");
         assert!(stderr.contains(code), "CL-29: {file}: {code}: {stderr}");
