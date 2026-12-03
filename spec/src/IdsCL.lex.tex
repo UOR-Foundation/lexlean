@@ -227,5 +227,12 @@ definition{
   body: (record Rows::IdRow {id := "CL-28", level := "build", suite := "cli-api", statement := "lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table.", sections := "§17.12, §22.6, §23.4"}),
   executable: true
 }
+definition{
+  name: cl34,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-34", level := "build", suite := "cli-api", statement := "lexlean lexicon prints entries of the project's lexicon, the packages the current lock pins, and checks no module, takes no lock, and writes nothing: in human mode its stdout is the canonical lexlean/lexicon-entries/1 document, which lists every package with its version, manifest κ-label, and tree κ-label, the values a build's lexicon closure records, and each selected entry by its qualified ID with its package, version, category, frame, surface arity, canonical signature and that signature's κ-label, precedence and associativity where the entry states them, and its surface forms, as the entry's file states them; with no option every entry is selected, --entry selects by qualified ID and an ID the lexicon does not hold is LLC0001, --search selects the entries whose qualified ID or a form's surface contains the text, and with both an entry must satisfy both; in JSON mode it prints one command result named lexicon; a project whose lock check refuses gives check's exit code and diagnostics and no document; and the executable built for wasm32-wasip1 and run by a WASI host prints the same bytes.", sections := "§23.4"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

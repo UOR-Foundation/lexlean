@@ -1077,6 +1077,137 @@ impl Engine {
         Ok((checked, lock))
     }
 
+    /// The entries of the project's lexicon as `lexlean lexicon` prints them
+    /// (§23.4): the packages the current lock pins, read as `check` reads
+    /// them, with no module checked, no lock taken, and nothing written.
+    /// `ids` selects entries by qualified ID and `search` by a text their
+    /// qualified ID or a form's surface contains; an entry must satisfy both.
+    /// It is not an [`Engine`] method of §24.1; the CLI is its one caller.
+    pub(crate) fn lexicon(
+        &self,
+        ids: &BTreeSet<String>,
+        search: Option<&str>,
+    ) -> Result<Vec<u8>, LexLeanError> {
+        self.bound("lexicon", self.lexicon_inner(ids, search))
+    }
+
+    fn lexicon_inner(
+        &self,
+        ids: &BTreeSet<String>,
+        search: Option<&str>,
+    ) -> Result<Vec<u8>, LexLeanError> {
+        use crate::lexicon::entry::{Associativity, Channel};
+        let (_lock, mut packages) =
+            read_current_lock(&self.project).map_err(LexLeanError::from_diagnostics)?;
+        packages.sort_by(|left, right| left.id.cmp(&right.id));
+        let mut found: BTreeSet<&str> = BTreeSet::new();
+        let mut entries: Vec<Json> = Vec::new();
+        for package in &packages {
+            for entry in package.entries.values() {
+                let qualified = format!("{}::{}", package.id, entry.id);
+                if let Some(wanted) = ids.get(&qualified) {
+                    found.insert(wanted.as_str());
+                } else if !ids.is_empty() {
+                    continue;
+                }
+                let matches = match search {
+                    None => true,
+                    Some(text) => {
+                        qualified.contains(text)
+                            || entry.forms.iter().any(|form| form.surface.contains(text))
+                    }
+                };
+                if !matches {
+                    continue;
+                }
+                let forms = entry
+                    .forms
+                    .iter()
+                    .map(|form| {
+                        Json::object(vec![
+                            ("id", Json::Str(form.id.clone())),
+                            (
+                                "channel",
+                                Json::Str(
+                                    match form.channel {
+                                        Channel::Text => "text",
+                                        Channel::Math => "math",
+                                        Channel::Both => "both",
+                                    }
+                                    .to_owned(),
+                                ),
+                            ),
+                            ("surface", Json::Str(form.surface.clone())),
+                            ("canonical_source", Json::Bool(form.canonical_source)),
+                            (
+                                "features",
+                                Json::Arr(form.features.iter().cloned().map(Json::Str).collect()),
+                            ),
+                        ])
+                    })
+                    .collect();
+                let mut row = vec![
+                    ("id", Json::Str(qualified)),
+                    ("package", Json::Str(package.id.clone())),
+                    ("version", Json::Str(package.version.clone())),
+                    ("entry", Json::Str(entry.id.clone())),
+                    ("category", Json::Str(entry.category.as_str().to_owned())),
+                    ("frame", Json::Str(entry.frame.as_str().to_owned())),
+                    ("surface_arity", Json::Int(i64::from(entry.surface_arity))),
+                    ("forms", Json::Arr(forms)),
+                ];
+                if let Some(signature) = &entry.signature_canonical {
+                    row.push(("signature", Json::Str(signature.clone())));
+                }
+                if let Some(kappa) = &entry.signature_hash {
+                    row.push(("signature_kappa", Json::Str(kappa.label())));
+                }
+                if let Some(precedence) = entry.precedence {
+                    row.push(("precedence", Json::Int(i64::from(precedence))));
+                }
+                if let Some(associativity) = entry.associativity {
+                    row.push((
+                        "associativity",
+                        Json::Str(
+                            match associativity {
+                                Associativity::Left => "left",
+                                Associativity::Right => "right",
+                                Associativity::None => "none",
+                            }
+                            .to_owned(),
+                        ),
+                    ));
+                }
+                entries.push(Json::object(row));
+            }
+        }
+        if let Some(missing) = ids.iter().find(|id| !found.contains(id.as_str())) {
+            return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                code!("LLC0001"),
+                format!(
+                    "`{missing}` is not an entry of the project's lexicon; an entry is named `<package>::<entry>`"
+                ),
+            )));
+        }
+        let packages = packages
+            .iter()
+            .map(|package| {
+                Json::object(vec![
+                    ("id", Json::Str(package.id.clone())),
+                    ("version", Json::Str(package.version.clone())),
+                    ("manifest_kappa", Json::Str(package.manifest_kappa.label())),
+                    ("tree_kappa", Json::Str(package.tree_kappa.label())),
+                ])
+            })
+            .collect();
+        Ok(Json::object(vec![
+            ("spec", Json::Str("lexlean/lexicon-entries/1".to_owned())),
+            ("packages", Json::Arr(packages)),
+            ("entries", Json::Arr(entries)),
+        ])
+        .to_file_bytes())
+    }
+
     /// Check a selection through linked IR; no build artifacts (§23.4).
     pub fn check(
         &self,

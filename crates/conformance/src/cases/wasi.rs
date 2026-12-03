@@ -967,3 +967,328 @@ pub(crate) fn lean_module_policies() {
         );
     }
 }
+
+/// CL-34.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn lexicon() {
+    let root = support::repo_root();
+    let example = root.join("examples/nat-add-zero");
+    let project = copy(&example);
+    let before = support::file_set(&project.root);
+
+    // Human mode: one canonical document and nothing else.
+    let (exit, stdout, stderr) = native(&project.root, &["lexicon"]);
+    assert_eq!(exit, 0, "CL-34: lexicon exits 0: {stderr}");
+    assert!(stderr.is_empty(), "CL-34: nothing on stderr: {stderr}");
+    let json = lexlean::artifact::canonical_json::Json::parse(stdout.as_bytes())
+        .expect("the document is JSON");
+    assert_eq!(
+        String::from_utf8(json.to_file_bytes()).expect("utf8"),
+        stdout,
+        "CL-34: the document is canonical JSON"
+    );
+    let document: serde_json::Value = serde_json::from_str(&stdout).expect("the document");
+    assert_eq!(
+        document["spec"], "lexlean/lexicon-entries/1",
+        "CL-34: the spec"
+    );
+    let entries = document["entries"].as_array().expect("the entries");
+    let packages = document["packages"].as_array().expect("the packages");
+    assert!(
+        !entries.is_empty() && !packages.is_empty(),
+        "CL-34: the lexicon has packages and entries"
+    );
+    let ids: Vec<&str> = entries
+        .iter()
+        .map(|entry| entry["id"].as_str().expect("an ID"))
+        .collect();
+    for entry in entries {
+        assert_eq!(
+            entry["id"],
+            format!(
+                "{}::{}",
+                entry["package"].as_str().expect("a package"),
+                entry["entry"].as_str().expect("an entry")
+            ),
+            "CL-34: the qualified ID is the package and the entry"
+        );
+        assert!(
+            packages
+                .iter()
+                .any(|package| package["id"] == entry["package"]
+                    && package["version"] == entry["version"]),
+            "CL-34: {}: its package is listed",
+            entry["id"]
+        );
+    }
+    let mut sorted = ids.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(sorted.len(), ids.len(), "CL-34: no entry is listed twice");
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-34: lexicon writes nothing"
+    );
+
+    // An entry is what its file states: `add` of the built-in natural numbers.
+    let file =
+        std::fs::read_to_string(root.join("language/std/nat/entries/add.toml").as_std_path())
+            .expect("the entry file");
+    for line in [
+        "id = \"add\"",
+        "category = \"infix-function\"",
+        "surface_arity = 2",
+        "frame = \"infix\"",
+        "precedence = 65",
+        "associativity = \"left\"",
+        "id = \"plus\"",
+        "channel = \"math\"",
+        "surface = \"+\"",
+        "canonical_source = true",
+        "features = []",
+    ] {
+        assert!(file.contains(line), "CL-34: add.toml states `{line}`");
+    }
+    let add = entries
+        .iter()
+        .find(|entry| entry["id"] == "lexlean.std.nat::add")
+        .expect("the lexicon of nat-add-zero holds lexlean.std.nat::add");
+    for (member, expected) in [
+        ("package", serde_json::json!("lexlean.std.nat")),
+        ("entry", serde_json::json!("add")),
+        ("category", serde_json::json!("infix-function")),
+        ("frame", serde_json::json!("infix")),
+        ("surface_arity", serde_json::json!(2)),
+        ("precedence", serde_json::json!(65)),
+        ("associativity", serde_json::json!("left")),
+        (
+            "forms",
+            serde_json::json!([{
+                "id": "plus",
+                "channel": "math",
+                "surface": "+",
+                "canonical_source": true,
+                "features": [],
+            }]),
+        ),
+    ] {
+        assert_eq!(add[member], expected, "CL-34: add: {member}");
+    }
+    assert!(
+        add["signature"]
+            .as_str()
+            .is_some_and(|text| text.contains("lexlean.std.nat::nat")),
+        "CL-34: add states its signature: {add}"
+    );
+
+    // The identities are those a build's lexicon closure records.
+    let (exit, built, _) = native(&project.root, &["--diagnostic-format", "json", "build"]);
+    assert_eq!(exit, 0, "CL-34: the example builds: {built}");
+    let built: serde_json::Value = serde_json::from_str(&built).expect("command result");
+    let closure: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(
+            project
+                .root
+                .join(built["artifacts"][0].as_str().expect("the build directory"))
+                .join("lexicons/Main.closure.json")
+                .as_std_path(),
+        )
+        .expect("the closure"),
+    )
+    .expect("the closure is JSON");
+    let mut compared = 0_usize;
+    for package in closure["packages"]
+        .as_array()
+        .expect("the closure's packages")
+    {
+        let listed = packages
+            .iter()
+            .find(|row| row["id"] == package["id"])
+            .expect("a package of the closure is a package of the lexicon");
+        for member in ["version", "manifest_kappa", "tree_kappa"] {
+            assert_eq!(
+                listed[member], package[member],
+                "CL-34: {}: {member} is the closure's",
+                package["id"]
+            );
+        }
+        for entry in package["entries"]
+            .as_array()
+            .expect("the closure's entries")
+        {
+            let qualified = format!(
+                "{}::{}",
+                package["id"].as_str().expect("an ID"),
+                entry["id"].as_str().expect("an ID")
+            );
+            let listed = entries
+                .iter()
+                .find(|row| row["id"] == qualified.as_str())
+                .expect("an entry of the closure is an entry of the lexicon");
+            assert_eq!(
+                listed["category"], entry["category"],
+                "CL-34: {qualified}: the category is the closure's"
+            );
+            assert_eq!(
+                listed.get("signature_kappa"),
+                entry.get("signature_kappa"),
+                "CL-34: {qualified}: the signature's κ-label is the closure's"
+            );
+            compared += 1;
+        }
+    }
+    assert!(compared > 0, "CL-34: the closure has entries");
+    let project = copy(&example);
+
+    // --entry selects by qualified ID; --search by the ID or a form's spelling;
+    // together an entry must satisfy both. The packages do not change.
+    let select = |arguments: &[&str]| -> serde_json::Value {
+        let (exit, stdout, stderr) = native(&project.root, arguments);
+        assert_eq!(exit, 0, "CL-34: {arguments:?} exits 0: {stderr}");
+        let selected: serde_json::Value = serde_json::from_str(&stdout).expect("the document");
+        assert_eq!(
+            selected["packages"], document["packages"],
+            "CL-34: {arguments:?}: the packages are those of the whole lexicon"
+        );
+        selected["entries"].clone()
+    };
+    let matching = |text: &str| -> Vec<serde_json::Value> {
+        entries
+            .iter()
+            .filter(|entry| {
+                entry["id"].as_str().expect("an ID").contains(text)
+                    || entry["forms"]
+                        .as_array()
+                        .expect("the forms")
+                        .iter()
+                        .any(|form| form["surface"].as_str().expect("a surface").contains(text))
+            })
+            .cloned()
+            .collect()
+    };
+    assert_eq!(
+        select(&["lexicon", "--entry", "lexlean.std.nat::add"]),
+        serde_json::json!([add]),
+        "CL-34: --entry selects exactly that entry"
+    );
+    for text in ["+", "nat", "zero", "no entry is spelled like this"] {
+        let expected = matching(text);
+        assert_eq!(
+            select(&["lexicon", "--search", text]),
+            serde_json::Value::from(expected.clone()),
+            "CL-34: --search {text} selects the entries whose ID or a form's surface contains it"
+        );
+        assert_eq!(
+            expected.is_empty(),
+            text.starts_with("no entry"),
+            "CL-34: --search {text} finds entries exactly when some exist"
+        );
+    }
+    assert_eq!(
+        select(&[
+            "lexicon",
+            "--entry",
+            "lexlean.std.nat::add",
+            "--search",
+            "+"
+        ]),
+        serde_json::json!([add]),
+        "CL-34: --entry and --search together: both hold"
+    );
+    assert_eq!(
+        select(&[
+            "lexicon",
+            "--entry",
+            "lexlean.std.nat::add",
+            "--search",
+            "zero"
+        ]),
+        serde_json::json!([]),
+        "CL-34: --entry and --search together: one fails"
+    );
+
+    // An ID the lexicon does not hold is a usage error; JSON mode prints one
+    // command result; a project whose lock check refuses is refused as check
+    // refuses it.
+    let (exit, stdout, stderr) = native(
+        &project.root,
+        &["lexicon", "--entry", "lexlean.std.nat::nope"],
+    );
+    assert_eq!(
+        exit, 2,
+        "CL-34: an unknown entry is a usage error: {stderr}"
+    );
+    assert!(
+        stdout.is_empty() && stderr.contains("LLC0001"),
+        "CL-34: an unknown entry is LLC0001: {stdout}{stderr}"
+    );
+    let (exit, result, _) = native(&project.root, &["--diagnostic-format", "json", "lexicon"]);
+    assert_eq!(exit, 0, "CL-34: json lexicon exits 0");
+    let result: serde_json::Value = serde_json::from_str(&result).expect("command result");
+    assert_eq!(result["command"], "lexicon", "CL-34: the command result");
+    assert_eq!(
+        result["success"], true,
+        "CL-34: the command result succeeds"
+    );
+    assert_eq!(
+        support::file_set(&project.root),
+        support::file_set(&copy(&example).root),
+        "CL-34: nothing is written by any of them"
+    );
+    let unlocked = copy(&example);
+    std::fs::remove_file(unlocked.root.join("lexlean.lock").as_std_path())
+        .expect("remove the lock");
+    let checked = native(&unlocked.root, &["--diagnostic-format", "json", "check"]);
+    let refused = native(&unlocked.root, &["--diagnostic-format", "json", "lexicon"]);
+    assert_ne!(checked.0, 0, "CL-34: check refuses a project with no lock");
+    assert_eq!(refused.0, checked.0, "CL-34: lexicon exits as check does");
+    let checked: serde_json::Value = serde_json::from_str(&checked.1).expect("command result");
+    let refused: serde_json::Value = serde_json::from_str(&refused.1).expect("command result");
+    assert_eq!(
+        refused["diagnostics"], checked["diagnostics"],
+        "CL-34: the same diagnostics as check"
+    );
+    let (_, stdout, _) = native(&unlocked.root, &["lexicon"]);
+    assert!(
+        stdout.is_empty(),
+        "CL-34: a refused project prints no document"
+    );
+
+    // The executable built for wasm32-wasip1 prints the same bytes.
+    if !wasi_backed("CL-34") {
+        return;
+    }
+    let module = build();
+    let scratch = tempfile::Builder::new()
+        .prefix("lexlean-wasi-lexicon-")
+        .tempdir()
+        .expect("tempdir");
+    let host = Utf8PathBuf::from_path_buf(scratch.path().join("host.mjs")).expect("utf8 path");
+    std::fs::write(host.as_std_path(), HOST).expect("write the host");
+    let mut agreed = 0_usize;
+    for name in ["nat-add-zero", "semantic-1.1", "language-1.2"] {
+        let source = root.join("examples").join(name);
+        for arguments in [&["lexicon"][..], &["lexicon", "--search", "+"][..]] {
+            let on_native = native(&copy(&source).root, arguments);
+            assert_eq!(
+                on_native.0, 0,
+                "CL-34: {name}: {arguments:?} exits 0: {on_native:?}"
+            );
+            let on_wasi = copy(&source);
+            let before = support::file_set(&on_wasi.root);
+            assert_eq!(
+                wasi(&module, &host, &on_wasi.root, arguments),
+                on_native,
+                "CL-34: {name}: {arguments:?} on WASI is the native document"
+            );
+            assert_eq!(
+                support::file_set(&on_wasi.root),
+                before,
+                "CL-34: {name}: lexicon on WASI writes nothing"
+            );
+            agreed += 1;
+        }
+    }
+    eprintln!("CL-34: {agreed} lexicon documents agree between the native and the WASI executable");
+}
