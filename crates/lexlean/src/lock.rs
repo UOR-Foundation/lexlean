@@ -557,7 +557,7 @@ pub fn collect_package_files(
     let manifest = root.join("lexicon.toml");
     match std::fs::symlink_metadata(&manifest) {
         Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-            match std::fs::read(&manifest) {
+            match crate::observe::read(&manifest) {
                 Ok(bytes) => files.push(("lexicon.toml".to_owned(), bytes)),
                 Err(io_error) => {
                     diagnostics.push(resolution(format!(
@@ -617,7 +617,7 @@ pub fn collect_package_files(
                 .strip_prefix(root)
                 .map(|p| crate::project::project_relative(p.as_str()))
                 .unwrap_or_else(|_| path.to_string());
-            match std::fs::read(&path) {
+            match crate::observe::read(&path) {
                 Ok(bytes) => files.push((relative, bytes)),
                 Err(io_error) => {
                     diagnostics.push(resolution(format!("{}: {io_error}", display(entry.path()))))
@@ -1020,7 +1020,7 @@ fn acquire_git_package(
         )
     })?;
     let git_kappa = Kappa::of(
-        &std::fs::read(git.as_std_path())
+        &crate::observe::read(git.as_std_path())
             .map_err(|io_error| git_environment("resolve", io_error))?,
     );
     let git_bin = git
@@ -1152,7 +1152,7 @@ fn pin_candidate(project: &Project, relative: &str) -> Result<Option<Vec<u8>>, D
                     format!("the Lake workspace has no `{relative}`"),
                 )
             })?;
-            std::fs::read(absolute.as_std_path())
+            crate::observe::read(absolute.as_std_path())
                 .map(Some)
                 .map_err(|io_error| {
                     Diagnostic::new(code!("LLC0101"), format!("{relative}: {io_error}"))
@@ -1186,7 +1186,7 @@ pub fn workspace_pins(project: &Project) -> Result<Vec<(String, Kappa)>, Vec<Dia
             ),
         )
     }) {
-        Ok(absolute) => match std::fs::read(absolute.as_std_path()) {
+        Ok(absolute) => match crate::observe::read(absolute.as_std_path()) {
             Ok(bytes) => {
                 let content = String::from_utf8_lossy(&bytes);
                 if content.trim() != crate::LEAN_TOOLCHAIN {
@@ -1280,7 +1280,7 @@ pub fn compute_lock(
             .iter()
             .filter_map(|resource| {
                 match project.confined_file(resource).and_then(|absolute| {
-                    std::fs::read(absolute.as_std_path()).map_err(|io_error| {
+                    crate::observe::read(absolute.as_std_path()).map_err(|io_error| {
                         Diagnostic::new(code!("LLC0101"), format!("{resource}: {io_error}"))
                     })
                 }) {
@@ -1328,7 +1328,7 @@ pub fn read_lock_bytes(project: &Project) -> Result<Vec<u8>, Diagnostic> {
             project.config.lockfile
         ))
     })?;
-    std::fs::read(lock_path.as_std_path()).map_err(|io_error| {
+    crate::observe::read(lock_path.as_std_path()).map_err(|io_error| {
         lock_error(format!(
             "{}: {io_error}; run `lexlean lock`",
             project.config.lockfile

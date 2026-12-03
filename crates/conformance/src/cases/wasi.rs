@@ -968,45 +968,106 @@ pub(crate) fn lean_module_policies() {
     }
 }
 
-/// The requests of `serve` for CL-30, each the arguments of one command: both
-/// output modes, a document, a refusal, a usage error, a command that names
-/// no project, and one request twice.
-const SERVE_REQUESTS: [&[&str]; 10] = [
-    &["--diagnostic-format", "json", "check"],
-    &["check"],
-    &["snapshot"],
-    &["--diagnostic-format", "json", "lean-modules"],
-    &["explain", "LLC0001"],
-    &["--version"],
-    &["--diagnostic-format", "json", "check", "--bogus"],
-    &["check", "src/Absent.lex.tex"],
-    &["--diagnostic-format", "json", "fmt", "--check"],
-    &["--diagnostic-format", "json", "check"],
-];
+/// The media types of `serve`'s facets (SPEC.md §23.4).
+const RESULT: &str = "application/vnd.lexlean.command-result+json";
+const SNAPSHOT: &str = "application/vnd.lexlean.semantic-snapshot+json";
+const LEAN_MODULES: &str = "application/vnd.lexlean.lean-modules+json";
+const FACETS: &str = "application/vnd.lexlean.serve-facets+json";
 
-/// A request as the line `serve` reads.
-fn serve_request(arguments: &[&str]) -> String {
-    let mut line = serde_json::to_string(arguments).expect("a JSON array of strings");
+/// A module `check` refuses.
+const BROKEN: &str = "\\begin{lexlean}{Main}\n";
+
+/// A WASI host that keeps one instance and enters it once for each request:
+/// the first time through `_start`, then through the export `__main_void`.
+/// Its stdin and stdout are files, so a call reads the request appended
+/// since the last one, then the end of input, and returns. The steps are a
+/// JSON array of `{edits: [[path, text]], request}`; it prints the exports,
+/// then for each step what the call returned and the lines it wrote.
+const KEPT_HOST: &str = r#"import { readFile } from "node:fs/promises";
+import { appendFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { WASI } from "node:wasi";
+const [module, root, scratch, stepsPath] = process.argv.slice(2);
+const steps = JSON.parse(readFileSync(stepsPath, "utf8"));
+const inPath = join(scratch, "stdin"), outPath = join(scratch, "stdout");
+writeFileSync(inPath, "");
+writeFileSync(outPath, "");
+const wasi = new WASI({
+  version: "preview1",
+  args: ["lexlean", "serve"],
+  env: {},
+  preopens: { "/": root },
+  returnOnExit: true,
+  stdin: openSync(inPath, "r"),
+  stdout: openSync(outPath, "a"),
+});
+const instance = await WebAssembly.instantiate(
+  await WebAssembly.compile(await readFile(module)),
+  wasi.getImportObject(),
+);
+const report = { exports: Object.keys(instance.exports).sort(), calls: [] };
+let seen = 0;
+for (const [at, step] of steps.entries()) {
+  for (const [path, text] of step.edits) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  appendFileSync(inPath, step.request);
+  const returned = at === 0 ? wasi.start(instance) : instance.exports.__main_void();
+  const lines = readFileSync(outPath, "utf8").split("\n").filter((line) => line.length > 0);
+  report.calls.push({ returned, lines: lines.slice(seen), pages: instance.exports.memory.buffer.byteLength / 65536 });
+  seen = lines.length;
+}
+process.stdout.write(JSON.stringify(report));
+"#;
+
+/// The κ-label of every file beneath `root`, by its `/`-separated path: what
+/// a host tells `serve` its files hold.
+fn labels(root: &Utf8Path) -> std::collections::BTreeMap<String, String> {
+    support::file_set(root)
+        .into_iter()
+        .map(|relative| {
+            let bytes = std::fs::read(root.join(&relative).as_std_path()).expect("a project file");
+            (
+                relative,
+                lexlean::artifact::content_id::Kappa::of(&bytes).label(),
+            )
+        })
+        .collect()
+}
+
+/// A request line of `serve`.
+fn serve_request(
+    files: &std::collections::BTreeMap<String, String>,
+    media_types: &[&str],
+    params: &serde_json::Value,
+    id: &str,
+) -> String {
+    let mut line = serde_json::json!({
+        "spec": "lexlean/serve-request/1",
+        "files": files,
+        "media_types": media_types,
+        "params": params,
+        "id": id,
+    })
+    .to_string();
     line.push('\n');
     line
 }
 
-/// The requests of `serve` handed over one line at a time, with a step that
-/// runs when the line after `before` lines is asked for: `serve` asks for a
-/// line only after it has answered the one before it.
+/// The requests of `serve` handed over one line at a time. A step runs when
+/// the line at its index is asked for: `serve` asks for a line only after it
+/// has answered the one before it.
 struct Lines<'a> {
     lines: std::vec::IntoIter<String>,
     served: usize,
-    before: usize,
-    step: Option<Box<dyn FnOnce() + 'a>>,
+    steps: Vec<(usize, Box<dyn FnOnce() + 'a>)>,
 }
 
 impl std::io::Read for Lines<'_> {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        if self.served == self.before {
-            if let Some(step) = self.step.take() {
-                step();
-            }
+        while let Some(at) = self.steps.iter().position(|(at, _)| *at == self.served) {
+            (self.steps.remove(at).1)();
         }
         let Some(line) = self.lines.next() else {
             return Ok(0);
@@ -1018,22 +1079,20 @@ impl std::io::Read for Lines<'_> {
     }
 }
 
-/// Run `serve` natively on `root` over `lines`, running `step` before the
-/// line at `before` is read, and return its exit code and its result lines.
+/// Run `serve` natively on `root` over `lines`, running each step before the
+/// line at its index is read, and return its exit code and its answer lines.
 fn serve_native<'a>(
     root: &Utf8Path,
     lines: Vec<String>,
-    before: usize,
-    step: Option<Box<dyn FnOnce() + 'a>>,
+    steps: Vec<(usize, Box<dyn FnOnce() + 'a>)>,
 ) -> (i32, Vec<String>) {
     let _guard = support::env_shared();
     let mut requests = std::io::BufReader::with_capacity(
-        1 << 16,
+        1 << 20,
         Lines {
             lines: lines.into_iter(),
             served: 0,
-            before,
-            step,
+            steps,
         },
     );
     let mut stdout = Vec::new();
@@ -1041,47 +1100,93 @@ fn serve_native<'a>(
     let stdout = String::from_utf8(stdout).expect("serve writes UTF-8");
     assert!(
         stdout.is_empty() || stdout.ends_with('\n'),
-        "CL-30: every result ends its line"
+        "serve: every answer ends its line"
     );
     (exit, stdout.lines().map(str::to_owned).collect())
 }
 
-/// One result line of `serve`, held to its form: canonical JSON with exactly
-/// the five members, and `kappa` the κ-label of the stdout it carries.
-fn serve_result(line: &str) -> Run {
+/// One request answered natively by a `serve` of its own.
+fn serve_one(root: &Utf8Path, line: &str) -> String {
+    let (exit, mut answers) = serve_native(root, vec![line.to_owned()], Vec::new());
+    assert_eq!(exit, 0, "serve: the end of the requests ends serve with 0");
+    assert_eq!(answers.len(), 1, "serve: one answer line for one request");
+    answers.remove(0)
+}
+
+/// One answer line of `serve`, held to its form: canonical JSON of the
+/// answer's spec, with every body under its own κ-label.
+fn serve_answer(id: &str, line: &str) -> serde_json::Value {
+    use lexlean::artifact::content_id::Kappa;
     let json = lexlean::artifact::canonical_json::Json::parse(line.as_bytes())
-        .expect("a result line is JSON");
+        .expect("an answer line is JSON");
     assert_eq!(
         json.to_canonical_string(),
         line,
-        "CL-30: a result line is canonical JSON"
+        "{id}: an answer line is canonical JSON"
     );
-    let value: serde_json::Value = serde_json::from_str(line).expect("a result line is JSON");
-    let object = value.as_object().expect("a result is an object");
-    let members: Vec<&str> = object.keys().map(String::as_str).collect();
-    assert_eq!(
-        members,
-        ["exit_code", "kappa", "spec", "stderr", "stdout"],
-        "CL-30: the members of a result"
-    );
-    assert_eq!(value["spec"], "lexlean/serve-result/1", "CL-30: the spec");
-    let stdout = value["stdout"].as_str().expect("stdout is a string");
-    assert_eq!(
-        value["kappa"],
-        lexlean::artifact::content_id::Kappa::of(stdout.as_bytes()).label(),
-        "CL-30: kappa is the κ-label of the stdout bytes"
-    );
-    (
-        i32::try_from(value["exit_code"].as_i64().expect("an exit code")).expect("an exit code"),
-        stdout.to_owned(),
-        value["stderr"]
+    let value: serde_json::Value = serde_json::from_str(line).expect("an answer line is JSON");
+    assert_eq!(value["spec"], "lexlean/serve-answer/1", "{id}: the spec");
+    let known = [
+        "compiler",
+        "elaborations",
+        "facets",
+        "id",
+        "mismatches",
+        "modules",
+        "refused",
+        "request",
+        "spec",
+    ];
+    for member in value.as_object().expect("an answer is an object").keys() {
+        assert!(
+            known.contains(&member.as_str()),
+            "{id}: `{member}` is a member of an answer"
+        );
+    }
+    assert!(
+        value["compiler"]
             .as_str()
-            .expect("stderr is a string")
-            .to_owned(),
-    )
+            .is_some_and(|name| name.starts_with("lexlean ")),
+        "{id}: the answer names the compiler: {line}"
+    );
+    let labelled = |part: &serde_json::Value| {
+        let body = part["body"].as_str().expect("a body");
+        assert_eq!(
+            part["kappa"],
+            Kappa::of(body.as_bytes()).label(),
+            "{id}: kappa is the κ-label of the body"
+        );
+    };
+    for facet in value["facets"].as_array().expect("the facets") {
+        if facet.get("body").is_some() {
+            labelled(facet);
+            let stated: serde_json::Value =
+                serde_json::from_str(facet["body"].as_str().expect("a body")).expect("a body");
+            assert_eq!(
+                facet["spec"], stated["spec"],
+                "{id}: a facet's spec is the one its body states"
+            );
+        } else {
+            assert_eq!(
+                facet["refused"], true,
+                "{id}: a facet with no body is refused"
+            );
+        }
+    }
+    if let Some(refused) = value.get("refused") {
+        labelled(refused);
+    }
+    if let Some(request) = value.get("request") {
+        assert!(
+            Kappa::parse(request.as_str().expect("a label")).is_ok(),
+            "{id}: the question's label is a κ-label"
+        );
+    }
+    value
 }
 
-/// Run `serve` under the WASI host on `root` with `input` as its stdin.
+/// Run the read loop of `serve` under the WASI host on `root`, with `input`
+/// as its stdin.
 fn serve_wasi(module: &Utf8Path, host: &Utf8Path, root: &Utf8Path, input: &str) -> Run {
     use std::io::Write as _;
     let mut child = Command::new("node")
@@ -1109,150 +1214,253 @@ fn serve_wasi(module: &Utf8Path, host: &Utf8Path, root: &Utf8Path, input: &str) 
     )
 }
 
+/// A scratch directory holding the WASI host of the separate runs.
+fn serve_host(prefix: &str) -> (tempfile::TempDir, Utf8PathBuf) {
+    let scratch = tempfile::Builder::new()
+        .prefix(prefix)
+        .tempdir()
+        .expect("tempdir");
+    let host = Utf8PathBuf::from_path_buf(scratch.path().join("host.mjs")).expect("utf8 path");
+    std::fs::write(host.as_std_path(), HOST).expect("write the host");
+    (scratch, host)
+}
+
 /// CL-30.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn serve() {
     let example = support::repo_root().join("examples/nat-add-zero");
     let project = copy(&example);
     let before = support::file_set(&project.root);
+    let files = labels(&project.root);
+    let entrypoints = serde_json::json!({});
 
-    // Every request is answered with what a separate run of it gives in the
-    // same directory: the exit code and both streams, byte for byte.
-    let lines: Vec<String> = SERVE_REQUESTS
+    // Each facet's body is what the separate command prints, byte for byte,
+    // under its own κ-label and the spec it states.
+    let all_three = serve_request(&files, &[RESULT, SNAPSHOT, LEAN_MODULES], &entrypoints, "a");
+    let line = serve_one(&project.root, &all_three);
+    let answer = serve_answer("CL-30", &line);
+    let separate = [
+        native(&project.root, &["--diagnostic-format", "json", "check"]),
+        native(&project.root, &["snapshot"]),
+        native(&project.root, &["lean-modules"]),
+    ];
+    let facets = answer["facets"].as_array().expect("the facets");
+    assert_eq!(facets.len(), 3, "CL-30: one facet for each media type");
+    for ((facet, media_type), run) in facets
         .iter()
-        .map(|request| serve_request(request))
-        .collect();
-    let (exit, results) = serve_native(&project.root, lines.clone(), 0, None);
-    assert_eq!(exit, 0, "CL-30: the end of the requests ends serve with 0");
-    assert_eq!(
-        results.len(),
-        SERVE_REQUESTS.len(),
-        "CL-30: one result line for each request"
-    );
-    let mut kept: Vec<Run> = Vec::new();
-    for (request, line) in SERVE_REQUESTS.iter().zip(&results) {
-        let answered = serve_result(line);
-        let separate = native(&project.root, request);
+        .zip([RESULT, SNAPSHOT, LEAN_MODULES])
+        .zip(&separate)
+    {
+        assert_eq!(run.0, 0, "CL-30: the example checks: {run:?}");
         assert_eq!(
-            answered, separate,
-            "CL-30: {request:?} is answered as a separate run answers it"
+            facet["media_type"], media_type,
+            "CL-30: the facets keep the request's order"
         );
-        kept.push(answered);
+        assert!(
+            facet["body"].as_str() == Some(run.1.as_str()),
+            "CL-30: the body of {media_type} is the stdout of the separate command"
+        );
     }
-    assert_eq!(kept[0].0, 0, "CL-30: the example checks: {:?}", kept[0]);
+    assert_eq!(answer["id"], "a", "CL-30: the id is echoed");
     assert_eq!(
-        kept[6].0, 2,
-        "CL-30: a usage error is a result: {:?}",
-        kept[6]
-    );
-    assert_ne!(kept[7].0, 0, "CL-30: a refusal is a result: {:?}", kept[7]);
-    assert!(
-        !kept[7].2.is_empty(),
-        "CL-30: a human refusal is carried as stderr"
+        answer["elaborations"], 3,
+        "CL-30: one elaboration for each facet"
     );
     assert_eq!(
-        results[0], results[9],
-        "CL-30: one request twice has one answer"
+        answer["mismatches"],
+        serde_json::json!([]),
+        "CL-30: no mismatch"
+    );
+    assert!(answer.get("refused").is_none(), "CL-30: nothing is refused");
+    assert_eq!(
+        answer["modules"],
+        serde_json::json!([{
+            "module": "Main",
+            "path": "src/Main.lex.tex",
+            "reused": false,
+            "source": files["src/Main.lex.tex"],
+        }]),
+        "CL-30: each module read, with the label of its file"
+    );
+
+    // The selection is a parameter.
+    for (params, arguments) in [
+        (
+            serde_json::json!({"selection": "entrypoints"}),
+            &["check"][..],
+        ),
+        (
+            serde_json::json!({"selection": "all"}),
+            &["check", "--all"][..],
+        ),
+        (
+            serde_json::json!({"selection": ["src/Main.lex.tex"]}),
+            &["check", "src/Main.lex.tex"][..],
+        ),
+        (
+            serde_json::json!({"project": "lexlean.toml"}),
+            &["check"][..],
+        ),
+    ] {
+        let line = serve_one(
+            &project.root,
+            &serve_request(&files, &[RESULT], &params, "p"),
+        );
+        let answer = serve_answer("CL-30", &line);
+        let mut separate = vec!["--diagnostic-format", "json"];
+        separate.extend_from_slice(arguments);
+        assert!(
+            answer["facets"][0]["body"].as_str()
+                == Some(native(&project.root, &separate).1.as_str()),
+            "CL-30: {params}: the body is the stdout of {arguments:?}"
+        );
+    }
+
+    // An empty `media_types` lists what is on offer.
+    let line = serve_one(
+        &project.root,
+        &serve_request(&files, &[], &entrypoints, "l"),
+    );
+    let listing = serve_answer("CL-30", &line);
+    assert_eq!(
+        listing["elaborations"], 0,
+        "CL-30: a listing checks nothing"
     );
     assert_eq!(
-        lexlean::artifact::content_id::Kappa::of(kept[2].1.as_bytes()),
-        project
-            .engine()
-            .snapshot(lexlean::api::CheckRequest {
-                selection: lexlean::api::Selection::Entrypoints,
-            })
-            .expect("the snapshot of a project that checks")
-            .snapshot_id(),
-        "CL-30: the kappa of a snapshot request is the snapshot ID"
+        listing["facets"][0]["media_type"], FACETS,
+        "CL-30: the listing's media type"
     );
+    let offered: serde_json::Value =
+        serde_json::from_str(listing["facets"][0]["body"].as_str().expect("a body")).expect("JSON");
+    assert_eq!(
+        offered["spec"], "lexlean/serve-facets/1",
+        "CL-30: the listing's spec"
+    );
+    let offered: Vec<&str> = offered["facets"]
+        .as_array()
+        .expect("the facets on offer")
+        .iter()
+        .map(|facet| facet["media_type"].as_str().expect("a media type"))
+        .collect();
+    assert_eq!(
+        offered,
+        [RESULT, SNAPSHOT, LEAN_MODULES],
+        "CL-30: the listing names every facet"
+    );
+    for (facet, media_type) in facets.iter().zip(&offered) {
+        assert_eq!(
+            facet["media_type"], *media_type,
+            "CL-30: a listed facet is answered"
+        );
+    }
     assert_eq!(
         support::file_set(&project.root),
         before,
-        "CL-30: serve writes nothing of its own"
+        "CL-30: serve writes nothing"
     );
 
-    // A request is answered from the project as it is when the request is
-    // read: a module changed between two requests is checked as changed, and
-    // changed back it has its first answer.
-    let main = project.root.join("src/Main.lex.tex");
-    let original = std::fs::read(main.as_std_path()).expect("the module");
-    let check = serve_request(&["--diagnostic-format", "json", "check"]);
-    let (_, first) = serve_native(&project.root, vec![check.clone()], 0, None);
-    let (_, changed) = serve_native(
-        &project.root,
-        vec![check.clone(), check.clone()],
-        1,
-        Some(Box::new(|| {
-            std::fs::write(main.as_std_path(), "\\begin{lexlean}{Main}\n")
-                .expect("break the module");
-        })),
+    // A refused project is an answer: a facet that has no body says so, and
+    // the refusal is stated once, as the diagnostics facet states it.
+    let refused_project = copy(&example);
+    std::fs::write(
+        refused_project.root.join("src/Main.lex.tex").as_std_path(),
+        BROKEN,
+    )
+    .expect("break the module");
+    let refused_files = labels(&refused_project.root);
+    let diagnostics = native(
+        &refused_project.root,
+        &["--diagnostic-format", "json", "check"],
     );
-    let broken = native(&project.root, &["--diagnostic-format", "json", "check"]);
-    assert_ne!(broken.0, 0, "CL-30: the broken module is refused");
-    assert_eq!(
-        changed[0], first[0],
-        "CL-30: the first answer is the unchanged project's"
-    );
-    assert_eq!(
-        serve_result(&changed[1]),
-        broken,
-        "CL-30: the second answer is the changed project's"
-    );
-    let (_, restored) = serve_native(
-        &project.root,
-        vec![check.clone(), check.clone()],
-        1,
-        Some(Box::new(|| {
-            std::fs::write(main.as_std_path(), &original).expect("restore the module");
-        })),
-    );
-    assert_eq!(
-        restored[0], changed[1],
-        "CL-30: still refused before the change back"
-    );
-    assert_eq!(
-        restored[1], first[0],
-        "CL-30: the first answer again after it"
-    );
-
-    // A line that is not a JSON array of strings, and a request for `serve`
-    // itself, are usage errors of that line, and the process goes on.
-    let (exit, results) = serve_native(
-        &project.root,
-        vec![
-            "check\n".to_owned(),
-            "{\"command\":\"check\"}\n".to_owned(),
-            "[\"check\",1]\n".to_owned(),
-            "\n".to_owned(),
-            serve_request(&["serve"]),
-            serve_request(&["--diagnostic-format", "json", "serve"]),
-            check,
-        ],
-        0,
-        None,
-    );
-    assert_eq!(exit, 0, "CL-30: a refused line does not end serve");
-    assert_eq!(results.len(), 7, "CL-30: one result line for each line");
-    for line in &results[..5] {
-        let (exit, stdout, stderr) = serve_result(line);
-        assert_eq!(exit, 2, "CL-30: a refused line exits 2: {line}");
-        assert!(
-            stdout.is_empty(),
-            "CL-30: a refused line has no stdout: {line}"
+    assert_ne!(diagnostics.0, 0, "CL-30: check refuses the broken module");
+    for (media_types, elaborations) in [(&[SNAPSHOT][..], 2), (&[RESULT, SNAPSHOT][..], 2)] {
+        let line = serve_one(
+            &refused_project.root,
+            &serve_request(&refused_files, media_types, &entrypoints, "r"),
+        );
+        let answer = serve_answer("CL-30", &line);
+        let snapshot = answer["facets"]
+            .as_array()
+            .expect("the facets")
+            .iter()
+            .find(|facet| facet["media_type"] == SNAPSHOT)
+            .expect("the snapshot facet");
+        assert_eq!(
+            *snapshot,
+            serde_json::json!({"media_type": SNAPSHOT, "refused": true}),
+            "CL-30: a refused project has no snapshot"
         );
         assert!(
-            stderr.starts_with("error[LLC0001]: "),
-            "CL-30: a refused line is LLC0001: {line}"
+            answer["refused"]["body"].as_str() == Some(diagnostics.1.as_str()),
+            "CL-30: the refusal is the command result of check"
+        );
+        assert_eq!(
+            answer["elaborations"], elaborations,
+            "CL-30: {media_types:?}: the elaborations a refusal costs"
         );
     }
-    let (exit, stdout, stderr) = serve_result(&results[5]);
-    assert_eq!(exit, 2, "CL-30: serve inside serve exits 2");
-    assert!(
-        stdout.contains("LLC0001") && stderr.is_empty(),
-        "CL-30: in JSON mode the refusal is a command result: {stdout}{stderr}"
-    );
+
+    // A line that is no request is answered as a usage error of `serve`, and
+    // the process goes on.
+    let mut unknown_member: serde_json::Value = serde_json::from_str(&all_three).expect("JSON");
+    unknown_member["keep"] = serde_json::json!(true);
+    let mut supply: serde_json::Value = serde_json::from_str(&all_three).expect("JSON");
+    supply["supply"] = serde_json::json!({});
+    let mut bad_label: serde_json::Value = serde_json::from_str(&all_three).expect("JSON");
+    bad_label["files"]["lexlean.toml"] = serde_json::json!("sha256:00");
+    let mut bad_param: serde_json::Value = serde_json::from_str(&all_three).expect("JSON");
+    bad_param["params"] = serde_json::json!({"depth": "1"});
+    let mut lines = vec![
+        "check\n".to_owned(),
+        "[\"--diagnostic-format\",\"json\",\"check\"]\n".to_owned(),
+        "{}\n".to_owned(),
+        "\n".to_owned(),
+        format!("{unknown_member}\n"),
+        format!("{supply}\n"),
+        format!("{bad_label}\n"),
+        format!("{bad_param}\n"),
+        serve_request(&files, &["text/plain"], &entrypoints, "x"),
+        serve_request(&files, &[RESULT, RESULT], &entrypoints, "x"),
+    ];
+    let bad = lines.len();
+    lines.push(all_three.clone());
+    let (exit, answers) = serve_native(&project.root, lines.clone(), Vec::new());
+    assert_eq!(exit, 0, "CL-30: a refused line does not end serve");
     assert_eq!(
-        results[6], first[0],
+        answers.len(),
+        bad + 1,
+        "CL-30: one answer line for each line"
+    );
+    for answer in &answers[..bad] {
+        let answer = serve_answer("CL-30", answer);
+        let result: serde_json::Value =
+            serde_json::from_str(answer["refused"]["body"].as_str().expect("a body"))
+                .expect("JSON");
+        assert_eq!(
+            result["command"], "serve",
+            "CL-30: a refused line is serve's own result"
+        );
+        assert_eq!(
+            result["exit_code"], 2,
+            "CL-30: a refused line is a usage error"
+        );
+        assert_eq!(
+            result["diagnostics"][0]["code"], "LLC0001",
+            "CL-30: a refused line is LLC0001"
+        );
+        assert_eq!(
+            answer["facets"],
+            serde_json::json!([]),
+            "CL-30: a refused line has no facet"
+        );
+        assert!(
+            answer.get("request").is_none(),
+            "CL-30: a refused line asks no question"
+        );
+    }
+    assert_eq!(
+        answers[bad],
+        line_of(&project.root, &all_three),
         "CL-30: the request after refused lines"
     );
     assert_eq!(
@@ -1261,60 +1469,26 @@ pub(crate) fn serve() {
         "CL-30: refused lines write nothing"
     );
 
-    // The executable built for wasm32-wasip1 answers the same requests with
-    // the same lines in one instance, and refuses there what a separate run
-    // refuses there.
+    // The executable built for wasm32-wasip1 answers the same lines with the
+    // same bytes.
     if !wasi_backed("CL-30") {
         return;
     }
     let module = build();
-    let scratch = tempfile::Builder::new()
-        .prefix("lexlean-wasi-serve-")
-        .tempdir()
-        .expect("tempdir");
-    let host = Utf8PathBuf::from_path_buf(scratch.path().join("host.mjs")).expect("utf8 path");
-    std::fs::write(host.as_std_path(), HOST).expect("write the host");
+    let (_scratch, host) = serve_host("lexlean-wasi-serve-");
     let on_wasi = copy(&example);
     let before = support::file_set(&on_wasi.root);
-    let mut input: String = lines.concat();
-    input.push_str("not a request\n");
-    input.push_str(&serve_request(&["--diagnostic-format", "json", "fmt"]));
-    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &input);
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &lines.concat());
     assert_eq!(exit, 0, "CL-30: serve on WASI exits 0: {stderr}");
     assert!(
         stderr.is_empty(),
         "CL-30: serve on WASI writes no stderr: {stderr}"
     );
-    let answers: Vec<&str> = stdout.lines().collect();
+    let on_wasi_answers: Vec<&str> = stdout.lines().collect();
     assert_eq!(
-        answers.len(),
-        SERVE_REQUESTS.len() + 2,
-        "CL-30: one result line for each request on WASI"
-    );
-    for ((request, line), native_run) in SERVE_REQUESTS.iter().zip(&answers).zip(&kept) {
-        let answered = normalized(serve_result(line), "/");
-        let separate = normalized(wasi(&module, &host, &on_wasi.root, request), "/");
-        assert_eq!(
-            answered, separate,
-            "CL-30: {request:?} on WASI is answered as a separate run on WASI answers it"
-        );
-        assert_eq!(
-            answered,
-            normalized(native_run.clone(), project.root.as_str()),
-            "CL-30: {request:?} on WASI is answered as natively"
-        );
-    }
-    let (exit, _, stderr) = serve_result(answers[SERVE_REQUESTS.len()]);
-    assert_eq!(exit, 2, "CL-30: a refused line on WASI exits 2");
-    assert!(
-        stderr.starts_with("error[LLC0001]: "),
-        "CL-30: a refused line on WASI is LLC0001: {stderr}"
-    );
-    let (exit, stdout, _) = serve_result(answers[SERVE_REQUESTS.len() + 1]);
-    assert_eq!(exit, 3, "CL-30: fmt in serve on WASI exits 3: {stdout}");
-    assert!(
-        stdout.contains("LLV7010") && stdout.contains("this host has no file lock"),
-        "CL-30: fmt in serve on WASI is refused with LLV7010: {stdout}"
+        on_wasi_answers,
+        answers.iter().map(String::as_str).collect::<Vec<_>>(),
+        "CL-30: the WASI answers are the native answers, byte for byte"
     );
     assert_eq!(
         support::file_set(&on_wasi.root),
@@ -1322,7 +1496,409 @@ pub(crate) fn serve() {
         "CL-30: serve on WASI writes nothing"
     );
     eprintln!(
-        "CL-30: {} requests are answered alike by separate runs and by one kept process, natively and on WASI",
-        SERVE_REQUESTS.len()
+        "CL-30: {} lines are answered alike natively and on WASI, and every body is its command's stdout",
+        lines.len()
+    );
+}
+
+/// The answer a `serve` of its own gives one request.
+fn line_of(root: &Utf8Path, request: &str) -> String {
+    serve_one(root, request)
+}
+
+/// CL-35.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_labels() {
+    let example = support::repo_root().join("examples/nat-add-zero");
+    let project = copy(&example);
+    let main = project.root.join("src/Main.lex.tex");
+    let original = std::fs::read_to_string(main.as_std_path()).expect("the module");
+    let entrypoints = serde_json::json!({"selection": "entrypoints"});
+    let ask = |files: &std::collections::BTreeMap<String, String>,
+               params: &serde_json::Value,
+               id: &str| {
+        serve_answer(
+            "CL-35",
+            &serve_one(&project.root, &serve_request(files, &[RESULT], params, id)),
+        )
+    };
+    let without_id = |mut answer: serde_json::Value| {
+        answer.as_object_mut().expect("an answer").remove("id");
+        answer
+    };
+    let files = labels(&project.root);
+    let base = ask(&files, &entrypoints, "base");
+    let label = base["request"]
+        .as_str()
+        .expect("the question's label")
+        .to_owned();
+
+    // The id is in no label.
+    assert_eq!(
+        without_id(ask(&files, &entrypoints, "again")),
+        without_id(base.clone()),
+        "CL-35: the same question under another id has the same answer"
+    );
+
+    // Only what the compiler read is in the label: a file it does not read
+    // may change, appear, or be named and absent.
+    std::fs::create_dir_all(project.root.join("notes").as_std_path()).expect("a directory");
+    std::fs::write(project.root.join("notes/todo.md").as_std_path(), "one\n").expect("a note");
+    let with_note = labels(&project.root);
+    assert_ne!(with_note, files, "CL-35: the host's map holds the note");
+    assert_eq!(
+        without_id(ask(&with_note, &entrypoints, "note")),
+        without_id(base.clone()),
+        "CL-35: a file the compiler does not read does not change the answer"
+    );
+    std::fs::write(project.root.join("notes/todo.md").as_std_path(), "two\n").expect("a note");
+    assert_eq!(
+        without_id(ask(&with_note, &entrypoints, "stale note")),
+        without_id(base.clone()),
+        "CL-35: nor does a stale label of such a file"
+    );
+    let mut superset = files.clone();
+    superset.insert(
+        "node_modules/absent.js".to_owned(),
+        lexlean::artifact::content_id::Kappa::of(b"absent").label(),
+    );
+    assert_eq!(
+        without_id(ask(&superset, &entrypoints, "superset")),
+        without_id(base.clone()),
+        "CL-35: nor does a path the request names and the directory lacks"
+    );
+
+    // The parameters are in the label.
+    let all = ask(&files, &serde_json::json!({"selection": "all"}), "all");
+    assert_ne!(
+        all["request"], base["request"],
+        "CL-35: another selection is another question"
+    );
+
+    // A module beneath a source root that the selection does not reach is
+    // not read, and it is in the label: the walk of the roots found it.
+    std::fs::write(
+        project.root.join("src/Unreached.lex.tex").as_std_path(),
+        &original,
+    )
+    .expect("a second module");
+    let listed = ask(&labels(&project.root), &entrypoints, "listed");
+    assert_ne!(
+        listed["request"], base["request"],
+        "CL-35: a module the walk finds changes the question"
+    );
+    assert_eq!(
+        listed["modules"], base["modules"],
+        "CL-35: the module the selection does not reach is not read"
+    );
+    std::fs::remove_file(project.root.join("src/Unreached.lex.tex").as_std_path())
+        .expect("remove the second module");
+    assert_eq!(
+        ask(&files, &entrypoints, "back")["request"],
+        base["request"],
+        "CL-35: without it the question is the first one"
+    );
+
+    // A file the compiler reads whose bytes are not the label named is a
+    // mismatch, by path, with the label given and the label found; no facet
+    // is answered. A path the request does not name has no given label.
+    std::fs::write(main.as_std_path(), BROKEN).expect("change the module");
+    let changed = labels(&project.root);
+    let stale = ask(&files, &entrypoints, "stale");
+    assert_eq!(
+        stale["mismatches"],
+        serde_json::json!([{
+            "path": "src/Main.lex.tex",
+            "given": files["src/Main.lex.tex"],
+            "found": changed["src/Main.lex.tex"],
+        }]),
+        "CL-35: the mismatch names the path, the label given, and the label found"
+    );
+    assert_eq!(
+        stale["facets"],
+        serde_json::json!([]),
+        "CL-35: a mismatch answers no facet"
+    );
+    assert!(
+        stale.get("request").is_none(),
+        "CL-35: a mismatch asks no question"
+    );
+    let mut unnamed = changed.clone();
+    unnamed.remove("lexlean.lock");
+    assert_eq!(
+        ask(&unnamed, &entrypoints, "unnamed")["mismatches"],
+        serde_json::json!([{"path": "lexlean.lock", "found": changed["lexlean.lock"]}]),
+        "CL-35: a file read and not named is a mismatch with no given label"
+    );
+
+    // With the labels right, the changed module is another question, and the
+    // module row carries the new label of its source.
+    let after = ask(&changed, &entrypoints, "changed");
+    assert_ne!(
+        after["request"], base["request"],
+        "CL-35: a changed module is another question"
+    );
+    assert_eq!(
+        after["modules"][0]["source"], changed["src/Main.lex.tex"],
+        "CL-35: the module's source label is its file's"
+    );
+    assert_ne!(
+        after["facets"][0]["body"], base["facets"][0]["body"],
+        "CL-35: and it has another body"
+    );
+    std::fs::write(main.as_std_path(), &original).expect("restore the module");
+    assert_eq!(
+        without_id(ask(&files, &entrypoints, "restored")),
+        without_id(base.clone()),
+        "CL-35: the first bytes again are the first question and the first answer"
+    );
+
+    // The label does not depend on the host: the executable built for
+    // wasm32-wasip1 gives the same question the same label.
+    if !wasi_backed("CL-35") {
+        return;
+    }
+    let module = build();
+    let (_scratch, host) = serve_host("lexlean-wasi-labels-");
+    let on_wasi = copy(&example);
+    let request = serve_request(&labels(&on_wasi.root), &[RESULT], &entrypoints, "base");
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &request);
+    assert_eq!(exit, 0, "CL-35: serve on WASI exits 0: {stderr}");
+    let answer = serve_answer("CL-35", stdout.trim_end_matches('\n'));
+    assert_eq!(
+        answer["request"].as_str(),
+        Some(label.as_str()),
+        "CL-35: the question has the same label on WASI"
+    );
+    assert_eq!(answer, base, "CL-35: and the same answer");
+    eprintln!("CL-35: the label of a question is that of what was read, natively and on WASI");
+}
+
+/// The planted run of CL-36: each step's edits as `(path, text)`, made
+/// before its request.
+fn planted() -> Vec<Vec<(&'static str, String)>> {
+    let main = std::fs::read_to_string(
+        support::repo_root()
+            .join("examples/nat-add-zero/src/Main.lex.tex")
+            .as_std_path(),
+    )
+    .expect("the module");
+    vec![
+        Vec::new(),
+        vec![("src/Main.lex.tex", BROKEN.to_owned())],
+        vec![(
+            "notes/todo.md",
+            "a file the compiler does not read\n".to_owned(),
+        )],
+        vec![("src/Main.lex.tex", main.clone())],
+        vec![("src/Second.lex.tex", main.replace("{Main}", "{Second}"))],
+        vec![("src/Main.lex.tex", format!("{main}\n"))],
+        vec![
+            ("src/Main.lex.tex", main.clone()),
+            ("notes/todo.md", "changed\n".to_owned()),
+        ],
+        Vec::new(),
+    ]
+}
+
+/// Make one step's edits beneath `root`.
+fn edit(root: &Utf8Path, edits: &[(&'static str, String)]) {
+    for (path, text) in edits {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().expect("a parent").as_std_path())
+            .expect("a directory");
+        std::fs::write(path.as_std_path(), text).expect("an edit");
+    }
+}
+
+/// CL-36.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_history() {
+    let example = support::repo_root().join("examples/nat-add-zero");
+    let run = planted();
+    let media_types = [RESULT, SNAPSHOT];
+    let params = serde_json::json!({"selection": "all"});
+
+    // The requests of the run: at each step, what the host's files hold.
+    let scratch = copy(&example);
+    let requests: Vec<String> = run
+        .iter()
+        .enumerate()
+        .map(|(at, edits)| {
+            edit(&scratch.root, edits);
+            serve_request(
+                &labels(&scratch.root),
+                &media_types,
+                &params,
+                &at.to_string(),
+            )
+        })
+        .collect();
+
+    // A process of its own for each step is the measure: it has no history.
+    let fresh_project = copy(&example);
+    let fresh: Vec<String> = run
+        .iter()
+        .zip(&requests)
+        .map(|(edits, request)| {
+            edit(&fresh_project.root, edits);
+            serve_one(&fresh_project.root, request)
+        })
+        .collect();
+    let mut refused = 0_usize;
+    let mut questions = std::collections::BTreeSet::new();
+    for (at, line) in fresh.iter().enumerate() {
+        let answer = serve_answer("CL-36", line);
+        assert_eq!(
+            answer["id"],
+            at.to_string(),
+            "CL-36: step {at}: the id is echoed"
+        );
+        assert_eq!(
+            answer["mismatches"],
+            serde_json::json!([]),
+            "CL-36: step {at}: the request names what the files hold"
+        );
+        refused += usize::from(answer.get("refused").is_some());
+        questions.insert(answer["request"].as_str().expect("a label").to_owned());
+    }
+    assert!(
+        refused >= 1 && refused < run.len(),
+        "CL-36: the run has refused steps and steps that check: {refused}"
+    );
+    assert!(
+        questions.len() >= 3 && questions.len() < run.len(),
+        "CL-36: the run asks different questions and asks some again: {}",
+        questions.len()
+    );
+
+    // One process kept across the whole run gives the same bytes at each step.
+    let kept_project = copy(&example);
+    let steps: Vec<(usize, Box<dyn FnOnce()>)> = run
+        .iter()
+        .enumerate()
+        .map(|(at, edits)| {
+            let root = kept_project.root.clone();
+            let edits = edits.clone();
+            let step: Box<dyn FnOnce()> = Box::new(move || edit(&root, &edits));
+            (at, step)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, requests.clone(), steps);
+    assert_eq!(exit, 0, "CL-36: the kept process ends with 0");
+    assert_eq!(
+        kept, fresh,
+        "CL-36: a kept process answers as fresh ones do"
+    );
+    // Steps that ask one question have one answer but for the id.
+    let by_question = |lines: &[String]| -> std::collections::BTreeMap<String, serde_json::Value> {
+        lines
+            .iter()
+            .map(|line| {
+                let mut answer: serde_json::Value = serde_json::from_str(line).expect("JSON");
+                answer.as_object_mut().expect("an answer").remove("id");
+                (
+                    answer["request"].as_str().expect("a label").to_owned(),
+                    answer,
+                )
+            })
+            .collect()
+    };
+    for line in &kept {
+        let mut answer: serde_json::Value = serde_json::from_str(line).expect("JSON");
+        answer.as_object_mut().expect("an answer").remove("id");
+        assert_eq!(
+            by_question(&kept)[answer["request"].as_str().expect("a label")],
+            answer,
+            "CL-36: one question has one answer"
+        );
+    }
+
+    // On WASI a host that cannot wait on stdin keeps the instance and enters
+    // it once for each request: `_start` first, then the export
+    // `__main_void`, each call reading what is waiting and returning.
+    if !wasi_backed("CL-36") {
+        return;
+    }
+    let module = build();
+    let (scratch, host) = serve_host("lexlean-wasi-history-");
+    let kept_host = Utf8PathBuf::from_path_buf(scratch.path().join("kept.mjs")).expect("utf8 path");
+    std::fs::write(kept_host.as_std_path(), KEPT_HOST).expect("write the kept host");
+    let steps_path =
+        Utf8PathBuf::from_path_buf(scratch.path().join("steps.json")).expect("utf8 path");
+    let steps: Vec<serde_json::Value> = run
+        .iter()
+        .zip(&requests)
+        .map(|(edits, request)| serde_json::json!({"edits": edits, "request": request}))
+        .collect();
+    std::fs::write(
+        steps_path.as_std_path(),
+        serde_json::Value::from(steps).to_string(),
+    )
+    .expect("write the steps");
+    let kept_project = copy(&example);
+    let output = Command::new("node")
+        .args(["--no-warnings", "--no-turbo-fast-api-calls"])
+        .arg(kept_host.as_str())
+        .arg(module.as_str())
+        .arg(kept_project.root.as_str())
+        .arg(scratch.path())
+        .arg(steps_path.as_str())
+        .output()
+        .expect("node runs");
+    assert!(
+        output.status.success(),
+        "CL-36: the kept instance runs: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
+    let exports: Vec<&str> = report["exports"]
+        .as_array()
+        .expect("the exports")
+        .iter()
+        .map(|name| name.as_str().expect("a name"))
+        .collect();
+    for name in ["__main_void", "_start", "memory"] {
+        assert!(
+            exports.contains(&name),
+            "CL-36: the module exports {name}: {exports:?}"
+        );
+    }
+    let calls = report["calls"].as_array().expect("the calls");
+    assert_eq!(calls.len(), run.len(), "CL-36: one call for each request");
+    for (at, (call, expected)) in calls.iter().zip(&fresh).enumerate() {
+        assert_eq!(
+            call["returned"], 0,
+            "CL-36: call {at} returns 0, and does not exit or trap"
+        );
+        assert_eq!(
+            call["lines"],
+            serde_json::json!([expected]),
+            "CL-36: call {at} of the kept instance writes the one answer a fresh process gives"
+        );
+    }
+    eprintln!(
+        "CL-36: the kept instance holds {} pages after its second call and {} after its last",
+        calls[1]["pages"],
+        calls[run.len() - 1]["pages"]
+    );
+    // A fresh instance for each step, reading its request from a pipe.
+    let fresh_project = copy(&example);
+    for (at, ((edits, request), expected)) in run.iter().zip(&requests).zip(&fresh).enumerate() {
+        edit(&fresh_project.root, edits);
+        let (exit, stdout, stderr) = serve_wasi(&module, &host, &fresh_project.root, request);
+        assert_eq!(
+            exit, 0,
+            "CL-36: step {at}: a fresh instance exits 0: {stderr}"
+        );
+        assert_eq!(
+            stdout.trim_end_matches('\n'),
+            expected,
+            "CL-36: step {at}: a fresh WASI instance answers as the native process does"
+        );
+    }
+    eprintln!(
+        "CL-36: {} steps are answered alike by fresh processes, one kept process, fresh WASI instances, and one kept WASI instance entered once for each",
+        run.len()
     );
 }

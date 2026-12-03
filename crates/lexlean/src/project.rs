@@ -233,7 +233,7 @@ impl Project {
         })?;
         let root = utf8_path(&root_std).map_err(LexLeanError::from_diagnostic)?;
         let config_name = config_path.file_name().unwrap_or("lexlean.toml").to_owned();
-        let config_bytes = std::fs::read(config_path).map_err(|io_error| {
+        let config_bytes = crate::observe::read(config_path).map_err(|io_error| {
             LexLeanError::from_diagnostic(Diagnostic::new(
                 code!("LLC0101"),
                 format!("{shown}: {io_error}"),
@@ -504,6 +504,7 @@ impl Project {
                 if !path.as_str().ends_with(".lex.tex") {
                     continue;
                 }
+                crate::observe::listed(path.as_std_path());
                 let relative = self.display(&path);
                 match file_identity(&path) {
                     Ok(handle) => {

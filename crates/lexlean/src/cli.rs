@@ -517,71 +517,453 @@ pub fn run(
     run_request(arguments, working_directory, stdout, stderr, false)
 }
 
-/// The `spec` of one line `serve` writes (§23.4).
-const SERVE_RESULT_SPEC: &str = "lexlean/serve-result/1";
+/// The `spec` of a request line of `serve` (§23.4).
+const SERVE_REQUEST_SPEC: &str = "lexlean/serve-request/1";
+/// The `spec` of an answer line of `serve`.
+const SERVE_ANSWER_SPEC: &str = "lexlean/serve-answer/1";
+/// The `spec` of the object a question's label is the κ-label of.
+const SERVE_QUESTION_SPEC: &str = "lexlean/serve-question/1";
+/// The `spec` of the list of facets, and its media type.
+const SERVE_FACETS_SPEC: &str = "lexlean/serve-facets/1";
+const SERVE_FACETS_MEDIA_TYPE: &str = "application/vnd.lexlean.serve-facets+json";
 
-/// One line of `serve`'s stdout (§23.4): what a separate run of the request
-/// would have exited with and written, and the κ-label of its stdout bytes.
-fn serve_result(exit_code: i32, stdout: &[u8], stderr: &[u8]) -> Vec<u8> {
+/// A facet `serve` offers: a media type, the `spec` strings its body may
+/// state, and the command whose stdout the body is, byte for byte.
+struct Facet {
+    media_type: &'static str,
+    specs: &'static [&'static str],
+    command: &'static [&'static str],
+}
+
+/// The facets, the diagnostics first: it is the one a refusal is stated in.
+const FACETS: [Facet; 3] = [
+    Facet {
+        media_type: "application/vnd.lexlean.command-result+json",
+        specs: &["lexlean/command-result/1"],
+        command: &["--diagnostic-format", "json", "check"],
+    },
+    Facet {
+        media_type: "application/vnd.lexlean.semantic-snapshot+json",
+        specs: &["lexlean/semantic-snapshot/3", "lexlean/semantic-snapshot/4"],
+        command: &["--color", "never", "snapshot"],
+    },
+    Facet {
+        media_type: "application/vnd.lexlean.lean-modules+json",
+        specs: &["lexlean/lean-modules/1"],
+        command: &["--color", "never", "lean-modules"],
+    },
+];
+
+/// One request of `serve`, read and held to its form.
+struct ServeRequest {
+    /// Path to κ-label, relative to the working directory: what the host
+    /// says each file holds.
+    files: std::collections::BTreeMap<String, String>,
+    /// The facets asked for, by their place in [`FACETS`], in order.
+    facets: Vec<usize>,
+    /// `params` as given, for the question's label.
+    params: crate::artifact::canonical_json::Json,
+    /// The selection as command-line arguments.
+    selection: Vec<String>,
+    /// The project configuration, when it is named.
+    project: Option<String>,
+    /// The caller's name for the request, echoed.
+    id: Option<String>,
+}
+
+/// Read one request line, or say what about it is not a request.
+fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
     use crate::artifact::canonical_json::Json;
-    Json::object(vec![
-        ("spec", Json::Str(SERVE_RESULT_SPEC.to_owned())),
-        ("exit_code", Json::Int(i64::from(exit_code))),
+    let value = Json::parse(line).map_err(|error| format!("the line is not JSON ({error})"))?;
+    let Json::Obj(mut members) = value else {
+        return Err("the line is not a JSON object".to_owned());
+    };
+    match members.remove("spec") {
+        Some(Json::Str(spec)) if spec == SERVE_REQUEST_SPEC => {}
+        _ => return Err(format!("`spec` is not `{SERVE_REQUEST_SPEC}`")),
+    }
+    let mut files = std::collections::BTreeMap::new();
+    match members.remove("files") {
+        Some(Json::Obj(rows)) => {
+            for (path, label) in rows {
+                let Json::Str(label) = label else {
+                    return Err(format!("the label of `{path}` is not a string"));
+                };
+                if crate::artifact::content_id::Kappa::parse(&label).is_err() {
+                    return Err(format!("the label of `{path}` is not a κ-label"));
+                }
+                files.insert(path, label);
+            }
+        }
+        _ => return Err("`files` is not an object of path to κ-label".to_owned()),
+    }
+    let mut facets: Vec<usize> = Vec::new();
+    match members.remove("media_types") {
+        Some(Json::Arr(items)) => {
+            for item in items {
+                let Json::Str(media_type) = item else {
+                    return Err("`media_types` holds a value that is not a string".to_owned());
+                };
+                let Some(at) = FACETS
+                    .iter()
+                    .position(|facet| facet.media_type == media_type)
+                else {
+                    return Err(format!(
+                        "`{media_type}` is not a media type `serve` offers; an empty `media_types` lists them"
+                    ));
+                };
+                if facets.contains(&at) {
+                    return Err(format!("`media_types` names `{media_type}` twice"));
+                }
+                facets.push(at);
+            }
+        }
+        _ => return Err("`media_types` is not an array of media types".to_owned()),
+    }
+    let Some(Json::Obj(given)) = members.remove("params") else {
+        return Err("`params` is not an object".to_owned());
+    };
+    let params = Json::Obj(given.clone());
+    let mut given = given;
+    let selection = match given.remove("selection") {
+        None => Vec::new(),
+        Some(Json::Str(mode)) if mode == "entrypoints" => Vec::new(),
+        Some(Json::Str(mode)) if mode == "all" => vec!["--all".to_owned()],
+        Some(Json::Arr(paths)) if !paths.is_empty() => {
+            let mut inputs = Vec::new();
+            for path in paths {
+                let Json::Str(path) = path else {
+                    return Err("`params.selection` holds a value that is not a path".to_owned());
+                };
+                inputs.push(path);
+            }
+            inputs
+        }
+        Some(_) => {
+            return Err(
+                "`params.selection` is not `entrypoints`, `all`, or a list of module paths"
+                    .to_owned(),
+            )
+        }
+    };
+    let project = match given.remove("project") {
+        None => None,
+        Some(Json::Str(path)) => Some(path),
+        Some(_) => return Err("`params.project` is not a path".to_owned()),
+    };
+    if let Some(name) = given.keys().next() {
+        return Err(format!("`params` has the unknown member `{name}`"));
+    }
+    let id = match members.remove("id") {
+        None => None,
+        Some(Json::Str(id)) => Some(id),
+        Some(_) => return Err("`id` is not a string".to_owned()),
+    };
+    if members.contains_key("supply") {
+        return Err("`supply` is reserved and is not read by this version".to_owned());
+    }
+    if let Some(name) = members.keys().next() {
+        return Err(format!("the request has the unknown member `{name}`"));
+    }
+    Ok(ServeRequest {
+        files,
+        facets,
+        params,
+        selection,
+        project,
+        id,
+    })
+}
+
+/// The compiler as an answer names it: the name, version, and variant that
+/// `--version` states (§30.3). A host adds the label of the module it loaded.
+fn serve_compiler() -> String {
+    let mut name = format!("lexlean {}", crate::COMPILER_VERSION);
+    if !crate::embedded::PRODUCTION_DATA {
+        name.push_str(" check-only");
+    }
+    name
+}
+
+/// A body with its κ-label.
+fn serve_labelled(body: &str) -> Vec<(&'static str, crate::artifact::canonical_json::Json)> {
+    use crate::artifact::canonical_json::Json;
+    vec![
+        ("body", Json::Str(body.to_owned())),
         (
             "kappa",
-            Json::Str(crate::artifact::content_id::Kappa::of(stdout).label()),
+            Json::Str(crate::artifact::content_id::Kappa::of(body.as_bytes()).label()),
         ),
+    ]
+}
+
+/// The answer to a line that is no request, or to requests that cannot be
+/// read: a refusal is an answer (§23.4), stated as the command result of
+/// `serve` itself.
+fn serve_refused(result: Result<(), LexLeanError>) -> Vec<u8> {
+    use crate::artifact::canonical_json::Json;
+    let mut body: Vec<u8> = Vec::new();
+    let mut unused: Vec<u8> = Vec::new();
+    emit(
+        true,
+        ColorMode::Never,
+        "serve",
+        &Outcome::default(),
+        result,
+        &mut body,
+        &mut unused,
+    );
+    Json::object(vec![
+        ("spec", Json::Str(SERVE_ANSWER_SPEC.to_owned())),
+        ("compiler", Json::Str(serve_compiler())),
+        ("elaborations", Json::Int(0)),
+        ("facets", Json::Arr(Vec::new())),
+        ("mismatches", Json::Arr(Vec::new())),
+        ("modules", Json::Arr(Vec::new())),
         (
-            "stdout",
-            Json::Str(String::from_utf8_lossy(stdout).into_owned()),
-        ),
-        (
-            "stderr",
-            Json::Str(String::from_utf8_lossy(stderr).into_owned()),
+            "refused",
+            Json::object(serve_labelled(&String::from_utf8_lossy(&body))),
         ),
     ])
     .to_file_bytes()
 }
 
-/// Answer one request line of `serve`: the JSON array of the arguments that
-/// follow `lexlean` in a separate run of one command.
-fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
+/// Run the command of one facet for a request and return its exit code and
+/// its stdout: the facet's body is exactly what the separate command prints.
+fn serve_command(
+    facet: &Facet,
+    request: &ServeRequest,
+    working_directory: &Utf8Path,
+) -> (i32, String) {
+    let mut arguments = vec!["lexlean".to_owned()];
+    if let Some(project) = &request.project {
+        let path = Utf8Path::new(project);
+        arguments.push("--project".to_owned());
+        arguments.push(if path.is_relative() {
+            working_directory.join(path).into_string()
+        } else {
+            project.clone()
+        });
+    }
+    arguments.extend(facet.command.iter().map(|argument| (*argument).to_owned()));
+    arguments.extend(request.selection.iter().cloned());
     let mut stdout: Vec<u8> = Vec::new();
     let mut stderr: Vec<u8> = Vec::new();
-    let exit_code = match serde_json::from_slice::<Vec<String>>(line) {
-        Ok(request) => {
-            let mut arguments = Vec::with_capacity(request.len() + 1);
-            arguments.push("lexlean".to_owned());
-            arguments.extend(request);
-            run_request(
-                &arguments,
-                working_directory,
-                &mut stdout,
-                &mut stderr,
-                true,
-            )
+    let exit_code = run_request(
+        &arguments,
+        working_directory,
+        &mut stdout,
+        &mut stderr,
+        true,
+    );
+    (exit_code, String::from_utf8_lossy(&stdout).into_owned())
+}
+
+/// The body that lists what `serve` offers (§23.4): the answer to an empty
+/// `media_types`.
+fn serve_facets_body() -> String {
+    use crate::artifact::canonical_json::Json;
+    let rows = FACETS
+        .iter()
+        .map(|facet| {
+            Json::object(vec![
+                ("media_type", Json::Str(facet.media_type.to_owned())),
+                (
+                    "specs",
+                    Json::Arr(
+                        facet
+                            .specs
+                            .iter()
+                            .map(|spec| Json::Str((*spec).to_owned()))
+                            .collect(),
+                    ),
+                ),
+                (
+                    "params",
+                    Json::Arr(vec![
+                        Json::Str("project".to_owned()),
+                        Json::Str("selection".to_owned()),
+                    ]),
+                ),
+            ])
+        })
+        .collect();
+    let bytes = Json::object(vec![
+        ("spec", Json::Str(SERVE_FACETS_SPEC.to_owned())),
+        ("facets", Json::Arr(rows)),
+    ])
+    .to_file_bytes();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// Answer one request line of `serve` (§23.4).
+#[allow(clippy::too_many_lines)]
+fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
+    use crate::artifact::canonical_json::Json;
+    use crate::artifact::content_id::Kappa;
+    let request = match parse_serve_request(line) {
+        Ok(request) => request,
+        Err(reason) => {
+            return serve_refused(Err(usage_error(format!(
+                "a request of `serve` is one line holding a `{SERVE_REQUEST_SPEC}` object: {reason}"
+            ))));
         }
-        Err(json_error) => emit(
-            false,
-            ColorMode::Never,
-            "serve",
-            &Outcome::default(),
-            Err(usage_error(format!(
-                "a request of `serve` is one line holding a JSON array of strings, the arguments of one command: {json_error}"
-            ))),
-            &mut stdout,
-            &mut stderr,
-        ),
     };
-    serve_result(exit_code, &stdout, &stderr)
+    // The facets are answered with every read of a project file recorded:
+    // the answer is a function of what was read, and of nothing else that
+    // the working directory holds.
+    let root = std::fs::canonicalize(working_directory.as_std_path())
+        .unwrap_or_else(|_| working_directory.as_std_path().to_path_buf());
+    let mut elaborations: i64 = 0;
+    let ((bodies, refusal), observed) = crate::observe::record(&root, || {
+        let mut bodies: Vec<Option<String>> = Vec::new();
+        let mut result: Option<String> = None;
+        for at in &request.facets {
+            let (exit_code, stdout) = serve_command(&FACETS[*at], &request, working_directory);
+            elaborations += 1;
+            if *at == 0 {
+                result = Some(stdout.clone());
+                bodies.push(Some(stdout));
+            } else {
+                bodies.push((exit_code == 0).then_some(stdout));
+            }
+        }
+        // A facet with no body is a refused project; the refusal is stated
+        // once, as the diagnostics facet states it.
+        let refusal = if bodies.iter().any(Option::is_none) {
+            Some(result.unwrap_or_else(|| {
+                elaborations += 1;
+                serve_command(&FACETS[0], &request, working_directory).1
+            }))
+        } else {
+            None
+        };
+        (bodies, refusal)
+    });
+
+    let mut fields = vec![
+        ("spec", Json::Str(SERVE_ANSWER_SPEC.to_owned())),
+        ("compiler", Json::Str(serve_compiler())),
+        ("elaborations", Json::Int(elaborations)),
+    ];
+    if let Some(id) = &request.id {
+        fields.push(("id", Json::Str(id.clone())));
+    }
+    // Every file read must hold the bytes the request names for it.
+    let mismatches: Vec<Json> = observed
+        .read
+        .iter()
+        .filter(|(path, found)| request.files.get(*path) != Some(&found.label()))
+        .map(|(path, found)| {
+            let mut row = vec![
+                ("path", Json::Str(path.clone())),
+                ("found", Json::Str(found.label())),
+            ];
+            if let Some(given) = request.files.get(path) {
+                row.push(("given", Json::Str(given.clone())));
+            }
+            Json::object(row)
+        })
+        .collect();
+    if !mismatches.is_empty() {
+        fields.push(("facets", Json::Arr(Vec::new())));
+        fields.push(("mismatches", Json::Arr(mismatches)));
+        fields.push(("modules", Json::Arr(Vec::new())));
+        return Json::object(fields).to_file_bytes();
+    }
+
+    let media_types: Vec<Json> = request
+        .facets
+        .iter()
+        .map(|at| Json::Str(FACETS[*at].media_type.to_owned()))
+        .collect();
+    let listed: Vec<&str> = observed.listed.iter().map(String::as_str).collect();
+    let question = Json::object(vec![
+        ("spec", Json::Str(SERVE_QUESTION_SPEC.to_owned())),
+        ("compiler", Json::Str(serve_compiler())),
+        ("media_types", Json::Arr(media_types)),
+        ("params", request.params.clone()),
+        (
+            "read",
+            Json::Obj(
+                observed
+                    .read
+                    .iter()
+                    .map(|(path, kappa)| (path.clone(), Json::Str(kappa.label())))
+                    .collect(),
+            ),
+        ),
+        (
+            "listed",
+            Json::Str(Kappa::of(listed.join("\n").as_bytes()).label()),
+        ),
+    ]);
+    fields.push((
+        "request",
+        Json::Str(Kappa::of(question.to_canonical_string().as_bytes()).label()),
+    ));
+
+    let mut facets: Vec<Json> = Vec::new();
+    if request.facets.is_empty() {
+        let mut row = vec![
+            ("media_type", Json::Str(SERVE_FACETS_MEDIA_TYPE.to_owned())),
+            ("spec", Json::Str(SERVE_FACETS_SPEC.to_owned())),
+        ];
+        row.extend(serve_labelled(&serve_facets_body()));
+        facets.push(Json::object(row));
+    }
+    for (at, body) in request.facets.iter().zip(&bodies) {
+        let mut row = vec![("media_type", Json::Str(FACETS[*at].media_type.to_owned()))];
+        match body {
+            Some(body) => {
+                // The body states its own `spec`; the facet repeats it.
+                let stated = serde_json::from_str::<serde_json::Value>(body)
+                    .ok()
+                    .and_then(|value| value["spec"].as_str().map(str::to_owned))
+                    .unwrap_or_else(|| FACETS[*at].specs[0].to_owned());
+                row.push(("spec", Json::Str(stated)));
+                row.extend(serve_labelled(body));
+            }
+            None => row.push(("refused", Json::Bool(true))),
+        }
+        facets.push(Json::object(row));
+    }
+    fields.push(("facets", Json::Arr(facets)));
+    fields.push(("mismatches", Json::Arr(Vec::new())));
+    if let Some(refusal) = &refusal {
+        fields.push(("refused", Json::object(serve_labelled(refusal))));
+    }
+    let modules: Vec<Json> = {
+        let mut rows: Vec<(&String, &String)> = observed
+            .modules
+            .iter()
+            .map(|(path, module)| (module, path))
+            .collect();
+        rows.sort();
+        rows.into_iter()
+            .filter_map(|(module, path)| {
+                observed.read.get(path).map(|source| {
+                    Json::object(vec![
+                        ("module", Json::Str(module.clone())),
+                        ("path", Json::Str(path.clone())),
+                        ("source", Json::Str(source.label())),
+                        ("reused", Json::Bool(false)),
+                    ])
+                })
+            })
+            .collect()
+    };
+    fields.push(("modules", Json::Arr(modules)));
+    Json::object(fields).to_file_bytes()
 }
 
 /// `lexlean serve` (§23.4): answer the requests of `requests`, one per line,
-/// in this process, and write one result line for each, flushed before the
-/// next request is read. A request is run as [`run`] runs it and shares no
-/// project state with the one before it: what the process keeps is what the
-/// compiler computes from its own embedded data, which no request changes.
-/// The end of `requests` is the end of the command, with exit code 0.
+/// in this process, and write one answer line for each, flushed before the
+/// next request is read. Nothing of a project is kept from one request to the
+/// next: what the process keeps is what the compiler computes from its own
+/// embedded data, which no request changes. The end of `requests` is the end
+/// of the command, with exit code 0; a host that keeps a WASI instance gives
+/// each call the requests that are waiting and enters it again for the next.
 pub fn serve(
     working_directory: &Utf8Path,
     requests: &mut dyn std::io::BufRead,
@@ -599,14 +981,12 @@ pub fn serve(
                 serve_line(&line, working_directory)
             }
             Err(io_error) => {
-                let mut stderr: Vec<u8> = Vec::new();
                 let error = LexLeanError::from_diagnostic(Diagnostic::new(
                     code!("LLV7010"),
                     format!("the requests of `serve` cannot be read: {io_error}"),
                 ));
                 let exit_code = error.class.exit_code();
-                print_human_diagnostics(&mut stderr, &error, &Palette::PLAIN);
-                let _ = stdout.write_all(&serve_result(exit_code, &[], &stderr));
+                let _ = stdout.write_all(&serve_refused(Err(error)));
                 let _ = stdout.flush();
                 return exit_code;
             }

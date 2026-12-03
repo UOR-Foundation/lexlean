@@ -18,14 +18,20 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
-- `lexlean serve` and `lexlean::cli::serve` answer many commands in one process, for a host that
-  keeps the compiler loaded (`CL-30`, §23.4). Each line of stdin is a JSON array of the arguments of
-  one command, and each answer is one canonical `lexlean/serve-result/1` line: the exit code, stdout
-  and stderr a separate run of that command gives, byte for byte, and `kappa`, the κ-label of that
-  stdout, so the answer to `snapshot` carries the snapshot ID. Nothing read from a project is kept
-  between requests; what stays is what the compiler computes from its own embedded data. It takes no
-  lock and writes nothing of its own, and it runs in the `wasm32-wasip1` build, with or without
-  `production-data`.
+- `lexlean serve` and `lexlean::cli::serve` answer requests in one process, for a host that keeps
+  the compiler loaded (`CL-30`, `CL-35`, `CL-36`, §23.4). A request is one line, a
+  `lexlean/serve-request/1` object naming files by κ-label, the media types wanted, parameters and
+  an id; the answer is one canonical `lexlean/serve-answer/1` line with a facet for each media type
+  (`body`, its `kappa`, the `spec` it states). The facets are the command result of `check`, the
+  semantic snapshot and the Lean modules, each byte for byte the stdout of its command; an empty
+  list of media types lists them. `request` is the label of the question: the compiler, the media
+  types, the parameters, and the κ-label of every file the compiler read, recorded as it reads
+  (`observe`), so a file it does not read changes nothing, and a file whose bytes are not the label
+  named is reported by path with the label given and the label found. Nothing of a project is kept
+  between requests. It takes no lock and writes nothing, and it runs in the `wasm32-wasip1` build,
+  with or without `production-data`: there `main` returns instead of calling `proc_exit` and the
+  module exports `__main_void`, so a host that cannot wait on stdin enters one instance once for
+  each request.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,

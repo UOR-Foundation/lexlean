@@ -50,6 +50,8 @@ pub mod lexicon;
 pub mod link;
 #[doc(hidden)]
 pub mod lock;
+/// The record of what the compiler read for one answer of `serve` (§23.4).
+pub(crate) mod observe;
 #[doc(hidden)]
 pub mod production;
 #[doc(hidden)]

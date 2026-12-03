@@ -1282,6 +1282,8 @@ pub(crate) fn run(id: &str) {
         "CL-27" => super::wasi::lean_modules(),
         "CL-28" => super::wasi::lean_module_policies(),
         "CL-30" => super::wasi::serve(),
+        "CL-35" => super::wasi::serve_labels(),
+        "CL-36" => super::wasi::serve_history(),
         other => panic!("no cli-api case is wired for {other}"),
     }
 }

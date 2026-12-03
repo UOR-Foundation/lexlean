@@ -72,7 +72,7 @@ impl Workspace {
                 "{WORKSPACE_FILE}: the workspace file must be a regular file"
             )));
         }
-        let bytes = std::fs::read(file.as_std_path())
+        let bytes = crate::observe::read(file.as_std_path())
             .map_err(|io_error| workspace_error(format!("{WORKSPACE_FILE}: {io_error}")))?;
         let text = std::str::from_utf8(&bytes)
             .map_err(|_| workspace_error(format!("{WORKSPACE_FILE} is not UTF-8")))?;
@@ -311,7 +311,7 @@ fn read_file(
             ),
         )]);
     }
-    std::fs::read(absolute.as_std_path())
+    crate::observe::read(absolute.as_std_path())
         .map_err(|io_error| vec![workspace_error(format!("{shown}: {io_error}"))])
 }
 

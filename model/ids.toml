@@ -1598,7 +1598,19 @@ statement = "lexlean lean-modules prints, on each module of its document, the ax
 id = "CL-30"
 level = "build"
 suite = "cli-api"
-statement = "lexlean serve answers one request for each line of its stdin in one process: a request is a JSON array of the arguments of one command, and its answer is one line, the canonical lexlean/serve-result/1 object holding the exit code, the stdout, and the stderr a separate run of that command gives in the same directory, byte for byte, and the κ-label of that stdout; a request is answered from the project as it is when the request is read, so a module changed between two requests is checked as changed; a line that is not such an array, and a request for serve itself, are answered as LLC0001 and the process goes on; it takes no lock and writes nothing of its own; the end of stdin ends it with exit code 0; and the executable built for wasm32-wasip1 and run by a WASI host answers the same requests with the same lines in one instance."
+statement = "lexlean serve answers one request for each line of its stdin in one process: a request is a lexlean/serve-request/1 object that names files by κ-label, the media types wanted, parameters, and an id, and its answer is one line, the canonical lexlean/serve-answer/1 object, which echoes the id and holds one facet for each media type in the request's order, each with the spec its body states, the body, and the body's κ-label; the body of the command-result, semantic-snapshot, and lean-modules facet is byte for byte the stdout of lexlean check in JSON mode, lexlean snapshot, and lexlean lean-modules for the selection the parameters name, and an empty list of media types is answered with the lexlean/serve-facets/1 list of the facets on offer; a project that is refused is an answer whose facet without a body says so and whose refused member is check's command result; a line that is not a request, a media type not on offer, and the reserved member supply are answered as LLC0001 in serve's own command result and the process goes on; it takes no lock and writes nothing; the end of stdin ends it with exit code 0; and the executable built for wasm32-wasip1 and run by a WASI host answers the same lines with the same bytes."
+
+[[id]]
+id = "CL-35"
+level = "build"
+suite = "cli-api"
+statement = "An answer of lexlean serve is a function of what the compiler read: its request member is the κ-label of the canonical lexlean/serve-question/1 object of the compiler, the media types, the parameters, the κ-label of every file read, and the κ-label of the module paths found beneath the source roots, so the id, a file the compiler does not read, and a path the request names that does not exist change neither the label nor the answer, and another selection, a changed module, and a module the walk of the roots finds each change the label; each module read is listed with its name, its path, and source, the κ-label of its file; a file read whose bytes are not the label the request names for it is reported in mismatches by its path with the label given, when the request names the path, and the label found, and then no facet is answered; and the executable built for wasm32-wasip1 gives the same question the same label and the same answer."
+
+[[id]]
+id = "CL-36"
+level = "build"
+suite = "cli-api"
+statement = "lexlean serve keeps nothing of a project between requests: over a planted run of edits that breaks a module, restores it, adds and changes a file the compiler does not read, and adds a module, one kept process answers each request with exactly the bytes a process of its own gives, and requests that ask one question have one answer; the executable built for wasm32-wasip1 exports memory, _start, and __main_void, and one instance of it entered once for each request, first through _start and then through __main_void, with the request waiting on its stdin and the end of input after it, returns 0 from every call without exiting or trapping and writes at each call the one answer a fresh instance and the native process give."
 
 [[id]]
 id = "SE-01"
