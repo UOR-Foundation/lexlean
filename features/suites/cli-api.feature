@@ -207,3 +207,9 @@ Feature: cli-api
     And the hard-linked module is refused with LLC0104 on both hosts
     And fmt is refused with LLV7010 and leaves every file of the project as it was
     And nesting within the hosted depth checks as it does natively, and nesting beyond it is LLS8002 on WASI
+
+  @CL-33 @build
+  Scenario: The global option --explain-diagnostics adds to a JSON command result the member explanations, an object with one member for each distinct diagnostic code the result reports, named by the code and holding exactly the text lexlean explain prints for it: every other member of the result, the exit code, and stderr are those of the same command without the option; a result that reports no diagnostic has the empty object; a usage error of a command line that holds the option has the entry of LLC0001; without the option no result has the member; in human mode the option changes nothing; and the executable built for wasm32-wasip1 and run by a WASI host prints the same result.
+    Given the nat-add-zero example, a copy whose module check refuses, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
+    When check runs in JSON and human mode with and without --explain-diagnostics on each, and on a command line check refuses, natively and under the WASI host
+    Then each JSON result with the option is the result without it plus explanations holding the explain text of exactly the codes reported, human mode is unchanged, and the WASI results equal the native results

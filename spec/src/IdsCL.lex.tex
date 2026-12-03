@@ -227,5 +227,12 @@ definition{
   body: (record Rows::IdRow {id := "CL-28", level := "build", suite := "cli-api", statement := "lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table.", sections := "§17.12, §22.6, §23.4"}),
   executable: true
 }
+definition{
+  name: cl33,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-33", level := "build", suite := "cli-api", statement := "The global option --explain-diagnostics adds to a JSON command result the member explanations, an object with one member for each distinct diagnostic code the result reports, named by the code and holding exactly the text lexlean explain prints for it: every other member of the result, the exit code, and stderr are those of the same command without the option; a result that reports no diagnostic has the empty object; a usage error of a command line that holds the option has the entry of LLC0001; without the option no result has the member; in human mode the option changes nothing; and the executable built for wasm32-wasip1 and run by a WASI host prints the same result.", sections := "§20.6, §23.1"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

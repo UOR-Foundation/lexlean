@@ -59,7 +59,7 @@ definition{
   body: constructor{
     arguments: [
       "text",
-      (cons "--project <path>                  default: lexlean.toml discovered upward" (cons "--diagnostic-format human|json    default: human" (cons "--color auto|always|never         default: auto; ignored for json" (cons "--version" (cons "--help" (nil String))))))
+      (cons "--project <path>                  default: lexlean.toml discovered upward" (cons "--diagnostic-format human|json    default: human" (cons "--color auto|always|never         default: auto; ignored for json" (cons "--explain-diagnostics            default: off; json only (§20.6)" (cons "--version" (cons "--help" (nil String)))))))
     ],
     constructor: DocRows::Item.fence,
     type_arguments: []
