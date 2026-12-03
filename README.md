@@ -36,8 +36,9 @@ docker run --rm -v "$PWD:/work" ghcr.io/<owner>/lexlean:<version> verify
 ```
 
 `release.yml` publishes the image for a tagged release under the repository's
-owner, with the tag's version as the image tag. The only tag so far is
-`v0.1.0`, whose image is `ghcr.io/afflom/lexlean:0.1.0`.
+owner, with the tag's version as the image tag. Choose a published release
+and use the image reference and digest recorded in its release notes. A tag
+by itself does not establish that release publication succeeded.
 
 The image is around 4 GB, nearly all of it the pinned toolchain's compiled
 library — the part `verify` needs and the part a smaller image would have to
@@ -97,6 +98,52 @@ It reads the statement only, so run it after `gh attestation verify`, which
 checks the signature. The crate on crates.io has the same bytes as `lexlean.crate`, so
 the same command verifies it. The per-architecture image tags are covered
 through the index digest, not attested on their own.
+
+#### Verify the exact assembly invocation
+
+The commands above verify source origin, not a particular execution of the
+release workflow. For exact invocation custody, independently confirm the
+release's Actions run and attempt against the pinned tag, commit, workflow
+and successful publication in the repository's Actions history. The release
+notes identify the claimed invocation; they do not independently establish
+it. In a checkout at the already pinned source commit, use the verifier from
+that commit. Set `asset` to a downloaded file, and `run_id` and `run_attempt`
+to the independently confirmed values (positive decimal integers).
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "$asset" --repo "$repo" \
+  --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified --file "$asset" \
+    --repo "$repo" --workflow .github/workflows/release.yml \
+    --ref "refs/tags/$tag" --commit "$source_commit" \
+    --run "$run_id" --attempt "$run_attempt"
+```
+
+For the container index, set `image_digest` to its independently pinned
+`sha256:…` digest, not a mutable image tag, and verify the same invocation:
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "oci://ghcr.io/uor-foundation/lexlean@$image_digest" \
+  --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified \
+    --sha256 "${image_digest#sha256:}" --repo "$repo" \
+    --workflow .github/workflows/release.yml --ref "refs/tags/$tag" \
+    --commit "$source_commit" --run "$run_id" --attempt "$run_attempt"
+```
+
+Both commands require the signing certificate and its own verified
+statement to name the expected invocation. Do not run `check-verified`
+against downloaded or independently supplied JSON; it trusts the output
+of successful cryptographic verification, not arbitrary text. Repeat the
+file command for every asset and extracted binary.
 
 What this establishes is narrow. It is provenance of the release assembly on
 a GitHub-hosted runner. It is not a signature from each native builder. The
@@ -256,7 +303,7 @@ The differential against the independent generator `lean4-prod` (SPEC.md §17.19
 
 `just vv` is the Linux x86-64 gate. On the other four supported hosts (§8.3) the crate builds and every test runs. A case whose assertions need something the host does not have runs its platform-independent assertions and prints which ones it skipped: the pinned toolchain, a `#!/bin/sh` program for the external-provider cases, a filesystem that distinguishes two names differing only in case, or one that accepts a name that is not valid UTF-8. Each is detected at run time rather than assumed from the target triple, and on Linux x86-64 the toolchain gate is mandatory, so nothing there passes vacuously.
 
-Releases live on release lines (SPEC.md §9.4): `release/vX.Y` is the branch of the release X.Y, cut from `main` when its work begins and the target of its pull requests; tags are made from it, it is merged forward into the next line after each landing, and `main` is the newest released line. A push to a release line runs the same gate as a push to `main`.
+Releases live on release lines (SPEC.md §9.4): `release/vX.Y` is the branch of the release X.Y, cut from `main` when its work begins and the target of its pull requests; tags are made from it, it is merged forward into the next line after each landing, and `main` is the newest released line. The acceptance gate is selected from the exact source tree and its qualified evidence (SPEC.md §9.4). Eligible documentation-only changes on a release line use the documentation route; other changes require the applicable full qualification. A documentation receipt does not qualify a different source tree or establish a complete release. Consult the CI and reproducibility results for the exact commit you intend to use.
 
 ## Capabilities
 

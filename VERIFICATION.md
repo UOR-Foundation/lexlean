@@ -16176,20 +16176,40 @@ covers the image tags, and the run artifacts are not release assets.
 Before anything below it runs, the job checks every bundle as a consumer
 would. Each subject goes through `gh attestation verify --bundle` with
 `--repo`, `--signer-workflow`, `--source-ref`, `--source-digest` and
-`--deny-self-hosted-runners`. Then `release_provenance.py check` compares the
+`--deny-self-hosted-runners`. Then `release_provenance.py check-verified` compares the
 statement's subject digest, repository, workflow path, ref, commit, builder
 and runner with the run. The step refuses unless exactly 23 subjects were
-verified.
+verified. The file and index checks now consume the successful GitHub CLI
+JSON verification result directly: the signing certificate's
+`runInvocationURI` and that same verified statement's SLSA
+`invocationId` must both equal this repository, run ID and attempt. This
+prevents a matching but unverified bundle record from satisfying the
+invocation check. Same-source/digest attestations from other runs or
+attempts are refused for release-assembly custody. The bounded provider
+probe must confirm the real certificate and statement field encoding
+before release; the synthetic tests do not establish provider behavior.
+Consumer source-origin commands remain separate from exact assembly-run
+admission. The release notes name the assembly invocation, and the README
+provides exact-invocation commands for a downloaded file and the digest-
+addressed index. The expected run/attempt must be independently confirmed
+against repository Actions history. The release regression also checks that
+a cryptographic verifier which emits matching JSON and then fails cannot
+pass the pipeline. Full candidate qualification and provider validation
+remain pending.
 
 `test_release_provenance.py` reads these steps out of `release.yml` and runs
-them in bash against a fixture release, with a stub `gh`. Its 27 tests pass.
-They cover:
+them in bash against a fixture release, with a stub `gh`. The previously
+qualified RP-21 suite ran at least 30 tests; the invocation-binding
+candidate adds three test methods (including multiple same-source swap
+controls and a failed-verifier-after-output control). Its full suite and provider validation are pending. They cover:
 
 - a missing, empty, symbolic-link, directory or unlisted subject;
 - a tampered artifact (digest mismatch);
 - an attestation of another repository, workflow, tag, branch, commit,
   builder, runner or predicate type, each refused with its own reason;
 - a failed `gh attestation verify`;
+- a different run or attempt for the same artifact and source, mismatched
+  certificate/statement invocations, and a matching unverified record;
 - an artifact changed after attestation;
 - fewer than 23 subjects;
 - the order, permissions and pins of the job;

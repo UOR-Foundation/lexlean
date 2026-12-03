@@ -519,9 +519,10 @@ jobs:
             [ -n "$subject" ] || continue
             gh attestation verify "$subject" --bundle "$BUNDLE" \
               --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/$workflow" \
-              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
-            python3 .github/scripts/release_provenance.py check "$BUNDLE" --file "$subject" \
-              --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA"
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners --format json | \
+            python3 .github/scripts/release_provenance.py check-verified --file "$subject" \
+              --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+              --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
             verified=$((verified + 1))
           done <<< "$SUBJECTS"
           if [ "$verified" -ne 23 ]; then
@@ -542,9 +543,10 @@ jobs:
           fi
           gh attestation verify "$image_index" --bundle "$IMAGE_BUNDLE" \
             --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/$workflow" \
-            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
-          python3 .github/scripts/release_provenance.py check "$IMAGE_BUNDLE" --sha256 "${DIGEST#sha256:}" \
-            --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA"
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners --format json | \
+          python3 .github/scripts/release_provenance.py check-verified --sha256 "${DIGEST#sha256:}" \
+            --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
       - name: Decide how the upload is authorised
         id: upload
         shell: bash
@@ -630,6 +632,8 @@ jobs:
             echo "this release. Pin the source commit from the repository, not from these assets,"
             echo "then verify with an authenticated GitHub CLI:"
             echo
+            echo "Assembly invocation: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}"
+            echo
             echo '```bash'
             echo 'set -euo pipefail'
             echo "repo=${GITHUB_REPOSITORY}"
@@ -649,6 +653,14 @@ jobs:
             echo "for binary in bin/*/lexlean bin/*/lexlean.exe; do verify \"\$binary\"; done"
             echo "verify oci://${IMAGE}@${DIGEST}"
             echo '```'
+            echo
+            echo "The commands above verify source origin. For exact assembly-run verification,"
+            echo "independently confirm the assembly invocation in the repository's Actions"
+            echo "history (workflow, tag, commit, successful publication and attempt), rather"
+            echo "than trusting a run number from downloaded assets. Use the verifier from"
+            echo "the pinned source commit and the exact-invocation commands in its README."
+            echo "They require the certificate and the verified statement to agree with the"
+            echo "expected run and attempt."
             echo
             echo "The crate on crates.io is byte-identical to \`lexlean.crate\`, so the same"
             echo "command verifies a downloaded \`lexlean-${VERSION}.crate\`. The per-architecture"

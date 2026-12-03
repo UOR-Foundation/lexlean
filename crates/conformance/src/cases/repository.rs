@@ -5850,8 +5850,8 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
         "SUBJECTS: ${{ steps.subjects.outputs.paths }}",
         "BUNDLE: ${{ steps.attest.outputs.bundle-path }}",
         "IMAGE_BUNDLE: ${{ steps.attest-image.outputs.bundle-path }}",
-        "python3 .github/scripts/release_provenance.py check \"$BUNDLE\" --file \"$subject\"",
-        "python3 .github/scripts/release_provenance.py check \"$IMAGE_BUNDLE\" --sha256 \"${DIGEST#sha256:}\"",
+        "python3 .github/scripts/release_provenance.py check-verified --file \"$subject\"",
+        "python3 .github/scripts/release_provenance.py check-verified --sha256 \"${DIGEST#sha256:}\"",
         counted.as_str(),
     ] {
         position_of(verify, needle, "the verification step")?;
@@ -5893,6 +5893,16 @@ fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String
         "if-no-files-found: error",
     ] {
         position_of(&manifest, needle, "image index capture")?;
+    }
+    for needle in [
+        "--deny-self-hosted-runners --format json |",
+        "--run \"$GITHUB_RUN_ID\" --attempt \"$GITHUB_RUN_ATTEMPT\"",
+    ] {
+        if verify.matches(needle).count() != 2 {
+            return Err(format!(
+                "the verification step: both subjects require {needle}"
+            ));
+        }
     }
     let policy = "--repo \"$GITHUB_REPOSITORY\" --workflow \"$workflow\" --ref \"$GITHUB_REF\" --commit \"$GITHUB_SHA\"";
     if verify.matches(policy).count() != 2 {
@@ -5955,8 +5965,8 @@ fn release_provenance_decisions() {
         .and_then(|count| count.parse::<usize>().ok())
         .unwrap_or(0);
     assert!(
-        ran >= 30,
-        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 30:\n{report}"
+        ran >= 33,
+        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 33:\n{report}"
     );
 }
 
@@ -6035,7 +6045,11 @@ fn rp_21() {
         ),
         (
             "the statement check not held to the ref",
-            replaced(&release, "--workflow \"$workflow\" --ref \"$GITHUB_REF\" --commit \"$GITHUB_SHA\"\n            verified", "--workflow \"$workflow\" --commit \"$GITHUB_SHA\"\n            verified"),
+            replaced(&release, "--workflow \"$workflow\" --ref \"$GITHUB_REF\" --commit \"$GITHUB_SHA\"", "--workflow \"$workflow\" --commit \"$GITHUB_SHA\""),
+        ),
+        (
+            "the verified invocation is not held to the current attempt",
+            replaced(&release, "--run \"$GITHUB_RUN_ID\" --attempt \"$GITHUB_RUN_ATTEMPT\"", "--run \"$GITHUB_RUN_ID\" --attempt 1"),
         ),
         (
             "an attestation that may fail",

@@ -30,8 +30,18 @@ step that can be run against planted inputs without GitHub or Sigstore:
 
 `check` reads the in-toto statement and does not verify its signature: that
 is `gh attestation verify`, which checks the Sigstore certificate against the
-same repository, workflow, ref and commit. release.yml runs both, the
-signature first; this one also gives a refusal a reason a test can pin.
+same repository, workflow, ref and commit. The standalone check gives a
+diagnostic only; release.yml uses check-verified on the direct successful
+cryptographic verifier output, rather than trusting a separately read bundle.
+
+    release_provenance.py check-verified (--file PATH | --sha256 HEX)
+            --repo OWNER/REPO --workflow PATH --ref REF --commit SHA
+            --run ID --attempt N
+        Consume the direct JSON output of successful gh attestation verify.
+        Require the signing certificate's runInvocationURI and that same
+        verified statement's invocationId to equal the expected invocation.
+        This is additional policy enforcement, not signature verification.
+        Untrusted bundle contents are not an accepted input to this command.
 
 Standard library only; no network access and no shell interpolation.
 """
@@ -236,6 +246,34 @@ def judge(body, sha256, repo, workflow, ref, commit):
     return None
 
 
+def verified_invocation(results, expected, sha256, repo, workflow, ref, commit):
+    """Admit only a verified statement and certificate from the same invocation.
+
+    results must come directly from successful gh attestation verify --format json.
+    This function does not perform cryptographic verification itself.
+    """
+    if not isinstance(results, list) or not results:
+        raise Refused("no cryptographically verified attestation result")
+    reasons = []
+    for index, result in enumerate(results, 1):
+        body = field(result, "verificationResult", "statement")
+        cert_uri = field(result, "verificationResult", "signature", "certificate", "runInvocationURI")
+        if not isinstance(body, dict):
+            reason = "missing verified statement"
+        elif cert_uri != expected:
+            reason = f"certificate invocation is {cert_uri!r}, not {expected!r}"
+        else:
+            invocation = field(body, "predicate", "runDetails", "metadata", "invocationId")
+            if invocation != expected:
+                reason = f"statement invocation is {invocation!r}, not {expected!r}"
+            else:
+                reason = judge(body, sha256, repo, workflow, ref, commit)
+                if reason is None:
+                    return f"verified attestation {index} binds sha256 {sha256} to {expected}"
+        reasons.append(f"attestation {index}: {reason}")
+    raise Refused("no verified attestation binds the invocation:\n  " + "\n  ".join(reasons))
+
+
 def check(bundle_path, sha256, repo, workflow, ref, commit):
     for value, pattern, what in ((sha256, SHA256, "sha256"), (repo, REPO, "repo"),
                                  (ref, TAG_REF, "ref"), (commit, COMMIT, "commit")):
@@ -288,6 +326,12 @@ def main(argv):
     artifact.add_argument("--sha256")
     for name in ("--repo", "--workflow", "--ref", "--commit"):
         reading.add_argument(name, required=True)
+    verified = commands.add_parser("check-verified")
+    artifact = verified.add_mutually_exclusive_group(required=True)
+    artifact.add_argument("--file")
+    artifact.add_argument("--sha256")
+    for name in ("--repo", "--workflow", "--ref", "--commit", "--run", "--attempt"):
+        verified.add_argument(name, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "subjects":
@@ -295,6 +339,25 @@ def main(argv):
         elif args.command == "image":
             image(args.name, args.digest)
             print(f"{args.name}@{args.digest}")
+        elif args.command == "check-verified":
+            sha256 = file_sha256(args.file) if args.file else args.sha256
+            if (not SHA256.fullmatch(sha256) or not REPO.fullmatch(args.repo)
+                    or not COMMIT.fullmatch(args.commit)
+                    or not re.fullmatch(r"[1-9][0-9]*", args.run)
+                    or not re.fullmatch(r"[1-9][0-9]*", args.attempt)):
+                raise Refused("check-verified: malformed expected identity")
+            expected = f"{SERVER}/{args.repo}/actions/runs/{args.run}/attempts/{args.attempt}"
+            # This input is the live output of the cryptographic verifier, not
+            # an attestation bundle or an independently supplied JSON file.
+            try:
+                raw = sys.stdin.read(16 * 1024 * 1024 + 1)
+                if len(raw) > 16 * 1024 * 1024:
+                    raise Refused("check-verified: oversized verification output")
+                results = json.loads(raw)
+            except (ValueError, UnicodeError) as error:
+                raise Refused(f"check-verified: invalid verification output: {error}") from None
+            print(verified_invocation(results, expected, sha256, args.repo,
+                                      args.workflow, args.ref, args.commit))
         else:
             sha256 = file_sha256(args.file) if args.file else args.sha256
             print(check(args.bundle, sha256, args.repo, args.workflow, args.ref, args.commit))

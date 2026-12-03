@@ -45,6 +45,9 @@ REPO = "UOR-Foundation/lexlean"
 WORKFLOW = ".github/workflows/release.yml"
 REF = f"refs/tags/v{VERSION}"
 COMMIT = "1" * 40
+RUN_ID = "42"
+ATTEMPT = "2"
+INVOCATION = f"https://github.com/{REPO}/actions/runs/{RUN_ID}/attempts/{ATTEMPT}"
 IMAGE = "ghcr.io/uor-foundation/lexlean"
 IMAGE_INDEX = b'{"schemaVersion":2,"manifests":[]}'
 DIGEST = "sha256:" + hashlib.sha256(IMAGE_INDEX).hexdigest()
@@ -114,7 +117,8 @@ def sha256(path):
 
 
 def statement(subjects, repo=REPO, workflow=WORKFLOW, ref=REF, commit=COMMIT,
-              runner="github-hosted", predicate_type=provenance.SLSA_V1, builder=None):
+              runner="github-hosted", predicate_type=provenance.SLSA_V1, builder=None,
+              invocation=None):
     """The in-toto statement `actions/attest` writes (@actions/attest's
     buildSLSAProvenancePredicate), with the fields a swap would change."""
     return {
@@ -135,7 +139,7 @@ def statement(subjects, repo=REPO, workflow=WORKFLOW, ref=REF, commit=COMMIT,
             },
             "runDetails": {
                 "builder": {"id": builder or f"https://github.com/{repo}/{workflow}@{ref}"},
-                "metadata": {"invocationId": "https://github.com/x/y/actions/runs/1/attempts/1"},
+                "metadata": {"invocationId": invocation or f"https://github.com/{repo}/actions/runs/{RUN_ID}/attempts/{ATTEMPT}"},
             },
         },
     }
@@ -204,6 +208,8 @@ class Fixture(unittest.TestCase):
             "GITHUB_REF": REF,
             "GITHUB_REF_NAME": f"v{VERSION}",
             "GITHUB_SHA": COMMIT,
+            "GITHUB_RUN_ID": RUN_ID,
+            "GITHUB_RUN_ATTEMPT": ATTEMPT,
             "PYTHONDONTWRITEBYTECODE": "1",
             **env,
         }
@@ -387,15 +393,30 @@ class Verification(Fixture):
         self.index = self.work / "downloaded/image-index/index.json"
         self.index.parent.mkdir(parents=True)
         self.index.write_bytes(IMAGE_INDEX)
-        self.stub("gh", 'if [ "$3" = "downloaded/image-index/index.json" ]; then exit "${GH_IMAGE_STATUS:-0}"; fi\n'
-                        'exit "${GH_VERIFY_STATUS:-0}"\n')
+        self.stub("gh", """if [ "$3" = "downloaded/image-index/index.json" ]; then
+  [ "${GH_IMAGE_STATUS:-0}" = 0 ] || exit "$GH_IMAGE_STATUS"
+else
+  [ "${GH_VERIFY_STATUS:-0}" = 0 ] || exit "$GH_VERIFY_STATUS"
+fi
+python3 - "$5" <<'PY_STUB'
+import base64, json, os, sys
+with open(sys.argv[1]) as handle:
+    body = json.loads(base64.b64decode(json.load(handle)["dsseEnvelope"]["payload"]))
+uri = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/attempts/{os.environ['GITHUB_RUN_ATTEMPT']}"
+uri = os.environ.get("GH_CERT_INVOCATION", uri)
+print(json.dumps([{"verificationResult": {"statement": body,
+                 "signature": {"certificate": {"runInvocationURI": uri}}}}]))
+PY_STUB
+exit "${GH_STATUS_AFTER_OUTPUT:-0}"
+""")
 
     def write_bundle(self, name, body):
         path = self.tmp / name
         path.write_text(json.dumps(bundle(body)) + "\n")
         return path
 
-    def verify(self, files_body=None, image_body=None, subjects=None, gh_status="0", image_status="0"):
+    def verify(self, files_body=None, image_body=None, subjects=None, gh_status="0", image_status="0",
+               cert_invocation=INVOCATION, status_after_output="0"):
         files = self.write_bundle("files.json", files_body or statement(
             [(Path(s).name, sha256(self.work / s)) for s in self.subjects]))
         image = self.write_bundle("image.json", image_body or statement(
@@ -408,6 +429,8 @@ class Verification(Fixture):
             "DIGEST": DIGEST,
             "GH_VERIFY_STATUS": gh_status,
             "GH_IMAGE_STATUS": image_status,
+            "GH_CERT_INVOCATION": cert_invocation,
+            "GH_STATUS_AFTER_OUTPUT": status_after_output,
         })
 
     def test_every_subject_is_verified_against_repository_workflow_tag_and_commit(self):
@@ -418,17 +441,22 @@ class Verification(Fixture):
         self.assertEqual(calls[-1], (
             f"attestation verify downloaded/image-index/index.json --bundle {self.tmp / 'image.json'} --repo {REPO} "
             f"--signer-workflow {REPO}/{WORKFLOW} --source-ref {REF} --source-digest {COMMIT} "
-            "--deny-self-hosted-runners"))
+            "--deny-self-hosted-runners --format json"))
         for subject, call in zip(self.subjects, calls):
             self.assertEqual(call, (
                 f"attestation verify {subject} --bundle {self.tmp / 'files.json'} --repo {REPO} "
                 f"--signer-workflow {REPO}/{WORKFLOW} --source-ref {REF} --source-digest {COMMIT} "
-                "--deny-self-hosted-runners"))
+                "--deny-self-hosted-runners --format json"))
 
     def test_a_failed_signature_verification_stops_the_release(self):
         result = self.verify(gh_status="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(len(self.calls_of("gh")), 1, "the first refusal ends the step")
+
+    def test_failed_crypto_exit_after_matching_json_is_refused(self):
+        result = self.verify(status_after_output="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(self.calls_of("gh")), 1, "pipefail stops after first signature failure")
 
     def test_image_signature_refusal_stops_the_release(self):
         result = self.verify(image_status="1")
@@ -461,7 +489,13 @@ class Verification(Fixture):
         all_subjects = [(Path(s).name, sha256(self.work / s)) for s in self.subjects]
         for body, says in (
             (statement(all_subjects, ref="refs/tags/v0.4.8"), "its workflow ref is"),
-            (statement(all_subjects, repo="someone/lexlean"), "its workflow repository is"),
+            # A statement of another repository whose invocation was left
+            # pointing here reaches the repository check; one that names its
+            # own invocation is refused before it, by the invocation binding.
+            (statement(all_subjects, repo="someone/lexlean",
+                       invocation=f"https://github.com/{REPO}/actions/runs/{RUN_ID}/attempts/{ATTEMPT}"),
+             "its workflow repository is"),
+            (statement(all_subjects, repo="someone/lexlean"), "statement invocation is"),
         ):
             with self.subTest(says=says):
                 result = self.verify(files_body=body)
@@ -470,6 +504,36 @@ class Verification(Fixture):
         result = self.verify(image_body=statement([(IMAGE, "cd" * 32)]))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f"no subject has sha256 {DIGEST.removeprefix('sha256:')}", result.stderr)
+
+    def test_same_source_and_digest_from_another_invocation_is_refused(self):
+        subjects = [(Path(s).name, sha256(self.work / s)) for s in self.subjects]
+        for invocation in (INVOCATION.replace("/42/", "/41/"), INVOCATION[:-1] + "1"):
+            with self.subTest(invocation=invocation):
+                result = self.verify(files_body=statement(subjects, invocation=invocation))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("statement invocation", result.stderr)
+                result = self.verify(cert_invocation=invocation)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("certificate invocation", result.stderr)
+                result = self.verify(image_body=statement(
+                    [(IMAGE, DIGEST.removeprefix("sha256:"))], invocation=invocation))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("statement invocation", result.stderr)
+
+    def test_unverified_and_cross_record_invocation_matches_are_refused(self):
+        body = statement([(IMAGE, DIGEST.removeprefix("sha256:"))])
+        wrong = INVOCATION[:-1] + "1"
+        other = statement([(IMAGE, DIGEST.removeprefix("sha256:"))], invocation=wrong)
+        def verified(s, uri):
+            return {"verificationResult": {"statement": s,
+                    "signature": {"certificate": {"runInvocationURI": uri}}}}
+        check = lambda results: provenance.verified_invocation(
+            results, INVOCATION, DIGEST.removeprefix("sha256:"), REPO, WORKFLOW, REF, COMMIT)
+        self.assertIn(INVOCATION, check([verified(body, INVOCATION)]))
+        for results in ([], [verified(body, wrong), {"attestation": bundle(body)}],
+                        [verified(body, wrong), verified(other, INVOCATION)]):
+            with self.subTest(results=results), self.assertRaises(provenance.Refused):
+                check(results)
 
     def test_an_artifact_changed_after_attestation_stops_the_release(self):
         body = statement([(Path(s).name, sha256(self.work / s)) for s in self.subjects])
@@ -577,6 +641,9 @@ class Notes(Fixture):
         notes = (self.tmp / "notes.md").read_text()
         for needle in (
             "### Release-assembly provenance",
+            f"Assembly invocation: {INVOCATION}",
+            "independently confirm the assembly invocation",
+            "They require the certificate and the verified statement",
             f"repo={REPO}", f"tag=v{VERSION}",
             'gh attestation verify "$1" --repo "$repo" \\',
             '--signer-workflow "$repo/.github/workflows/release.yml" \\',
