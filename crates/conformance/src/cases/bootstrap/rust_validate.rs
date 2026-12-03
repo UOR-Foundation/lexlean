@@ -2063,6 +2063,24 @@ pub(super) fn machine_crates() -> Vec<Crate> {
         crates.push(function(call(machine, machine.arity(), false)));
     }
     crates.push(function(call(Machine::CheckedAdd(IntKind::U8), 2, true)));
+    // A runtime call carries no width of its own when its item is not
+    // fixed-width, and is still compared with the width of the element it was
+    // lowered from: `nat_add` lowered from a `u8` element is refused by
+    // `correspond`. No committed crate and no rule vector reaches this case on
+    // its own, so the plant "width of a runtime call not compared" rested on a
+    // seeded mutant until this crate.
+    crates.push(function(Expr::Call {
+        callee: Callee::Runtime(Item::NatAdd),
+        args: vec![
+            Expr::Lit(Lit::Nat(0), at("value:nat")),
+            Expr::Lit(Lit::Nat(0), at("value:nat")),
+        ],
+        propagate: false,
+        at: Origin {
+            element: "prim:nat_add".to_owned(),
+            width: Some(IntKind::U8),
+        },
+    }));
     crates.push(function(Expr::Lit(Lit::Overflow, at("overflow"))));
     crates.push(function(Expr::Construct {
         ctor: Ctor::Err(Type::Unit, Type::Unit),
@@ -3125,14 +3143,14 @@ const RULE_CORRESPOND_RUNS: usize = 12;
 const BRANCH_CRATES: usize = 17;
 const LOOP_CRATES: usize = 37;
 const LIST_MATCH_CRATES: usize = 1;
-const MACHINE_CRATES: usize = 44 + 3 + 1 + 2 + 2 + 3;
-const VECTORS_VALIDATE: usize = 584;
-const REFUSED_VALIDATE: usize = 215;
-const VECTORS_CORRESPOND: usize = 449;
-const REFUSED_CORRESPOND: usize = 104;
+const MACHINE_CRATES: usize = 45 + 3 + 1 + 1 + 2 + 2 + 3;
+const VECTORS_VALIDATE: usize = 585;
+const REFUSED_VALIDATE: usize = 216;
+const VECTORS_CORRESPOND: usize = 450;
+const REFUSED_CORRESPOND: usize = 105;
 const EVALUATOR_CRATES: usize = 234;
-const EVALUATOR_VALIDATE: usize = 474;
-const EVALUATOR_CORRESPOND: usize = 339;
+const EVALUATOR_VALIDATE: usize = 475;
+const EVALUATOR_CORRESPOND: usize = 340;
 const SEEDED_REFUSED_VALIDATE: usize = 294;
 const SEEDED_REFUSED_CORRESPOND: usize = 260;
 

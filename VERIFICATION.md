@@ -23933,6 +23933,19 @@ pins, are each caught by `released_certificate_retains_exact_audit_policy`;
 `Prim::Update` of the calculus evaluator not replacing the byte, or returning
 the bytes past their end instead of `none`, are each caught by
 `check-calculus` (the `byte-updates` fixture differs from its generator).
+
+The table above is the integration tree's. The gate of `3a049ff2` then failed
+on four causes, corrected at `7267d31a`: `BS-05`'s counts (the plant "width of
+a runtime call not compared" had been reached only by a seeded mutant, so a
+57th hand-built crate, a `prim:nat_add` call at width `u8`, now reaches it on
+every run: 585 `validateCrate` runs, 216 of them refusals, and 450
+`correspondCrate` runs, 105 of them refusals); `SP-03`'s certified roots (59 to
+60); the linked BLAKE3 copy `crates/lexlean/blake3_package.rs`, which `SL-06`
+and `SL-08` compare byte for byte with the production-export package; and UOR
+Atlas's audit records, which the integration did not rewrite. The hosted
+regeneration of that tree with UOR Atlas (`regenerate/atlas/659-7267d31a`, run
+46942312032) wrote UOR Atlas's verification records and moved `BS-08` from
+482 crates, 372 within the bound, to 483 and 373.
 ### BS-15's run total as a checked count (#412, #423, #424, #425)
 
 BS-15's register row, scenario and §31 row stated that the rendered packages
