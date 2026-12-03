@@ -849,8 +849,9 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     if let Some(id) = &request.id {
         fields.push(("id", Json::Str(id.clone())));
     }
-    // Every file read must hold the bytes the request names for it.
-    let mismatches: Vec<Json> = observed
+    // Every file read must hold the bytes the request names for it, and a
+    // path that was looked for and is not there must not be named.
+    let mut mismatches: Vec<(&String, Json)> = observed
         .read
         .iter()
         .filter(|(path, found)| request.files.get(*path) != Some(&found.label()))
@@ -862,9 +863,22 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
             if let Some(given) = request.files.get(path) {
                 row.push(("given", Json::Str(given.clone())));
             }
-            Json::object(row)
+            (path, Json::object(row))
         })
         .collect();
+    for (path, there) in &observed.probed {
+        if let (false, Some(given)) = (*there, request.files.get(path)) {
+            mismatches.push((
+                path,
+                Json::object(vec![
+                    ("path", Json::Str(path.clone())),
+                    ("given", Json::Str(given.clone())),
+                ]),
+            ));
+        }
+    }
+    mismatches.sort_by(|left, right| left.0.cmp(right.0));
+    let mismatches: Vec<Json> = mismatches.into_iter().map(|(_, row)| row).collect();
     if !mismatches.is_empty() {
         fields.push(("facets", Json::Arr(Vec::new())));
         fields.push(("mismatches", Json::Arr(mismatches)));
@@ -886,10 +900,21 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         (
             "read",
             Json::Obj(
+                // What was looked for, `present` or `absent`, and for what
+                // was read the label of its bytes in their place.
                 observed
-                    .read
+                    .probed
                     .iter()
-                    .map(|(path, kappa)| (path.clone(), Json::Str(kappa.label())))
+                    .map(|(path, there)| {
+                        let state = if *there { "present" } else { "absent" };
+                        (path.clone(), Json::Str(state.to_owned()))
+                    })
+                    .chain(
+                        observed
+                            .read
+                            .iter()
+                            .map(|(path, kappa)| (path.clone(), Json::Str(kappa.label()))),
+                    )
                     .collect(),
             ),
         ),

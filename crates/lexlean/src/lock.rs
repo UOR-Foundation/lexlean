@@ -522,7 +522,7 @@ fn confined_dir_under(
         current.push(segment);
         walked.push('/');
         walked.push_str(segment);
-        let metadata = std::fs::symlink_metadata(&current)
+        let metadata = crate::observe::symlink_metadata(&current)
             .map_err(|io_error| resolution(format!("`{walked}`: {io_error}")))?;
         if metadata.file_type().is_symlink() {
             return Err(security(format!(
@@ -530,7 +530,7 @@ fn confined_dir_under(
             )));
         }
     }
-    let metadata = std::fs::symlink_metadata(&current)
+    let metadata = crate::observe::symlink_metadata(&current)
         .map_err(|io_error| resolution(format!("`{walked}`: {io_error}")))?;
     if !metadata.is_dir() {
         return Err(security(format!("`{walked}`: expected a directory")));
@@ -555,7 +555,7 @@ pub fn collect_package_files(
         }
     };
     let manifest = root.join("lexicon.toml");
-    match std::fs::symlink_metadata(&manifest) {
+    match crate::observe::symlink_metadata(&manifest) {
         Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
             match crate::observe::read(&manifest) {
                 Ok(bytes) => files.push(("lexicon.toml".to_owned(), bytes)),
@@ -576,7 +576,7 @@ pub fn collect_package_files(
         }
     }
     let entries = root.join("entries");
-    if std::fs::symlink_metadata(entries.as_std_path()).is_ok() {
+    if crate::observe::symlink_metadata(entries.as_std_path()).is_ok() {
         for entry in walkdir::WalkDir::new(entries.as_std_path())
             .follow_links(false)
             .sort_by_file_name()
@@ -737,7 +737,7 @@ pub fn resolve_packages(
             LexiconSource::Path { package: id, path } => {
                 // A missing package root is a resolution failure; a present
                 // one has every component checked (§25.1).
-                if std::fs::symlink_metadata(project.absolute(path).as_std_path())
+                if crate::observe::symlink_metadata(project.absolute(path).as_std_path())
                     .is_err_and(|io_error| io_error.kind() == std::io::ErrorKind::NotFound)
                 {
                     diagnostics.push(resolution(format!(
@@ -1139,7 +1139,7 @@ fn acquire_git_package(
 /// it is a confined regular file, and a diagnostic for a symlink or
 /// special file (§25.1).
 fn pin_candidate(project: &Project, relative: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
-    match std::fs::symlink_metadata(project.absolute(relative).as_std_path()) {
+    match crate::observe::symlink_metadata(project.absolute(relative).as_std_path()) {
         Err(io_error) if io_error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(io_error) => Err(Diagnostic::new(
             code!("LLC0101"),

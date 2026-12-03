@@ -62,7 +62,7 @@ impl Workspace {
     /// document, is refused.
     pub fn read(directory: &Utf8Path) -> Result<Option<Self>, Diagnostic> {
         let file = directory.join(WORKSPACE_FILE);
-        let metadata = match std::fs::symlink_metadata(file.as_std_path()) {
+        let metadata = match crate::observe::symlink_metadata(file.as_std_path()) {
             Ok(metadata) => metadata,
             Err(io_error) if io_error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(io_error) => return Err(security(format!("{WORKSPACE_FILE}: {io_error}"))),
@@ -265,7 +265,7 @@ fn confined_member(workspace: &Workspace, member: &str) -> Result<Utf8PathBuf, D
             walked.push('/');
         }
         walked.push_str(segment);
-        let metadata = std::fs::symlink_metadata(current.as_std_path())
+        let metadata = crate::observe::symlink_metadata(current.as_std_path())
             .map_err(|io_error| workspace_error(format!("`{walked}`: {io_error}")))?;
         if metadata.file_type().is_symlink() {
             return Err(security(format!(
@@ -273,7 +273,7 @@ fn confined_member(workspace: &Workspace, member: &str) -> Result<Utf8PathBuf, D
             )));
         }
     }
-    let metadata = std::fs::symlink_metadata(current.as_std_path())
+    let metadata = crate::observe::symlink_metadata(current.as_std_path())
         .map_err(|io_error| workspace_error(format!("`{member}`: {io_error}")))?;
     if !metadata.is_dir() {
         return Err(workspace_error(format!(
@@ -289,7 +289,7 @@ fn read_file(
     shown: &str,
     limits: &Limits,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
-    let metadata = std::fs::symlink_metadata(absolute.as_std_path())
+    let metadata = crate::observe::symlink_metadata(absolute.as_std_path())
         .map_err(|io_error| vec![workspace_error(format!("{shown}: {io_error}"))])?;
     if metadata.file_type().is_symlink() {
         return Err(vec![security(format!(

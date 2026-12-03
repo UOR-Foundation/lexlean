@@ -3,8 +3,11 @@
 //!
 //! An answer of `serve` is a function of the files the compiler read, so the
 //! reads have to be known. Every read of a project file goes through
-//! [`read`], the walk of the source roots reports what it found through
-//! [`listed`], and the linker names each module it read through [`module`].
+//! [`read`], every look for one through [`symlink_metadata`] (a file that is
+//! looked for and absent is part of the answer: were it to appear, the
+//! answer could change), the walk of the source roots reports what it found
+//! through [`listed`], and the linker names each module it read through
+//! [`module`].
 //! While a [`record`] is open on a directory, they are noted against it;
 //! with none open they cost one atomic load.
 //!
@@ -26,6 +29,8 @@ use crate::artifact::content_id::Kappa;
 pub(crate) struct Observed {
     /// Each file read, with the κ-label of the bytes read.
     pub(crate) read: BTreeMap<String, Kappa>,
+    /// Each path looked for, and whether it was there.
+    pub(crate) probed: BTreeMap<String, bool>,
     /// Each module file read, with the module's name.
     pub(crate) modules: BTreeMap<String, String>,
     /// Every module path found beneath the source roots.
@@ -121,9 +126,38 @@ fn note(path: &Path, what: impl Fn(&mut Observed, String)) {
     }
 }
 
+/// `std::fs::symlink_metadata`, noted in every open record: the path was
+/// looked for, and it was there or it was not.
+pub(crate) fn symlink_metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Metadata> {
+    let result = std::fs::symlink_metadata(path.as_ref());
+    if OPEN.load(Ordering::SeqCst) != 0 {
+        let found = match &result {
+            Ok(_) => Some(true),
+            Err(io_error) if io_error.kind() == std::io::ErrorKind::NotFound => Some(false),
+            Err(_) => None,
+        };
+        if let Some(found) = found {
+            note(path.as_ref(), |observed, name| {
+                observed.probed.insert(name, found);
+            });
+        }
+    }
+    result
+}
+
 /// `std::fs::read`, noted in every open record.
 pub(crate) fn read(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
-    let bytes = std::fs::read(path.as_ref())?;
+    let bytes = match std::fs::read(path.as_ref()) {
+        Ok(bytes) => bytes,
+        Err(io_error) => {
+            if io_error.kind() == std::io::ErrorKind::NotFound && OPEN.load(Ordering::SeqCst) != 0 {
+                note(path.as_ref(), |observed, name| {
+                    observed.probed.insert(name, false);
+                });
+            }
+            return Err(io_error);
+        }
+    };
     if OPEN.load(Ordering::SeqCst) != 0 {
         let kappa = Kappa::of(&bytes);
         note(path.as_ref(), |observed, name| {

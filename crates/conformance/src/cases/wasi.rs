@@ -1001,9 +1001,16 @@ const wasi = new WASI({
   stdin: openSync(inPath, "r"),
   stdout: openSync(outPath, "a"),
 });
+const imports = wasi.getImportObject();
+let exits = 0;
+const exit = imports.wasi_snapshot_preview1.proc_exit;
+imports.wasi_snapshot_preview1.proc_exit = (code) => {
+  exits += 1;
+  return exit(code);
+};
 const instance = await WebAssembly.instantiate(
   await WebAssembly.compile(await readFile(module)),
-  wasi.getImportObject(),
+  imports,
 );
 const report = { exports: Object.keys(instance.exports).sort(), calls: [] };
 let seen = 0;
@@ -1015,7 +1022,7 @@ for (const [at, step] of steps.entries()) {
   appendFileSync(inPath, step.request);
   const returned = at === 0 ? wasi.start(instance) : instance.exports.__main_void();
   const lines = readFileSync(outPath, "utf8").split("\n").filter((line) => line.length > 0);
-  report.calls.push({ returned, lines: lines.slice(seen), pages: instance.exports.memory.buffer.byteLength / 65536 });
+  report.calls.push({ returned, exits, lines: lines.slice(seen), pages: instance.exports.memory.buffer.byteLength / 65536 });
   seen = lines.length;
 }
 process.stdout.write(JSON.stringify(report));
@@ -1653,6 +1660,37 @@ pub(crate) fn serve_labels() {
         "CL-35: the first bytes again are the first question and the first answer"
     );
 
+    // A file that is looked for and absent is part of the question: without
+    // its lock the project is refused under one label, and with the lock back
+    // the question is the first one. A path the request names that the
+    // compiler looked for and did not find is a mismatch with no label found.
+    let lock = project.root.join("lexlean.lock");
+    let lock_bytes = std::fs::read(lock.as_std_path()).expect("the lock");
+    std::fs::remove_file(lock.as_std_path()).expect("remove the lock");
+    let unlocked = ask(&labels(&project.root), &entrypoints, "unlocked");
+    let result: serde_json::Value =
+        serde_json::from_str(unlocked["facets"][0]["body"].as_str().expect("a body"))
+            .expect("a command result");
+    assert_ne!(
+        result["exit_code"], 0,
+        "CL-35: without its lock the project is refused"
+    );
+    assert_ne!(
+        unlocked["request"], base["request"],
+        "CL-35: an absent file the compiler looked for is another question"
+    );
+    assert_eq!(
+        ask(&files, &entrypoints, "named")["mismatches"],
+        serde_json::json!([{"path": "lexlean.lock", "given": files["lexlean.lock"]}]),
+        "CL-35: a path named and looked for in vain is a mismatch with no label found"
+    );
+    std::fs::write(lock.as_std_path(), &lock_bytes).expect("restore the lock");
+    assert_eq!(
+        without_id(ask(&files, &entrypoints, "relocked")),
+        without_id(base.clone()),
+        "CL-35: with the file back the question and the answer are the first"
+    );
+
     // The label does not depend on the host: the executable built for
     // wasm32-wasip1 gives the same question the same label.
     if !wasi_backed("CL-35") {
@@ -1674,6 +1712,11 @@ pub(crate) fn serve_labels() {
     eprintln!("CL-35: the label of a question is that of what was read, natively and on WASI");
 }
 
+/// The steps of the planted run of CL-36 that send a line that is no
+/// request instead of a request: the first, so the first call of a kept
+/// instance is a refusal, and one after a refused project.
+const NO_REQUEST: [usize; 2] = [0, 3];
+
 /// The planted run of CL-36: each step's edits as `(path, text)`, made
 /// before its request.
 fn planted() -> Vec<Vec<(&'static str, String)>> {
@@ -1685,7 +1728,9 @@ fn planted() -> Vec<Vec<(&'static str, String)>> {
     .expect("the module");
     vec![
         Vec::new(),
+        Vec::new(),
         vec![("src/Main.lex.tex", BROKEN.to_owned())],
+        Vec::new(),
         vec![(
             "notes/todo.md",
             "a file the compiler does not read\n".to_owned(),
@@ -1726,12 +1771,16 @@ pub(crate) fn serve_history() {
         .enumerate()
         .map(|(at, edits)| {
             edit(&scratch.root, edits);
-            serve_request(
-                &labels(&scratch.root),
-                &media_types,
-                &params,
-                &at.to_string(),
-            )
+            if NO_REQUEST.contains(&at) {
+                "{\"spec\":\"lexlean/serve-request/0\"}\n".to_owned()
+            } else {
+                serve_request(
+                    &labels(&scratch.root),
+                    &media_types,
+                    &params,
+                    &at.to_string(),
+                )
+            }
         })
         .collect();
 
@@ -1750,16 +1799,23 @@ pub(crate) fn serve_history() {
     for (at, line) in fresh.iter().enumerate() {
         let answer = serve_answer("CL-36", line);
         assert_eq!(
-            answer["id"],
-            at.to_string(),
-            "CL-36: step {at}: the id is echoed"
-        );
-        assert_eq!(
             answer["mismatches"],
             serde_json::json!([]),
             "CL-36: step {at}: the request names what the files hold"
         );
         refused += usize::from(answer.get("refused").is_some());
+        if NO_REQUEST.contains(&at) {
+            assert!(
+                answer.get("request").is_none() && answer.get("refused").is_some(),
+                "CL-36: step {at}: a line that is no request is a refusal"
+            );
+            continue;
+        }
+        assert_eq!(
+            answer["id"],
+            at.to_string(),
+            "CL-36: step {at}: the id is echoed"
+        );
         questions.insert(answer["request"].as_str().expect("a label").to_owned());
     }
     assert!(
@@ -1794,6 +1850,7 @@ pub(crate) fn serve_history() {
     let by_question = |lines: &[String]| -> std::collections::BTreeMap<String, serde_json::Value> {
         lines
             .iter()
+            .filter(|line| line.contains("\"request\":"))
             .map(|line| {
                 let mut answer: serde_json::Value = serde_json::from_str(line).expect("JSON");
                 answer.as_object_mut().expect("an answer").remove("id");
@@ -1804,7 +1861,7 @@ pub(crate) fn serve_history() {
             })
             .collect()
     };
-    for line in &kept {
+    for line in kept.iter().filter(|line| line.contains("\"request\":")) {
         let mut answer: serde_json::Value = serde_json::from_str(line).expect("JSON");
         answer.as_object_mut().expect("an answer").remove("id");
         assert_eq!(
@@ -1870,6 +1927,10 @@ pub(crate) fn serve_history() {
         assert_eq!(
             call["returned"], 0,
             "CL-36: call {at} returns 0, and does not exit or trap"
+        );
+        assert_eq!(
+            call["exits"], 0,
+            "CL-36: no call up to call {at} called proc_exit"
         );
         assert_eq!(
             call["lines"],
