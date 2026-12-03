@@ -1513,6 +1513,37 @@ fn line_of(root: &Utf8Path, request: &str) -> String {
     serve_one(root, request)
 }
 
+/// A file the compiler looks for is part of the question whether it is
+/// there or not: with `path` removed the question of `params` on `root` has
+/// another label, and with it back it has its first label and answer.
+fn appearing(root: &Utf8Path, params: &serde_json::Value, path: &str) {
+    let ask = || {
+        let request = serve_request(&labels(root), &[RESULT], params, "appearing");
+        let answer = serve_answer("CL-35", &serve_one(root, &request));
+        assert_eq!(
+            answer["mismatches"],
+            serde_json::json!([]),
+            "CL-35: {path}: the request names what the files hold"
+        );
+        answer
+    };
+    let base = ask();
+    let file = root.join(path);
+    let bytes = std::fs::read(file.as_std_path()).unwrap_or_else(|error| panic!("{path}: {error}"));
+    std::fs::remove_file(file.as_std_path()).expect("remove the file");
+    let without = ask();
+    assert_ne!(
+        without["request"], base["request"],
+        "CL-35: {path}: a file the compiler looks for and does not find is another question"
+    );
+    std::fs::write(file.as_std_path(), &bytes).expect("restore the file");
+    assert_eq!(
+        ask(),
+        base,
+        "CL-35: {path}: when the file appears the question and the answer are the first"
+    );
+}
+
 /// CL-35.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn serve_labels() {
@@ -1690,6 +1721,47 @@ pub(crate) fn serve_labels() {
         without_id(base.clone()),
         "CL-35: with the file back the question and the answer are the first"
     );
+
+    // So it is for every kind of file the compiler looks for: the project
+    // configuration, the lock, each workspace pin, an entry module, the
+    // manifest and an entry of a lexicon package, a model artifact, and, for
+    // a project that declares source packages, the workspace file and the
+    // configuration of a package.
+    let none = serde_json::json!({});
+    for path in [
+        "lexlean.toml",
+        "lexlean.lock",
+        "lean-toolchain",
+        "lakefile.toml",
+        "lake-manifest.json",
+        "src/Main.lex.tex",
+    ] {
+        appearing(&project.root, &none, path);
+    }
+    let lexicon = copy(&support::repo_root().join("examples/language-1.2"));
+    for path in [
+        "glossary/languagetwelve.titles/lexicon.toml",
+        "glossary/languagetwelve.titles/entries/main.toml",
+    ] {
+        appearing(&lexicon.root, &none, path);
+    }
+    let models = copy(&support::repo_root().join("examples/models"));
+    appearing(&models.root, &none, "artifacts/banner.bin");
+    let member = P::example_with_packages("helpdesk");
+    let workspace = member
+        .root
+        .parent()
+        .and_then(Utf8Path::parent)
+        .expect("the workspace root")
+        .to_owned();
+    let in_workspace = serde_json::json!({"project": "examples/helpdesk/lexlean.toml"});
+    let package = labels(&workspace)
+        .into_keys()
+        .find(|path| path.ends_with("/lexlean.toml") && !path.starts_with("examples/"))
+        .expect("a source package of helpdesk");
+    for path in ["lexlean-workspace.toml", package.as_str()] {
+        appearing(&workspace, &in_workspace, path);
+    }
 
     // The label does not depend on the host: the executable built for
     // wasm32-wasip1 gives the same question the same label.
