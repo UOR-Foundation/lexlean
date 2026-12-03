@@ -1413,3 +1413,159 @@ pub(crate) fn build_stdout() {
         native_bytes.len()
     );
 }
+
+/// CL-33.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn explain_diagnostics() {
+    let example = support::repo_root().join("examples/nat-add-zero");
+    let broken = || {
+        let project = copy(&example);
+        std::fs::write(
+            project.root.join("src/Main.lex.tex").as_std_path(),
+            "\\begin{lexlean}{Main}\n",
+        )
+        .expect("write a broken module");
+        project
+    };
+    let json = ["--diagnostic-format", "json"];
+    let with = |rest: &[&'static str]| -> Vec<&'static str> {
+        let mut arguments = json.to_vec();
+        arguments.push("--explain-diagnostics");
+        arguments.extend_from_slice(rest);
+        arguments
+    };
+    let without = |rest: &[&'static str]| -> Vec<&'static str> {
+        let mut arguments = json.to_vec();
+        arguments.extend_from_slice(rest);
+        arguments
+    };
+    // The result with the option is the result without it plus
+    // `explanations`, which holds the `explain` text of exactly the codes
+    // the result reports.
+    let explained = |project: &P, rest: &[&'static str]| -> (Run, serde_json::Value) {
+        let plain = native(&project.root, &without(rest));
+        let (exit, stdout, stderr) = native(&project.root, &with(rest));
+        assert_eq!(exit, plain.0, "CL-33: {rest:?}: the exit code is unchanged");
+        assert_eq!(stderr, plain.2, "CL-33: {rest:?}: stderr is unchanged");
+        let canonical = lexlean::artifact::canonical_json::Json::parse(stdout.as_bytes())
+            .expect("the result is JSON");
+        assert_eq!(
+            String::from_utf8(canonical.to_file_bytes()).expect("utf8"),
+            stdout,
+            "CL-33: {rest:?}: the result is canonical JSON"
+        );
+        let plain_value: serde_json::Value = serde_json::from_str(&plain.1).expect("a result");
+        assert!(
+            plain_value.get("explanations").is_none(),
+            "CL-33: {rest:?}: no explanations without the option"
+        );
+        let mut value: serde_json::Value = serde_json::from_str(&stdout).expect("a result");
+        let explanations = value
+            .as_object_mut()
+            .expect("a result is an object")
+            .remove("explanations")
+            .expect("the result has explanations");
+        assert_eq!(
+            value, plain_value,
+            "CL-33: {rest:?}: every other member is unchanged"
+        );
+        let codes: std::collections::BTreeSet<String> = value["diagnostics"]
+            .as_array()
+            .expect("the diagnostics")
+            .iter()
+            .map(|diagnostic| diagnostic["code"].as_str().expect("a code").to_owned())
+            .collect();
+        let entries = explanations.as_object().expect("explanations is an object");
+        assert_eq!(
+            entries
+                .keys()
+                .cloned()
+                .collect::<std::collections::BTreeSet<String>>(),
+            codes,
+            "CL-33: {rest:?}: one entry for each distinct code reported"
+        );
+        for (code, text) in entries {
+            let (exit, printed, _) = native(&project.root, &["explain", code]);
+            assert_eq!(exit, 0, "CL-33: {code} is registered");
+            assert_eq!(
+                text.as_str().expect("an entry is a string"),
+                printed,
+                "CL-33: {code}: the entry is the text explain prints"
+            );
+        }
+        ((exit, stdout, stderr), explanations)
+    };
+    let refused_project = broken();
+    let (refused, entries) = explained(&refused_project, &["check"]);
+    assert_ne!(refused.0, 0, "CL-33: check refuses the broken module");
+    assert!(
+        !entries.as_object().expect("an object").is_empty(),
+        "CL-33: a refusal is explained"
+    );
+    let checking_project = copy(&example);
+    let (checked, entries) = explained(&checking_project, &["check"]);
+    assert_eq!(checked.0, 0, "CL-33: the example checks");
+    assert_eq!(
+        entries,
+        serde_json::json!({}),
+        "CL-33: a result that reports nothing explains nothing"
+    );
+    let (usage, entries) = explained(&checking_project, &["check", "--bogus"]);
+    assert_eq!(usage.0, 2, "CL-33: a usage error");
+    assert!(
+        entries.get("LLC0001").is_some(),
+        "CL-33: a usage error is explained: {entries}"
+    );
+    // The option is global: after the command it reads the same.
+    assert_eq!(
+        native(
+            &refused_project.root,
+            &[
+                "--diagnostic-format",
+                "json",
+                "check",
+                "--explain-diagnostics"
+            ]
+        ),
+        refused,
+        "CL-33: the option after the command"
+    );
+    // Human mode ignores it.
+    for project in [&refused_project, &checking_project] {
+        assert_eq!(
+            native(
+                &project.root,
+                &["--color", "never", "--explain-diagnostics", "check"]
+            ),
+            native(&project.root, &["--color", "never", "check"]),
+            "CL-33: human mode is unchanged"
+        );
+    }
+
+    // The executable built for wasm32-wasip1 prints the same results.
+    if !wasi_backed("CL-33") {
+        return;
+    }
+    let module = build();
+    let scratch = tempfile::Builder::new()
+        .prefix("lexlean-wasi-explain-")
+        .tempdir()
+        .expect("tempdir");
+    let host = Utf8PathBuf::from_path_buf(scratch.path().join("host.mjs")).expect("utf8 path");
+    std::fs::write(host.as_std_path(), HOST).expect("write the host");
+    for (project, rest, on_native) in [
+        (broken(), &["check"][..], &refused),
+        (copy(&example), &["check"][..], &checked),
+        (copy(&example), &["check", "--bogus"][..], &usage),
+    ] {
+        let mut arguments = json.to_vec();
+        arguments.push("--explain-diagnostics");
+        arguments.extend_from_slice(rest);
+        assert_eq!(
+            normalized(wasi(&module, &host, &project.root, &arguments), "/"),
+            *on_native,
+            "CL-33: {rest:?} on WASI is the native result"
+        );
+    }
+    eprintln!("CL-33: three results are explained alike natively and on WASI");
+}

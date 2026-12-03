@@ -28,6 +28,11 @@ and Unreleased holds what has landed since.
   `declarations/<Module>.json` and `maps/<Module>.map.json` are `--kind declarations --kind map`.
   Neither takes the lock, so both run in the `wasm32-wasip1` build, where `fmt` and `build` are
   refused.
+- The global option `--explain-diagnostics` adds `explanations` to a JSON command result: one member
+  for each distinct diagnostic code the result reports, holding the text `lexlean explain` prints
+  for it, so a caller that repairs a model from a `check` result needs no second call per code
+  (`CL-33`, §20.6, #665). Nothing else in the result changes, a result without the option is
+  byte for byte what it was, and human mode ignores the option.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,

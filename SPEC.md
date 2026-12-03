@@ -10340,7 +10340,7 @@ The one command-result object is:
 }
 ```
 
-Absent IDs are omitted rather than encoded as JSON `null`. Module and artifact rows are sorted. `success` is true exactly when `exit_code` is zero.
+Absent IDs are omitted rather than encoded as JSON `null`. Module and artifact rows are sorted. `success` is true exactly when `exit_code` is zero. With the global option `--explain-diagnostics` (§23.1) the object has one more member, `explanations`: an object with one member for each distinct code in `diagnostics`, named by the code, whose value is exactly the text `lexlean explain` prints for that code (§23.4), and the empty object when `diagnostics` is empty; no other member, the exit code, or stderr changes. The option is read from the command line as `--diagnostic-format` is, so the result of a usage error holds the member too. Without the option no result has the member, and in human mode the option changes nothing (`CL-33`).
 
 ---
 
@@ -11151,6 +11151,7 @@ Global options:
 --project <path>                  default: lexlean.toml discovered upward
 --diagnostic-format human|json    default: human
 --color auto|always|never         default: auto; ignored for json
+--explain-diagnostics            default: off; json only (§20.6)
 --version
 --help
 ```
@@ -12839,6 +12840,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `CL-28` | `cli-api` | lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table. | §17.12, §22.6, §23.4 |
 | `CL-31` | `cli-api` | lexlean fmt --stdout prints the canonical source of a selection and rewrites nothing: in human mode its stdout is the canonical lexlean/formatted-source/1 document, which gives each module of the project in the selection by its name and source path with its canonical text, the κ-label of that text, and whether the file already holds it, and in JSON mode it prints one command result named fmt with those modules; each text is byte for byte what lexlean fmt then writes at that path, proved to preserve linked IR as fmt proves it; it takes no lock and writes nothing; it refuses a project as fmt does, with the same exit code and diagnostics and no document, and refuses --check beside it as LLC0001; and the executable built for wasm32-wasip1 and run by a WASI host, where fmt is refused, prints the same bytes. | §23.4 |
 | `CL-32` | `cli-api` | lexlean build --stdout prints the output files of a build of a selection and publishes nothing: in human mode its stdout is the canonical lexlean/build-files/1 document, which states the source, semantic, and build IDs and gives each output row of the build manifest, in the manifest's order, by its kind, path, byte length, and κ-label with the text of the file, each byte for byte the file lexlean build then publishes at that path under that build ID; --kind, which may repeat, keeps the rows of the named kinds and changes nothing else, and a kind no manifest has, or --kind without --stdout, is LLC0001; in JSON mode it prints one command result named build with check's IDs and that build ID and names no artifact; it takes no lock and writes nothing; a project check refuses gives the same exit code and diagnostics and no document; and the executable built for wasm32-wasip1 and run by a WASI host, where build is refused, prints the same bytes. | §23.4 |
+| `CL-33` | `cli-api` | The global option --explain-diagnostics adds to a JSON command result the member explanations, an object with one member for each distinct diagnostic code the result reports, named by the code and holding exactly the text lexlean explain prints for it: every other member of the result, the exit code, and stderr are those of the same command without the option; a result that reports no diagnostic has the empty object; a usage error of a command line that holds the option has the entry of LLC0001; without the option no result has the member; in human mode the option changes nothing; and the executable built for wasm32-wasip1 and run by a WASI host prints the same result. | §20.6, §23.1 |
 | `SE-01` | `security` | Source, package, workspace, resource, and output paths are confined and symlinks are rejected. | §25.1 |
 | `SE-02` | `security` | Special files, duplicate filesystem identities, and case-fold collisions are rejected before processing. | §25.1 |
 | `SE-03` | `security` | All child processes use direct executable and argv invocation with no shell. | §25.2 |
@@ -13127,7 +13129,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `NS-06` | `normative-source` | The hand-edited normative inputs of the repository are the `.lex.tex` modules of the specification project: `model/` holds only the projected files and the copies an authority row vendors, every Markdown file at the root is a projection or is on the closed list of hand-written documents, the projections carry the notice that names their source, and no hand-written document restates a registered statement, a plant of each being refused naming R1. | §27.2, §27.5, §27.10 |
 | `NS-07` | `normative-source` | `cargo xtask spec` changes the chapter modules of the specification project by item: it replaces a block, inserts one after a block, and ports the hunks of a merged SPEC.md that lie outside derived regions, each through the authoring SDK, and it writes nothing unless the regenerated SPEC.md equals the intended text outside derived regions, refusing a first line that matches no block or two and a hunk that spans two blocks. | §24.8, §27.5 |
 
-**Total required capability IDs:** 553.
+**Total required capability IDs:** 554.
 
 No row may be downgraded to `some-true` or `open`. Upstream Lean facts are ledger/authority rows, not substitutions for these build behaviors.
 

@@ -219,3 +219,9 @@ Feature: cli-api
     Given example projects of languages 1.0, 1.1, and 1.2, one whose module check refuses, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
     When lexlean build --stdout runs in human and JSON mode, with and without --kind, on each, then lexlean build, natively, and build --stdout under the WASI host
     Then the printed files are the manifest's output rows and the files build publishes under the same build ID, --kind keeps exactly the named kinds, the refused project prints no document and check's diagnostics, nothing is written, and the WASI bytes equal the native bytes
+
+  @CL-33 @build
+  Scenario: The global option --explain-diagnostics adds to a JSON command result the member explanations, an object with one member for each distinct diagnostic code the result reports, named by the code and holding exactly the text lexlean explain prints for it: every other member of the result, the exit code, and stderr are those of the same command without the option; a result that reports no diagnostic has the empty object; a usage error of a command line that holds the option has the entry of LLC0001; without the option no result has the member; in human mode the option changes nothing; and the executable built for wasm32-wasip1 and run by a WASI host prints the same result.
+    Given the nat-add-zero example, a copy whose module check refuses, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
+    When check runs in JSON and human mode with and without --explain-diagnostics on each, and on a command line check refuses, natively and under the WASI host
+    Then each JSON result with the option is the result without it plus explanations holding the explain text of exactly the codes reported, human mode is unchanged, and the WASI results equal the native results

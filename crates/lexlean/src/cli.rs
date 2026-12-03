@@ -54,6 +54,9 @@ struct Cli {
     /// The color mode; ignored for json.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     color: ColorMode,
+    /// With json: add the registered entry of every diagnostic code reported.
+    #[arg(long, global = true)]
+    explain_diagnostics: bool,
     /// Report the compiler, language, semantics ID, and Lean toolchain.
     #[arg(long)]
     version: bool,
@@ -440,6 +443,27 @@ pub fn wants_json(arguments: &[String]) -> bool {
     false
 }
 
+/// How a finished command is written: the output mode, and whether a JSON
+/// result explains the codes it reports. Both are read from argv before it
+/// is parsed, so a usage error is written the way the caller asked (§20.6).
+#[derive(Clone, Copy)]
+struct Mode {
+    json: bool,
+    explain: bool,
+}
+
+impl Mode {
+    fn of(arguments: &[String]) -> Self {
+        Self {
+            json: wants_json(arguments),
+            explain: arguments
+                .iter()
+                .skip(1)
+                .any(|argument| argument == "--explain-diagnostics"),
+        }
+    }
+}
+
 /// The subcommand named on argv, when any, for the JSON `command` field
 /// of a usage failure.
 #[doc(hidden)]
@@ -471,7 +495,7 @@ struct Outcome {
 /// Emit a finished command's result in the selected mode and return the
 /// exit code.
 fn emit(
-    json_mode: bool,
+    json_mode: Mode,
     color: ColorMode,
     command_name: &str,
     outcome: &Outcome,
@@ -483,10 +507,10 @@ fn emit(
         Ok(()) => (0, None),
         Err(error) => (error.class.exit_code(), Some(error)),
     };
-    if json_mode {
+    if json_mode.json {
         let empty = Vec::new();
         let diagnostics = error.as_ref().map_or(&empty, |e| &e.diagnostics);
-        let json = command_result_json(
+        let mut json = command_result_json(
             command_name,
             exit_code,
             &outcome.modules,
@@ -495,6 +519,24 @@ fn emit(
             &outcome.ids,
             outcome.explanation.as_deref(),
         );
+        if json_mode.explain {
+            // One entry for each distinct code reported, the text `explain`
+            // prints for it: a caller repairs from one result (§20.6).
+            use crate::artifact::canonical_json::Json;
+            let codes: BTreeSet<&str> = diagnostics
+                .iter()
+                .map(|diagnostic| diagnostic.code.as_str())
+                .collect();
+            let entries = codes
+                .into_iter()
+                .filter_map(|code| {
+                    explain_text(code).map(|text| (code.to_owned(), Json::Str(text)))
+                })
+                .collect();
+            if let Json::Obj(members) = &mut json {
+                members.insert("explanations".to_owned(), Json::Obj(entries));
+            }
+        }
         let _ = stdout.write_all(&json.to_file_bytes());
     } else {
         if exit_code == 0 {
@@ -522,7 +564,7 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
-    let json_mode = wants_json(arguments);
+    let json_mode = Mode::of(arguments);
     let parsed = match Cli::try_parse_from(arguments) {
         Ok(parsed) => parsed,
         Err(clap_error) => {
@@ -1139,7 +1181,7 @@ pub fn main_entry() -> i32 {
             // The mode and command are taken from the arguments that did
             // decode, so a JSON consumer still receives one object.
             emit(
-                wants_json(&arguments),
+                Mode::of(&arguments),
                 ColorMode::Auto,
                 named_command(&arguments),
                 &Outcome::default(),
