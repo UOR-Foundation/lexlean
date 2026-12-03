@@ -431,7 +431,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "lexlean build [--all | INPUT...]" (nil String))],
+    arguments: ["text", (cons "lexlean build [--stdout [--kind <KIND>]...] [--all | INPUT...]" (nil String))],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
@@ -444,7 +444,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Emits the fixed build layout at the build-ID path. It does not run Lean, does not invoke the PDF provider, and does not claim verification." (nil String))
+      (cons "Emits the fixed build layout at the build-ID path. It does not run Lean, does not invoke the PDF provider, and does not claim verification. With `--stdout` it renders the same build and publishes nothing: it takes no lock and writes nothing, so it runs where `build` is refused (§8.3). In human mode a project that checks then writes to stdout exactly one canonical JSON document and nothing else, `lexlean/build-files/1`, with the members `spec`; `source_id`, `semantic_id`, and `build_id`, each the value the build manifest of that build records; and `files`, the output rows of that manifest (§21.6) in the manifest's order, each with `kind`, `path`, `byte_length`, and `kappa` as the manifest states them and `text`, the bytes `build` writes at `path` under `build_id`. `--kind`, which may repeat, keeps the rows of the named kinds (`coverage`, `declarations`, `lean`, `lexicon-closure`, `map`, `production-eligibility`, `tex`) and changes no other member; any other kind, and `--kind` without `--stdout`, is `LLC0001`. In JSON mode it writes the command result `check` writes, with `command` set to `build` and `build_id` set, and names no artifact. A project `check` refuses exits and reports as `check` does and writes no document (`CL-32`)." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -505,7 +505,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "lexlean fmt [--check] [--all | INPUT...]" (nil String))],
+    arguments: ["text", (cons "lexlean fmt [--check | --stdout] [--all | INPUT...]" (nil String))],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
@@ -518,7 +518,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Parses and uniquely resolves source, rewrites canonical source, or exact-byte compares under `--check`." (nil String))
+      (cons "Parses and uniquely resolves source, rewrites canonical source, or exact-byte compares under `--check`. With `--stdout` it rewrites nothing: it takes no lock and writes nothing, so it runs where `fmt` is refused (§8.3). In human mode it then writes to stdout exactly one canonical JSON document and nothing else, `lexlean/formatted-source/1`, with the members `spec` and `modules`, the modules of the project in the selection in module order, each with `module`, its name; `path`, its project-relative source path; `text`, the bytes `fmt` writes at `path`; `kappa`, the κ-label of `text`; and `canonical`, whether the file already holds exactly `text`. The text is proved as `fmt` proves it (§23.5): the project is checked as its files are once normalized to NFC and LF, and again with every `text` in place of its file, and the two linked IRs must be equal. In JSON mode it writes one command result with `command` set to `fmt` and those modules. A project `fmt` refuses exits and reports as `fmt` does and writes no document; `--stdout` with `--check` is `LLC0001` (`CL-31`)." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
