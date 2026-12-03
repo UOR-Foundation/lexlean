@@ -18,6 +18,24 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `production build` releases each certificate once it is staged (`Certificate::released`): the
+  program, crate and notation records are written before Lean starts, certificates move into the
+  stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,
+  and each row's name, group and pinned axioms); a rejected file's text is read back from the
+  stage. A conditional's taken branch is restated by `Eq.mpr` over `if_pos` / `if_neg` through
+  `Rel` and `Conv` (one taken-arm lemma per certificate), so the kernel no longer proves it by
+  unfolding; no axiom is added (#537, #559).
+- The byte update primitive `prim update` (`TargetSyntax.Prim.update`): `update bytes at byte` is the
+  byte string with the byte at `at` replaced, or `none` past its end. The `rust-std` runtime renders it
+  as `Bytes::update`, which writes in place when the buffer is unique (`Rc::get_mut`) and copies it,
+  counting the copy, when it is shared; the Lean runtime uses `ByteArray.set!`, in place when unique.
+  It gives programs an O(1) table write (match finders, adaptive models) where a persistent tree was
+  O(log n) with an allocation per write. The item is `update_bytes` (`Item.updateBytes`,
+  `Machine.bytesUpdate`, machine family 44), with its refinement theorem `refines_update_bytes` (`SP-29`), its
+  certificate-A lemma `prim_update_bytes`, the bootstrap twins, and the `update_bytes` section of the
+  std differential (`RB-20`). The preservation library's `RustCorr`, `RustLemmas`, and `Primitives`
+  modules gain the cases of the new constructors; the compiler-semantics ID moves, and the records
+  bound to it are regenerated.
 - `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
   backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
   new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`

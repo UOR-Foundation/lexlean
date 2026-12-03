@@ -164,13 +164,14 @@ pub const fn primitive_key(operation: SemanticPrimitive) -> &'static str {
         SemanticPrimitive::ArrayFromList => "primitive.array_from_list",
         SemanticPrimitive::ArrayToList => "primitive.array_to_list",
         SemanticPrimitive::ArraySet => "primitive.array_set",
+        SemanticPrimitive::Update => "primitive.update",
     }
 }
 
 /// Every primitive operation, in declaration order. [`primitive_index`] is
 /// exhaustive, so a new operation cannot be added without extending it, and
 /// the conformance suite checks the two agree.
-pub const PRIMITIVES: [SemanticPrimitive; 59] = [
+pub const PRIMITIVES: [SemanticPrimitive; 60] = [
     SemanticPrimitive::Subtract,
     SemanticPrimitive::Multiply,
     SemanticPrimitive::Quotient,
@@ -230,6 +231,7 @@ pub const PRIMITIVES: [SemanticPrimitive; 59] = [
     SemanticPrimitive::ArrayFromList,
     SemanticPrimitive::ArrayToList,
     SemanticPrimitive::ArraySet,
+    SemanticPrimitive::Update,
 ];
 
 /// The position of an operation in [`PRIMITIVES`].
@@ -295,6 +297,7 @@ pub const fn primitive_index(operation: SemanticPrimitive) -> usize {
         SemanticPrimitive::ArrayFromList => 56,
         SemanticPrimitive::ArrayToList => 57,
         SemanticPrimitive::ArraySet => 58,
+        SemanticPrimitive::Update => 59,
     }
 }
 

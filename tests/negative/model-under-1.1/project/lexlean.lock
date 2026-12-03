@@ -1,6 +1,6 @@
 spec = "lexlean/lock/3"
 language = "1.1"
-compiler_semantics = "blake3:6109325c22c3361b910325b6688ef4063417460dc90a31fed9999a4358aaf7f6"
+compiler_semantics = "blake3:4c9d89866a2c1accb6a3a21020d4e787e8441b9ce4802e87dcf12d51a90ded09"
 project_config_kappa = "blake3:9dd64c9975f4894ba0c543a98d17f565052a3d3fc7d5b84e556d41cf7eed0c55"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 

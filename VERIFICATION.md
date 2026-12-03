@@ -23687,6 +23687,59 @@ the rest of the workspace listing.
 | a zero attempt, in a receipt or the join's own | `test_host_lanes.py` `LinuxArm`: `ran in another attempt`, `invalid join attempt` |
 | the lane step's `exit "$status"` replaced by `exit 0` | `conformance_rp_14`: `the Linux AArch64 lane step propagates the lane's status and nothing else` |
 | the join's per-lane inventory check removed | `conformance_rp_13`: `a lane host's producer lists the whole workspace and its join requires all of it` |
+
+## The byte update and the released certificates move the counts of `BS-05` to `BS-08` and `BS-11` to `BS-15` (#443, #559)
+
+#443 (`prim update`, `Machine.bytesUpdate`) and #559 (staged certificates
+released before Lean checks them; taken branches restated by `if_pos` /
+`if_neg`) are integrated onto `release/v0.5` at `2603b6c9` by one merge that
+keeps both heads (`655a577e`, `31ca0682`) as ancestors. The branches' generated
+records were not carried: every one was taken from the base and written again
+from the merged tree, on one local Linux x86-64 host (4 cores, 15 GiB, Lean
+4.32.2), in this order: the identity relock, `check-calculus --write`,
+`check-golden --write`, `check-calculus --write` again (the shipped
+`LexLeanTarget` modules then equal the compiler's golden ones),
+`check-fixtures --write`, `check-production-export --write`,
+`verify-examples --write` without UOR Atlas, the counts, and the model
+documents. UOR Atlas's verification records were not rewritten: its proof does
+not fit this host. The counts were written by `cargo xtask counts --write` from
+runs of the nine count parts under `LEXLEAN_COUNTS=fast`; the counts that a
+part checks only after its evaluator and rustc runs were not run here. The
+byte-update fixture and package add one committed fixture and two committed
+manifests.
+
+| Count | before | after |
+| --- | --- | --- |
+| `BS-05` committed crates, fixtures, manifests, programs; evaluator correspond, crates, validate; refused correspond, validate; seeded refused correspond, validate; vectors correspond, validate | 336, 122, 360, 277; 332, 228, 467; 103, 214; 253, 275; 440, 575 | 338, 123, 362, 279; 335, 230, 470; 104, 215; 258, 296; 443, 578 |
+| `BS-06` committed crates, distinct, fixtures, manifests, packages, programs; evaluator crate; hand expressions; refused; vectors crate, expr | 336, 672, 122, 360, 360, 277; 634; 1,532; 75; 849, 2,329 | 338, 676, 123, 362, 362, 279; 636; 1,539; 76; 854, 2,338 |
+| `BS-07` vectors, within | 446, 315 | 464, 318 |
+| `BS-08` crates, within | 473, 365 | 476, 368 |
+| `BS-11` evaluator mutants, vectors, within | 264, 158, 157 | 274, 161, 160 |
+| `BS-12` evaluator mutants | 142 | 148 |
+| `BS-13` evaluator mutants, vectors | 139, 206 | 157, 221 |
+| `BS-14` evaluator mutants, vectors, within | 554, 450, 319 | 532, 468, 322 |
+| `BS-15` accepted, manifests, render mutants | 360, 379, 360 | 362, 381, 362 |
+
+Planted defects, each applied alone and reverted: `Certificate::released`
+also clearing the declarations, dropping the data, or keeping the text, and
+the exact audit accepting a certificate row with more axioms than its policy
+pins, are each caught by `released_certificate_retains_exact_audit_policy`;
+`Prim::Update` of the calculus evaluator not replacing the byte, or returning
+the bytes past their end instead of `none`, are each caught by
+`check-calculus` (the `byte-updates` fixture differs from its generator).
+
+The table above is the integration tree's. The gate of `3a049ff2` then failed
+on four causes, corrected at `7267d31a`: `BS-05`'s counts (the plant "width of
+a runtime call not compared" had been reached only by a seeded mutant, so a
+57th hand-built crate, a `prim:nat_add` call at width `u8`, now reaches it on
+every run: 585 `validateCrate` runs, 216 of them refusals, and 450
+`correspondCrate` runs, 105 of them refusals); `SP-03`'s certified roots (59 to
+60); the linked BLAKE3 copy `crates/lexlean/blake3_package.rs`, which `SL-06`
+and `SL-08` compare byte for byte with the production-export package; and UOR
+Atlas's audit records, which the integration did not rewrite. The hosted
+regeneration of that tree with UOR Atlas (`regenerate/atlas/659-7267d31a`, run
+46942312032) wrote UOR Atlas's verification records and moved `BS-08` from
+482 crates, 372 within the bound, to 483 and 373.
 ### BS-15's run total as a checked count (#412, #423, #424, #425)
 
 BS-15's register row, scenario and §31 row stated that the rendered packages
