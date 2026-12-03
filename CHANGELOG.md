@@ -18,6 +18,14 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `lexlean serve` and `lexlean::cli::serve` answer many commands in one process, for a host that
+  keeps the compiler loaded (`CL-30`, §23.4). Each line of stdin is a JSON array of the arguments of
+  one command, and each answer is one canonical `lexlean/serve-result/1` line: the exit code, stdout
+  and stderr a separate run of that command gives, byte for byte, and `kappa`, the κ-label of that
+  stdout, so the answer to `snapshot` carries the snapshot ID. Nothing read from a project is kept
+  between requests; what stays is what the compiler computes from its own embedded data. It takes no
+  lock and writes nothing of its own, and it runs in the `wasm32-wasip1` build, with or without
+  `production-data`.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,

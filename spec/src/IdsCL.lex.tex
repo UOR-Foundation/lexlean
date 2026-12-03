@@ -227,5 +227,13 @@ definition{
   body: (record Rows::IdRow {id := "CL-28", level := "build", suite := "cli-api", statement := "lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table.", sections := "§17.12, §22.6, §23.4"}),
   executable: true
 }
+
+definition{
+  name: cl30,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-30", level := "build", suite := "cli-api", statement := "lexlean serve answers one request for each line of its stdin in one process: a request is a JSON array of the arguments of one command, and its answer is one line, the canonical lexlean/serve-result/1 object holding the exit code, the stdout, and the stderr a separate run of that command gives in the same directory, byte for byte, and the κ-label of that stdout; a request is answered from the project as it is when the request is read, so a module changed between two requests is checked as changed; a line that is not such an array, and a request for serve itself, are answered as LLC0001 and the process goes on; it takes no lock and writes nothing of its own; the end of stdin ends it with exit code 0; and the executable built for wasm32-wasip1 and run by a WASI host answers the same requests with the same lines in one instance.", sections := "§23.4"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

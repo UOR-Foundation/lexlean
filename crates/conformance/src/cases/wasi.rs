@@ -967,3 +967,362 @@ pub(crate) fn lean_module_policies() {
         );
     }
 }
+
+/// The requests of `serve` for CL-30, each the arguments of one command: both
+/// output modes, a document, a refusal, a usage error, a command that names
+/// no project, and one request twice.
+const SERVE_REQUESTS: [&[&str]; 10] = [
+    &["--diagnostic-format", "json", "check"],
+    &["check"],
+    &["snapshot"],
+    &["--diagnostic-format", "json", "lean-modules"],
+    &["explain", "LLC0001"],
+    &["--version"],
+    &["--diagnostic-format", "json", "check", "--bogus"],
+    &["check", "src/Absent.lex.tex"],
+    &["--diagnostic-format", "json", "fmt", "--check"],
+    &["--diagnostic-format", "json", "check"],
+];
+
+/// A request as the line `serve` reads.
+fn serve_request(arguments: &[&str]) -> String {
+    let mut line = serde_json::to_string(arguments).expect("a JSON array of strings");
+    line.push('\n');
+    line
+}
+
+/// The requests of `serve` handed over one line at a time, with a step that
+/// runs when the line after `before` lines is asked for: `serve` asks for a
+/// line only after it has answered the one before it.
+struct Lines<'a> {
+    lines: std::vec::IntoIter<String>,
+    served: usize,
+    before: usize,
+    step: Option<Box<dyn FnOnce() + 'a>>,
+}
+
+impl std::io::Read for Lines<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if self.served == self.before {
+            if let Some(step) = self.step.take() {
+                step();
+            }
+        }
+        let Some(line) = self.lines.next() else {
+            return Ok(0);
+        };
+        self.served += 1;
+        assert!(line.len() <= buffer.len(), "a request fits the buffer");
+        buffer[..line.len()].copy_from_slice(line.as_bytes());
+        Ok(line.len())
+    }
+}
+
+/// Run `serve` natively on `root` over `lines`, running `step` before the
+/// line at `before` is read, and return its exit code and its result lines.
+fn serve_native<'a>(
+    root: &Utf8Path,
+    lines: Vec<String>,
+    before: usize,
+    step: Option<Box<dyn FnOnce() + 'a>>,
+) -> (i32, Vec<String>) {
+    let _guard = support::env_shared();
+    let mut requests = std::io::BufReader::with_capacity(
+        1 << 16,
+        Lines {
+            lines: lines.into_iter(),
+            served: 0,
+            before,
+            step,
+        },
+    );
+    let mut stdout = Vec::new();
+    let exit = lexlean::cli::serve(root, &mut requests, &mut stdout);
+    let stdout = String::from_utf8(stdout).expect("serve writes UTF-8");
+    assert!(
+        stdout.is_empty() || stdout.ends_with('\n'),
+        "CL-30: every result ends its line"
+    );
+    (exit, stdout.lines().map(str::to_owned).collect())
+}
+
+/// One result line of `serve`, held to its form: canonical JSON with exactly
+/// the five members, and `kappa` the κ-label of the stdout it carries.
+fn serve_result(line: &str) -> Run {
+    let json = lexlean::artifact::canonical_json::Json::parse(line.as_bytes())
+        .expect("a result line is JSON");
+    assert_eq!(
+        json.to_canonical_string(),
+        line,
+        "CL-30: a result line is canonical JSON"
+    );
+    let value: serde_json::Value = serde_json::from_str(line).expect("a result line is JSON");
+    let object = value.as_object().expect("a result is an object");
+    let members: Vec<&str> = object.keys().map(String::as_str).collect();
+    assert_eq!(
+        members,
+        ["exit_code", "kappa", "spec", "stderr", "stdout"],
+        "CL-30: the members of a result"
+    );
+    assert_eq!(value["spec"], "lexlean/serve-result/1", "CL-30: the spec");
+    let stdout = value["stdout"].as_str().expect("stdout is a string");
+    assert_eq!(
+        value["kappa"],
+        lexlean::artifact::content_id::Kappa::of(stdout.as_bytes()).label(),
+        "CL-30: kappa is the κ-label of the stdout bytes"
+    );
+    (
+        i32::try_from(value["exit_code"].as_i64().expect("an exit code")).expect("an exit code"),
+        stdout.to_owned(),
+        value["stderr"]
+            .as_str()
+            .expect("stderr is a string")
+            .to_owned(),
+    )
+}
+
+/// Run `serve` under the WASI host on `root` with `input` as its stdin.
+fn serve_wasi(module: &Utf8Path, host: &Utf8Path, root: &Utf8Path, input: &str) -> Run {
+    use std::io::Write as _;
+    let mut child = Command::new("node")
+        .args(["--no-warnings", "--no-turbo-fast-api-calls"])
+        .arg(host.as_str())
+        .arg(module.as_str())
+        .arg(root.as_str())
+        .arg("serve")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("node runs");
+    child
+        .stdin
+        .take()
+        .expect("a piped stdin")
+        .write_all(input.as_bytes())
+        .expect("the requests are written");
+    let output = child.wait_with_output().expect("node ends");
+    (
+        output.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// CL-30.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve() {
+    let example = support::repo_root().join("examples/nat-add-zero");
+    let project = copy(&example);
+    let before = support::file_set(&project.root);
+
+    // Every request is answered with what a separate run of it gives in the
+    // same directory: the exit code and both streams, byte for byte.
+    let lines: Vec<String> = SERVE_REQUESTS
+        .iter()
+        .map(|request| serve_request(request))
+        .collect();
+    let (exit, results) = serve_native(&project.root, lines.clone(), 0, None);
+    assert_eq!(exit, 0, "CL-30: the end of the requests ends serve with 0");
+    assert_eq!(
+        results.len(),
+        SERVE_REQUESTS.len(),
+        "CL-30: one result line for each request"
+    );
+    let mut kept: Vec<Run> = Vec::new();
+    for (request, line) in SERVE_REQUESTS.iter().zip(&results) {
+        let answered = serve_result(line);
+        let separate = native(&project.root, request);
+        assert_eq!(
+            answered, separate,
+            "CL-30: {request:?} is answered as a separate run answers it"
+        );
+        kept.push(answered);
+    }
+    assert_eq!(kept[0].0, 0, "CL-30: the example checks: {:?}", kept[0]);
+    assert_eq!(
+        kept[6].0, 2,
+        "CL-30: a usage error is a result: {:?}",
+        kept[6]
+    );
+    assert_ne!(kept[7].0, 0, "CL-30: a refusal is a result: {:?}", kept[7]);
+    assert!(
+        !kept[7].2.is_empty(),
+        "CL-30: a human refusal is carried as stderr"
+    );
+    assert_eq!(
+        results[0], results[9],
+        "CL-30: one request twice has one answer"
+    );
+    assert_eq!(
+        lexlean::artifact::content_id::Kappa::of(kept[2].1.as_bytes()),
+        project
+            .engine()
+            .snapshot(lexlean::api::CheckRequest {
+                selection: lexlean::api::Selection::Entrypoints,
+            })
+            .expect("the snapshot of a project that checks")
+            .snapshot_id(),
+        "CL-30: the kappa of a snapshot request is the snapshot ID"
+    );
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-30: serve writes nothing of its own"
+    );
+
+    // A request is answered from the project as it is when the request is
+    // read: a module changed between two requests is checked as changed, and
+    // changed back it has its first answer.
+    let main = project.root.join("src/Main.lex.tex");
+    let original = std::fs::read(main.as_std_path()).expect("the module");
+    let check = serve_request(&["--diagnostic-format", "json", "check"]);
+    let (_, first) = serve_native(&project.root, vec![check.clone()], 0, None);
+    let (_, changed) = serve_native(
+        &project.root,
+        vec![check.clone(), check.clone()],
+        1,
+        Some(Box::new(|| {
+            std::fs::write(main.as_std_path(), "\\begin{lexlean}{Main}\n")
+                .expect("break the module");
+        })),
+    );
+    let broken = native(&project.root, &["--diagnostic-format", "json", "check"]);
+    assert_ne!(broken.0, 0, "CL-30: the broken module is refused");
+    assert_eq!(
+        changed[0], first[0],
+        "CL-30: the first answer is the unchanged project's"
+    );
+    assert_eq!(
+        serve_result(&changed[1]),
+        broken,
+        "CL-30: the second answer is the changed project's"
+    );
+    let (_, restored) = serve_native(
+        &project.root,
+        vec![check.clone(), check.clone()],
+        1,
+        Some(Box::new(|| {
+            std::fs::write(main.as_std_path(), &original).expect("restore the module");
+        })),
+    );
+    assert_eq!(
+        restored[0], changed[1],
+        "CL-30: still refused before the change back"
+    );
+    assert_eq!(
+        restored[1], first[0],
+        "CL-30: the first answer again after it"
+    );
+
+    // A line that is not a JSON array of strings, and a request for `serve`
+    // itself, are usage errors of that line, and the process goes on.
+    let (exit, results) = serve_native(
+        &project.root,
+        vec![
+            "check\n".to_owned(),
+            "{\"command\":\"check\"}\n".to_owned(),
+            "[\"check\",1]\n".to_owned(),
+            "\n".to_owned(),
+            serve_request(&["serve"]),
+            serve_request(&["--diagnostic-format", "json", "serve"]),
+            check,
+        ],
+        0,
+        None,
+    );
+    assert_eq!(exit, 0, "CL-30: a refused line does not end serve");
+    assert_eq!(results.len(), 7, "CL-30: one result line for each line");
+    for line in &results[..5] {
+        let (exit, stdout, stderr) = serve_result(line);
+        assert_eq!(exit, 2, "CL-30: a refused line exits 2: {line}");
+        assert!(
+            stdout.is_empty(),
+            "CL-30: a refused line has no stdout: {line}"
+        );
+        assert!(
+            stderr.starts_with("error[LLC0001]: "),
+            "CL-30: a refused line is LLC0001: {line}"
+        );
+    }
+    let (exit, stdout, stderr) = serve_result(&results[5]);
+    assert_eq!(exit, 2, "CL-30: serve inside serve exits 2");
+    assert!(
+        stdout.contains("LLC0001") && stderr.is_empty(),
+        "CL-30: in JSON mode the refusal is a command result: {stdout}{stderr}"
+    );
+    assert_eq!(
+        results[6], first[0],
+        "CL-30: the request after refused lines"
+    );
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-30: refused lines write nothing"
+    );
+
+    // The executable built for wasm32-wasip1 answers the same requests with
+    // the same lines in one instance, and refuses there what a separate run
+    // refuses there.
+    if !wasi_backed("CL-30") {
+        return;
+    }
+    let module = build();
+    let scratch = tempfile::Builder::new()
+        .prefix("lexlean-wasi-serve-")
+        .tempdir()
+        .expect("tempdir");
+    let host = Utf8PathBuf::from_path_buf(scratch.path().join("host.mjs")).expect("utf8 path");
+    std::fs::write(host.as_std_path(), HOST).expect("write the host");
+    let on_wasi = copy(&example);
+    let before = support::file_set(&on_wasi.root);
+    let mut input: String = lines.concat();
+    input.push_str("not a request\n");
+    input.push_str(&serve_request(&["--diagnostic-format", "json", "fmt"]));
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &input);
+    assert_eq!(exit, 0, "CL-30: serve on WASI exits 0: {stderr}");
+    assert!(
+        stderr.is_empty(),
+        "CL-30: serve on WASI writes no stderr: {stderr}"
+    );
+    let answers: Vec<&str> = stdout.lines().collect();
+    assert_eq!(
+        answers.len(),
+        SERVE_REQUESTS.len() + 2,
+        "CL-30: one result line for each request on WASI"
+    );
+    for ((request, line), native_run) in SERVE_REQUESTS.iter().zip(&answers).zip(&kept) {
+        let answered = normalized(serve_result(line), "/");
+        let separate = normalized(wasi(&module, &host, &on_wasi.root, request), "/");
+        assert_eq!(
+            answered, separate,
+            "CL-30: {request:?} on WASI is answered as a separate run on WASI answers it"
+        );
+        assert_eq!(
+            answered,
+            normalized(native_run.clone(), project.root.as_str()),
+            "CL-30: {request:?} on WASI is answered as natively"
+        );
+    }
+    let (exit, _, stderr) = serve_result(answers[SERVE_REQUESTS.len()]);
+    assert_eq!(exit, 2, "CL-30: a refused line on WASI exits 2");
+    assert!(
+        stderr.starts_with("error[LLC0001]: "),
+        "CL-30: a refused line on WASI is LLC0001: {stderr}"
+    );
+    let (exit, stdout, _) = serve_result(answers[SERVE_REQUESTS.len() + 1]);
+    assert_eq!(exit, 3, "CL-30: fmt in serve on WASI exits 3: {stdout}");
+    assert!(
+        stdout.contains("LLV7010") && stdout.contains("this host has no file lock"),
+        "CL-30: fmt in serve on WASI is refused with LLV7010: {stdout}"
+    );
+    assert_eq!(
+        support::file_set(&on_wasi.root),
+        before,
+        "CL-30: serve on WASI writes nothing"
+    );
+    eprintln!(
+        "CL-30: {} requests are answered alike by separate runs and by one kept process, natively and on WASI",
+        SERVE_REQUESTS.len()
+    );
+}

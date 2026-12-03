@@ -155,6 +155,8 @@ enum CommandKind {
         /// The diagnostic code.
         code: String,
     },
+    /// Answer one command per line of stdin without exiting between them.
+    Serve,
     /// Export production roots to certified Rust packages (§24.7).
     Production {
         #[command(subcommand)]
@@ -181,7 +183,7 @@ enum ProductionAction {
 }
 
 /// The command names, in the order of §23.4.
-const COMMAND_NAMES: [&str; 12] = [
+const COMMAND_NAMES: [&str; 13] = [
     "init",
     "lock",
     "check",
@@ -193,6 +195,7 @@ const COMMAND_NAMES: [&str; 12] = [
     "migrate",
     "clean",
     "explain",
+    "serve",
     "production",
 ];
 
@@ -505,12 +508,129 @@ fn emit(
 
 /// Run the CLI against explicit argument and output streams; returns the
 /// exact documented exit code (§23.6).
-#[allow(clippy::too_many_lines)]
 pub fn run(
     arguments: &[String],
     working_directory: &Utf8Path,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
+) -> i32 {
+    run_request(arguments, working_directory, stdout, stderr, false)
+}
+
+/// The `spec` of one line `serve` writes (§23.4).
+const SERVE_RESULT_SPEC: &str = "lexlean/serve-result/1";
+
+/// One line of `serve`'s stdout (§23.4): what a separate run of the request
+/// would have exited with and written, and the κ-label of its stdout bytes.
+fn serve_result(exit_code: i32, stdout: &[u8], stderr: &[u8]) -> Vec<u8> {
+    use crate::artifact::canonical_json::Json;
+    Json::object(vec![
+        ("spec", Json::Str(SERVE_RESULT_SPEC.to_owned())),
+        ("exit_code", Json::Int(i64::from(exit_code))),
+        (
+            "kappa",
+            Json::Str(crate::artifact::content_id::Kappa::of(stdout).label()),
+        ),
+        (
+            "stdout",
+            Json::Str(String::from_utf8_lossy(stdout).into_owned()),
+        ),
+        (
+            "stderr",
+            Json::Str(String::from_utf8_lossy(stderr).into_owned()),
+        ),
+    ])
+    .to_file_bytes()
+}
+
+/// Answer one request line of `serve`: the JSON array of the arguments that
+/// follow `lexlean` in a separate run of one command.
+fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
+    let mut stdout: Vec<u8> = Vec::new();
+    let mut stderr: Vec<u8> = Vec::new();
+    let exit_code = match serde_json::from_slice::<Vec<String>>(line) {
+        Ok(request) => {
+            let mut arguments = Vec::with_capacity(request.len() + 1);
+            arguments.push("lexlean".to_owned());
+            arguments.extend(request);
+            run_request(
+                &arguments,
+                working_directory,
+                &mut stdout,
+                &mut stderr,
+                true,
+            )
+        }
+        Err(json_error) => emit(
+            false,
+            ColorMode::Never,
+            "serve",
+            &Outcome::default(),
+            Err(usage_error(format!(
+                "a request of `serve` is one line holding a JSON array of strings, the arguments of one command: {json_error}"
+            ))),
+            &mut stdout,
+            &mut stderr,
+        ),
+    };
+    serve_result(exit_code, &stdout, &stderr)
+}
+
+/// `lexlean serve` (§23.4): answer the requests of `requests`, one per line,
+/// in this process, and write one result line for each, flushed before the
+/// next request is read. A request is run as [`run`] runs it and shares no
+/// project state with the one before it: what the process keeps is what the
+/// compiler computes from its own embedded data, which no request changes.
+/// The end of `requests` is the end of the command, with exit code 0.
+pub fn serve(
+    working_directory: &Utf8Path,
+    requests: &mut dyn std::io::BufRead,
+    stdout: &mut dyn Write,
+) -> i32 {
+    let mut line: Vec<u8> = Vec::new();
+    loop {
+        line.clear();
+        let answer = match requests.read_until(b'\n', &mut line) {
+            Ok(0) => return 0,
+            Ok(_) => {
+                if line.last() == Some(&b'\n') {
+                    line.pop();
+                }
+                serve_line(&line, working_directory)
+            }
+            Err(io_error) => {
+                let mut stderr: Vec<u8> = Vec::new();
+                let error = LexLeanError::from_diagnostic(Diagnostic::new(
+                    code!("LLV7010"),
+                    format!("the requests of `serve` cannot be read: {io_error}"),
+                ));
+                let exit_code = error.class.exit_code();
+                print_human_diagnostics(&mut stderr, &error, &Palette::PLAIN);
+                let _ = stdout.write_all(&serve_result(exit_code, &[], &stderr));
+                let _ = stdout.flush();
+                return exit_code;
+            }
+        };
+        if stdout
+            .write_all(&answer)
+            .and_then(|()| stdout.flush())
+            .is_err()
+        {
+            // Nobody reads the results any more (§23.6 exit 3).
+            return 3;
+        }
+    }
+}
+
+/// [`run`], or one request of `serve` when `kept`: a kept request is answered
+/// into buffers, so `--color auto` never colors it, and it cannot be `serve`.
+#[allow(clippy::too_many_lines)]
+fn run_request(
+    arguments: &[String],
+    working_directory: &Utf8Path,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    kept: bool,
 ) -> i32 {
     let json_mode = wants_json(arguments);
     let parsed = match Cli::try_parse_from(arguments) {
@@ -558,7 +678,11 @@ pub fn run(
         let _ = write!(stdout, "{}", version_text());
         return 0;
     }
-    let color = parsed.color;
+    let color = if kept && parsed.color == ColorMode::Auto {
+        ColorMode::Never
+    } else {
+        parsed.color
+    };
     let Some(command) = parsed.command else {
         return emit(
             json_mode,
@@ -570,6 +694,23 @@ pub fn run(
             stderr,
         );
     };
+    // The kept process reads its requests from the process's stdin and
+    // writes one result line for each; it is not a project command and
+    // emits no command result of its own (§23.4).
+    if matches!(command, CommandKind::Serve) {
+        if kept {
+            return emit(
+                json_mode,
+                color,
+                "serve",
+                &Outcome::default(),
+                Err(usage_error("`serve` is not a request of `serve`")),
+                stdout,
+                stderr,
+            );
+        }
+        return serve(working_directory, &mut std::io::stdin().lock(), stdout);
+    }
     // The target descriptors are the compiler's, not a project's: like
     // `--version`, they print one document in either mode (§24.7).
     if matches!(
@@ -606,6 +747,7 @@ pub fn run(
         CommandKind::Migrate { .. } => "migrate",
         CommandKind::Clean => "clean",
         CommandKind::Explain { .. } => "explain",
+        CommandKind::Serve => "serve",
         CommandKind::Production { .. } => "production",
     };
 
@@ -845,6 +987,7 @@ pub fn run(
                 }
                 CommandKind::Init { .. }
                 | CommandKind::Explain { .. }
+                | CommandKind::Serve
                 | CommandKind::Production { .. } => {
                     unreachable!("handled above")
                 }

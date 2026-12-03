@@ -207,3 +207,9 @@ Feature: cli-api
     And the hard-linked module is refused with LLC0104 on both hosts
     And fmt is refused with LLV7010 and leaves every file of the project as it was
     And nesting within the hosted depth checks as it does natively, and nesting beyond it is LLS8002 on WASI
+
+  @CL-30 @build
+  Scenario: lexlean serve answers one request for each line of its stdin in one process: a request is a JSON array of the arguments of one command, and its answer is one line, the canonical lexlean/serve-result/1 object holding the exit code, the stdout, and the stderr a separate run of that command gives in the same directory, byte for byte, and the κ-label of that stdout; a request is answered from the project as it is when the request is read, so a module changed between two requests is checked as changed; a line that is not such an array, and a request for serve itself, are answered as LLC0001 and the process goes on; it takes no lock and writes nothing of its own; the end of stdin ends it with exit code 0; and the executable built for wasm32-wasip1 and run by a WASI host answers the same requests with the same lines in one instance.
+    Given the nat-add-zero example and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
+    When lexlean serve reads requests in both output modes, a request twice, a module changed between two requests, lines that are no request, and a request for serve, natively and under the WASI host
+    Then every answer is the exit code, stdout, and stderr of a separate run with the κ-label of that stdout, the changed module is checked as changed, each refused line is LLC0001 and the next is answered, nothing is written, and the WASI lines equal the native lines

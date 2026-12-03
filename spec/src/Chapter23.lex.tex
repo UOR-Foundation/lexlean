@@ -645,7 +645,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [4, 1, "`production`"],
+    arguments: [4, 1, "`serve`"],
     constructor: DocRows::Item.heading,
     type_arguments: []
   },
@@ -654,6 +654,44 @@ definition{
 
 definition{
   name: i0052,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: ["text", (cons "lexlean serve" (nil String))],
+    constructor: DocRows::Item.fence,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0053,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "Answers commands in one process, for a host that keeps the compiler loaded instead of starting it for every command. It reads its stdin by lines, each ended by LF, a last line that ends with stdin among them. A request is one line holding a JSON array of strings: the arguments that follow `lexlean` in a run of one command, its global options among them. For each line it writes one line to stdout and flushes it before it reads the next: the canonical JSON object `lexlean/serve-result/1` (§21.7), with exactly the members `spec`; `exit_code`, `stdout`, and `stderr`, the exit code and the bytes a separate run of that command in the same working directory gives, where `--color auto` does not color; and `kappa`, the κ-label of the `stdout` bytes, so the answer to `snapshot` carries the snapshot ID and a host can hold any answer by its label. A request is answered from the project as it is when the request is read: nothing read from a project is kept from one request to the next, and what the process keeps is computed from the compiler's own embedded data, which no request changes. A line that is not a JSON array of strings is answered with exit code 2 and `LLC0001` in `stderr`, and a request for `serve` is answered as the usage error `LLC0001` in the mode it names; the process then reads the next line. `serve` takes no lock and writes nothing of its own; a request for a command that changes the project takes the lock as its separate run does, and is refused where that run is refused (§8.3). It is not a project command and emits no command result of its own. The end of stdin ends it with exit code 0; a stdin that cannot be read, or a stdout that cannot be written, ends it with exit code 3 (`CL-30`)." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0054,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [4, 1, "`production`"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0055,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -668,7 +706,7 @@ definition{
 }
 
 definition{
-  name: i0053,
+  name: i0056,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -682,7 +720,7 @@ definition{
 }
 
 definition{
-  name: i0054,
+  name: i0057,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -694,7 +732,7 @@ definition{
 }
 
 definition{
-  name: i0055,
+  name: i0058,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -706,7 +744,7 @@ definition{
 }
 
 definition{
-  name: i0056,
+  name: i0059,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -720,7 +758,7 @@ definition{
 }
 
 definition{
-  name: i0057,
+  name: i0060,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -734,7 +772,7 @@ definition{
 }
 
 definition{
-  name: i0058,
+  name: i0061,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -746,7 +784,7 @@ definition{
 }
 
 definition{
-  name: i0059,
+  name: i0062,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -760,7 +798,7 @@ definition{
 }
 
 definition{
-  name: i0060,
+  name: i0063,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -774,7 +812,7 @@ definition{
 }
 
 definition{
-  name: i0061,
+  name: i0064,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -786,7 +824,7 @@ definition{
 }
 
 definition{
-  name: i0062,
+  name: i0065,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -798,7 +836,7 @@ definition{
 }
 
 definition{
-  name: i0063,
+  name: i0066,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -812,7 +850,7 @@ definition{
 }
 
 definition{
-  name: i0064,
+  name: i0067,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -824,7 +862,7 @@ definition{
 }
 
 definition{
-  name: i0065,
+  name: i0068,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -838,7 +876,7 @@ definition{
 }
 
 definition{
-  name: i0066,
+  name: i0069,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
