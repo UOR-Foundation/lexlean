@@ -11227,10 +11227,10 @@ Runs the `check` pipeline and renders the build of the selection as `build` does
 #### `build`
 
 ```text
-lexlean build [--all | INPUT...]
+lexlean build [--stdout [--kind <KIND>]...] [--all | INPUT...]
 ```
 
-Emits the fixed build layout at the build-ID path. It does not run Lean, does not invoke the PDF provider, and does not claim verification.
+Emits the fixed build layout at the build-ID path. It does not run Lean, does not invoke the PDF provider, and does not claim verification. With `--stdout` it renders the same build and publishes nothing: it takes no lock and writes nothing, so it runs where `build` is refused (§8.3). In human mode a project that checks then writes to stdout exactly one canonical JSON document and nothing else, `lexlean/build-files/1`, with the members `spec`; `source_id`, `semantic_id`, and `build_id`, each the value the build manifest of that build records; and `files`, the output rows of that manifest (§21.6) in the manifest's order, each with `kind`, `path`, `byte_length`, and `kappa` as the manifest states them and `text`, the bytes `build` writes at `path` under `build_id`. `--kind`, which may repeat, keeps the rows of the named kinds (`coverage`, `declarations`, `lean`, `lexicon-closure`, `map`, `production-eligibility`, `tex`) and changes no other member; any other kind, and `--kind` without `--stdout`, is `LLC0001`. In JSON mode it writes the command result `check` writes, with `command` set to `build` and `build_id` set, and names no artifact. A project `check` refuses exits and reports as `check` does and writes no document (`CL-32`).
 
 #### `verify`
 
@@ -11243,10 +11243,10 @@ Runs §22. It accepts no output or stage-suppression option.
 #### `fmt`
 
 ```text
-lexlean fmt [--check] [--all | INPUT...]
+lexlean fmt [--check | --stdout] [--all | INPUT...]
 ```
 
-Parses and uniquely resolves source, rewrites canonical source, or exact-byte compares under `--check`.
+Parses and uniquely resolves source, rewrites canonical source, or exact-byte compares under `--check`. With `--stdout` it rewrites nothing: it takes no lock and writes nothing, so it runs where `fmt` is refused (§8.3). In human mode it then writes to stdout exactly one canonical JSON document and nothing else, `lexlean/formatted-source/1`, with the members `spec` and `modules`, the modules of the project in the selection in module order, each with `module`, its name; `path`, its project-relative source path; `text`, the bytes `fmt` writes at `path`; `kappa`, the κ-label of `text`; and `canonical`, whether the file already holds exactly `text`. The text is proved as `fmt` proves it (§23.5): the project is checked as its files are once normalized to NFC and LF, and again with every `text` in place of its file, and the two linked IRs must be equal. In JSON mode it writes one command result with `command` set to `fmt` and those modules. A project `fmt` refuses exits and reports as `fmt` does and writes no document; `--stdout` with `--check` is `LLC0001` (`CL-31`).
 
 #### `migrate`
 
@@ -12837,6 +12837,8 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `CL-26` | `cli-api` | lexlean snapshot writes the semantic snapshot of a selection: in human mode its stdout is exactly the snapshot's canonical file bytes, the bytes Engine::snapshot serializes, whose κ-label is the snapshot ID, with the source and semantic IDs check reports; in json mode it prints one command result as check does, named snapshot; a project check refuses gives the same exit code and diagnostics and no snapshot; it writes nothing; and the executable built for wasm32-wasip1 and run by a WASI host prints the same bytes on every example that checks. | §8.3, §23.4, §24.1 |
 | `CL-27` | `cli-api` | lexlean lean-modules prints the Lean modules a build of a selection elaborates and takes no lock and writes nothing: in human mode its stdout is the canonical lexlean/lean-modules/1 document, whose project modules are exactly the Lean files lexlean build publishes under the same build ID, byte for byte, after the shipped text-laws and runtime modules they import, each module after every module it imports, with the compiler semantics ID and pinned Lean toolchain of the build manifest; in json mode it prints one command result named lean-modules with check's IDs and that build ID; a project check refuses gives the same exit code and diagnostics and no document; and the executable built for wasm32-wasip1 and run by a WASI host, where build is refused, prints the same bytes on every example that checks. | §8.3, §21.5, §23.4 |
 | `CL-28` | `cli-api` | lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table. | §17.12, §22.6, §23.4 |
+| `CL-31` | `cli-api` | lexlean fmt --stdout prints the canonical source of a selection and rewrites nothing: in human mode its stdout is the canonical lexlean/formatted-source/1 document, which gives each module of the project in the selection by its name and source path with its canonical text, the κ-label of that text, and whether the file already holds it, and in JSON mode it prints one command result named fmt with those modules; each text is byte for byte what lexlean fmt then writes at that path, proved to preserve linked IR as fmt proves it; it takes no lock and writes nothing; it refuses a project as fmt does, with the same exit code and diagnostics and no document, and refuses --check beside it as LLC0001; and the executable built for wasm32-wasip1 and run by a WASI host, where fmt is refused, prints the same bytes. | §23.4 |
+| `CL-32` | `cli-api` | lexlean build --stdout prints the output files of a build of a selection and publishes nothing: in human mode its stdout is the canonical lexlean/build-files/1 document, which states the source, semantic, and build IDs and gives each output row of the build manifest, in the manifest's order, by its kind, path, byte length, and κ-label with the text of the file, each byte for byte the file lexlean build then publishes at that path under that build ID; --kind, which may repeat, keeps the rows of the named kinds and changes nothing else, and a kind no manifest has, or --kind without --stdout, is LLC0001; in JSON mode it prints one command result named build with check's IDs and that build ID and names no artifact; it takes no lock and writes nothing; a project check refuses gives the same exit code and diagnostics and no document; and the executable built for wasm32-wasip1 and run by a WASI host, where build is refused, prints the same bytes. | §23.4 |
 | `SE-01` | `security` | Source, package, workspace, resource, and output paths are confined and symlinks are rejected. | §25.1 |
 | `SE-02` | `security` | Special files, duplicate filesystem identities, and case-fold collisions are rejected before processing. | §25.1 |
 | `SE-03` | `security` | All child processes use direct executable and argv invocation with no shell. | §25.2 |
@@ -13125,7 +13127,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `NS-06` | `normative-source` | The hand-edited normative inputs of the repository are the `.lex.tex` modules of the specification project: `model/` holds only the projected files and the copies an authority row vendors, every Markdown file at the root is a projection or is on the closed list of hand-written documents, the projections carry the notice that names their source, and no hand-written document restates a registered statement, a plant of each being refused naming R1. | §27.2, §27.5, §27.10 |
 | `NS-07` | `normative-source` | `cargo xtask spec` changes the chapter modules of the specification project by item: it replaces a block, inserts one after a block, and ports the hunks of a merged SPEC.md that lie outside derived regions, each through the authoring SDK, and it writes nothing unless the regenerated SPEC.md equals the intended text outside derived regions, refusing a first line that matches no block or two and a hunk that spans two blocks. | §24.8, §27.5 |
 
-**Total required capability IDs:** 551.
+**Total required capability IDs:** 553.
 
 No row may be downgraded to `some-true` or `open`. Upstream Lean facts are ledger/authority rows, not substitutions for these build behaviors.
 

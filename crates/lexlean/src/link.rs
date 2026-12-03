@@ -358,19 +358,34 @@ struct ModuleSource {
 /// bounded by `max_scope_depth`, and a configured depth larger than the
 /// stack can host is enforced at the depth the stack does host, so deep
 /// input is `LLS8002` and never a stack overflow.
-#[cfg(not(target_os = "wasi"))]
 pub fn check_project(
     project: &Project,
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
 ) -> Result<CheckedProject, LexLeanError> {
+    check_project_over(project, selection, lock, packages, &BTreeMap::new())
+}
+
+/// [`check_project`] with the bytes of some of the project's own modules
+/// given by the caller in place of their files: `overlay` maps a
+/// project-relative module path to the bytes to check. The file must still
+/// exist and be confined; nothing else about the project is replaced. The
+/// formatter proves its canonical text this way without writing it (§23.5).
+#[cfg(not(target_os = "wasi"))]
+pub(crate) fn check_project_over(
+    project: &Project,
+    selection: &Selection,
+    lock: &Lock,
+    packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
+) -> Result<CheckedProject, LexLeanError> {
     std::thread::scope(|scope| {
         let handle = std::thread::Builder::new()
             .name("lexlean-compile".to_owned())
             .stack_size(project.config.limits.compile_stack_plan().stack_bytes)
             .spawn_scoped(scope, || {
-                check_project_inline(project, selection, lock, packages)
+                check_project_inline(project, selection, lock, packages, overlay)
             });
         match handle {
             Ok(joined) => match joined.join() {
@@ -393,13 +408,14 @@ pub fn check_project(
 /// sized on there (`config::WASI_STACK_BYTES`), so the depth it hosts is
 /// enforced as on any other host and deeper input is `LLS8002` (§8.3, §25.5).
 #[cfg(target_os = "wasi")]
-pub fn check_project(
+pub(crate) fn check_project_over(
     project: &Project,
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
 ) -> Result<CheckedProject, LexLeanError> {
-    check_project_inline(project, selection, lock, packages)
+    check_project_inline(project, selection, lock, packages, overlay)
 }
 
 /// Read every configured model artifact (§10.1): a confined regular file of
@@ -465,6 +481,7 @@ fn check_project_inline(
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
 ) -> Result<CheckedProject, LexLeanError> {
     let limits = project.config.limits.within_compile_stack();
     let registry =
@@ -555,12 +572,15 @@ fn check_project_inline(
                         Diagnostic::new(code!("LLC0002"), format!("`{relative}` does not exist"))
                     })
                     .map_err(|diagnostic| err(vec![diagnostic]))?;
-                let bytes = std::fs::read(absolute.as_std_path()).map_err(|io_error| {
-                    err(vec![Diagnostic::new(
-                        code!("LLS8001"),
-                        format!("{relative}: {io_error}"),
-                    )])
-                })?;
+                let bytes = match overlay.get(&relative) {
+                    Some(given) => given.clone(),
+                    None => std::fs::read(absolute.as_std_path()).map_err(|io_error| {
+                        err(vec![Diagnostic::new(
+                            code!("LLS8001"),
+                            format!("{relative}: {io_error}"),
+                        )])
+                    })?,
+                };
                 (relative, bytes)
             }
             Some(package) => {

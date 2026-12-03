@@ -18,6 +18,16 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `lexlean fmt --stdout` and `lexlean build --stdout [--kind <KIND>]...` print what `fmt` and `build`
+  write and write nothing, for a host whose files are read-only (`CL-31`, `CL-32`, §23.4, #669).
+  `fmt --stdout` prints the canonical `lexlean/formatted-source/1` document: each module's canonical
+  text, its κ-label, and whether the file already holds it, proved to preserve linked IR as `fmt`
+  proves it, by checking the project with the text in place of the file instead of in a scratch copy.
+  `build --stdout` prints the canonical `lexlean/build-files/1` document: the output rows of the
+  build manifest, each with the text `build` publishes at that path, so a module's
+  `declarations/<Module>.json` and `maps/<Module>.map.json` are `--kind declarations --kind map`.
+  Neither takes the lock, so both run in the `wasm32-wasip1` build, where `fmt` and `build` are
+  refused.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,

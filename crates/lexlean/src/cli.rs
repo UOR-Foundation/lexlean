@@ -114,6 +114,12 @@ enum CommandKind {
     },
     /// Build a selection to the fixed content-addressed layout.
     Build {
+        /// Write the output files to stdout as one document; publish nothing.
+        #[arg(long)]
+        stdout: bool,
+        /// With --stdout: only the output files of this manifest kind.
+        #[arg(long, value_name = "KIND", requires = "stdout")]
+        kind: Vec<String>,
         /// Every module beneath every source root.
         #[arg(long)]
         all: bool,
@@ -133,6 +139,9 @@ enum CommandKind {
         /// Exact-byte check instead of rewriting.
         #[arg(long)]
         check: bool,
+        /// Write the canonical source to stdout as one document; rewrite nothing.
+        #[arg(long, conflicts_with = "check")]
+        stdout: bool,
         /// Every module beneath every source root.
         #[arg(long)]
         all: bool,
@@ -454,7 +463,8 @@ struct Outcome {
     explanation: Option<String>,
     /// The bytes human mode writes in place of a summary: the semantic
     /// snapshot's canonical file bytes for `snapshot`, the
-    /// `lexlean/lean-modules/1` document for `lean-modules` (§23.4).
+    /// `lexlean/lean-modules/1` document for `lean-modules`, and the
+    /// documents of `build --stdout` and `fmt --stdout` (§23.4).
     document: Option<Vec<u8>>,
 }
 
@@ -721,7 +731,38 @@ pub fn run(
                     outcome.document = Some(rendered.canonical_bytes());
                     Ok(())
                 }
-                CommandKind::Build { all, inputs } => {
+                CommandKind::Build {
+                    stdout: true,
+                    kind,
+                    all,
+                    inputs,
+                } => {
+                    // `build`'s rendering without its publication, so it
+                    // takes no lock and writes nothing (§8.3, §23.4).
+                    let mut kinds: BTreeSet<String> = BTreeSet::new();
+                    for given in kind {
+                        if !crate::api::BUILD_OUTPUT_KINDS.contains(&given.as_str()) {
+                            return Err(usage_error(format!(
+                                "`{given}` is not a kind of build output: {}",
+                                crate::api::BUILD_OUTPUT_KINDS.join(", ")
+                            )));
+                        }
+                        kinds.insert(given);
+                    }
+                    let files = engine.build_files(
+                        &BuildRequest {
+                            selection: selection_from(all, inputs)?,
+                        },
+                        &kinds,
+                    )?;
+                    outcome.modules = files.module_names();
+                    outcome.ids.source_id = Some(files.source_id());
+                    outcome.ids.semantic_id = Some(files.semantic_id());
+                    outcome.ids.build_id = Some(files.build_id());
+                    outcome.document = Some(files.canonical_bytes());
+                    Ok(())
+                }
+                CommandKind::Build { all, inputs, .. } => {
                     let result = engine.build(BuildRequest {
                         selection: selection_from(all, inputs)?,
                     })?;
@@ -759,7 +800,22 @@ pub fn run(
                     );
                     Ok(())
                 }
-                CommandKind::Fmt { check, all, inputs } => {
+                CommandKind::Fmt {
+                    stdout: true,
+                    all,
+                    inputs,
+                    ..
+                } => {
+                    // `fmt`'s canonical text and its proof without the
+                    // rewrite: no lock, no write (§8.3, §23.4).
+                    let formatted = engine.formatted(&selection_from(all, inputs)?)?;
+                    outcome.modules = formatted.module_names();
+                    outcome.document = Some(formatted.canonical_bytes());
+                    Ok(())
+                }
+                CommandKind::Fmt {
+                    check, all, inputs, ..
+                } => {
                     let result = engine.format(FormatRequest {
                         selection: selection_from(all, inputs)?,
                         check_only: check,
