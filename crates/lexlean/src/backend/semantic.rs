@@ -3905,6 +3905,7 @@ mod elaboration_tests {
             hypotheses: std::collections::BTreeMap::new(),
             document,
             qualify,
+            injective: &[],
         }
         .term(term)
     }
