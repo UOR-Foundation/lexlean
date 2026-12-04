@@ -13,7 +13,7 @@
 //! levels deeper, a line that is only `{=hole}` splices it at the same level,
 //! and `{{`, `}}` are literal braces.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use crate::artifact::canonical_json::Json;
@@ -21,6 +21,24 @@ use crate::surface::module;
 
 use super::imperative::{Arm, ArmShape, Atom, CoreProgram, Function, Rhs, Stmt};
 use super::{IntKind, OrderingValue, Prim, Program, Shape, Ty, Value};
+
+/// The embedded path of the TypeScript language module.
+pub const TS_PATH: &str = "language/ts-1.2/TsLanguage.lex.tex";
+/// The embedded path of the C language module.
+pub const C_PATH: &str = "language/c-1.2/CLanguage.lex.tex";
+
+/// The bytes of an embedded file.
+///
+/// # Errors
+///
+/// When `path` is not embedded.
+pub fn embedded_bytes(path: &str) -> Result<&'static [u8], String> {
+    crate::embedded::FILES
+        .iter()
+        .find(|(found, _)| *found == path)
+        .map(|(_, bytes)| *bytes)
+        .map_or_else(|| fail(format!("`{path}` is not embedded")), Ok)
+}
 
 /// A decoded language module.
 #[derive(Debug)]
@@ -167,16 +185,37 @@ impl Language {
     /// As [`Language::decode`], or when the module is not embedded.
     pub fn embedded_ts() -> Result<&'static Self, String> {
         static TS: OnceLock<Result<Language, String>> = OnceLock::new();
-        TS.get_or_init(|| {
-            let path = "language/ts-1.2/TsLanguage.lex.tex";
-            let (_, bytes) = crate::embedded::FILES
-                .iter()
-                .find(|(found, _)| *found == path)
-                .map_or_else(|| fail(format!("`{path}` is not embedded")), Ok)?;
-            Language::decode(std::str::from_utf8(bytes).map_err(|_| format!("language module: `{path}` is not UTF-8"))?)
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+        TS.get_or_init(|| Self::embedded(TS_PATH)).as_ref().map_err(Clone::clone)
+    }
+
+    /// The embedded C language module (`c-core`), decoded once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Language::embedded_ts`].
+    pub fn embedded_c() -> Result<&'static Self, String> {
+        static C: OnceLock<Result<Language, String>> = OnceLock::new();
+        C.get_or_init(|| Self::embedded(C_PATH)).as_ref().map_err(Clone::clone)
+    }
+
+    fn embedded(path: &str) -> Result<Self, String> {
+        let bytes = embedded_bytes(path)?;
+        Language::decode(std::str::from_utf8(bytes).map_err(|_| format!("language module: `{path}` is not UTF-8"))?)
+    }
+
+    /// The runtime lines, as the module states them.
+    #[must_use]
+    pub fn runtime(&self) -> &[String] {
+        &self.runtime
+    }
+
+    fn has(&self, key: &str) -> bool {
+        self.rows.contains_key(key)
+    }
+
+    /// Whether the language declares types before use (any `decl/` row).
+    fn declares(&self) -> bool {
+        self.rows.keys().any(|key| key.starts_with("decl/"))
     }
 
     fn row(&self, key: &str) -> Result<&[String], String> {
@@ -379,17 +418,82 @@ fn family(ty: &Ty) -> &'static str {
     }
 }
 
+fn type_key(ty: &Ty) -> String {
+    serde_json::to_string(ty).unwrap_or_default()
+}
+
+fn atom_types(atoms: &[Atom], out: &mut Vec<(Ty, bool)>) {
+    for atom in atoms {
+        if let Atom::Lit { ty, .. } = atom {
+            out.push((ty.clone(), false));
+        }
+    }
+}
+
+/// Every type a block names, with whether it is wrapped as fallible there.
+fn stmt_types(block: &[Stmt], out: &mut Vec<(Ty, bool)>) {
+    for stmt in block {
+        match stmt {
+            Stmt::Let { ty, rhs, fallible, .. } => {
+                match rhs {
+                    Rhs::Atom { atom } | Rhs::First { value: atom } | Rhs::Second { value: atom } | Rhs::Field { value: atom, .. } => {
+                        atom_types(std::slice::from_ref(atom), out);
+                    }
+                    Rhs::Prim { types, operands, .. } => {
+                        out.extend(types.iter().map(|ty| (ty.clone(), false)));
+                        atom_types(operands, out);
+                    }
+                    Rhs::Make { ty, operands, .. } => {
+                        out.push((ty.clone(), false));
+                        atom_types(operands, out);
+                    }
+                    Rhs::Call { operands, .. } => atom_types(operands, out),
+                    Rhs::Closure { captures, .. } => atom_types(captures, out),
+                }
+                out.push((ty.clone(), *fallible));
+            }
+            Stmt::Cond { condition, then_block, else_block, join, .. } => {
+                atom_types(std::slice::from_ref(condition), out);
+                if let Some((_, ty)) = join {
+                    out.push((ty.clone(), false));
+                }
+                stmt_types(then_block, out);
+                stmt_types(else_block, out);
+            }
+            Stmt::Switch { scrutinee, ty, arms, join } => {
+                atom_types(std::slice::from_ref(scrutinee), out);
+                out.push((ty.clone(), false));
+                if let Some((_, ty)) = join {
+                    out.push((ty.clone(), false));
+                }
+                for arm in arms {
+                    out.extend(arm.binders.iter().map(|(_, ty)| (ty.clone(), false)));
+                    stmt_types(&arm.body, out);
+                }
+            }
+            Stmt::Next { operands } => atom_types(operands, out),
+            Stmt::Ret { atom } | Stmt::Give { atom, .. } => atom_types(std::slice::from_ref(atom), out),
+            Stmt::Unreachable => {}
+        }
+    }
+}
+
 /// The generic printer: one language, one core program.
 pub struct Printer<'a> {
     language: &'a Language,
     program: &'a CoreProgram,
     temp: u64,
+    /// The function being printed: whether it is fallible, its printed
+    /// result type (fallible form when fallible), and its parameter types.
+    fallible: bool,
+    result: String,
+    parameter_types: Vec<Ty>,
 }
 
 impl<'a> Printer<'a> {
     #[must_use]
     pub fn new(language: &'a Language, program: &'a CoreProgram) -> Self {
-        Self { language, program, temp: 0 }
+        Self { language, program, temp: 0, fallible: false, result: String::new(), parameter_types: Vec::new() }
     }
 
     fn ty(&self, ty: &Ty) -> Result<String, String> {
@@ -398,6 +502,10 @@ impl<'a> Printer<'a> {
             Ty::Result { ok, error } => Holes::default().t("t0", self.ty(ok)?).t("t1", self.ty(error)?),
             Ty::Pair { left, right } => Holes::default().t("t0", self.ty(left)?).t("t1", self.ty(right)?),
             Ty::Adt { index } => Holes::default().t("index", index.to_string()),
+            Ty::Fn { parameters, result } => Holes::default()
+                .t("n", parameters.len().to_string())
+                .l("params", parameters.iter().map(|parameter| self.ty(parameter)).collect::<Result<_, _>>()?)
+                .t("result", self.ty(result)?),
             _ => Holes::default(),
         };
         self.language.inline(&format!("type/{}", family(ty)), &holes)
@@ -430,11 +538,13 @@ impl<'a> Printer<'a> {
     }
 
     fn literal(&self, value: &Value, ty: &Ty) -> Result<String, String> {
-        let one = |key: &str, v: String| self.language.inline(key, &Holes::default().t("v0", v));
-        let two = |key: &str, a: String, b: String| self.language.inline(key, &Holes::default().t("v0", a).t("v1", b));
+        // Every literal row may name its own printed type (`{type}`).
+        let typed = || -> Result<Holes, String> { Ok(Holes::default().t("type", self.ty(ty)?)) };
+        let one = |key: &str, v: String| self.language.inline(key, &typed()?.t("v0", v));
+        let two = |key: &str, a: String, b: String| self.language.inline(key, &typed()?.t("v0", a).t("v1", b));
         match (value, ty) {
-            (Value::Unit, Ty::Unit) => self.language.inline("lit/unit", &Holes::default()),
-            (Value::Bool { value }, Ty::Bool) => self.language.inline(if *value { "lit/true" } else { "lit/false" }, &Holes::default()),
+            (Value::Unit, Ty::Unit) => self.language.inline("lit/unit", &typed()?),
+            (Value::Bool { value }, Ty::Bool) => self.language.inline(if *value { "lit/true" } else { "lit/false" }, &typed()?),
             (Value::Nat { value }, Ty::Nat) => self.digits("lit/nat", value),
             (Value::Int { value }, Ty::Int) => self.digits("lit/int", value),
             (
@@ -455,12 +565,12 @@ impl<'a> Printer<'a> {
                 },
                 &Holes::default(),
             ),
-            (Value::None, Ty::Option { .. }) => self.language.inline("lit/none", &Holes::default()),
+            (Value::None, Ty::Option { .. }) => self.language.inline("lit/none", &typed()?),
             (Value::Some { value }, Ty::Option { value: inner }) => one("lit/some", self.literal(value, inner)?),
             (Value::Ok { value }, Ty::Result { ok, .. }) => one("lit/ok", self.literal(value, ok)?),
             (Value::Error { value }, Ty::Result { error, .. }) => one("lit/error", self.literal(value, error)?),
             (Value::List { items }, Ty::List { element }) => {
-                let mut out = self.language.inline("lit/nil", &Holes::default())?;
+                let mut out = self.language.inline("lit/nil", &typed()?)?;
                 for item in items.iter().rev() {
                     out = two("lit/cons", self.literal(item, element)?, out)?;
                 }
@@ -469,6 +579,15 @@ impl<'a> Printer<'a> {
             (Value::Pair { left, right }, Ty::Pair { left: l, right: r }) => two("lit/pair", self.literal(left, l)?, self.literal(right, r)?),
             (other, ty) => fail(format!("no literal of {other:?} at {ty:?}")),
         }
+    }
+
+    /// A value as the language writes it, for harnesses that call an export.
+    ///
+    /// # Errors
+    ///
+    /// When the language has no literal of the value's type.
+    pub fn literal_text(&self, value: &Value, ty: &Ty) -> Result<String, String> {
+        self.literal(value, ty)
     }
 
     fn atom(&self, atom: &Atom) -> Result<String, String> {
@@ -482,9 +601,11 @@ impl<'a> Printer<'a> {
         atoms.iter().map(|atom| self.atom(atom)).collect()
     }
 
-    fn rhs(&self, rhs: &Rhs) -> Result<String, String> {
+    /// A right-hand side bound at `ty`; every rhs row may name `{type}`.
+    fn rhs(&self, rhs: &Rhs, ty: &Ty) -> Result<String, String> {
+        let bound = self.ty(ty)?;
         let a = |atoms: &[String]| {
-            let mut holes = Holes::default();
+            let mut holes = Holes::default().t("type", bound.clone());
             for (at, name) in ["a0", "a1", "a2"].into_iter().enumerate() {
                 if let Some(value) = atoms.get(at) {
                     holes = holes.t(name, value.clone());
@@ -496,11 +617,11 @@ impl<'a> Printer<'a> {
             Rhs::Atom { atom } => self.atom(atom),
             Rhs::Call { function, operands } => self.language.inline(
                 "rhs/call",
-                &Holes::default().t("function", function.to_string()).l("args", self.atoms(operands)?),
+                &a(&[]).t("function", function.to_string()).l("args", self.atoms(operands)?),
             ),
             Rhs::Closure { function, captures } => self.language.inline(
                 "rhs/closure",
-                &Holes::default().t("function", function.to_string()).l("captures", self.atoms(captures)?),
+                &a(&[]).t("function", function.to_string()).l("captures", self.atoms(captures)?),
             ),
             Rhs::First { value } => self.language.inline("rhs/first", &a(&[self.atom(value)?])),
             Rhs::Second { value } => self.language.inline("rhs/second", &a(&[self.atom(value)?])),
@@ -549,6 +670,11 @@ impl<'a> Printer<'a> {
         }
     }
 
+    /// Holes every exit row may name: the function's printed result type.
+    fn exit(&self) -> Holes {
+        Holes::default().t("result", self.result.clone())
+    }
+
     fn block(&mut self, block: &[Stmt], parameters: &[u64]) -> Result<Vec<(usize, String)>, String> {
         let mut out = Vec::new();
         for stmt in block {
@@ -561,7 +687,7 @@ impl<'a> Printer<'a> {
         let lang = self.language;
         match stmt {
             Stmt::Let { name, ty, rhs, fallible, .. } => {
-                let holes = Holes::default().t("name", name.to_string()).t("type", self.ty(ty)?).t("rhs", self.rhs(rhs)?);
+                let holes = self.exit().t("name", name.to_string()).t("type", self.ty(ty)?).t("rhs", self.rhs(rhs, ty)?);
                 if *fallible {
                     render(lang.row("let/fallible")?, &holes.t("ftype", self.fallible_ty(ty)?))
                 } else {
@@ -600,17 +726,25 @@ impl<'a> Printer<'a> {
                 let values = self.atoms(operands)?;
                 let mut temps = Vec::new();
                 let mut assigns = Vec::new();
-                for (value, parameter) in values.into_iter().zip(parameters) {
+                for (at, (value, parameter)) in values.into_iter().zip(parameters).enumerate() {
                     self.temp += 1;
-                    let holes = Holes::default().t("temp", self.temp.to_string()).t("value", value).t("name", parameter.to_string());
+                    let ty = self.parameter_types.get(at).map_or_else(|| fail("`next` past the parameters"), Ok)?;
+                    let holes = Holes::default()
+                        .t("temp", self.temp.to_string())
+                        .t("value", value)
+                        .t("name", parameter.to_string())
+                        .t("type", self.ty(ty)?);
                     temps.extend(render(lang.row("next/temp")?, &holes)?);
                     assigns.extend(render(lang.row("next/assign")?, &holes)?);
                 }
                 render(lang.row("next")?, &Holes::default().b("temps", temps).b("assigns", assigns))
             }
-            Stmt::Ret { atom } => render(lang.row("ret")?, &Holes::default().t("atom", self.atom(atom)?)),
+            Stmt::Ret { atom } => {
+                let key = if self.fallible && lang.has("ret/fallible") { "ret/fallible" } else { "ret" };
+                render(lang.row(key)?, &self.exit().t("atom", self.atom(atom)?))
+            }
             Stmt::Give { name, atom } => render(lang.row("give")?, &Holes::default().t("name", name.to_string()).t("atom", self.atom(atom)?)),
-            Stmt::Unreachable => render(lang.row("unreachable")?, &Holes::default()),
+            Stmt::Unreachable => render(lang.row("unreachable")?, &self.exit()),
         }
     }
 
@@ -629,7 +763,13 @@ impl<'a> Printer<'a> {
         let test = lang.inline(&format!("test/{shape_key}"), &holes)?;
         let mut binds = Vec::new();
         for (at, (name, ty)) in arm.binders.iter().enumerate() {
-            let read_holes = Holes::default().t("m", m).t("i", at.to_string());
+            // A read may name the arm's constructor or closed function, as its test does.
+            let mut read_holes = Holes::default().t("m", m).t("i", at.to_string());
+            for key in ["tag", "function"] {
+                if let Some(value) = holes.text.get(key) {
+                    read_holes = read_holes.t(key, value.clone());
+                }
+            }
             let read = lang.inline_lines(lang.row_or(&[&format!("read/{shape_key}/{at}"), &format!("read/{shape_key}")])?, &read_holes)?;
             binds.extend(render(lang.row("bind")?, &Holes::default().t("name", name.to_string()).t("type", self.ty(ty)?).t("read", read))?);
         }
@@ -643,11 +783,11 @@ impl<'a> Printer<'a> {
         render(lang.row(key)?, &Holes::default().t("test", test).b("binds", binds).b("body", body))
     }
 
-    fn function(&mut self, index: usize, function: &Function) -> Result<Vec<(usize, String)>, String> {
+    /// A function's signature holes: its printed result and parameters, and
+    /// the initializations a looped body starts with.
+    fn signature(&self, function: &Function) -> Result<(String, Vec<String>, Vec<(usize, String)>), String> {
         let lang = self.language;
-        self.temp = 0;
         let result = if function.fallible { self.fallible_ty(&function.result)? } else { self.ty(&function.result)? };
-        let names: Vec<u64> = function.parameters.iter().map(|(name, _)| *name).collect();
         let mut params = Vec::new();
         let mut inits = Vec::new();
         for (at, (name, ty)) in function.parameters.iter().enumerate() {
@@ -657,9 +797,161 @@ impl<'a> Printer<'a> {
                 inits.extend(render(lang.row("init")?, &holes)?);
             }
         }
+        Ok((result, params, inits))
+    }
+
+    fn function(&mut self, index: usize, function: &Function) -> Result<Vec<(usize, String)>, String> {
+        let lang = self.language;
+        self.temp = 0;
+        let (result, params, inits) = self.signature(function)?;
+        self.fallible = function.fallible;
+        self.result = result.clone();
+        self.parameter_types = function.parameters.iter().map(|(_, ty)| ty.clone()).collect();
+        let names: Vec<u64> = function.parameters.iter().map(|(name, _)| *name).collect();
         let body = self.block(&function.body, &names)?;
         let holes = Holes::default().t("index", index.to_string()).l("params", params).t("result", result).b("body", body).b("inits", inits);
         render(lang.row(if function.looped { "fn/looped" } else { "fn" })?, &holes)
+    }
+
+    /// `fn/decl` per function, for a language that declares before use.
+    fn prototypes(&self) -> Result<Vec<(usize, String)>, String> {
+        let lang = self.language;
+        let mut out = Vec::new();
+        if !lang.has("fn/decl") {
+            return Ok(out);
+        }
+        for (index, function) in self.program.functions.iter().enumerate() {
+            let (result, params, _) = self.signature(function)?;
+            out.extend(render(lang.row("fn/decl")?, &Holes::default().t("index", index.to_string()).l("params", params).t("result", result))?);
+        }
+        Ok(out)
+    }
+
+    /// The `adt` row of one ADT.
+    fn adt(&self, index: usize, adt: &super::Adt) -> Result<Vec<(usize, String)>, String> {
+        let lang = self.language;
+        let mut cases = Vec::new();
+        for (tag, fields) in adt.constructors.iter().enumerate() {
+            let mut items = Vec::new();
+            for (at, field) in fields.iter().enumerate() {
+                items.push(lang.inline("adt/field", &Holes::default().t("i", at.to_string()).t("type", self.ty(field)?))?);
+            }
+            cases.push(lang.inline("adt/case", &Holes::default().t("tag", tag.to_string()).l("fields", items))?);
+        }
+        render(lang.row("adt")?, &Holes::default().t("index", index.to_string()).l("cases", cases))
+    }
+
+    /// Every type the program names, declared once each in dependency order:
+    /// ADTs by their `adt` row, and each structural type (and each fallible
+    /// wrapper) by its `decl/<family>` row when the language has one.
+    fn declarations(&self) -> Result<Vec<(usize, String)>, String> {
+        let mut uses: Vec<(Ty, bool)> = Vec::new();
+        for index in 0..self.program.adts.len() {
+            uses.push((Ty::Adt { index: index as u64 }, false));
+        }
+        for function in &self.program.functions {
+            for (_, ty) in &function.parameters {
+                uses.push((ty.clone(), false));
+            }
+            uses.push((function.result.clone(), function.fallible));
+            stmt_types(&function.body, &mut uses);
+        }
+        // The closures of each function type: the dispatchers' closure arms.
+        let mut members: BTreeMap<String, Vec<(u64, Vec<Ty>)>> = BTreeMap::new();
+        for function in &self.program.functions[self.program.calculus.min(self.program.functions.len())..] {
+            let Some((_, ty)) = function.parameters.first() else { continue };
+            let entry = members.entry(type_key(ty)).or_default();
+            for stmt in &function.body {
+                if let Stmt::Switch { arms, .. } = stmt {
+                    for arm in arms {
+                        if let ArmShape::Closure { function: closed, captured } = arm.shape {
+                            let callee = self.program.functions.get(closed as usize).map_or_else(|| fail(format!("no function {closed}")), Ok)?;
+                            let captures = callee.parameters.iter().take(captured).map(|(_, ty)| ty.clone()).collect();
+                            entry.push((closed, captures));
+                        }
+                    }
+                }
+            }
+        }
+        let mut seen = BTreeSet::new();
+        let mut out = Vec::new();
+        for (ty, fallible) in &uses {
+            self.declare(ty, &members, &mut seen, &mut out)?;
+            if *fallible {
+                let key = format!("fallible:{}", type_key(ty));
+                if seen.insert(key) && self.language.has("decl/fallible") {
+                    let holes = Holes::default().t("name", self.fallible_ty(ty)?).t("t0", self.ty(ty)?);
+                    out.extend(render(self.language.row("decl/fallible")?, &holes)?);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn declare(
+        &self,
+        ty: &Ty,
+        members: &BTreeMap<String, Vec<(u64, Vec<Ty>)>>,
+        seen: &mut BTreeSet<String>,
+        out: &mut Vec<(usize, String)>,
+    ) -> Result<(), String> {
+        let lang = self.language;
+        if !seen.insert(type_key(ty)) {
+            return Ok(());
+        }
+        match ty {
+            Ty::Option { value } | Ty::List { element: value } => self.declare(value, members, seen, out)?,
+            Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
+                self.declare(a, members, seen, out)?;
+                self.declare(b, members, seen, out)?;
+            }
+            Ty::Fn { parameters, result } => {
+                for parameter in parameters {
+                    self.declare(parameter, members, seen, out)?;
+                }
+                self.declare(result, members, seen, out)?;
+                for (_, captures) in members.get(&type_key(ty)).map(Vec::as_slice).unwrap_or_default() {
+                    for capture in captures {
+                        self.declare(capture, members, seen, out)?;
+                    }
+                }
+            }
+            Ty::Adt { index } => {
+                let adt = self.program.adts.get(*index as usize).map_or_else(|| fail(format!("no ADT {index}")), Ok)?;
+                for fields in &adt.constructors {
+                    for field in fields {
+                        self.declare(field, members, seen, out)?;
+                    }
+                }
+                out.extend(self.adt(*index as usize, adt)?);
+                return Ok(());
+            }
+            _ => {}
+        }
+        let key = format!("decl/{}", family(ty));
+        if !lang.has(&key) {
+            return Ok(());
+        }
+        let mut holes = Holes::default().t("name", self.ty(ty)?);
+        match ty {
+            Ty::Option { value } | Ty::List { element: value } => holes = holes.t("t0", self.ty(value)?),
+            Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => holes = holes.t("t0", self.ty(a)?).t("t1", self.ty(b)?),
+            Ty::Fn { .. } => {
+                let mut rendered = Vec::new();
+                for (function, captures) in members.get(&type_key(ty)).map(Vec::as_slice).unwrap_or_default() {
+                    let captures = captures
+                        .iter()
+                        .enumerate()
+                        .map(|(at, capture)| lang.inline("decl/fn/capture", &Holes::default().t("i", at.to_string()).t("type", self.ty(capture)?)))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    rendered.push(lang.inline("decl/fn/member", &Holes::default().t("function", function.to_string()).l("captures", captures))?);
+                }
+                holes = holes.l("members", rendered);
+            }
+            _ => {}
+        }
+        out.extend(render(lang.row(&key)?, &holes)?);
+        Ok(())
     }
 
     fn check_of(&self, ty: &Ty, program: &Program, names: &mut BTreeMap<String, usize>, bodies: &mut Vec<String>) -> Result<String, String> {
@@ -690,7 +982,7 @@ impl<'a> Printer<'a> {
                     let mut items = Vec::new();
                     for (at, field) in fields.iter().enumerate() {
                         let c = self.check_of(field, program, names, bodies)?;
-                        items.push(lang.inline("check/adt/field", &Holes::default().t("c", c).t("i", at.to_string()))?);
+                        items.push(lang.inline("check/adt/field", &Holes::default().t("c", c).t("i", at.to_string()).t("tag", tag.to_string()))?);
                     }
                     cases.push(lang.inline(
                         "check/adt/case",
@@ -718,16 +1010,13 @@ impl<'a> Printer<'a> {
         lines.extend(render(lang.row("module/header")?, &Holes::default().t("kappa", program_kappa))?);
         lines.extend(lang.runtime.iter().map(|line| (0, line.clone())));
         lines.push((0, String::new()));
-        for (index, adt) in program.adts.iter().enumerate() {
-            let mut cases = Vec::new();
-            for (tag, fields) in adt.constructors.iter().enumerate() {
-                let mut items = Vec::new();
-                for (at, field) in fields.iter().enumerate() {
-                    items.push(lang.inline("adt/field", &Holes::default().t("i", at.to_string()).t("type", self.ty(field)?))?);
-                }
-                cases.push(lang.inline("adt/case", &Holes::default().t("tag", tag.to_string()).l("fields", items))?);
+        if lang.declares() {
+            lines.extend(self.declarations()?);
+            lines.extend(self.prototypes()?);
+        } else {
+            for (index, adt) in program.adts.iter().enumerate() {
+                lines.extend(self.adt(index, adt)?);
             }
-            lines.extend(render(lang.row("adt")?, &Holes::default().t("index", index.to_string()).l("cases", cases))?);
         }
         for (index, function) in self.program.functions.iter().enumerate() {
             lines.extend(self.function(index, function)?);
