@@ -346,7 +346,7 @@ fn embedded_digest(keep: impl Fn(&str) -> bool) -> Kappa {
 /// consistently with itself, so agreement on verdicts could not reveal it.
 /// The 1.0 and 1.1 IDs need no constant: no file they cover is left out.
 pub const LANGUAGE_1_2_SEMANTICS_ID: &str =
-    "blake3:36746a813f5a33507be2f13de4389113a7920de9096dca90d6701a01d88d8c66";
+    "blake3:73254a213c41ef2353f8b78b7037aee515d3fb15872e281ba72ad5f73d5a2cf6";
 
 /// The compiler-semantics ID for one selected language. Language 1.0 excludes
 /// all files introduced solely for 1.1 and 1.2, and Language 1.1 excludes
