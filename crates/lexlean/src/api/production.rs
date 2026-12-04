@@ -1266,12 +1266,16 @@ fn plan(
                     )));
                 }
                 let program_kappa = Kappa::of(&program.to_file_bytes());
-                let export = crate::calculus::c::export_name(&wanted.package.name, &wanted.root);
-                let text = crate::calculus::c::render(&program, entry, &export, &program_kappa.label())
-                    .map_err(refuse)?;
-                package::Package {
-                    files: std::iter::once((format!("src/{}.c", wanted.package.name), text.into_bytes())).collect(),
-                }
+                let files = crate::calculus::c::package(
+                    &program,
+                    entry,
+                    &wanted.package.name,
+                    &wanted.root,
+                    &program_kappa,
+                    &effects,
+                )
+                .map_err(refuse)?;
+                package::Package { files: files.into_iter().collect() }
             } else {
                 package::package(&manifest).map_err(refuse)?
             };

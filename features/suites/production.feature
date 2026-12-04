@@ -64,3 +64,9 @@ Feature: production
     When the request rows are compared with the module's constructors and a stated table, and the fixture's roots are analysed
     Then each root realizes exactly the effects of the requests it builds, through a call in another module too, and a root that only reads a request or builds `exit` realizes neither
     And a root that does not admit the effect of a request it builds, and a root that builds one for `rust-core`, each fail with `LLT4005`, and a type named `Request` in another module realizes nothing
+
+  @PD-13 @build
+  Scenario: The registry holds the target c-core, ISO C11 using only the freestanding headers stdint.h and stdbool.h, with no heap allocation and 64-bit natural and integer representations: the target-descriptor document lists it, a root that declares c-core and needs no allocation realizes on it the effects it realizes on rust-core, and a root whose closure needs heap allocation fails with LLT4005 when it declares c-core.
+    Given the production example with c-core declared on its four roots that need no allocation, and a copy that declares it on sumAll
+    When the descriptor document is printed and each copy is checked
+    Then c-core is listed without allocation at 64 bits, the four roots realize on c-core the effects they realize on rust-core, and the copy fails with LLT4005 because sumAll requires heap allocation

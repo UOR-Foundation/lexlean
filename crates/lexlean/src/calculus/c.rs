@@ -11,7 +11,7 @@ use super::{Program, Ty};
 /// The registry id of the target.
 pub const TARGET: &str = "c-core";
 
-/// The κ of the printed runtime: the module's runtime lines, each ended by a
+/// The Îº of the printed runtime: the module's runtime lines, each ended by a
 /// newline, exactly as every package carries them.
 ///
 /// # Errors
@@ -58,6 +58,26 @@ pub fn export_name(package: &str, root: &str) -> String {
 /// of which captures one of those. A closure that captures its own function
 /// type is refused here too, since C holds closures by value.
 pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
+    render_with(Language::embedded_c()?, program, entry, name, program_kappa)
+}
+
+/// As [`render`], with a given C module: the conformance case prints with
+/// planted copies of it.
+///
+/// # Errors
+///
+/// As [`render`].
+pub fn render_with(language: &Language, program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
+    let core = lower(program)?;
+    Printer::new(language, &core).module(program, entry, name, program_kappa)
+}
+
+/// The core program of `program`, refused when `c-core` cannot hold it.
+///
+/// # Errors
+///
+/// As [`render`].
+pub fn lower(program: &Program) -> Result<imperative::CoreProgram, String> {
     let core = imperative::lower(program)?;
     if core.functions.iter().any(|function| function.heap) || core.records.iter().any(|record| record.heap) {
         return Err("c-core realizes no heap storage, and this program holds or builds some".to_owned());
@@ -65,7 +85,59 @@ pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) ->
     if let Some(ty) = self_holding_closure(&core) {
         return Err(format!("c-core realizes no heap storage, and a closure of {ty:?} captures a value holding its own type"));
     }
-    Printer::new(Language::embedded_c()?, &core).module(program, entry, name, program_kappa)
+    Ok(core)
+}
+
+/// The flags every printed package is held to: the C11 subset, warning-free.
+pub const FLAGS: &str = "-std=c11 -pedantic -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Werror";
+
+/// The files of a `c-core` package for the root `root` of `package`:
+/// `src/<package>.c` (runtime, program, export: one translation unit),
+/// `include/<package>.h` (the types the export names and its prototype) and
+/// `provenance.json` (`lexlean/c-provenance/1`).
+///
+/// # Errors
+///
+/// As [`render`].
+pub fn package(
+    program: &Program,
+    entry: u64,
+    package: &str,
+    root: &str,
+    program_kappa: &Kappa,
+    effects: &[String],
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let core = lower(program)?;
+    let language = Language::embedded_c()?;
+    let name = export_name(package, root);
+    let label = program_kappa.label();
+    let mut printer = Printer::new(language, &core);
+    let (source, printed_from) = printer.module_with_provenance(program, entry, &name, &label)?;
+    let header = printer.interface(program, entry, &name, &label)?.map_or_else(|| Err("the C module has no `interface` row".to_owned()), Ok)?;
+    let source_path = format!("src/{package}.c");
+    let header_path = format!("include/{package}.h");
+    let recursive: Vec<usize> = core.functions.iter().enumerate().filter(|(_, f)| f.recursive).map(|(at, _)| at).collect();
+    let mut files = serde_json::Map::new();
+    files.insert(source_path.clone(), Kappa::of(source.as_bytes()).label().into());
+    files.insert(header_path.clone(), Kappa::of(header.as_bytes()).label().into());
+    let provenance = serde_json::json!({
+        "spec": "lexlean/c-provenance/1",
+        "target": TARGET,
+        "program": label,
+        "language": language.kappa().label(),
+        "runtime": runtime_kappa()?.label(),
+        "renderer": renderer_digest()?.label(),
+        "export": name,
+        "effects": effects,
+        "recursive_functions": recursive,
+        "flags": FLAGS,
+        "files": files,
+        "printed_from": printed_from,
+    });
+    let provenance = crate::artifact::canonical_json::Json::parse(provenance.to_string().as_bytes())
+        .map_err(|error| format!("provenance: {error}"))?
+        .to_file_bytes();
+    Ok(vec![(source_path, source.into_bytes()), (header_path, header.into_bytes()), ("provenance.json".to_owned(), provenance)])
 }
 
 /// A function type some closure of which captures a value that holds that
@@ -116,94 +188,11 @@ fn self_holding_closure(core: &imperative::CoreProgram) -> Option<Ty> {
             Ty::Fn { .. } => captures
                 .get(&here)
                 .is_some_and(|(_, held)| held.iter().any(|capture| holds(capture, target, core, captures, seen))),
-            _ => false,
+            Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::String | Ty::Bytes | Ty::Ordering => false,
         }
     }
     captures.iter().find_map(|(target, (ty, held))| {
         let mut seen = BTreeSet::new();
         held.iter().any(|capture| holds(capture, target, core, &captures, &mut seen)).then(|| ty.clone())
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{render, Language, Printer};
-    use crate::calculus::{fixtures, imperative, Outcome, Ty};
-
-    /// A C expression that holds when `a` and `b`, both of type `ty`, are equal
-    /// (harness only: it knows the module's field names).
-    fn equal(a: &str, b: &str, ty: &Ty) -> Option<String> {
-        Some(match ty {
-            Ty::Unit => "1".to_owned(),
-            Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering => format!("({a} == {b})"),
-            Ty::Option { value } => {
-                let inner = equal(&format!("{a}.value"), &format!("{b}.value"), value)?;
-                format!("({a}.some == {b}.some && (!{a}.some || {inner}))")
-            }
-            Ty::Result { ok, error } => {
-                let o = equal(&format!("{a}.ok"), &format!("{b}.ok"), ok)?;
-                let e = equal(&format!("{a}.error"), &format!("{b}.error"), error)?;
-                format!("({a}.is_error == {b}.is_error && ({a}.is_error ? {e} : {o}))")
-            }
-            Ty::Pair { left, right } => {
-                let l = equal(&format!("{a}.fst"), &format!("{b}.fst"), left)?;
-                let r = equal(&format!("{a}.snd"), &format!("{b}.snd"), right)?;
-                format!("({l} && {r})")
-            }
-            _ => return None,
-        })
-    }
-
-    /// Writes every fixture c-core can print, with a `main` that runs the
-    /// fixture's arguments and checks its expected outcome, into the directory
-    /// `LEXLEAN_C_SWEEP` names; a script compiles and runs them.
-    #[test]
-    #[ignore = "writes files; run with LEXLEAN_C_SWEEP=<dir>"]
-    fn sweep_fixtures() {
-        let Some(out) = std::env::var_os("LEXLEAN_C_SWEEP") else { return };
-        let out = std::path::PathBuf::from(out);
-        std::fs::create_dir_all(&out).expect("sweep directory");
-        let language = Language::embedded_c().expect("the c-core module");
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
-        let mut report = Vec::new();
-        for (name, fixture) in fixtures(&dir).expect("fixtures") {
-            let text = match render(&fixture.program, fixture.entry, "run", "blake3:test") {
-                Ok(text) => text,
-                Err(reason) => {
-                    report.push(format!("{name}\trefused\t{reason}"));
-                    continue;
-                }
-            };
-            let core = imperative::lower(&fixture.program).expect("lowers");
-            let printer = Printer::new(language, &core);
-            let root = &fixture.program.functions[fixture.entry as usize];
-            let fallible = core.functions[fixture.entry as usize].fallible;
-            let args: Option<Vec<String>> =
-                fixture.arguments.iter().zip(&root.types).map(|(value, ty)| printer.literal_text(value, ty).ok()).collect();
-            let check = match (&fixture.expected, args) {
-                (Outcome::Value { value, .. }, Some(args)) => {
-                    let got = if fallible { "r.value.value" } else { "r.value" };
-                    printer.literal_text(value, &root.result).ok().and_then(|expected| {
-                        let eq = equal(got, &format!("({expected})"), &root.result)?;
-                        let fine = if fallible { format!("!r.value.overflow && {eq}") } else { eq };
-                        Some((args, fine))
-                    })
-                }
-                (Outcome::Overflow { .. }, Some(args)) if fallible => Some((args, "r.value.overflow".to_owned())),
-                _ => None,
-            };
-            let mut file = text;
-            let kind = if let Some((args, fine)) = check {
-                file.push_str("#include <stdio.h>\nint main(void) {\n");
-                file.push_str(&format!("  const run_result r = run({});\n", args.join(", ")));
-                file.push_str(&format!("  if (!r.refused && {fine}) {{ puts(\"pass\"); return 0; }}\n  puts(\"FAIL\");\n  return 1;\n}}\n"));
-                "run"
-            } else {
-                "compile"
-            };
-            std::fs::write(out.join(format!("{name}.c")), file).expect("write");
-            report.push(format!("{name}\t{kind}"));
-        }
-        std::fs::write(out.join("report.tsv"), report.join("\n") + "\n").expect("report");
-    }
 }

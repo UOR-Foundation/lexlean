@@ -1625,6 +1625,12 @@ suite = "cli-api"
 statement = "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request held inline at params.request, byte for byte, its files in path order: the request is part of the question, so another request is another question; beside the diagnostics both facets come from one check of the project; times are given only when asked for and are no part of the question; a module that appears where the compiler looks is another question; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, params.request without the facet, or a request that is not an object is a line that is no request; and the WASI instance gives the same answer."
 
 [[id]]
+id = "CL-43"
+level = "build"
+suite = "cli-api"
+statement = "lexlean production project answers c-core: the package of a root eligible without allocation is src/<package>.c, include/<package>.h, provenance.json and lexlean-package.json, printed by the generic printer from the C language module language/c-1.2/CLanguage.lex.tex, and the compiler holds no C of its own; every compiler fixture whose core holds and builds no heap storage is printed and every other is refused; every printed translation unit compiles under gcc and clang at -O0 and -O2 with -std=c11 -pedantic -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Werror, compiled freestanding needs no symbol from outside it, and runs clean under the undefined-behaviour sanitizer with the interpreter's outcome wherever that outcome can be stated; a planted dropped overflow test, nat_mul for nat_add, unguarded signed multiply, shift without its width guard, narrow multiply without widening, and swapped arms each make some fixture fail; the production example's four roots that need no allocation project to the same bytes twice, their headers and sources build a caller that meets quadruple 3 = 12 and the width edges, and production build refuses c-core."
+
+[[id]]
 id = "SE-01"
 level = "build"
 suite = "security"
@@ -1815,6 +1821,12 @@ id = "PD-10"
 level = "build"
 suite = "production"
 statement = "The registry holds the effects `files` and `process` and one row per constructor of `LexLeanStd.Host::Request` naming the effect it realizes, so a production root whose closure builds a request admits that request's effect, and a root that does not, or that is declared for a target without allocation, fails with `LLT4005`."
+
+[[id]]
+id = "PD-13"
+level = "build"
+suite = "production"
+statement = "The registry holds the target c-core, ISO C11 using only the freestanding headers stdint.h and stdbool.h, with no heap allocation and 64-bit natural and integer representations: the target-descriptor document lists it, a root that declares c-core and needs no allocation realizes on it the effects it realizes on rust-core, and a root whose closure needs heap allocation fails with LLT4005 when it declares c-core."
 
 [[id]]
 id = "NE-01"
