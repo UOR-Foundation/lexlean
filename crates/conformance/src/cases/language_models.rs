@@ -1657,7 +1657,7 @@ fn lm_07() {
 /// audit's reviewed classification: an operation absent from it is refused,
 /// so a primitive added to the language must be classified before the
 /// registries may name it.
-const PRIMITIVES: [(&str, bool, &str); 59] = [
+const PRIMITIVES: [(&str, bool, &str); 60] = [
     ("append", true, "bytes_or_list"),
     ("array_from_list", false, "container"),
     ("array_set", false, "container"),
@@ -1715,6 +1715,7 @@ const PRIMITIVES: [(&str, bool, &str); 59] = [
     ("subtract", false, "number"),
     ("to_int", false, "number"),
     ("to_nat", false, "number"),
+    ("update", true, "option_bytes"),
     ("utf8_decode", true, "option_string"),
     ("utf8_encode", true, "bytes"),
 ];

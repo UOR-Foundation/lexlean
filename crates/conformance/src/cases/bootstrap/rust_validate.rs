@@ -252,6 +252,7 @@ pub(super) fn enc_item(item: Item) -> Value {
         Item::FormatFixed(kind) => family(47, Some(kind)),
         Item::ParseInt => family(48, None),
         Item::ParseFixed(kind) => family(49, Some(kind)),
+        Item::UpdateBytes => family(50, None),
     }
 }
 
@@ -2062,6 +2063,24 @@ pub(super) fn machine_crates() -> Vec<Crate> {
         crates.push(function(call(machine, machine.arity(), false)));
     }
     crates.push(function(call(Machine::CheckedAdd(IntKind::U8), 2, true)));
+    // A runtime call carries no width of its own when its item is not
+    // fixed-width, and is still compared with the width of the element it was
+    // lowered from: `nat_add` lowered from a `u8` element is refused by
+    // `correspond`. No committed crate and no rule vector reaches this case on
+    // its own, so the plant "width of a runtime call not compared" rested on a
+    // seeded mutant until this crate.
+    crates.push(function(Expr::Call {
+        callee: Callee::Runtime(Item::NatAdd),
+        args: vec![
+            Expr::Lit(Lit::Nat(0), at("value:nat")),
+            Expr::Lit(Lit::Nat(0), at("value:nat")),
+        ],
+        propagate: false,
+        at: Origin {
+            element: "prim:nat_add".to_owned(),
+            width: Some(IntKind::U8),
+        },
+    }));
     crates.push(function(Expr::Lit(Lit::Overflow, at("overflow"))));
     crates.push(function(Expr::Construct {
         ctor: Ctor::Err(Type::Unit, Type::Unit),
@@ -3115,25 +3134,25 @@ const RULES_EACH: usize = 3;
 // The counts the specification states, over the committed tree: SPEC.md
 // §17.23, the register statement of BS-05, its scenario, and VERIFICATION.md
 // restate them, and the case fails when the tree no longer gives them.
-const COMMITTED_MANIFESTS: usize = 366;
-const COMMITTED_FIXTURES: usize = 122;
-const COMMITTED_PROGRAMS: usize = 283;
-const COMMITTED_CRATES: usize = 342;
+const COMMITTED_MANIFESTS: usize = 368;
+const COMMITTED_FIXTURES: usize = 123;
+const COMMITTED_PROGRAMS: usize = 285;
+const COMMITTED_CRATES: usize = 344;
 const RULE_VALIDATE_RUNS: usize = 129;
 const RULE_CORRESPOND_RUNS: usize = 12;
 const BRANCH_CRATES: usize = 17;
 const LOOP_CRATES: usize = 37;
 const LIST_MATCH_CRATES: usize = 1;
-const MACHINE_CRATES: usize = 44 + 3 + 1 + 2 + 2 + 3;
-const VECTORS_VALIDATE: usize = 581;
-const REFUSED_VALIDATE: usize = 214;
-const VECTORS_CORRESPOND: usize = 446;
-const REFUSED_CORRESPOND: usize = 103;
-const EVALUATOR_CRATES: usize = 232;
-const EVALUATOR_VALIDATE: usize = 471;
-const EVALUATOR_CORRESPOND: usize = 336;
-const SEEDED_REFUSED_VALIDATE: usize = 285;
-const SEEDED_REFUSED_CORRESPOND: usize = 255;
+const MACHINE_CRATES: usize = 45 + 3 + 1 + 1 + 2 + 2 + 3;
+const VECTORS_VALIDATE: usize = 585;
+const REFUSED_VALIDATE: usize = 216;
+const VECTORS_CORRESPOND: usize = 450;
+const REFUSED_CORRESPOND: usize = 105;
+const EVALUATOR_CRATES: usize = 234;
+const EVALUATOR_VALIDATE: usize = 475;
+const EVALUATOR_CORRESPOND: usize = 340;
+const SEEDED_REFUSED_VALIDATE: usize = 294;
+const SEEDED_REFUSED_CORRESPOND: usize = 260;
 
 pub(super) fn case() {
     let started = std::time::Instant::now();

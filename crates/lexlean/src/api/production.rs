@@ -1062,15 +1062,29 @@ pub fn build(
     engine.bound("production", build_inner(engine, request))
 }
 
+/// What a request asks for, resolved against the checked project: each root
+/// lowered and each of its packages rendered. No Lean runs here, and nothing
+/// of `language/preservation-1.2/library/` is read, so every byte of a
+/// package is fixed at this point.
+struct Plan {
+    planned: Vec<Planned>,
+    lock_kappa: Kappa,
+    source_id: Kappa,
+    semantic_id: Kappa,
+}
+
+/// Resolve `request` against the checked project. `with_evidence` reads and
+/// checks the request's GNAF evidence; a projection, which certifies
+/// nothing, leaves it unread.
 #[allow(clippy::too_many_lines)]
-fn build_inner(
+fn plan(
     engine: &Engine,
     request: &ProductionRequest,
-) -> Result<ProductionOutput, LexLeanError> {
-    request.validate()?;
-    crate::production::preserve::require_library().map_err(LexLeanError::from_diagnostic)?;
+    with_evidence: bool,
+) -> Result<Plan, LexLeanError> {
     let project = &engine.project;
-    let (checked, _lock) = engine.checked(&Selection::Entrypoints)?;
+    let shared = engine.checked_shared(&Selection::Entrypoints)?;
+    let (checked, _lock) = &*shared;
     let lock_bytes =
         crate::lock::read_lock_bytes(project).map_err(LexLeanError::from_diagnostic)?;
     let lock_kappa = Kappa::of(&lock_bytes);
@@ -1095,9 +1109,9 @@ fn build_inner(
         .into_iter()
         .map(|descriptor| (descriptor.id.clone(), descriptor))
         .collect();
-    let linked = crate::production::lower::linked_modules(&checked);
+    let linked = crate::production::lower::linked_modules(checked);
     let all_roots =
-        crate::production::lower::roots(&checked).map_err(LexLeanError::from_diagnostic)?;
+        crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
     let limits = project.config.limits;
     let mut planned = Vec::new();
     for wanted in &request.roots {
@@ -1189,7 +1203,7 @@ fn build_inner(
             .iter()
             .find(|evidence| evidence.root == wanted.root)
         {
-            Some(evidence) => {
+            Some(evidence) if with_evidence => {
                 // Confinement refuses an absolute path, `..`, and any
                 // symlinked component (§25.1), as `LLS8001`.
                 let read = |relative: &str| -> Result<Vec<u8>, LexLeanError> {
@@ -1211,7 +1225,7 @@ fn build_inner(
                     evidence.certificate_id,
                 )?)
             }
-            None => None,
+            _ => None,
         };
         planned.push(Planned {
             request: wanted.clone(),
@@ -1221,7 +1235,124 @@ fn build_inner(
             evidence,
         });
     }
-    drop(checked);
+    Ok(Plan {
+        planned,
+        lock_kappa,
+        source_id: checked.source_id,
+        semantic_id: checked.semantic_id,
+    })
+}
+
+/// The files of one package, by their bundle-relative paths: its
+/// `package.json` and each file the renderer wrote.
+fn package_entries(
+    directory: &str,
+    manifest: &Manifest,
+    rendered: package::Package,
+) -> Result<Vec<(String, Vec<u8>)>, LexLeanError> {
+    let manifest_bytes = manifest
+        .to_file_bytes()
+        .map_err(|reason| internal(format!("package manifest: {reason}")))?;
+    let mut entries = vec![(format!("{directory}/package.json"), manifest_bytes)];
+    for (relative, bytes) in rendered.files {
+        entries.push((format!("{directory}/{relative}"), bytes));
+    }
+    entries.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(entries)
+}
+
+/// The packages a request names, rendered and not certified.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Projection {
+    /// The project's source identity.
+    pub source_id: Kappa,
+    /// The project's semantic identity.
+    pub semantic_id: Kappa,
+    /// Each package file by its bundle-relative path, in path order.
+    pub files: Vec<(String, Vec<u8>)>,
+}
+
+impl Projection {
+    /// The canonical `lexlean/production-projection/1` document: the two
+    /// identities, `certified` false, and each file with its length, its
+    /// label and its text.
+    ///
+    /// # Errors
+    ///
+    /// A package file that is not UTF-8, which no renderer writes.
+    pub fn document(&self) -> Result<Vec<u8>, LexLeanError> {
+        let mut files = Vec::new();
+        for (path, bytes) in &self.files {
+            let text = String::from_utf8(bytes.clone())
+                .map_err(|_| internal(format!("projected file {path} is not UTF-8")))?;
+            files.push(Json::object(vec![
+                ("byte_length", Json::from_usize(bytes.len())),
+                ("kappa", Json::Str(Kappa::of(bytes).label())),
+                ("path", Json::Str(path.clone())),
+                ("text", Json::Str(text)),
+            ]));
+        }
+        Ok(Json::object(vec![
+            ("certified", Json::Bool(false)),
+            ("files", Json::Arr(files)),
+            ("semantic_id", Json::Str(self.semantic_id.label())),
+            ("source_id", Json::Str(self.source_id.label())),
+            (
+                "spec",
+                Json::Str("lexlean/production-projection/1".to_owned()),
+            ),
+        ])
+        .to_file_bytes())
+    }
+}
+
+/// Render the packages `request` names, as `build` would publish them, and
+/// certify nothing: no Lean runs, no certificate is generated or checked,
+/// the request's evidence is not read, and nothing is written. The bytes are
+/// those of `build`'s packages, which are fixed before its verification
+/// begins; that they are certified is `build`'s to establish.
+///
+/// It needs no `production-data` (§8.4), so a check-only build answers it.
+///
+/// # Errors
+///
+/// Those of `check`, and `LLC0201` to `LLC0204` and `LLB6005` as `build`
+/// reports them.
+pub fn project(engine: &Engine, request: &ProductionRequest) -> Result<Projection, LexLeanError> {
+    engine.bound("production", project_inner(engine, request))
+}
+
+fn project_inner(engine: &Engine, request: &ProductionRequest) -> Result<Projection, LexLeanError> {
+    request.validate()?;
+    let plan = plan(engine, request, false)?;
+    let mut files = Vec::new();
+    for planned in plan.planned {
+        for (target, manifest, rendered, _) in planned.packages {
+            let directory = format!("packages/{}/{}", target.id, planned.request.package.name);
+            files.extend(package_entries(&directory, &manifest, rendered)?);
+        }
+    }
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(Projection {
+        source_id: plan.source_id,
+        semantic_id: plan.semantic_id,
+        files,
+    })
+}
+
+#[allow(clippy::too_many_lines)]
+fn build_inner(
+    engine: &Engine,
+    request: &ProductionRequest,
+) -> Result<ProductionOutput, LexLeanError> {
+    request.validate()?;
+    crate::production::preserve::require_library().map_err(LexLeanError::from_diagnostic)?;
+    let project = &engine.project;
+    let Plan {
+        planned,
+        lock_kappa,
+        ..
+    } = plan(engine, request, true)?;
     // The bundle's area is confined before verification spends its time: a
     // symlinked area is refused here, not after Lean has run (§25.1).
     project
@@ -1361,14 +1492,10 @@ fn build_inner(
                 });
             }
             let directory = format!("packages/{}/{}", target.id, plan.request.package.name);
-            let manifest_bytes = manifest
-                .to_file_bytes()
-                .map_err(|reason| internal(format!("package manifest: {reason}")))?;
-            let mut package_files = vec![add(format!("{directory}/package.json"), manifest_bytes)];
-            for (relative, bytes) in rendered.files {
-                package_files.push(add(format!("{directory}/{relative}"), bytes));
+            let mut package_files = Vec::new();
+            for (path, bytes) in package_entries(&directory, &manifest, rendered)? {
+                package_files.push(add(path, bytes));
             }
-            package_files.sort_by(|left, right| left.path.cmp(&right.path));
             outputs.push(TargetOutput {
                 target,
                 package: PackageOutput {

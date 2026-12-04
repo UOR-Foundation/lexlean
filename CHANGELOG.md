@@ -18,6 +18,53 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `serve` answers the projection: `application/vnd.lexlean.production-projection+json`, whose body is
+  byte for byte what `production project --request` prints for the request object held inline at
+  `params.request` (`CL-37`, §23.4). The facets of one request now share one check of the project, so
+  diagnostics and projection together report `elaborations` 1; `timing: true` adds each facet's time
+  outside every label. A request the project cannot meet is a refused facet stating the projection's
+  own command result.
+- `lexlean production project --request <REQUEST>` and `lexlean::api::production::project` render
+  the packages a request names and certify nothing (`CL-29`, §24.7). The answer is the canonical
+  `lexlean/production-projection/1` document: `certified` false, the project's source and semantic
+  IDs, and each package file with its length, its κ-label and its text, byte for byte the file
+  `production build` publishes for the same request. No Lean runs, no evidence is read, no lock is
+  taken and nothing is written; a build without `production-data` answers it. `build` and `project`
+  share one function for everything up to the rendered packages. The runtime reader's decoder runs
+  on the caller's stack where a thread cannot be had, and a WASI build no longer sets a store
+  entry's time, so the module imports no `fd_filestat_set_times`.
+- `lexlean serve` and `lexlean::cli::serve` answer requests in one process, for a host that keeps
+  the compiler loaded (`CL-30`, `CL-35`, `CL-36`, §23.4). A request is one line, a
+  `lexlean/serve-request/1` object naming files by κ-label, the media types wanted, parameters and
+  an id; the answer is one canonical `lexlean/serve-answer/1` line with a facet for each media type
+  (`body`, its `kappa`, the `spec` it states). The facets are the command result of `check`, the
+  semantic snapshot and the Lean modules, each byte for byte the stdout of its command; an empty
+  list of media types lists them. `request` is the label of the question: the compiler, the media
+  types, the parameters, and the κ-label of every file the compiler read, recorded as it reads
+  (`observe`), so a file it does not read changes nothing, and a file whose bytes are not the label
+  named is reported by path with the label given and the label found. Nothing of a project is kept
+  between requests. It takes no lock and writes nothing, and it runs in the `wasm32-wasip1` build,
+  with or without `production-data`: there `main` returns instead of calling `proc_exit` and the
+  module exports `__main_void`, so a host that cannot wait on stdin enters one instance once for
+  each request.
+- `production build` releases each certificate once it is staged (`Certificate::released`): the
+  program, crate and notation records are written before Lean starts, certificates move into the
+  stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,
+  and each row's name, group and pinned axioms); a rejected file's text is read back from the
+  stage. A conditional's taken branch is restated by `Eq.mpr` over `if_pos` / `if_neg` through
+  `Rel` and `Conv` (one taken-arm lemma per certificate), so the kernel no longer proves it by
+  unfolding; no axiom is added (#537, #559).
+- The byte update primitive `prim update` (`TargetSyntax.Prim.update`): `update bytes at byte` is the
+  byte string with the byte at `at` replaced, or `none` past its end. The `rust-std` runtime renders it
+  as `Bytes::update`, which writes in place when the buffer is unique (`Rc::get_mut`) and copies it,
+  counting the copy, when it is shared; the Lean runtime uses `ByteArray.set!`, in place when unique.
+  It gives programs an O(1) table write (match finders, adaptive models) where a persistent tree was
+  O(log n) with an allocation per write. The item is `update_bytes` (`Item.updateBytes`,
+  `Machine.bytesUpdate`, machine family 44), with its refinement theorem `refines_update_bytes` (`SP-29`), its
+  certificate-A lemma `prim_update_bytes`, the bootstrap twins, and the `update_bytes` section of the
+  std differential (`RB-20`). The preservation library's `RustCorr`, `RustLemmas`, and `Primitives`
+  modules gain the cases of the new constructors; the compiler-semantics ID moves, and the records
+  bound to it are regenerated.
 - `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
   backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
   new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`

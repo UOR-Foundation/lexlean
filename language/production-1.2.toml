@@ -1044,6 +1044,14 @@ recursion = false
 note = "Formal only: an array is realized by the generated Lean alone, and no production target has a realization of it, so a root whose closure reaches one fails."
 
 [[construct]]
+key = "primitive.update"
+disposition = "runtime"
+allocation = true
+overflow = []
+recursion = false
+note = "Replaces one byte of a byte string; the runtime writes in place when it holds the only reference and copies otherwise."
+
+[[construct]]
 key = "declaration.structure"
 disposition = "runtime"
 allocation = false

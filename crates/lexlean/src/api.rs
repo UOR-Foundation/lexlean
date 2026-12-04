@@ -33,6 +33,48 @@ pub struct Engine {
     project: Project,
 }
 
+/// One shared check: the project root, its configuration name and the
+/// selection, with what checking them gave.
+type SharedCheck = (
+    (Utf8PathBuf, String, Selection),
+    std::rc::Rc<(CheckedProject, Lock)>,
+);
+
+std::thread_local! {
+    /// The checks shared within one `serve` request, when one is open.
+    static SHARED: std::cell::RefCell<Option<Vec<SharedCheck>>> =
+        const { std::cell::RefCell::new(None) };
+    /// How many times this thread has checked a project.
+    static CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// While the returned guard lives, [`Engine::checked_shared`] shares one
+/// check of each project and selection; it counts the checks made.
+pub(crate) struct SharedChecks {
+    start: u64,
+}
+
+/// Open a scope in which checks are shared (`serve`, §23.4).
+pub(crate) fn share_checks() -> SharedChecks {
+    SHARED.with(|shared| *shared.borrow_mut() = Some(Vec::new()));
+    SharedChecks {
+        start: CHECKS.with(std::cell::Cell::get),
+    }
+}
+
+impl SharedChecks {
+    /// The checks made since the scope opened.
+    pub(crate) fn made(&self) -> u64 {
+        CHECKS.with(std::cell::Cell::get) - self.start
+    }
+}
+
+impl Drop for SharedChecks {
+    fn drop(&mut self) {
+        SHARED.with(|shared| *shared.borrow_mut() = None);
+    }
+}
+
 /// A check request.
 pub struct CheckRequest {
     /// The selection.
@@ -1073,8 +1115,41 @@ impl Engine {
     fn checked(&self, selection: &Selection) -> Result<(CheckedProject, Lock), LexLeanError> {
         let (lock, packages) =
             read_current_lock(&self.project).map_err(LexLeanError::from_diagnostics)?;
+        CHECKS.with(|checks| checks.set(checks.get() + 1));
         let checked = check_project(&self.project, selection, &lock, packages)?;
         Ok((checked, lock))
+    }
+
+    /// The checked project for reading only. Inside [`share_checks`] one
+    /// check of a project and selection is shared by every reader: the
+    /// files cannot change between the facets of one `serve` request
+    /// (§23.4), so the second reader gets what the first computed.
+    pub(crate) fn checked_shared(
+        &self,
+        selection: &Selection,
+    ) -> Result<std::rc::Rc<(CheckedProject, Lock)>, LexLeanError> {
+        let key = (
+            self.project.root.clone(),
+            self.project.config_name.clone(),
+            selection.clone(),
+        );
+        let held = SHARED.with(|shared| {
+            shared.borrow().as_ref().and_then(|rows| {
+                rows.iter()
+                    .find(|(row, _)| *row == key)
+                    .map(|(_, checked)| std::rc::Rc::clone(checked))
+            })
+        });
+        if let Some(checked) = held {
+            return Ok(checked);
+        }
+        let checked = std::rc::Rc::new(self.checked(selection)?);
+        SHARED.with(|shared| {
+            if let Some(rows) = shared.borrow_mut().as_mut() {
+                rows.push((key, std::rc::Rc::clone(&checked)));
+            }
+        });
+        Ok(checked)
     }
 
     /// Check a selection through linked IR; no build artifacts (§23.4).
@@ -1097,9 +1172,10 @@ impl Engine {
         &self,
         request: &CheckRequest,
     ) -> Result<crate::artifact::snapshot::SemanticSnapshot, LexLeanError> {
-        let (checked, _lock) = self.checked(&request.selection)?;
+        let shared = self.checked_shared(&request.selection)?;
+        let (checked, _lock) = &*shared;
         Ok(crate::artifact::snapshot::SemanticSnapshot::from_checked(
-            &checked,
+            checked,
             &self.project.config.language,
             crate::compiler_semantics_id_for(&self.project.config.language),
         ))
@@ -1114,8 +1190,9 @@ impl Engine {
     }
 
     fn lean_modules_inner(&self, request: &BuildRequest) -> Result<LeanModules, LexLeanError> {
-        let (checked, _lock) = self.checked(&request.selection)?;
-        let rendered = render_build(&self.project, &checked)?;
+        let shared = self.checked_shared(&request.selection)?;
+        let (checked, _lock) = &*shared;
+        let rendered = render_build(&self.project, checked)?;
         let mut modules: Vec<LeanModule> = Vec::new();
         // The shipped libraries the generated modules import come first, in
         // the order verification compiles them (§22.3): the text laws, then
@@ -1151,7 +1228,7 @@ impl Engine {
         });
         // The table verification's policy stage evaluates, by module.
         let mut policies: BTreeMap<String, Vec<crate::verify::policy::Entry>> =
-            crate::verify::policy::table(&checked, &rendered.modules, &runtime)
+            crate::verify::policy::table(checked, &rendered.modules, &runtime)
                 .into_iter()
                 .map(|table| (table.lean_module, table.entries))
                 .collect();
@@ -1201,7 +1278,8 @@ impl Engine {
         &self,
         request: &CheckRequest,
     ) -> Result<ProjectResultSet<CheckedUnit>, LexLeanError> {
-        let (checked, _lock) = self.checked(&request.selection)?;
+        let shared = self.checked_shared(&request.selection)?;
+        let (checked, _lock) = &*shared;
         Ok(ProjectResultSet {
             source_id: checked.source_id,
             semantic_id: checked.semantic_id,

@@ -2123,6 +2123,73 @@ mod group_tests {
             .collect()
     }
 
+    /// Releasing bulk certificate data must not weaken the later exact
+    /// axiom audit, including declaration rows beyond the root theorem.
+    #[test]
+    fn released_certificate_retains_exact_audit_policy() {
+        use crate::ir::core::{CoreDeclaration, CoreModule, CoreNode};
+
+        // A metadata fixture for the audit, not a kernel-valid proof.
+        let row: CoreDeclaration = serde_json::from_value(serde_json::json!({
+            "name": "Fixture.helper",
+            "levels": [],
+            "kind": "theorem",
+            "transparency": "irreducible",
+            "policy": {"kind": "none"},
+            "type": 0,
+            "value": 0
+        }))
+        .expect("audit row metadata");
+        let certificate = Certificate {
+            module: "Fixture".into(),
+            text: "staged Lean text".into(),
+            theorem: "Fixture.root".into(),
+            denote: "Fixture.denote".into(),
+            imports: Vec::new(),
+            data: Some(CoreModule {
+                spec: "lexlean/core-module/2".into(),
+                imports: Vec::new(),
+                nodes: vec![CoreNode::Nat { v: "0".into() }],
+                proof_nodes: vec![0],
+                declarations: vec![row],
+            }),
+            source: Some("staged notation".into()),
+        };
+        let library = library().expect("library registry");
+        let mut output = String::new();
+        for declaration in &library.declaration {
+            output.push_str(&format!(
+                "'{}' depends on axioms: [{}]\n",
+                declaration.name,
+                declaration.axioms.join(", ")
+            ));
+        }
+        output.push_str(&format!(
+            "'Fixture.root' depends on axioms: [{}]\n",
+            CERTIFICATE_AXIOMS.join(", ")
+        ));
+        let good = format!("{output}'Fixture.helper' does not depend on any axioms\n");
+        let bad = format!("{output}'Fixture.helper' depends on axioms: [propext]\n");
+        let released = certificate.clone().released();
+        assert!(released.text.is_empty());
+        assert!(released.source.is_none());
+        let data = released.data.as_ref().expect("retained audit metadata");
+        assert!(data.nodes.is_empty());
+        assert!(data.proof_nodes.is_empty());
+        assert_eq!(
+            data.declarations,
+            certificate.data.as_ref().unwrap().declarations
+        );
+        for candidate in [certificate, released] {
+            assert!(audit(&good, std::slice::from_ref(&candidate)).is_ok());
+            for invalid in [&bad, &output] {
+                let error = audit(invalid, std::slice::from_ref(&candidate))
+                    .expect_err("changed or absent declaration policy must fail");
+                assert!(error.contains("Fixture.helper"), "{error}");
+            }
+        }
+    }
+
     /// The union of a mutual group's prints is the closure for every visit
     /// order: whichever member Lean reaches first prints the whole closure and
     /// the others print what the sentinel left them.
