@@ -4169,6 +4169,7 @@ pub(crate) fn serve_generated() {
         "CL-39: production run on WASI writes the same bytes"
     );
     eprintln!("CL-39: generated bodies are production run's bytes, natively and on WASI");
+}
 
 /// The states of the models example a kept `serve` is asked about in CL-40,
 /// each as the files that differ from the example. Its modules link in the
@@ -4176,7 +4177,8 @@ pub(crate) fn serve_generated() {
 /// `Policy`, `Pipeline`, `Main`: the example, the example again, the last
 /// module edited, the first edited, a module `Zeta` that `Main` imports
 /// added beside it, `Zeta` removed again, a limit of the configuration
-/// changed (which leaves the lock stale), `Main` refused while it links, and the first edited once more.
+/// changed (which leaves the lock stale), `Main` refused while it links,
+/// and the first edited once more.
 fn prefix_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
     let read = |path: &str| {
         std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
