@@ -383,6 +383,13 @@ pub fn targets() -> Result<Vec<TargetDescriptor>, LexLeanError> {
                 crate::calculus::ts::runtime_kappa(),
                 crate::calculus::ts::renderer_digest(),
             )
+        } else if target.id == crate::calculus::py::TARGET {
+            // `py-std` (uncertified slice): its runtime and renderer are its
+            // language module's, computed rather than recorded.
+            (
+                crate::calculus::py::runtime_kappa().map_err(internal)?,
+                crate::calculus::py::renderer_digest().map_err(internal)?,
+            )
         } else {
             let profile = Profile::named(&target.id)
                 .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
@@ -1203,7 +1210,7 @@ fn plan(
                     ids.into_iter().collect()
                 })
                 .unwrap_or_default();
-            let manifest = manifest_for(
+            let mut manifest = manifest_for(
                 &wanted.package,
                 &target.id,
                 &program,
@@ -1251,6 +1258,28 @@ fn plan(
                     .into_iter()
                     .collect(),
                 }
+            } else if target.id == crate::calculus::py::TARGET {
+                // `py-std` is uncertified too: `project` answers it, `build`
+                // refuses it before any Lean runs.
+                if with_evidence {
+                    return Err(target_error(format!(
+                        "root `{}`: `{}` is projected uncertified only; `production build` cannot certify it",
+                        wanted.root, target.id
+                    )));
+                }
+                manifest.spec = crate::calculus::py::MANIFEST_SPEC.to_owned();
+                let files = crate::calculus::py::package(&crate::calculus::py::PackageFacts {
+                    name: &wanted.package.name,
+                    version: &wanted.package.version,
+                    program: &program,
+                    entry,
+                    export: EXPORT_NAME,
+                    program_kappa,
+                    sources: &manifest.sources,
+                    effects: &manifest.effects,
+                })
+                .map_err(refuse)?;
+                package::Package { files }
             } else {
                 package::package(&manifest).map_err(refuse)?
             };

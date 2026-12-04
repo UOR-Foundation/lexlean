@@ -29,6 +29,9 @@ pub const TS_PATH: &str = "language/ts-1.2/TsLanguage.lex.tex";
 /// The embedded path of the C language module.
 pub const C_PATH: &str = "language/c-1.2/CLanguage.lex.tex";
 
+/// The `py-std` language module, as embedded.
+pub const PY_PATH: &str = "language/py-1.2/PyLanguage.lex.tex";
+
 /// The bytes of an embedded file.
 ///
 /// # Errors
@@ -238,6 +241,15 @@ impl Language {
     /// As [`Language::embedded`].
     pub fn embedded_c() -> Result<&'static Self, String> {
         Self::embedded(C_PATH)
+    }
+
+    /// The embedded Python language module (`py-std`), decoded once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Language::embedded`].
+    pub fn embedded_py() -> Result<&'static Self, String> {
+        Self::embedded(PY_PATH)
     }
 
     /// The embedded language module at `path`, decoded once per process.
