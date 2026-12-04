@@ -70,3 +70,9 @@ Feature: production
     When the request rows are compared with the module's constructors and a stated table, and the fixture's roots are analysed
     Then each root realizes exactly the effects of the requests it builds, through a call in another module too, and a root that only reads a request or builds `exit` realizes neither
     And a root that does not admit the effect of a request it builds, and a root that builds one for `rust-core`, each fail with `LLT4005`, and a type named `Request` in another module realizes nothing
+
+  @PD-12 @build
+  Scenario: The production registry declares `py-std` with heap allocation and 64-bit natural and integer representations, so a production root is eligible on it exactly as on `rust-std`; its target descriptor states the κ-label of the runtime its language module `language/py-1.2/PyLanguage.lex.tex` carries and a renderer digest over the generic printer, the target's module, and that language module; and `production build` refuses it with `LLC0203` before any Lean runs, because no certificate relates a Python rendering to its program.
+    Given the production registry, the target descriptors, and the production example declaring py-std beside rust-std on its six roots
+    When the py-std row and descriptor are read, the example is built, and production build is asked for py-std
+    Then py-std allocates with 64-bit representations, its descriptor's runtime and renderer are its language module's, every root's py-std eligibility row equals its rust-std row, and build refuses py-std with LLC0203

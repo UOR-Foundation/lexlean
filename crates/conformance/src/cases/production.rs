@@ -589,6 +589,8 @@ pub fn run(id: &str) {
         "PD-10" => host_effects(),
         // §17.13, §17.24: the ts-std row and its descriptor.
         "PD-11" => super::imperative_core::ts_std_registry(),
+        // §17.13, §24.7: the py-std target row and descriptor.
+        "PD-12" => super::py_std::registry(),
         "PD-01" => {
             let registry = registry().expect("the embedded production registry parses");
             // Every key the analysis can produce has exactly one row, and
