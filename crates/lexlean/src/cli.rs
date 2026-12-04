@@ -908,7 +908,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     let root = std::fs::canonicalize(working_directory.as_std_path())
         .unwrap_or_else(|_| working_directory.as_std_path().to_path_buf());
     let shared_checks = crate::api::share_checks();
-    let mut timings: Vec<(usize, u128, u64)> = Vec::new();
+    let mut timings: Vec<(usize, u128, u64, u64)> = Vec::new();
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
         let mut bodies: Vec<Option<String>> = Vec::new();
         let mut result: Option<(i32, String)> = None;
@@ -916,11 +916,13 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         for at in &request.facets {
             let started = std::time::Instant::now();
             let checks_before = shared_checks.made();
+            let linked_before = shared_checks.linked();
             let (exit_code, stdout) = serve_command(&FACETS[*at], &request, working_directory);
             timings.push((
                 *at,
                 started.elapsed().as_millis(),
                 shared_checks.made() - checks_before,
+                shared_checks.linked() - linked_before,
             ));
             if *at == 0 {
                 result = Some((exit_code, stdout.clone()));
@@ -965,13 +967,17 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     if request.timing {
         let rows = timings
             .iter()
-            .map(|(at, millis, checks)| {
+            .map(|(at, millis, checks, linked)| {
                 Json::object(vec![
                     ("media_type", Json::Str(FACETS[*at].media_type.to_owned())),
                     ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
                     (
                         "checks",
                         Json::Int(i64::try_from(*checks).unwrap_or(i64::MAX)),
+                    ),
+                    (
+                        "modules_checked",
+                        Json::Int(i64::try_from(*linked).unwrap_or(i64::MAX)),
                     ),
                 ])
             })

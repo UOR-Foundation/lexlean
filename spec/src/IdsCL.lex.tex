@@ -275,5 +275,13 @@ definition{
   body: (record Rows::IdRow {id := "CL-38", level := "build", suite := "cli-api", statement := "lexlean serve keeps the check of a project and selection from one request to the next and uses it again only while every file it read holds the same κ-label, every path it looked for is still there or still absent, the source roots list the same modules and the loaded project is the same: a repeated request is answered with no check made and with the bytes a fresh process gives, its timing showing checks 0; an edited module, a module that appears beneath a source root, and a changed configuration are each checked again and answered as a fresh process answers; and elaborations counts the checks the answer is computed from, kept or made, so no answer depends on what was asked before.", sections := "§23.4"}),
   executable: true
 }
+
+definition{
+  name: cl40,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-40", level := "build", suite := "cli-api", statement := "lexlean serve resumes a kept check that no longer holds after the longest prefix of its module order whose steps are unchanged, a step being keyed by the language, configuration, lock, lexicon closure, model artifacts, limits and selection and, chained over every step before it, by its module's name, normalized source, import keys and glossary uses: an edit to the last module in order links one module again, an edit to the first links every module, a module added or removed and a changed configuration link what a fresh check would, a refused check keeps nothing, and every answer is byte for byte the one a fresh process gives, the reuse showing only as modules_checked in timing.", sections := "§23.4"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

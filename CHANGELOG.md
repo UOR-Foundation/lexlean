@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
+  order: an edit links again only the modules from the first one changed onward, their shared state
+  restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`
+  rows add `modules_checked`.
 - `serve` keeps the check of a project and selection across requests and uses it again only while every
   file it read holds the same κ-label, every path it looked for is unchanged, the source roots list the
   same modules and the loaded project is the same (`CL-38`, §23.4). A save that changes nothing then

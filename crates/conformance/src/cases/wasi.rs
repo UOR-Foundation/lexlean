@@ -2748,3 +2748,184 @@ pub(crate) fn serve_kept_check() {
     }
     eprintln!("CL-38: a kept check is used again only while what it read holds");
 }
+
+/// The states of the models example a kept `serve` is asked about in CL-40,
+/// each as the files that differ from the example. Its modules link in the
+/// order `Ledger`, `Flows`, `Glyphs`, `Recognizer`, `Triage`, `Session`,
+/// `Policy`, `Pipeline`, `Main`: the example, the example again, the last
+/// module edited, the first edited, a module `Zeta` that `Main` imports
+/// added beside it, `Zeta` removed again, the configuration changed, `Main`
+/// refused while it links, and the first edited once more.
+fn prefix_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
+    let read = |path: &str| {
+        std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
+    };
+    let probe = |path: &str, definition: &str| {
+        (
+            path.to_owned(),
+            read(path).replacen(
+                "\\end{semanticmodule}",
+                &format!("{definition}\n\\end{{semanticmodule}}"),
+                1,
+            ),
+        )
+    };
+    let main = |definition: &str| probe("src/Main.lex.tex", definition);
+    let ledger = || {
+        probe(
+            "src/Ledger.lex.tex",
+            "\ndefinition{name: LedgerProbe, parameters: [s : Nat], result: Prop, body: (s <= 1)}",
+        )
+    };
+    match state {
+        0 | 1 => Vec::new(),
+        2 => vec![main(
+            "\ndefinition{name: MainProbe, parameters: [s : Nat], result: Prop, body: (s <= 2)}",
+        )],
+        3 | 5 | 8 => vec![ledger()],
+        4 => vec![
+            ledger(),
+            (
+                "src/Zeta.lex.tex".to_owned(),
+                "\\begin{lexlean}{Zeta}\n\\useglossary{lexlean.std.nat@1.2.0}\n\\useglossary{models.titles@1.0.0}\n\\title{Session windows}\n\\begin{semanticmodule}\ndefinition{name: ZetaCapped, parameters: [s : Nat], result: Prop, body: (s <= 3)}\n\\end{semanticmodule}\n\\end{lexlean}\n".to_owned(),
+            ),
+            (
+                "src/Main.lex.tex".to_owned(),
+                read("src/Main.lex.tex")
+                    .replacen("\\importmodule{Flows}\n", "\\importmodule{Flows}\n\\importmodule{Zeta}\n", 1),
+            ),
+        ],
+        6 => vec![
+            ledger(),
+            (
+                "lexlean.toml".to_owned(),
+                format!("{}# prefix\n", read("lexlean.toml")),
+            ),
+        ],
+        _ => vec![
+            ledger(),
+            main("\ndefinition{name: MainRefused, parameters: [s : Nat], result: Prop, body: (s <= absent)}"),
+        ],
+    }
+}
+
+/// CL-40.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_prefix_reuse() {
+    let example = support::repo_root().join("examples/models");
+    let states = 9;
+    let timed = |files: &std::collections::BTreeMap<String, String>| {
+        let mut line: serde_json::Value = serde_json::from_str(&serve_request(
+            files,
+            &[RESULT, SNAPSHOT],
+            &serde_json::json!({}),
+            "p",
+        ))
+        .expect("a request");
+        line["timing"] = serde_json::json!(true);
+        format!("{line}\n")
+    };
+    let without_timing = |line: &str| {
+        let mut answer = serve_answer("CL-40", line);
+        let object = answer.as_object_mut().expect("an answer");
+        let timing = object.remove("timing");
+        (answer, timing)
+    };
+
+    // Each state asked of a process of its own: the answer every kept
+    // process must give.
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for state in 0..states {
+        let project = copy(&example);
+        for (path, text) in prefix_state(&example, state) {
+            std::fs::write(project.root.join(&path).as_std_path(), text).expect("write");
+        }
+        let line = timed(&labels(&project.root));
+        fresh.push(without_timing(&serve_one(&project.root, &line)).0);
+        lines.push(line);
+    }
+
+    // One process kept across the states, the files changed between
+    // requests as the states differ.
+    let kept_project = copy(&example);
+    let root = kept_project.root.clone();
+    let restore = |root: &Utf8Path, path: &str| {
+        let original = example.join(path);
+        if original.as_std_path().exists() {
+            std::fs::copy(original.as_std_path(), root.join(path).as_std_path()).expect("restore");
+        } else {
+            std::fs::remove_file(root.join(path).as_std_path()).expect("remove");
+        }
+    };
+    let steps: Vec<(usize, Box<dyn FnOnce() + '_>)> = (1..states)
+        .map(|state| {
+            let root = root.clone();
+            let before = prefix_state(&example, state - 1);
+            let now = prefix_state(&example, state);
+            let step: Box<dyn FnOnce() + '_> = Box::new(move || {
+                for (path, _) in &before {
+                    restore(&root, path);
+                }
+                for (path, text) in &now {
+                    std::fs::write(root.join(path).as_std_path(), text).expect("write");
+                }
+            });
+            (state, step)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, lines, steps);
+    assert_eq!(exit, 0, "CL-40: the kept process ends with 0");
+    assert_eq!(kept.len(), states, "CL-40: one answer for each request");
+    let count = |timing: &serde_json::Value, member: &str| {
+        timing
+            .as_array()
+            .expect("a row for each facet")
+            .iter()
+            .map(|row| row[member].as_u64().expect("a count"))
+            .sum::<u64>()
+    };
+    for (state, line) in kept.iter().enumerate() {
+        let (answer, timing) = without_timing(line);
+        assert_eq!(
+            answer, fresh[state],
+            "CL-40: state {state}: a kept process answers as a process of its own does"
+        );
+        assert_eq!(
+            answer["elaborations"], 1,
+            "CL-40: state {state}: the answer counts the one check it is computed from"
+        );
+        let timing = timing.expect("times were asked for");
+        let checks = count(&timing, "checks");
+        let linked = count(&timing, "modules_checked");
+        let modules = answer["modules"].as_array().expect("modules").len() as u64;
+        assert_eq!(
+            checks,
+            u64::from(state != 1),
+            "CL-40: state {state}: one check, none for the repeat"
+        );
+        let expected = match state {
+            1 => 0,
+            // The last module in order changed: it alone links again.
+            2 | 5 => 1,
+            // A module added before the last: it and the last link.
+            4 => 2,
+            // `Main` links and is refused; on a refusal nothing is kept.
+            7 => 1,
+            // The first module changed, a new configuration, or nothing
+            // kept: every module links.
+            _ => modules,
+        };
+        assert_eq!(
+            linked, expected,
+            "CL-40: state {state}: {expected} of {modules} modules link again: {timing}"
+        );
+        if state == 7 {
+            assert!(
+                answer.get("refused").is_some(),
+                "CL-40: state 7 is refused as a process of its own refuses it"
+            );
+        }
+    }
+    eprintln!("CL-40: an edit links again only the modules from the first one changed onward");
+}

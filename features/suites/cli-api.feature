@@ -243,3 +243,9 @@ Feature: cli-api
     Given the production example and one serve process kept across the requests, with times asked for
     When the same request is sent twice, then after a module is edited, after a module appears beneath a source root, and after the configuration changes
     Then the repeat makes no check and gives the same answer, each change is checked again, and every answer is the one a fresh process gives
+
+  @CL-40 @build
+  Scenario: lexlean serve resumes a kept check that no longer holds after the longest prefix of its module order whose steps are unchanged, a step being keyed by the language, configuration, lock, lexicon closure, model artifacts, limits and selection and, chained over every step before it, by its module's name, normalized source, import keys and glossary uses: an edit to the last module in order links one module again, an edit to the first links every module, a module added or removed and a changed configuration link what a fresh check would, a refused check keeps nothing, and every answer is byte for byte the one a fresh process gives, the reuse showing only as modules_checked in timing.
+    Given the models example and one serve process kept across the requests, with times asked for
+    When the same request is sent twice, then after the last module in order is edited, the first is edited, a module is added and imported, it is removed, the configuration changes, a module is refused while it links, and the first is edited again
+    Then the repeat makes no check, the last module's edit links one module, the first module's edit and a new configuration link every module, an added module links with the module importing it, a refused check keeps nothing, and every answer is the one a fresh process gives
