@@ -1174,7 +1174,16 @@ impl Engine {
         if !sharing {
             return Ok(std::rc::Rc::new(self.checked(selection)?));
         }
-        let root = self.project.root.as_std_path().to_path_buf();
+        // Recorded from the filesystem root: a check also reads beyond the
+        // project's own directory (a workspace's source packages, §10.5).
+        let root = self
+            .project
+            .root
+            .as_std_path()
+            .ancestors()
+            .last()
+            .unwrap_or_else(|| self.project.root.as_std_path())
+            .to_path_buf();
         // A check kept from an earlier request, while what it read holds.
         let kept = KEPT.with(|kept| {
             let mut kept = kept.borrow_mut();

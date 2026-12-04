@@ -2491,7 +2491,12 @@ pub(crate) fn serve_projection() {
     let timed = serve_answer("CL-37", &serve_one(&project.root, &format!("{timed}\n")));
     let rows = timed["timing"].as_array().expect("the times");
     assert_eq!(rows.len(), 2, "CL-37: one time for each facet");
-    assert_eq!(rows[0]["checks"], 1, "CL-37: the first facet checks");
+    // The same question was asked before, so its check may be kept (CL-38):
+    // at most the first facet checks, and the second never does.
+    assert!(
+        rows[0]["checks"].as_u64() <= Some(1),
+        "CL-37: the first facet checks at most once"
+    );
     assert_eq!(rows[1]["checks"], 0, "CL-37: the second reuses that check");
     assert!(rows.iter().all(|row| row["ms"].as_u64().is_some()), "CL-37");
     assert_eq!(
