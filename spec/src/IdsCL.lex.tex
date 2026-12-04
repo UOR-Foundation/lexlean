@@ -267,5 +267,13 @@ definition{
   body: (record Rows::IdRow {id := "CL-37", level := "build", suite := "cli-api", statement := "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request held inline at params.request, byte for byte, its files in path order: the request is part of the question, so another request is another question; beside the diagnostics both facets come from one check of the project; times are given only when asked for and are no part of the question; a module that appears where the compiler looks is another question; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, params.request without the facet, or a request that is not an object is a line that is no request; and the WASI instance gives the same answer.", sections := "§8.3, §23.4"}),
   executable: true
 }
+
+definition{
+  name: cl38,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-38", level := "build", suite := "cli-api", statement := "lexlean production run runs a production root on Bytes arguments, each given as hex or as @path for the bytes of a file, with the reference interpreter and writes the bytes it returns, and a definition that is no production root is refused as LLC0202; lexlean serve answers every media type it does not offer itself with the generator named at params.generator, a production root of a media type and a seed, run on the hex seed at params.seed: the facet's spec is lexlean/generated/1, its body is byte for byte what production run writes, as body when it is UTF-8 and as body_hex otherwise, and kappa is the κ-label of those bytes; the seed is part of the question; a media type the router lacks is answered with what the router returns for it; with no media types the router's own list, its answer for the empty media type, follows the list of serve's facets as text/vnd.lexlean.generator-facets; times carry the interpreter's steps and are no part of the question; a generator that is no production root is a refused facet stated as production run's command result; and a generated media type without params.generator, a generator without a seed, and a seed that is not hex are lines that are no request.", sections := "§23.4, §24.7"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}
