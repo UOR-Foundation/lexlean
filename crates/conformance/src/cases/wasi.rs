@@ -1,6 +1,6 @@
 //! The `cli-api` suite, `check` on WASI: CL-25 (SPEC.md §8.3), the
 //! commands that print one document on either host: CL-26 to CL-29, and
-//! `serve`: CL-30, CL-35, CL-36, CL-37, CL-38.
+//! `serve`: CL-30, CL-35, CL-36, CL-37, CL-39.
 //!
 //! The executable is built for `wasm32-wasip1` from this tree and run by
 //! Node's `node:wasi`, a WASI host over the real file system, so a project
@@ -2653,7 +2653,7 @@ pub(crate) fn serve_projection() {
     eprintln!("CL-37: the projection facet is production project's document, natively and on WASI");
 }
 
-/// The generator project of CL-38: one module whose root `facet` routes a
+/// The generator project of CL-39: one module whose root `facet` routes a
 /// media type and a seed to the bytes of that media type, and lists its
 /// media types for the empty one.
 const GENERATOR_MODULE: &str = r#"\begin{lexlean}{Gen.Router}
@@ -2738,7 +2738,7 @@ fn generator_project() -> P {
             project.root.as_str(),
         ],
     );
-    assert_eq!(made.0, 0, "CL-38: init: {made:?}");
+    assert_eq!(made.0, 0, "CL-39: init: {made:?}");
     std::fs::remove_file(project.root.join("src/Main.lex.tex").as_std_path())
         .expect("remove the initial module");
     project.write("src/Gen/Router.lex.tex", GENERATOR_MODULE);
@@ -2752,7 +2752,7 @@ fn generator_project() -> P {
         );
     project.write("lexlean.toml", &config);
     let locked = native(&project.root, &["lock"]);
-    assert_eq!(locked.0, 0, "CL-38: lock: {locked:?}");
+    assert_eq!(locked.0, 0, "CL-39: lock: {locked:?}");
     project
 }
 
@@ -2774,20 +2774,20 @@ fn hex_of(bytes: &[u8]) -> String {
 /// The bytes of a generated facet: `body` as UTF-8, or `body_hex`.
 fn generated_bytes(facet: &serde_json::Value) -> Vec<u8> {
     if let Some(body) = facet["body"].as_str() {
-        assert!(facet.get("body_hex").is_none(), "CL-38: one body");
+        assert!(facet.get("body_hex").is_none(), "CL-39: one body");
         return body.as_bytes().to_vec();
     }
     let hex = facet["body_hex"]
         .as_str()
-        .expect("CL-38: a body or body_hex");
+        .expect("CL-39: a body or body_hex");
     assert!(
         std::str::from_utf8(&lexlean::api::production::bytes_of(hex).expect("hex")).is_err(),
-        "CL-38: body_hex holds bytes that are not UTF-8"
+        "CL-39: body_hex holds bytes that are not UTF-8"
     );
     lexlean::api::production::bytes_of(hex).expect("hex")
 }
 
-/// CL-38.
+/// CL-39.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn serve_generated() {
     use lexlean::artifact::content_id::Kappa;
@@ -2811,23 +2811,23 @@ pub(crate) fn serve_generated() {
                 &seed,
             ],
         );
-        assert_eq!(ran.0, 0, "CL-38: production run: {:?}", ran.2);
+        assert_eq!(ran.0, 0, "CL-39: production run: {:?}", ran.2);
         ran.1
     };
     let params =
         |seed: &[u8]| serde_json::json!({"generator": GENERATOR_ROOT, "seed": hex_of(seed)});
 
     // `production run` writes the bytes the root returns.
-    assert_eq!(run(svg, b"abc"), b"<svg>abc</svg>", "CL-38: the SVG");
+    assert_eq!(run(svg, b"abc"), b"<svg>abc</svg>", "CL-39: the SVG");
     assert_eq!(
         run(binary, b"abc"),
         b"\xff\x00abc",
-        "CL-38: the binary bytes"
+        "CL-39: the binary bytes"
     );
     assert_eq!(
         run("", b""),
         b"application/octet-stream\nimage/svg+xml\n",
-        "CL-38: the router lists its media types for the empty one"
+        "CL-39: the router lists its media types for the empty one"
     );
     let seed_file = project.root.join("seed.bin");
     std::fs::write(seed_file.as_std_path(), b"abc").expect("write the seed");
@@ -2846,7 +2846,7 @@ pub(crate) fn serve_generated() {
     );
     assert_eq!(
         from_file.1, b"<svg>abc</svg>",
-        "CL-38: `@path` is the file's bytes"
+        "CL-39: `@path` is the file's bytes"
     );
     std::fs::remove_file(seed_file.as_std_path()).expect("remove the seed");
     let not_root = native(
@@ -2862,64 +2862,64 @@ pub(crate) fn serve_generated() {
     );
     assert_eq!(
         not_root.0, 2,
-        "CL-38: a definition that is no root is refused"
+        "CL-39: a definition that is no root is refused"
     );
     assert!(
         not_root.2.contains("LLC0202"),
-        "CL-38: as LLC0202: {}",
+        "CL-39: as LLC0202: {}",
         not_root.2
     );
 
     // Each generated facet is the stdout of `production run`, byte for byte,
     // under the κ-label of those bytes, as text or as hex.
     let answer = serve_answer(
-        "CL-38",
+        "CL-39",
         &serve_one(
             &project.root,
             &serve_request(&files, &[svg, binary], &params(b"abc"), "g"),
         ),
     );
     let facets = answer["facets"].as_array().expect("the facets");
-    assert_eq!(facets.len(), 2, "CL-38: one facet for each media type");
+    assert_eq!(facets.len(), 2, "CL-39: one facet for each media type");
     for (facet, (media_type, expected)) in facets
         .iter()
         .zip([(svg, run(svg, b"abc")), (binary, run(binary, b"abc"))])
     {
         assert_eq!(
             facet["media_type"], media_type,
-            "CL-38: in the request's order"
+            "CL-39: in the request's order"
         );
-        assert_eq!(facet["spec"], "lexlean/generated/1", "CL-38: the spec");
+        assert_eq!(facet["spec"], "lexlean/generated/1", "CL-39: the spec");
         let bytes = generated_bytes(facet);
         assert_eq!(
             bytes, expected,
-            "CL-38: the body is the stdout of production run"
+            "CL-39: the body is the stdout of production run"
         );
         assert_eq!(
             facet["kappa"],
             Kappa::of(&bytes).label(),
-            "CL-38: kappa is the κ-label of the bytes"
+            "CL-39: kappa is the κ-label of the bytes"
         );
     }
     assert!(
         facets[1].get("body_hex").is_some(),
-        "CL-38: bytes that are not UTF-8 are hex"
+        "CL-39: bytes that are not UTF-8 are hex"
     );
-    assert!(answer.get("refused").is_none(), "CL-38: nothing is refused");
+    assert!(answer.get("refused").is_none(), "CL-39: nothing is refused");
     let label = answer["request"].as_str().expect("a label").to_owned();
 
     // The same question has the same label and the same answer; another seed
     // is another question.
     let again = serve_answer(
-        "CL-38",
+        "CL-39",
         &serve_one(
             &project.root,
             &serve_request(&files, &[svg, binary], &params(b"abc"), "g"),
         ),
     );
-    assert_eq!(again, answer, "CL-38: one question, one answer");
+    assert_eq!(again, answer, "CL-39: one question, one answer");
     let other = serve_answer(
-        "CL-38",
+        "CL-39",
         &serve_one(
             &project.root,
             &serve_request(&files, &[svg], &params(b"abd"), "h"),
@@ -2928,18 +2928,18 @@ pub(crate) fn serve_generated() {
     assert_ne!(
         other["request"].as_str(),
         Some(label.as_str()),
-        "CL-38: the seed is part of the question"
+        "CL-39: the seed is part of the question"
     );
     assert_eq!(
         generated_bytes(&other["facets"][0]),
         b"<svg>abd</svg>",
-        "CL-38"
+        "CL-39"
     );
 
     // A media type the router has no generator for is answered with what the
     // router returns for it: the model's own refusal is a body.
     let unknown = serve_answer(
-        "CL-38",
+        "CL-39",
         &serve_one(
             &project.root,
             &serve_request(&files, &["text/plain"], &params(b"abc"), "u"),
@@ -2948,29 +2948,29 @@ pub(crate) fn serve_generated() {
     assert_eq!(
         generated_bytes(&unknown["facets"][0]),
         b"refused: text/plain",
-        "CL-38: the router's answer for a media type it lacks"
+        "CL-39: the router's answer for a media type it lacks"
     );
 
     // With no media types and a generator, the list of `serve`'s facets is
     // followed by the router's own list.
     let listed = serve_answer(
-        "CL-38",
+        "CL-39",
         &serve_one(
             &project.root,
             &serve_request(&files, &[], &params(b""), "l"),
         ),
     );
     let facets = listed["facets"].as_array().expect("the facets");
-    assert_eq!(facets.len(), 2, "CL-38: two lists");
+    assert_eq!(facets.len(), 2, "CL-39: two lists");
     assert_eq!(
         facets[1]["media_type"], "text/vnd.lexlean.generator-facets",
-        "CL-38"
+        "CL-39"
     );
-    assert_eq!(facets[1]["spec"], "lexlean/generator-facets/1", "CL-38");
+    assert_eq!(facets[1]["spec"], "lexlean/generator-facets/1", "CL-39");
     assert_eq!(
         generated_bytes(&facets[1]),
         b"application/octet-stream\nimage/svg+xml\n",
-        "CL-38: the router's list"
+        "CL-39: the router's list"
     );
 
     // Times, when asked for, carry the interpreter's steps and are no part of
@@ -2979,23 +2979,23 @@ pub(crate) fn serve_generated() {
         serde_json::from_str(&serve_request(&files, &[svg, binary], &params(b"abc"), "g"))
             .expect("a request");
     timed["timing"] = serde_json::json!(true);
-    let timed = serve_answer("CL-38", &serve_one(&project.root, &format!("{timed}\n")));
+    let timed = serve_answer("CL-39", &serve_one(&project.root, &format!("{timed}\n")));
     let rows = timed["timing"].as_array().expect("the times");
-    assert_eq!(rows.len(), 2, "CL-38: one time for each generated facet");
+    assert_eq!(rows.len(), 2, "CL-39: one time for each generated facet");
     assert!(
         rows.iter()
             .all(|row| row["steps"].as_u64().is_some_and(|steps| steps > 0)),
-        "CL-38: each with its steps"
+        "CL-39: each with its steps"
     );
     assert_eq!(
         timed["request"], answer["request"],
-        "CL-38: times are no part of the question"
+        "CL-39: times are no part of the question"
     );
 
     // A root that is not a production root is a refused facet, stated as the
     // command result of `production run`.
     let refused = serve_answer(
-        "CL-38",
+        "CL-39",
         &serve_one(
             &project.root,
             &serve_request(
@@ -3008,13 +3008,13 @@ pub(crate) fn serve_generated() {
     );
     assert_eq!(
         refused["facets"][0]["refused"], true,
-        "CL-38: the facet is refused"
+        "CL-39: the facet is refused"
     );
     assert!(
         refused["refused"]["body"]
             .as_str()
             .is_some_and(|body| body.contains("LLC0202")),
-        "CL-38: the refusal is production run's: {refused}"
+        "CL-39: the refusal is production run's: {refused}"
     );
 
     // A media type `serve` does not offer, without a generator, a generator
@@ -3035,15 +3035,15 @@ pub(crate) fn serve_generated() {
         ),
     ] {
         let line = serve_answer(
-            "CL-38",
+            "CL-39",
             &serve_one(&project.root, &serve_request(&files, &[svg], &params, "x")),
         );
-        assert!(line.get("request").is_none(), "CL-38: {why}: no question");
+        assert!(line.get("request").is_none(), "CL-39: {why}: no question");
         assert!(
             line["refused"]["body"]
                 .as_str()
                 .is_some_and(|body| body.contains("LLC0001")),
-            "CL-38: {why}: refused as LLC0001"
+            "CL-39: {why}: refused as LLC0001"
         );
     }
 }

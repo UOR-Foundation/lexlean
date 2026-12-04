@@ -20,7 +20,7 @@ and Unreleased holds what has landed since.
 
 - A model's media from its router: `lexlean production run --root <ROOT> --argument <HEX|@PATH>...`
   runs a production root on `Bytes` arguments with the reference interpreter (§17.14) and writes
-  the bytes it returns, certifying nothing (`CL-38`, §24.7); `serve` answers every media type it does
+  the bytes it returns, certifying nothing (`CL-39`, §24.7); `serve` answers every media type it does
   not offer itself with the generator at `params.generator` run on `params.seed`, the body byte for
   byte `production run`'s stdout (`body`, or `body_hex` for bytes that are not UTF-8) under the
   κ-label of the bytes, spec `lexlean/generated/1`, and with no media types adds the router's own
