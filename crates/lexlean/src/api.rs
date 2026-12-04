@@ -13,7 +13,7 @@ use crate::artifact::source_map::{ArtifactKind, MapArtifact, MapSource, SourceMa
 use crate::code;
 use crate::diagnostic::Diagnostic;
 use crate::error::LexLeanError;
-use crate::link::{check_project, CheckedProject};
+use crate::link::{check_project_over, CheckedProject};
 use crate::lock::{compute_lock, parse_lock, read_current_lock, Lock};
 use crate::project::Project;
 pub use crate::project::Selection;
@@ -433,6 +433,128 @@ impl LeanModules {
             ("semantic_id", Json::Str(self.semantic_id.label())),
             ("build_id", Json::Str(self.build_id.label())),
             ("modules", Json::Arr(modules)),
+        ])
+        .to_file_bytes()
+    }
+}
+
+/// One module of a selection in canonical form (§23.4 `fmt --stdout`).
+pub(crate) struct FormattedModule {
+    /// The source module name.
+    module: String,
+    /// The project-relative source path.
+    path: String,
+    /// Whether the file already holds exactly `text`.
+    canonical: bool,
+    /// The canonical source, the bytes `fmt` writes at `path`.
+    text: String,
+}
+
+/// The canonical source of a selection, as `lexlean fmt --stdout` prints it.
+pub(crate) struct FormattedSources {
+    modules: Vec<FormattedModule>,
+}
+
+impl FormattedSources {
+    /// The source module names.
+    pub(crate) fn module_names(&self) -> BTreeSet<String> {
+        self.modules
+            .iter()
+            .map(|module| module.module.clone())
+            .collect()
+    }
+
+    /// The canonical file bytes of the document.
+    pub(crate) fn canonical_bytes(&self) -> Vec<u8> {
+        let modules = self
+            .modules
+            .iter()
+            .map(|module| {
+                Json::object(vec![
+                    ("module", Json::Str(module.module.clone())),
+                    ("path", Json::Str(module.path.clone())),
+                    ("canonical", Json::Bool(module.canonical)),
+                    (
+                        "kappa",
+                        Json::Str(Kappa::of(module.text.as_bytes()).label()),
+                    ),
+                    ("text", Json::Str(module.text.clone())),
+                ])
+            })
+            .collect();
+        Json::object(vec![
+            ("spec", Json::Str("lexlean/formatted-source/1".to_owned())),
+            ("modules", Json::Arr(modules)),
+        ])
+        .to_file_bytes()
+    }
+}
+
+/// The kinds of the output rows of a build manifest (§21.6), which are the
+/// kinds `lexlean build --stdout --kind` selects among.
+pub(crate) const BUILD_OUTPUT_KINDS: [&str; 7] = [
+    "coverage",
+    "declarations",
+    "lean",
+    "lexicon-closure",
+    "map",
+    "production-eligibility",
+    "tex",
+];
+
+/// The output files of a build, as `lexlean build --stdout` prints them.
+pub(crate) struct BuildFiles {
+    source_id: Kappa,
+    semantic_id: Kappa,
+    build_id: Kappa,
+    modules: BTreeSet<String>,
+    /// The selected output rows of the manifest, in its order, each with
+    /// the text `build` writes at the row's path.
+    files: Vec<(FileRow, String)>,
+}
+
+impl BuildFiles {
+    /// The source module names of the build.
+    pub(crate) fn module_names(&self) -> BTreeSet<String> {
+        self.modules.clone()
+    }
+
+    /// The source ID.
+    pub(crate) fn source_id(&self) -> Kappa {
+        self.source_id
+    }
+
+    /// The semantic ID.
+    pub(crate) fn semantic_id(&self) -> Kappa {
+        self.semantic_id
+    }
+
+    /// The build ID `build` publishes the same files under.
+    pub(crate) fn build_id(&self) -> Kappa {
+        self.build_id
+    }
+
+    /// The canonical file bytes of the document.
+    pub(crate) fn canonical_bytes(&self) -> Vec<u8> {
+        let files = self
+            .files
+            .iter()
+            .map(|(row, text)| {
+                Json::object(vec![
+                    ("kind", Json::Str(row.kind.clone())),
+                    ("path", Json::Str(row.path.clone())),
+                    ("byte_length", Json::from_usize(row.byte_length)),
+                    ("kappa", Json::Str(row.kappa.label())),
+                    ("text", Json::Str(text.clone())),
+                ])
+            })
+            .collect();
+        Json::object(vec![
+            ("spec", Json::Str("lexlean/build-files/1".to_owned())),
+            ("source_id", Json::Str(self.source_id.label())),
+            ("semantic_id", Json::Str(self.semantic_id.label())),
+            ("build_id", Json::Str(self.build_id.label())),
+            ("files", Json::Arr(files)),
         ])
         .to_file_bytes()
     }
@@ -1139,11 +1261,314 @@ impl Engine {
     }
 
     fn checked(&self, selection: &Selection) -> Result<(CheckedProject, Lock), LexLeanError> {
+        self.checked_over(selection, &BTreeMap::new())
+    }
+
+    /// [`Self::checked`] with the bytes of some of the project's own modules
+    /// given in place of their files (`link::check_project_over`).
+    fn checked_over(
+        &self,
+        selection: &Selection,
+        overlay: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<(CheckedProject, Lock), LexLeanError> {
         let (lock, packages) =
             read_current_lock(&self.project).map_err(LexLeanError::from_diagnostics)?;
         CHECKS.with(|checks| checks.set(checks.get() + 1));
-        let checked = check_project(&self.project, selection, &lock, packages)?;
+        let checked = check_project_over(&self.project, selection, &lock, packages, overlay)?;
         Ok((checked, lock))
+    }
+
+    /// The canonical source of a selection as `lexlean fmt --stdout` prints
+    /// it (§23.4): the text `fmt` writes for each module, proved as `fmt`
+    /// proves it, with no lock and no write, so it runs where `fmt` is
+    /// refused (§8.3). It is not an [`Engine`] method of §24.1; the CLI is
+    /// its one caller.
+    pub(crate) fn formatted(
+        &self,
+        selection: &Selection,
+    ) -> Result<FormattedSources, LexLeanError> {
+        self.bound("fmt", self.formatted_inner(selection))
+    }
+
+    fn formatted_inner(&self, selection: &Selection) -> Result<FormattedSources, LexLeanError> {
+        let raw_bytes = |relative: &str| -> Result<Vec<u8>, LexLeanError> {
+            let path = self
+                .project
+                .confined_file(relative)
+                .map_err(LexLeanError::from_diagnostic)?;
+            std::fs::read(path.as_std_path())
+                .map_err(|io_error| host_failure(format!("{relative}: {io_error}")))
+        };
+        // What `fmt` does in its scratch copy is done here over the files:
+        // every module of the project is NFC/LF-normalized first (the part
+        // of formatting that precedes parsing, §23.5), the project is
+        // checked as normalized (the "before" IR), and then with the
+        // canonical text (the "after" IR).
+        let mut overlay: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        for relative in self
+            .project
+            .all_modules()
+            .map_err(LexLeanError::from_diagnostics)?
+            .values()
+        {
+            let bytes = raw_bytes(relative)?;
+            let normalized = crate::source::normalize::normalize(relative, &bytes, true)
+                .map_err(LexLeanError::from_diagnostics)?;
+            if normalized.text.as_bytes() != bytes.as_slice() {
+                overlay.insert(relative.clone(), normalized.text.into_bytes());
+            }
+        }
+        let (before, _lock) = self.checked_over(selection, &overlay)?;
+        let mut modules: Vec<FormattedModule> = Vec::new();
+        let mut rewritten = false;
+        for (name, module) in &before.modules {
+            // A module of a source package is the package's file (§10.5).
+            if module.document.origin.is_some() {
+                continue;
+            }
+            let canonical = crate::fmt::canonical_source(module, &before.closure)
+                .map_err(LexLeanError::from_diagnostic)?;
+            let raw = raw_bytes(&module.document.source_path)?;
+            let already = raw == canonical.as_bytes();
+            if !already {
+                rewritten = true;
+                overlay.insert(
+                    module.document.source_path.clone(),
+                    canonical.clone().into_bytes(),
+                );
+            }
+            modules.push(FormattedModule {
+                module: name.clone(),
+                path: module.document.source_path.clone(),
+                canonical: already,
+                text: canonical,
+            });
+        }
+        if rewritten {
+            match self.checked_over(selection, &overlay) {
+                Ok((after, _)) => {
+                    if before.semantic_id != after.semantic_id {
+                        return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                            code!("LLI9001"),
+                            "phase fmt: formatting did not preserve linked IR; nothing was printed",
+                        )));
+                    }
+                    // The canonical text must itself be a fixed point.
+                    for (name, module) in &after.modules {
+                        if module.document.origin.is_some() {
+                            continue;
+                        }
+                        let again = crate::fmt::canonical_source(module, &after.closure)
+                            .map_err(LexLeanError::from_diagnostic)?;
+                        if again != module.normalized {
+                            return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                                code!("LLI9001"),
+                                format!(
+                                    "phase fmt: the canonical text of `{name}` is not a formatting fixed point; nothing was printed"
+                                ),
+                            )));
+                        }
+                    }
+                }
+                Err(error) => {
+                    return Err(LexLeanError::from_diagnostic(
+                        Diagnostic::new(
+                            code!("LLI9001"),
+                            "phase fmt: the canonical rewrite does not re-check; nothing was printed",
+                        )
+                        .with_note(format!("{error}")),
+                    ));
+                }
+            }
+        }
+        Ok(FormattedSources { modules })
+    }
+
+    /// The output files of a build of a selection as `lexlean build --stdout`
+    /// prints them (§23.4): the `check` pipeline and [`render_build`], with no
+    /// lock and no publication, so it runs where `build` is refused (§8.3).
+    /// `kinds` selects output rows of the manifest by kind; empty selects
+    /// them all. It is not an [`Engine`] method of §24.1; the CLI is its one
+    /// caller.
+    pub(crate) fn build_files(
+        &self,
+        request: &BuildRequest,
+        kinds: &BTreeSet<String>,
+    ) -> Result<BuildFiles, LexLeanError> {
+        self.bound("build", self.build_files_inner(request, kinds))
+    }
+
+    fn build_files_inner(
+        &self,
+        request: &BuildRequest,
+        kinds: &BTreeSet<String>,
+    ) -> Result<BuildFiles, LexLeanError> {
+        let (checked, _lock) = self.checked(&request.selection)?;
+        let rendered = render_build(&self.project, &checked)?;
+        let by_path: BTreeMap<&str, &[u8]> = rendered
+            .files
+            .iter()
+            .map(|(path, bytes)| (path.as_str(), bytes.as_slice()))
+            .collect();
+        let mut files: Vec<(FileRow, String)> = Vec::new();
+        for row in &rendered.manifest.outputs {
+            if !kinds.is_empty() && !kinds.contains(&row.kind) {
+                continue;
+            }
+            let text = by_path
+                .get(row.path.as_str())
+                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                .ok_or_else(|| {
+                    LexLeanError::from_diagnostic(Diagnostic::new(
+                        code!("LLI9001"),
+                        format!(
+                            "phase build: the output `{}` of the manifest is not a UTF-8 file of the build",
+                            row.path
+                        ),
+                    ))
+                })?;
+            files.push((row.clone(), text.to_owned()));
+        }
+        // The order the manifest is written in: by kind, then path (§21.6).
+        files.sort_by(|left, right| left.0.cmp(&right.0));
+        Ok(BuildFiles {
+            source_id: checked.source_id,
+            semantic_id: checked.semantic_id,
+            build_id: rendered.build_id,
+            modules: checked.modules.keys().cloned().collect(),
+            files,
+        })
+    }
+
+    /// The entries of the project's lexicon as `lexlean lexicon` prints them
+    /// (§23.4): the packages the current lock pins, read as `check` reads
+    /// them, with no module checked, no lock taken, and nothing written.
+    /// `ids` selects entries by qualified ID and `search` by a text their
+    /// qualified ID or a form's surface contains; an entry must satisfy both.
+    /// It is not an [`Engine`] method of §24.1; the CLI is its one caller.
+    pub(crate) fn lexicon(
+        &self,
+        ids: &BTreeSet<String>,
+        search: Option<&str>,
+    ) -> Result<Vec<u8>, LexLeanError> {
+        self.bound("lexicon", self.lexicon_inner(ids, search))
+    }
+
+    fn lexicon_inner(
+        &self,
+        ids: &BTreeSet<String>,
+        search: Option<&str>,
+    ) -> Result<Vec<u8>, LexLeanError> {
+        use crate::lexicon::entry::{Associativity, Channel};
+        let (_lock, mut packages) =
+            read_current_lock(&self.project).map_err(LexLeanError::from_diagnostics)?;
+        packages.sort_by(|left, right| left.id.cmp(&right.id));
+        let mut found: BTreeSet<&str> = BTreeSet::new();
+        let mut entries: Vec<Json> = Vec::new();
+        for package in &packages {
+            for entry in package.entries.values() {
+                let qualified = format!("{}::{}", package.id, entry.id);
+                if let Some(wanted) = ids.get(&qualified) {
+                    found.insert(wanted.as_str());
+                } else if !ids.is_empty() {
+                    continue;
+                }
+                let matches = match search {
+                    None => true,
+                    Some(text) => {
+                        qualified.contains(text)
+                            || entry.forms.iter().any(|form| form.surface.contains(text))
+                    }
+                };
+                if !matches {
+                    continue;
+                }
+                let forms = entry
+                    .forms
+                    .iter()
+                    .map(|form| {
+                        Json::object(vec![
+                            ("id", Json::Str(form.id.clone())),
+                            (
+                                "channel",
+                                Json::Str(
+                                    match form.channel {
+                                        Channel::Text => "text",
+                                        Channel::Math => "math",
+                                        Channel::Both => "both",
+                                    }
+                                    .to_owned(),
+                                ),
+                            ),
+                            ("surface", Json::Str(form.surface.clone())),
+                            ("canonical_source", Json::Bool(form.canonical_source)),
+                            (
+                                "features",
+                                Json::Arr(form.features.iter().cloned().map(Json::Str).collect()),
+                            ),
+                        ])
+                    })
+                    .collect();
+                let mut row = vec![
+                    ("id", Json::Str(qualified)),
+                    ("package", Json::Str(package.id.clone())),
+                    ("version", Json::Str(package.version.clone())),
+                    ("entry", Json::Str(entry.id.clone())),
+                    ("category", Json::Str(entry.category.as_str().to_owned())),
+                    ("frame", Json::Str(entry.frame.as_str().to_owned())),
+                    ("surface_arity", Json::Int(i64::from(entry.surface_arity))),
+                    ("forms", Json::Arr(forms)),
+                ];
+                if let Some(signature) = &entry.signature_canonical {
+                    row.push(("signature", Json::Str(signature.clone())));
+                }
+                if let Some(kappa) = &entry.signature_hash {
+                    row.push(("signature_kappa", Json::Str(kappa.label())));
+                }
+                if let Some(precedence) = entry.precedence {
+                    row.push(("precedence", Json::Int(i64::from(precedence))));
+                }
+                if let Some(associativity) = entry.associativity {
+                    row.push((
+                        "associativity",
+                        Json::Str(
+                            match associativity {
+                                Associativity::Left => "left",
+                                Associativity::Right => "right",
+                                Associativity::None => "none",
+                            }
+                            .to_owned(),
+                        ),
+                    ));
+                }
+                entries.push(Json::object(row));
+            }
+        }
+        if let Some(missing) = ids.iter().find(|id| !found.contains(id.as_str())) {
+            return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                code!("LLC0001"),
+                format!(
+                    "`{missing}` is not an entry of the project's lexicon; an entry is named `<package>::<entry>`"
+                ),
+            )));
+        }
+        let packages = packages
+            .iter()
+            .map(|package| {
+                Json::object(vec![
+                    ("id", Json::Str(package.id.clone())),
+                    ("version", Json::Str(package.version.clone())),
+                    ("manifest_kappa", Json::Str(package.manifest_kappa.label())),
+                    ("tree_kappa", Json::Str(package.tree_kappa.label())),
+                ])
+            })
+            .collect();
+        Ok(Json::object(vec![
+            ("spec", Json::Str("lexlean/lexicon-entries/1".to_owned())),
+            ("packages", Json::Arr(packages)),
+            ("entries", Json::Arr(entries)),
+        ])
+        .to_file_bytes())
     }
 
     /// The checked project for reading only. Inside [`share_checks`] one
