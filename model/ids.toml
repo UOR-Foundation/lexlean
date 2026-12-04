@@ -1616,13 +1616,19 @@ statement = "An answer of lexlean serve is a function of what the compiler read:
 id = "CL-36"
 level = "build"
 suite = "cli-api"
-statement = "lexlean serve keeps nothing of a project between requests: over a planted run that begins with a line that is no request, breaks a module, sends such a line again, restores the module, adds and changes a file the compiler does not read, and adds a module, one kept process answers each request with exactly the bytes a process of its own gives, and requests that ask one question have one answer; the executable built for wasm32-wasip1 exports memory, _start, and __main_void, and one instance of it entered once for each request, first through _start and then through __main_void, with the request waiting on its stdin and the end of input after it, returns 0 from every call, a refusal among them, without calling proc_exit or trapping, and writes at each call the one answer a fresh instance and the native process give."
+statement = "lexlean serve keeps nothing that can change an answer from one request to the next: over a planted run that begins with a line that is no request, breaks a module, sends such a line again, restores the module, adds and changes a file the compiler does not read, and adds a module, one kept process answers each request with exactly the bytes a process of its own gives, and requests that ask one question have one answer; the executable built for wasm32-wasip1 exports memory, _start, and __main_void, and one instance of it entered once for each request, first through _start and then through __main_void, with the request waiting on its stdin and the end of input after it, returns 0 from every call, a refusal among them, without calling proc_exit or trapping, and writes at each call the one answer a fresh instance and the native process give."
 
 [[id]]
 id = "CL-37"
 level = "build"
 suite = "cli-api"
 statement = "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request held inline at params.request, byte for byte, its files in path order: the request is part of the question, so another request is another question; beside the diagnostics both facets come from one check of the project; times are given only when asked for and are no part of the question; a module that appears where the compiler looks is another question; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, params.request without the facet, or a request that is not an object is a line that is no request; and the WASI instance gives the same answer."
+
+[[id]]
+id = "CL-38"
+level = "build"
+suite = "cli-api"
+statement = "lexlean serve keeps the check of a project and selection from one request to the next and uses it again only while every file it read holds the same κ-label, every path it looked for is still there or still absent, the source roots list the same modules and the loaded project is the same: a repeated request is answered with no check made and with the bytes a fresh process gives, its timing showing checks 0; an edited module, a module that appears beneath a source root, and a changed configuration are each checked again and answered as a fresh process answers; and elaborations counts the checks the answer is computed from, kept or made, so no answer depends on what was asked before."
 
 [[id]]
 id = "SE-01"

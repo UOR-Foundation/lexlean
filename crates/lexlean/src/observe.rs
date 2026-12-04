@@ -25,7 +25,7 @@ use std::sync::Mutex;
 use crate::artifact::content_id::Kappa;
 
 /// What was read while a record was open.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Observed {
     /// Each file read, with the κ-label of the bytes read.
     pub(crate) read: BTreeMap<String, Kappa>,
@@ -181,6 +181,44 @@ pub(crate) fn listed(path: &Path) {
     if OPEN.load(Ordering::SeqCst) != 0 {
         note(path, |observed, name| {
             observed.listed.insert(name);
+        });
+    }
+}
+
+/// Whether every file `observed` read beneath `root` still holds the bytes
+/// of the label it was read with, and every path it looked for is still
+/// there or still absent. Nothing is recorded: the caller replays the
+/// record when it holds.
+pub(crate) fn still_holds(root: &Path, observed: &Observed) -> bool {
+    observed.read.iter().all(|(name, kappa)| {
+        std::fs::read(root.join(name)).is_ok_and(|bytes| Kappa::of(&bytes) == *kappa)
+    }) && observed
+        .probed
+        .iter()
+        .all(|(name, found)| std::fs::symlink_metadata(root.join(name)).is_ok() == *found)
+}
+
+/// Note in every open record what `observed` read beneath `root`, as if it
+/// had been read again: a kept result is reported with the reads it was
+/// computed from (§23.4). The module listing is not replayed: the caller
+/// walks the source roots again, which notes it afresh.
+pub(crate) fn replay(root: &Path, observed: &Observed) {
+    if OPEN.load(Ordering::SeqCst) == 0 {
+        return;
+    }
+    for (name, kappa) in &observed.read {
+        note(&root.join(name), |record, path| {
+            record.read.insert(path, *kappa);
+        });
+    }
+    for (name, found) in &observed.probed {
+        note(&root.join(name), |record, path| {
+            record.probed.insert(path, *found);
+        });
+    }
+    for (name, module) in &observed.modules {
+        note(&root.join(name), |record, path| {
+            record.modules.insert(path, module.clone());
         });
     }
 }

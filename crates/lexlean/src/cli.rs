@@ -954,7 +954,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         ("compiler", Json::Str(serve_compiler())),
         (
             "elaborations",
-            Json::Int(i64::try_from(shared_checks.made()).unwrap_or(i64::MAX)),
+            Json::Int(i64::try_from(shared_checks.asked()).unwrap_or(i64::MAX)),
         ),
     ];
     if let Some(id) = &request.id {

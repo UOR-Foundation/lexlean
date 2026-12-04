@@ -33,25 +33,44 @@ pub struct Engine {
     project: Project,
 }
 
-/// One shared check: the project root, its configuration name and the
-/// selection, with what checking them gave.
-type SharedCheck = (
-    (Utf8PathBuf, String, Selection),
-    std::rc::Rc<(CheckedProject, Lock)>,
-);
+/// What a check is a check of: the project root, the κ-label of the loaded
+/// project (its configuration and workspace as read), and the selection.
+type CheckKey = (Utf8PathBuf, Kappa, Selection);
+
+/// One shared check: what it is a check of, with what checking gave.
+type SharedCheck = (CheckKey, std::rc::Rc<(CheckedProject, Lock)>);
+
+/// A check kept from one `serve` request to the next: what it was computed
+/// over, and the result. It is used again only while every file it read
+/// still holds the same label and every path it looked for is still there
+/// or still absent, so a kept check gives the answer a new one would.
+struct KeptCheck {
+    key: CheckKey,
+    root: std::path::PathBuf,
+    observed: crate::observe::Observed,
+    checked: std::rc::Rc<(CheckedProject, Lock)>,
+}
+
+/// How many checks `serve` keeps across requests: the most recent ones.
+const KEPT_CHECKS: usize = 8;
 
 std::thread_local! {
     /// The checks shared within one `serve` request, when one is open.
     static SHARED: std::cell::RefCell<Option<Vec<SharedCheck>>> =
         const { std::cell::RefCell::new(None) };
+    /// The checks kept across `serve` requests, the most recent last.
+    static KEPT: std::cell::RefCell<Vec<KeptCheck>> = const { std::cell::RefCell::new(Vec::new()) };
     /// How many times this thread has checked a project.
     static CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many checks this thread's answers asked for, kept or made.
+    static ASKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// While the returned guard lives, [`Engine::checked_shared`] shares one
 /// check of each project and selection; it counts the checks made.
 pub(crate) struct SharedChecks {
     start: u64,
+    asked: u64,
 }
 
 /// Open a scope in which checks are shared (`serve`, §23.4).
@@ -59,6 +78,7 @@ pub(crate) fn share_checks() -> SharedChecks {
     SHARED.with(|shared| *shared.borrow_mut() = Some(Vec::new()));
     SharedChecks {
         start: CHECKS.with(std::cell::Cell::get),
+        asked: ASKED.with(std::cell::Cell::get),
     }
 }
 
@@ -66,6 +86,12 @@ impl SharedChecks {
     /// The checks made since the scope opened.
     pub(crate) fn made(&self) -> u64 {
         CHECKS.with(std::cell::Cell::get) - self.start
+    }
+
+    /// The checks the answer is computed from, whether kept or made: what
+    /// a fresh process would make, so it does not depend on history.
+    pub(crate) fn asked(&self) -> u64 {
+        ASKED.with(std::cell::Cell::get) - self.asked
     }
 }
 
@@ -1130,7 +1156,7 @@ impl Engine {
     ) -> Result<std::rc::Rc<(CheckedProject, Lock)>, LexLeanError> {
         let key = (
             self.project.root.clone(),
-            self.project.config_name.clone(),
+            Kappa::of(format!("{:?}", self.project).as_bytes()),
             selection.clone(),
         );
         let held = SHARED.with(|shared| {
@@ -1143,7 +1169,47 @@ impl Engine {
         if let Some(checked) = held {
             return Ok(checked);
         }
-        let checked = std::rc::Rc::new(self.checked(selection)?);
+        ASKED.with(|asked| asked.set(asked.get() + 1));
+        let sharing = SHARED.with(|shared| shared.borrow().is_some());
+        if !sharing {
+            return Ok(std::rc::Rc::new(self.checked(selection)?));
+        }
+        let root = self.project.root.as_std_path().to_path_buf();
+        // A check kept from an earlier request, while what it read holds.
+        let kept = KEPT.with(|kept| {
+            let mut kept = kept.borrow_mut();
+            let at = kept.iter().position(|entry| entry.key == key)?;
+            let entry = kept.remove(at);
+            if !crate::observe::still_holds(&entry.root, &entry.observed) {
+                return None;
+            }
+            // The source roots are walked again, which notes the listing
+            // afresh; a module that appeared or went is another question.
+            let (walked, now) = crate::observe::record(&entry.root, || self.project.all_modules());
+            (walked.is_ok() && now.listed == entry.observed.listed).then_some(entry)
+        });
+        let checked = if let Some(entry) = kept {
+            crate::observe::replay(&entry.root, &entry.observed);
+            let checked = std::rc::Rc::clone(&entry.checked);
+            KEPT.with(|kept| kept.borrow_mut().push(entry));
+            checked
+        } else {
+            let (result, observed) = crate::observe::record(&root, || self.checked(selection));
+            let checked = std::rc::Rc::new(result?);
+            KEPT.with(|kept| {
+                let mut kept = kept.borrow_mut();
+                kept.push(KeptCheck {
+                    key: key.clone(),
+                    root,
+                    observed,
+                    checked: std::rc::Rc::clone(&checked),
+                });
+                if kept.len() > KEPT_CHECKS {
+                    kept.remove(0);
+                }
+            });
+            checked
+        };
         SHARED.with(|shared| {
             if let Some(rows) = shared.borrow_mut().as_mut() {
                 rows.push((key, std::rc::Rc::clone(&checked)));

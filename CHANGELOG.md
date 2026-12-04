@@ -18,6 +18,11 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `serve` keeps the check of a project and selection across requests and uses it again only while every
+  file it read holds the same κ-label, every path it looked for is unchanged, the source roots list the
+  same modules and the loaded project is the same (`CL-38`, §23.4). A save that changes nothing then
+  makes no check; answers are unchanged byte for byte, and `elaborations` counts the checks an answer
+  is computed from, kept or made.
 - `serve` answers the projection: `application/vnd.lexlean.production-projection+json`, whose body is
   byte for byte what `production project --request` prints for the request object held inline at
   `params.request` (`CL-37`, §23.4). The facets of one request now share one check of the project, so
