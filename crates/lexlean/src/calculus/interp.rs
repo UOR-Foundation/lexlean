@@ -191,7 +191,7 @@ fn parse_decimal(text: &str) -> Option<Result<i128, ()>> {
 }
 
 #[allow(clippy::too_many_lines)]
-fn primitive(operation: &Prim, values: &[Rv]) -> Out {
+pub(crate) fn primitive(operation: &Prim, values: &[Rv]) -> Out {
     use Rv::{Bool, Bytes, Fixed, Int, List, Nat, Str};
     match (operation, values) {
         (Prim::NatAdd, [Nat(a), Nat(b)]) => nat_result(u128::from(*a) + u128::from(*b)),
@@ -387,7 +387,7 @@ fn slice<T>(items: &[T], start: u64, count: u64) -> Option<&[T]> {
     Some(&items[start..end])
 }
 
-fn destruct(shape: Shape, value: &Rv) -> Option<Vec<Rv>> {
+pub(crate) fn destruct(shape: Shape, value: &Rv) -> Option<Vec<Rv>> {
     match (shape, value) {
         (Shape::None, Rv::None) | (Shape::Unit, Rv::Unit) => Some(Vec::new()),
         (Shape::Some, Rv::Some(inner))
@@ -412,7 +412,7 @@ fn destruct(shape: Shape, value: &Rv) -> Option<Vec<Rv>> {
     }
 }
 
-fn construct(shape: Shape, values: Vec<Rv>) -> Out {
+pub(crate) fn construct(shape: Shape, values: Vec<Rv>) -> Out {
     let mut values = values;
     match (shape, values.len()) {
         (Shape::None, 0) => Out::Value(Rv::None, 0),

@@ -13,8 +13,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use super::check::Checker;
-use super::{Expr, IntKind, OrderingValue, Prim, Program, Shape, Ty, Value};
+use super::imperative::{Atom, CoreProgram, Rhs, Stmt};
+use super::{IntKind, OrderingValue, Prim, Program, Shape, Ty, Value};
 
 /// The runtime every `ts-std` module carries, printed before the program.
 pub const RUNTIME: &str = include_str!("ts_runtime.ts");
@@ -162,296 +162,24 @@ fn literal(value: &Value, ty: &Ty) -> Result<String, String> {
     })
 }
 
-/// Whether a primitive can return `OVERFLOW`.
-fn prim_fallible(operation: &Prim) -> bool {
-    matches!(
-        operation,
-        Prim::NatAdd
-            | Prim::NatMul
-            | Prim::IntAdd
-            | Prim::IntSub
-            | Prim::IntMul
-            | Prim::IntNeg
-            | Prim::IntQuot
-            | Prim::IntRem
-            | Prim::ParseDecimal { target: Ty::Int }
-    )
-}
-
-struct Dispatcher {
-    index: usize,
-    parameters: Vec<Ty>,
-    result: Ty,
-    members: Vec<(u64, usize)>,
-}
-
-enum Dest {
-    Return,
-    Assign(String),
-}
-
-struct Renderer<'a> {
-    program: &'a Program,
-    fallible: Vec<bool>,
-    dispatchers: BTreeMap<String, Dispatcher>,
-    dispatcher_fallible: Vec<bool>,
+struct Printer<'a> {
+    program: &'a CoreProgram,
     out: String,
     temp: u64,
-    me: u64,
-    looping: Option<Vec<u64>>,
 }
 
-fn walk(expr: &Expr, visit: &mut dyn FnMut(&Expr)) {
-    visit(expr);
-    match expr {
-        Expr::Value { .. } | Expr::Var { .. } => {}
-        Expr::Let { bound, body, .. } => {
-            walk(bound, visit);
-            walk(body, visit);
-        }
-        Expr::Cond {
-            condition,
-            then_branch,
-            else_branch,
-        } => {
-            walk(condition, visit);
-            walk(then_branch, visit);
-            walk(else_branch, visit);
-        }
-        Expr::Match {
-            scrutinee, arms, ..
-        } => {
-            walk(scrutinee, visit);
-            for arm in arms {
-                walk(&arm.body, visit);
-            }
-        }
-        Expr::Build { operands, .. }
-        | Expr::Call { operands, .. }
-        | Expr::Prim { operands, .. } => {
-            for operand in operands {
-                walk(operand, visit);
-            }
-        }
-        Expr::Closure { captures, .. } => {
-            for capture in captures {
-                walk(capture, visit);
-            }
-        }
-        Expr::Apply { target, operands } => {
-            walk(target, visit);
-            for operand in operands {
-                walk(operand, visit);
-            }
-        }
-        Expr::First { value } | Expr::Second { value } | Expr::Field { value, .. } => {
-            walk(value, visit);
-        }
+fn atom(value: &Atom) -> Result<String, String> {
+    match value {
+        Atom::Var { name } => Ok(format!("v{name}")),
+        Atom::Lit { ty, value } => literal(value, ty),
     }
 }
 
-impl<'a> Renderer<'a> {
-    fn new(program: &'a Program) -> Result<Self, String> {
-        let mut dispatchers: BTreeMap<String, Dispatcher> = BTreeMap::new();
-        for function in &program.functions {
-            let mut found = Vec::new();
-            walk(&function.body, &mut |expr| {
-                if let Expr::Closure { function, captures } = expr {
-                    found.push((*function, captures.len()));
-                }
-            });
-            for (target, captured) in found {
-                let callee = usize::try_from(target)
-                    .ok()
-                    .and_then(|at| program.functions.get(at))
-                    .ok_or_else(|| format!("ts-std: closure of missing function {target}"))?;
-                let parameters = callee.types[captured..].to_vec();
-                let key = type_key(&Ty::Fn {
-                    parameters: parameters.clone(),
-                    result: Box::new(callee.result.clone()),
-                });
-                let next = dispatchers.len();
-                let entry = dispatchers.entry(key).or_insert_with(|| Dispatcher {
-                    index: next,
-                    parameters,
-                    result: callee.result.clone(),
-                    members: Vec::new(),
-                });
-                if !entry.members.contains(&(target, captured)) {
-                    entry.members.push((target, captured));
-                }
-            }
-        }
-        for dispatcher in dispatchers.values_mut() {
-            dispatcher.members.sort_unstable();
-        }
-        let mut renderer = Self {
-            program,
-            fallible: vec![false; program.functions.len()],
-            dispatcher_fallible: vec![false; dispatchers.len()],
-            dispatchers,
-            out: String::new(),
-            temp: 0,
-            me: 0,
-            looping: None,
-        };
-        renderer.failure_typing()?;
-        Ok(renderer)
-    }
+fn atoms(values: &[Atom]) -> Result<Vec<String>, String> {
+    values.iter().map(atom).collect()
+}
 
-    /// The least fixed point of "can return `OVERFLOW`" over calls and
-    /// applications (§17.16 *Failure typing*, decided here independently).
-    fn failure_typing(&mut self) -> Result<(), String> {
-        loop {
-            let mut changed = false;
-            for (index, function) in self.program.functions.iter().enumerate() {
-                if self.fallible[index] {
-                    continue;
-                }
-                let mut scope: Vec<(u64, Ty)> = function
-                    .parameters
-                    .iter()
-                    .copied()
-                    .zip(function.types.iter().cloned())
-                    .collect();
-                if self.may_fail(&function.body, &mut scope)? {
-                    self.fallible[index] = true;
-                    changed = true;
-                }
-            }
-            for dispatcher in self.dispatchers.values() {
-                let fails = dispatcher
-                    .members
-                    .iter()
-                    .any(|(member, _)| self.fallible[*member as usize]);
-                if fails && !self.dispatcher_fallible[dispatcher.index] {
-                    self.dispatcher_fallible[dispatcher.index] = true;
-                    changed = true;
-                }
-            }
-            if !changed {
-                return Ok(());
-            }
-        }
-    }
-
-    fn type_of(&self, expr: &Expr, scope: &mut Vec<(u64, Ty)>) -> Result<Ty, String> {
-        Checker {
-            program: self.program,
-        }
-        .expr(expr, scope)
-    }
-
-    fn may_fail(&self, expr: &Expr, scope: &mut Vec<(u64, Ty)>) -> Result<bool, String> {
-        // Sites are found by a walk; an application needs its target's type,
-        // which the walk below computes with a scope it maintains itself.
-        Ok(match expr {
-            Expr::Value { .. } | Expr::Var { .. } => false,
-            Expr::Let {
-                name,
-                ty,
-                bound,
-                body,
-            } => {
-                if self.may_fail(bound, scope)? {
-                    return Ok(true);
-                }
-                scope.push((*name, ty.clone()));
-                let result = self.may_fail(body, scope);
-                scope.pop();
-                result?
-            }
-            Expr::Cond {
-                condition,
-                then_branch,
-                else_branch,
-            } => {
-                self.may_fail(condition, scope)?
-                    || self.may_fail(then_branch, scope)?
-                    || self.may_fail(else_branch, scope)?
-            }
-            Expr::Match {
-                scrutinee, arms, ..
-            } => {
-                if self.may_fail(scrutinee, scope)? {
-                    return Ok(true);
-                }
-                let scrutinee_ty = self.type_of(scrutinee, scope)?;
-                for arm in arms {
-                    let fields = self.shape_fields(arm.shape, &scrutinee_ty)?;
-                    let depth = scope.len();
-                    scope.extend(arm.binders.iter().copied().zip(fields));
-                    let fails = self.may_fail(&arm.body, scope);
-                    scope.truncate(depth);
-                    if fails? {
-                        return Ok(true);
-                    }
-                }
-                false
-            }
-            Expr::Build {
-                shape, operands, ..
-            } => {
-                *shape == Shape::Succ || self.any_fail(operands, scope)?
-            }
-            Expr::Call { function, operands } => {
-                self.fallible[*function as usize] || self.any_fail(operands, scope)?
-            }
-            Expr::Closure { captures, .. } => self.any_fail(captures, scope)?,
-            Expr::Apply { target, operands } => {
-                let ty = self.type_of(target, scope)?;
-                self.dispatcher_of(&ty)
-                    .is_some_and(|index| self.dispatcher_fallible[index])
-                    || self.may_fail(target, scope)?
-                    || self.any_fail(operands, scope)?
-            }
-            Expr::Prim {
-                operation,
-                operands,
-            } => prim_fallible(operation) || self.any_fail(operands, scope)?,
-            Expr::First { value } | Expr::Second { value } | Expr::Field { value, .. } => {
-                self.may_fail(value, scope)?
-            }
-        })
-    }
-
-    fn any_fail(&self, exprs: &[Expr], scope: &mut Vec<(u64, Ty)>) -> Result<bool, String> {
-        for expr in exprs {
-            if self.may_fail(expr, scope)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    fn dispatcher_of(&self, ty: &Ty) -> Option<usize> {
-        self.dispatchers.get(&type_key(ty)).map(|d| d.index)
-    }
-
-    fn shape_fields(&self, shape: Shape, ty: &Ty) -> Result<Vec<Ty>, String> {
-        Ok(match (shape, ty) {
-            (Shape::Some, Ty::Option { value }) => vec![*value.clone()],
-            (Shape::Ok, Ty::Result { ok, .. }) => vec![*ok.clone()],
-            (Shape::Error, Ty::Result { error, .. }) => vec![*error.clone()],
-            (Shape::Cons, Ty::List { element }) => vec![*element.clone(), ty.clone()],
-            (Shape::Succ, Ty::Nat) => vec![Ty::Nat],
-            (Shape::Pair, Ty::Pair { left, right }) => vec![*left.clone(), *right.clone()],
-            (Shape::Adt { constructor }, Ty::Adt { index }) => self
-                .program
-                .adts
-                .get(*index as usize)
-                .and_then(|adt| adt.constructors.get(constructor as usize))
-                .cloned()
-                .ok_or_else(|| format!("ts-std: no constructor {constructor} of ADT {index}"))?,
-            _ => Vec::new(),
-        })
-    }
-
-    fn fresh(&mut self) -> String {
-        self.temp += 1;
-        format!("t{}", self.temp)
-    }
-
+impl Printer<'_> {
     fn line(&mut self, indent: usize, text: &str) {
         for _ in 0..indent {
             self.out.push_str("  ");
@@ -460,57 +188,33 @@ impl<'a> Renderer<'a> {
         self.out.push('\n');
     }
 
-    /// Binds `value` to a fresh constant, returning `OVERFLOW` from the
-    /// function when `fallible` and the value is `OVERFLOW`.
-    fn bind(&mut self, indent: usize, value: &str, fallible: bool) -> String {
-        let name = self.fresh();
-        self.line(indent, &format!("const {name} = {value};"));
-        if fallible {
-            self.line(indent, &format!("if ({name} === OVERFLOW) return OVERFLOW;"));
-        }
-        name
-    }
-
-    fn operands(
-        &mut self,
-        exprs: &[Expr],
-        scope: &mut Vec<(u64, Ty)>,
-        indent: usize,
-    ) -> Result<Vec<String>, String> {
-        exprs
-            .iter()
-            .map(|expr| self.expr(expr, scope, indent))
-            .collect()
-    }
-
-    /// Emits the statements computing `expr` and returns an atom naming its
-    /// value.
-    fn expr(&mut self, expr: &Expr, scope: &mut Vec<(u64, Ty)>, indent: usize) -> Result<String, String> {
-        match expr {
-            Expr::Value { ty, value } => literal(value, ty),
-            Expr::Var { name } => Ok(format!("v{name}")),
-            Expr::Let { .. } | Expr::Cond { .. } | Expr::Match { .. } => {
-                let ty = self.type_of(expr, scope)?;
-                let name = self.fresh();
-                self.line(indent, &format!("let {name}: {};", ts_type(&ty)));
-                self.stmt(expr, scope, indent, &Dest::Assign(name.clone()))?;
-                Ok(name)
+    fn rhs(&self, rhs: &Rhs) -> Result<String, String> {
+        Ok(match rhs {
+            Rhs::Atom { atom: a } => atom(a)?,
+            Rhs::Prim { operation, types, operands } => prim(operation, types, &atoms(operands)?)?,
+            Rhs::Call { function, operands } => format!("f{function}({})", atoms(operands)?.join(", ")),
+            Rhs::Dispatch { dispatcher, closure, operands } => {
+                let mut all = vec![atom(closure)?];
+                all.extend(atoms(operands)?);
+                format!("ap{dispatcher}({})", all.join(", "))
             }
-            Expr::Build {
-                shape,
-                ty,
-                operands,
-            } => {
-                let values = self.operands(operands, scope, indent)?;
-                let built = match (shape, values.as_slice()) {
+            Rhs::Closure { function, captures } => {
+                format!("Object.freeze({{ fn: {function}, k: Object.freeze([{}]) }})", atoms(captures)?.join(", "))
+            }
+            Rhs::First { value } => format!("{}[0]", atom(value)?),
+            Rhs::Second { value } => format!("{}[1]", atom(value)?),
+            Rhs::Field { value, index } => format!("{}.f{index}", atom(value)?),
+            Rhs::Make { shape, operands, .. } => {
+                let v = atoms(operands)?;
+                match (shape, v.as_slice()) {
                     (Shape::None, []) => "NONE".to_owned(),
-                    (Shape::Some, [v]) => format!("some({v})"),
-                    (Shape::Ok, [v]) => format!("ok({v})"),
-                    (Shape::Error, [v]) => format!("err({v})"),
+                    (Shape::Some, [a]) => format!("some({a})"),
+                    (Shape::Ok, [a]) => format!("ok({a})"),
+                    (Shape::Error, [a]) => format!("err({a})"),
                     (Shape::Nil, []) => "null".to_owned(),
                     (Shape::Cons, [h, t]) => format!("cons({h}, {t})"),
                     (Shape::Zero, []) => "0n".to_owned(),
-                    (Shape::Succ, [v]) => return Ok(self.bind(indent, &format!("natAdd({v}, 1n)"), true)),
+                    (Shape::Succ, [a]) => format!("natAdd({a}, 1n)"),
                     (Shape::Pair, [a, b]) => format!("pair({a}, {b})"),
                     (Shape::True, []) => "true".to_owned(),
                     (Shape::False, []) => "false".to_owned(),
@@ -524,186 +228,109 @@ impl<'a> Renderer<'a> {
                             let _ = write!(object, ", f{at}: {field}");
                         }
                         object.push_str(" })");
-                        let _ = ty;
                         object
                     }
                     (shape, _) => return fail(format!("ts-std: build of {shape:?} with wrong arity")),
-                };
-                Ok(self.bind(indent, &built, false))
+                }
             }
-            Expr::Call { function, operands } => {
-                let values = self.operands(operands, scope, indent)?;
-                let call = format!("f{function}({})", values.join(", "));
-                Ok(self.bind(indent, &call, self.fallible[*function as usize]))
-            }
-            Expr::Closure { function, captures } => {
-                let values = self.operands(captures, scope, indent)?;
-                let closure = format!("Object.freeze({{ fn: {function}, k: Object.freeze([{}]) }})", values.join(", "));
-                Ok(self.bind(indent, &closure, false))
-            }
-            Expr::Apply { target, operands } => {
-                let ty = self.type_of(target, scope)?;
-                let index = self
-                    .dispatcher_of(&ty)
-                    .ok_or_else(|| "ts-std: an application of a function type no closure inhabits".to_owned())?;
-                let closure = self.expr(target, scope, indent)?;
-                let mut values = vec![closure];
-                values.extend(self.operands(operands, scope, indent)?);
-                let call = format!("ap{index}({})", values.join(", "));
-                Ok(self.bind(indent, &call, self.dispatcher_fallible[index]))
-            }
-            Expr::Prim {
-                operation,
-                operands,
-            } => {
-                let types = operands
-                    .iter()
-                    .map(|operand| self.type_of(operand, scope))
-                    .collect::<Result<Vec<_>, _>>()?;
-                let values = self.operands(operands, scope, indent)?;
-                let text = prim(operation, &types, &values)?;
-                Ok(self.bind(indent, &text, prim_fallible(operation)))
-            }
-            Expr::First { value } => {
-                let v = self.expr(value, scope, indent)?;
-                Ok(self.bind(indent, &format!("{v}[0]"), false))
-            }
-            Expr::Second { value } => {
-                let v = self.expr(value, scope, indent)?;
-                Ok(self.bind(indent, &format!("{v}[1]"), false))
-            }
-            Expr::Field { value, index } => {
-                let v = self.expr(value, scope, indent)?;
-                Ok(self.bind(indent, &format!("{v}.f{index}"), false))
-            }
-        }
+        })
     }
 
-    fn finish(&mut self, indent: usize, dest: &Dest, value: &str) {
-        match dest {
-            Dest::Return => self.line(indent, &format!("return {value};")),
-            Dest::Assign(name) => self.line(indent, &format!("{name} = {value};")),
-        }
-    }
-
-    /// Emits `expr` as statements that end by delivering its value to `dest`.
-    fn stmt(
-        &mut self,
-        expr: &Expr,
-        scope: &mut Vec<(u64, Ty)>,
-        indent: usize,
-        dest: &Dest,
-    ) -> Result<(), String> {
-        match expr {
-            Expr::Let {
-                name,
-                ty,
-                bound,
-                body,
-            } => {
-                let value = self.expr(bound, scope, indent)?;
-                self.line(indent, &format!("const v{name}: {} = {value};", ts_type(ty)));
-                scope.push((*name, ty.clone()));
-                let result = self.stmt(body, scope, indent, dest);
-                scope.pop();
-                result
-            }
-            Expr::Cond {
-                condition,
-                then_branch,
-                else_branch,
-            } => {
-                let flag = self.expr(condition, scope, indent)?;
-                self.line(indent, &format!("if ({flag}) {{"));
-                self.stmt(then_branch, scope, indent + 1, dest)?;
-                self.line(indent, "} else {");
-                self.stmt(else_branch, scope, indent + 1, dest)?;
-                self.line(indent, "}");
-                Ok(())
-            }
-            Expr::Match {
-                scrutinee, arms, ..
-            } => {
-                let scrutinee_ty = self.type_of(scrutinee, scope)?;
-                let m = self.expr(scrutinee, scope, indent)?;
-                for (position, arm) in arms.iter().enumerate() {
-                    let (test, reads): (String, Vec<String>) = match arm.shape {
-                        Shape::None => (format!("{m}.c === 0"), vec![]),
-                        Shape::Some => (format!("{m}.c === 1"), vec![format!("{m}.f0")]),
-                        Shape::Ok => (format!("{m}.c === 0"), vec![format!("{m}.f0")]),
-                        Shape::Error => (format!("{m}.c === 1"), vec![format!("{m}.f0")]),
-                        Shape::Nil => (format!("{m} === null"), vec![]),
-                        Shape::Cons => (format!("{m} !== null"), vec![format!("{m}.h"), format!("{m}.t")]),
-                        Shape::Zero => (format!("{m} === 0n"), vec![]),
-                        Shape::Succ => (format!("{m} !== 0n"), vec![format!("({m} - 1n)")]),
-                        Shape::Pair => ("true".to_owned(), vec![format!("{m}[0]"), format!("{m}[1]")]),
-                        Shape::True => (format!("{m} === true"), vec![]),
-                        Shape::False => (format!("{m} === false"), vec![]),
-                        Shape::Unit => ("true".to_owned(), vec![]),
-                        Shape::Lt => (format!("{m} === -1"), vec![]),
-                        Shape::Eq => (format!("{m} === 0"), vec![]),
-                        Shape::Gt => (format!("{m} === 1"), vec![]),
-                        Shape::Adt { constructor } => {
-                            let arity = self.shape_fields(arm.shape, &scrutinee_ty)?.len();
-                            (
+    fn block(&mut self, block: &[Stmt], indent: usize, parameters: &[u64]) -> Result<(), String> {
+        for stmt in block {
+            match stmt {
+                Stmt::Let { name, ty, rhs, fallible } => {
+                    let value = self.rhs(rhs)?;
+                    self.line(indent, &format!("const v{name}: {} = {value};", if *fallible { format!("R<{}>", ts_type(ty)) } else { ts_type(ty) }));
+                    if *fallible {
+                        self.line(indent, &format!("if (v{name} === OVERFLOW) return OVERFLOW;"));
+                    }
+                }
+                Stmt::If { condition, then_block, else_block, join } => {
+                    if let Some((name, ty)) = join {
+                        self.line(indent, &format!("let v{name}: {};", ts_type(ty)));
+                    }
+                    self.line(indent, &format!("if ({}) {{", atom(condition)?));
+                    self.block(then_block, indent + 1, parameters)?;
+                    self.line(indent, "} else {");
+                    self.block(else_block, indent + 1, parameters)?;
+                    self.line(indent, "}");
+                }
+                Stmt::Switch { scrutinee, ty, arms, join } => {
+                    if let Some((name, join_ty)) = join {
+                        self.line(indent, &format!("let v{name}: {};", ts_type(join_ty)));
+                    }
+                    let m = atom(scrutinee)?;
+                    let _ = ty;
+                    for (position, arm) in arms.iter().enumerate() {
+                        let (test, reads): (String, Vec<String>) = match arm.shape {
+                            Shape::None => (format!("{m}.c === 0"), vec![]),
+                            Shape::Some | Shape::Error => (format!("{m}.c === 1"), vec![format!("{m}.f0")]),
+                            Shape::Ok => (format!("{m}.c === 0"), vec![format!("{m}.f0")]),
+                            Shape::Nil => (format!("{m} === null"), vec![]),
+                            Shape::Cons => (format!("{m} !== null"), vec![format!("{m}.h"), format!("{m}.t")]),
+                            Shape::Zero => (format!("{m} === 0n"), vec![]),
+                            Shape::Succ => (format!("{m} !== 0n"), vec![format!("({m} - 1n)")]),
+                            Shape::Pair => ("true".to_owned(), vec![format!("{m}[0]"), format!("{m}[1]")]),
+                            Shape::True => (format!("{m} === true"), vec![]),
+                            Shape::False => (format!("{m} === false"), vec![]),
+                            Shape::Unit => ("true".to_owned(), vec![]),
+                            Shape::Lt => (format!("{m} === -1"), vec![]),
+                            Shape::Eq => (format!("{m} === 0"), vec![]),
+                            Shape::Gt => (format!("{m} === 1"), vec![]),
+                            Shape::Adt { constructor } => (
                                 format!("{m}.c === {constructor}"),
-                                (0..arity).map(|at| format!("{m}.f{at}")).collect(),
-                            )
+                                (0..arm.binders.len()).map(|at| format!("{m}.f{at}")).collect(),
+                            ),
+                        };
+                        let last = position + 1 == arms.len();
+                        if position == 0 && last {
+                            self.line(indent, "{");
+                        } else if position == 0 {
+                            self.line(indent, &format!("if ({test}) {{"));
+                        } else if last {
+                            self.line(indent, "} else {");
+                        } else {
+                            self.line(indent, &format!("}} else if ({test}) {{"));
                         }
-                    };
-                    let last = position + 1 == arms.len();
-                    if position == 0 && last {
-                        self.line(indent, "{");
-                    } else if position == 0 {
-                        self.line(indent, &format!("if ({test}) {{"));
-                    } else if last {
-                        self.line(indent, "} else {");
-                    } else {
-                        self.line(indent, &format!("}} else if ({test}) {{"));
+                        for ((binder, field_ty), read) in arm.binders.iter().zip(&reads) {
+                            self.line(indent + 1, &format!("const v{binder}: {} = {read};", ts_type(field_ty)));
+                        }
+                        self.block(&arm.body, indent + 1, parameters)?;
                     }
-                    let fields = self.shape_fields(arm.shape, &scrutinee_ty)?;
-                    for ((binder, read), ty) in arm.binders.iter().zip(&reads).zip(&fields) {
-                        self.line(indent + 1, &format!("const v{binder}: {} = {read};", ts_type(ty)));
+                    self.line(indent, "}");
+                }
+                Stmt::Next { operands } => {
+                    let values = atoms(operands)?;
+                    let mut next = Vec::new();
+                    for value in values {
+                        self.temp += 1;
+                        let name = format!("n{}", self.temp);
+                        self.line(indent, &format!("const {name} = {value};"));
+                        next.push(name);
                     }
-                    let depth = scope.len();
-                    scope.extend(arm.binders.iter().copied().zip(fields));
-                    let result = self.stmt(&arm.body, scope, indent + 1, dest);
-                    scope.truncate(depth);
-                    result?;
+                    for (parameter, value) in parameters.iter().zip(&next) {
+                        self.line(indent, &format!("v{parameter} = {value};"));
+                    }
+                    self.line(indent, "continue;");
                 }
-                self.line(indent, "}");
-                Ok(())
-            }
-            Expr::Call { function, operands }
-                if *function == self.me && matches!(dest, Dest::Return) && self.looping.is_some() =>
-            {
-                let values = self.operands(operands, scope, indent)?;
-                let parameters = self.looping.clone().unwrap_or_default();
-                let mut next = Vec::new();
-                for value in &values {
-                    next.push(self.bind(indent, value, false));
+                Stmt::Return { atom: a } => {
+                    let value = atom(a)?;
+                    self.line(indent, &format!("return {value};"));
                 }
-                for (parameter, value) in parameters.iter().zip(&next) {
-                    self.line(indent, &format!("v{parameter} = {value};"));
+                Stmt::Yield { name, atom: a } => {
+                    let value = atom(a)?;
+                    self.line(indent, &format!("v{name} = {value};"));
                 }
-                self.line(indent, "continue;");
-                Ok(())
-            }
-            other => {
-                let value = self.expr(other, scope, indent)?;
-                self.finish(indent, dest, &value);
-                Ok(())
             }
         }
+        Ok(())
     }
 
     fn function(&mut self, index: usize) -> Result<(), String> {
         let function = &self.program.functions[index];
-        self.me = index as u64;
         self.temp = 0;
-        let loops = super::rust::loops(self.me, function);
-        self.looping = loops.then(|| function.parameters.clone());
-        let result = if self.fallible[index] {
+        let result = if function.fallible {
             format!("R<{}>", ts_type(&function.result))
         } else {
             ts_type(&function.result)
@@ -711,66 +338,44 @@ impl<'a> Renderer<'a> {
         let parameters: Vec<String> = function
             .parameters
             .iter()
-            .zip(&function.types)
             .enumerate()
-            .map(|(at, (name, ty))| {
-                if loops {
-                    format!("p{at}: {}", ts_type(ty))
-                } else {
-                    format!("v{name}: {}", ts_type(ty))
-                }
-            })
+            .map(|(at, (name, ty))| if function.looped { format!("p{at}: {}", ts_type(ty)) } else { format!("v{name}: {}", ts_type(ty)) })
             .collect();
-        self.line(0, &format!("function f{index}({}): {result} {{", parameters.join(", ")));
-        let mut scope: Vec<(u64, Ty)> = function
-            .parameters
-            .iter()
-            .copied()
-            .zip(function.types.iter().cloned())
-            .collect();
+        let names: Vec<u64> = function.parameters.iter().map(|(name, _)| *name).collect();
         let body = function.body.clone();
-        let mut indent = 1;
-        if loops {
-            for (at, (name, ty)) in function.parameters.iter().zip(&function.types).enumerate() {
+        let looped = function.looped;
+        let typed: Vec<(u64, Ty)> = function.parameters.clone();
+        self.line(0, &format!("function f{index}({}): {result} {{", parameters.join(", ")));
+        if looped {
+            for (at, (name, ty)) in typed.iter().enumerate() {
                 self.line(1, &format!("let v{name}: {} = p{at};", ts_type(ty)));
             }
             self.line(1, "for (;;) {");
-            indent = 2;
-        }
-        self.stmt(&body, &mut scope, indent, &Dest::Return)?;
-        if loops {
+            self.block(&body, 2, &names)?;
             self.line(1, "}");
+        } else {
+            self.block(&body, 1, &names)?;
         }
         self.line(0, "}");
         Ok(())
     }
 
     fn dispatchers(&mut self) {
-        let mut all: Vec<(usize, Vec<Ty>, Ty, Vec<(u64, usize)>)> = self
-            .dispatchers
-            .values()
-            .map(|d| (d.index, d.parameters.clone(), d.result.clone(), d.members.clone()))
-            .collect();
-        all.sort_by_key(|d| d.0);
-        for (index, parameters, result, members) in all {
-            let result = if self.dispatcher_fallible[index] {
-                format!("R<{}>", ts_type(&result))
+        let dispatchers = self.program.dispatchers.clone();
+        for (index, dispatcher) in dispatchers.iter().enumerate() {
+            let result = if dispatcher.fallible {
+                format!("R<{}>", ts_type(&dispatcher.result))
             } else {
-                ts_type(&result)
+                ts_type(&dispatcher.result)
             };
-            let params: Vec<String> = parameters
-                .iter()
-                .enumerate()
-                .map(|(at, ty)| format!("a{at}: {}", ts_type(ty)))
-                .collect();
             let mut head = vec!["c: Clo".to_owned()];
-            head.extend(params);
+            head.extend(dispatcher.parameters.iter().enumerate().map(|(at, ty)| format!("a{at}: {}", ts_type(ty))));
             self.line(0, &format!("function ap{index}({}): {result} {{", head.join(", ")));
             self.line(1, "const k = c.k as any[];");
             self.line(1, "switch (c.fn) {");
-            for (member, captured) in members {
-                let mut arguments: Vec<String> = (0..captured).map(|at| format!("k[{at}]")).collect();
-                arguments.extend((0..parameters.len()).map(|at| format!("a{at}")));
+            for (member, captured) in &dispatcher.members {
+                let mut arguments: Vec<String> = (0..*captured).map(|at| format!("k[{at}]")).collect();
+                arguments.extend((0..dispatcher.parameters.len()).map(|at| format!("a{at}")));
                 self.line(2, &format!("case {member}: return f{member}({});", arguments.join(", ")));
             }
             self.line(2, "default: return unreachable();");
@@ -921,18 +526,17 @@ impl Checks {
     }
 }
 
-/// The `ts-std` module of `program`, exporting `entry` as `name`.
+/// The `ts-std` module of `program`, exporting `entry` as `name`: the
+/// program is lowered to the imperative core, then printed.
 ///
 /// # Errors
 ///
 /// A reason when the program cannot be rendered faithfully.
 pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
-    let mut renderer = Renderer::new(program)?;
+    let core = super::imperative::lower(program)?;
+    let mut printer = Printer { program: &core, out: String::new(), temp: 0 };
     let mut text = String::new();
-    let _ = writeln!(
-        text,
-        "// LexLean ts-std rendering (uncertified) of the program {program_kappa}."
-    );
+    let _ = writeln!(text, "// LexLean ts-std rendering (uncertified) of the program {program_kappa}.");
     text.push_str(RUNTIME);
     text.push('\n');
     for (index, adt) in program.adts.iter().enumerate() {
@@ -947,41 +551,31 @@ pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) ->
         }
         let _ = writeln!(text, "export type A{index} = {};", cases.join(" | "));
     }
-    for index in 0..program.functions.len() {
-        renderer.function(index)?;
+    for index in 0..core.functions.len() {
+        printer.function(index)?;
     }
-    renderer.dispatchers();
-    text.push_str(&renderer.out);
+    printer.dispatchers();
+    text.push_str(&printer.out);
     let function = program
         .functions
         .get(entry as usize)
         .ok_or_else(|| format!("ts-std: no function {entry}"))?;
-    let mut checks = Checks {
-        names: BTreeMap::new(),
-        bodies: Vec::new(),
-    };
+    let mut checks = Checks { names: BTreeMap::new(), bodies: Vec::new() };
     let mut guards = Vec::new();
     for (at, ty) in function.types.iter().enumerate() {
         let check = checks.of(ty, program)?;
-        guards.push(format!(
-            "  if (!{check}(a{at})) refuse(\"{name}: argument {at} is not a value of its type\");"
-        ));
+        guards.push(format!("  if (!{check}(a{at})) refuse(\"{name}: argument {at} is not a value of its type\");"));
     }
     for body in &checks.bodies {
         text.push_str(body);
         text.push('\n');
     }
-    let result = if renderer.fallible[entry as usize] {
+    let result = if core.functions[entry as usize].fallible {
         format!("R<{}>", ts_type(&function.result))
     } else {
         ts_type(&function.result)
     };
-    let parameters: Vec<String> = function
-        .types
-        .iter()
-        .enumerate()
-        .map(|(at, ty)| format!("a{at}: {}", ts_type(ty)))
-        .collect();
+    let parameters: Vec<String> = function.types.iter().enumerate().map(|(at, ty)| format!("a{at}: {}", ts_type(ty))).collect();
     let arguments: Vec<String> = (0..function.types.len()).map(|at| format!("a{at}")).collect();
     let _ = writeln!(text, "export function {name}({}): {result} {{", parameters.join(", "));
     for guard in guards {

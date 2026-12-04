@@ -14,6 +14,7 @@
 //! and the fixture theorems make every disagreement a failed verification.
 
 pub mod check;
+pub mod imperative;
 pub mod interp;
 pub mod library;
 pub mod realization;
