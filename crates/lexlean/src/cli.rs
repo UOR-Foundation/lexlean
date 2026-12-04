@@ -182,6 +182,19 @@ enum ProductionAction {
         #[arg(long)]
         request: Utf8PathBuf,
     },
+    /// Run a production root on `Bytes` arguments with the reference
+    /// interpreter (§17.14) and write the bytes it returns to stdout, byte
+    /// for byte. No Lean, no certificate, nothing written.
+    Run {
+        /// The root's full name, as its eligibility report states it.
+        #[arg(long)]
+        root: String,
+        /// One `Bytes` argument, in parameter order; repeat it. Hex, or
+        /// `@path` for the raw bytes of a file (one argument of a process is
+        /// at most 128 KiB on Linux, so a large seed comes from a file).
+        #[arg(long = "argument")]
+        arguments: Vec<String>,
+    },
     /// Replay a published bundle without the source, Lean, or the network.
     VerifyArtifact {
         /// The bundle directory.
@@ -547,6 +560,14 @@ struct Facet {
 /// The parameters of a facet that checks a selection.
 const SELECTION_PARAMS: &[&str] = &["project", "selection"];
 
+/// The `spec` of a generated facet: its body is the bytes the generator
+/// returned for the media type, as `production run` writes them.
+const GENERATED_SPEC: &str = "lexlean/generated/1";
+/// The generator's own list of media types, one per line: the router given
+/// the empty media type.
+const GENERATOR_FACETS_MEDIA_TYPE: &str = "text/vnd.lexlean.generator-facets";
+const GENERATOR_FACETS_SPEC: &str = "lexlean/generator-facets/1";
+
 /// The media type of the projection facet, the one facet that reads
 /// `params.request` instead of a selection.
 const PROJECTION_MEDIA_TYPE: &str = "application/vnd.lexlean.production-projection+json";
@@ -596,6 +617,12 @@ struct ServeRequest {
     files: std::collections::BTreeMap<String, String>,
     /// The facets asked for, by their place in [`FACETS`], in order.
     facets: Vec<usize>,
+    /// The media types asked of the generator, in order: every media type
+    /// that is not one of [`FACETS`] when `params.generator` is given.
+    generated: Vec<String>,
+    /// The generator: a production root `(mediaType : Bytes) (seed : Bytes)
+    /// -> Bytes`, and the seed as bytes.
+    generator: Option<(String, Vec<u8>)>,
     /// `params` as given, for the question's label.
     params: crate::artifact::canonical_json::Json,
     /// The selection as command-line arguments.
@@ -639,6 +666,7 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
         _ => return Err("`files` is not an object of path to κ-label".to_owned()),
     }
     let mut facets: Vec<usize> = Vec::new();
+    let mut generated: Vec<String> = Vec::new();
     match members.remove("media_types") {
         Some(Json::Arr(items)) => {
             for item in items {
@@ -649,9 +677,11 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
                     .iter()
                     .position(|facet| facet.media_type == media_type)
                 else {
-                    return Err(format!(
-                        "`{media_type}` is not a media type `serve` offers; an empty `media_types` lists them"
-                    ));
+                    if generated.contains(&media_type) {
+                        return Err(format!("`media_types` names `{media_type}` twice"));
+                    }
+                    generated.push(media_type);
+                    continue;
                 };
                 if facets.contains(&at) {
                     return Err(format!("`media_types` names `{media_type}` twice"));
@@ -687,6 +717,28 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
             )
         }
     };
+    let generator = match (given.remove("generator"), given.remove("seed")) {
+        (None, None) => None,
+        (Some(Json::Str(root)), Some(Json::Str(seed))) => {
+            let Some(seed) = crate::api::production::bytes_of(&seed) else {
+                return Err("`params.seed` is not hex".to_owned());
+            };
+            Some((root, seed))
+        }
+        _ => {
+            return Err(
+                "`params.generator` (a production root) and `params.seed` (hex) come together"
+                    .to_owned(),
+            )
+        }
+    };
+    if generator.is_none() {
+        if let Some(media_type) = generated.first() {
+            return Err(format!(
+                "`{media_type}` is not a media type `serve` offers; an empty `media_types` lists them, and a generator's media types need `params.generator`"
+            ));
+        }
+    }
     let project = match given.remove("project") {
         None => None,
         Some(Json::Str(path)) => Some(path),
@@ -736,6 +788,8 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
     Ok(ServeRequest {
         files,
         facets,
+        generated,
+        generator,
         params,
         selection,
         project,
@@ -839,9 +893,87 @@ fn serve_command(
     (exit_code, String::from_utf8_lossy(&stdout).into_owned())
 }
 
+/// Run the generator of a request for one media type: the exit code and
+/// the bytes `lexlean production run --root R --argument <media type>
+/// --argument <seed>` writes to stdout.
+fn serve_generated(
+    request: &ServeRequest,
+    media_type: &str,
+    working_directory: &Utf8Path,
+    json: bool,
+) -> (i32, Vec<u8>) {
+    let Some((root, seed)) = &request.generator else {
+        return (2, Vec::new());
+    };
+    let hex = |bytes: &[u8]| {
+        bytes
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    };
+    let mut arguments = vec!["lexlean".to_owned()];
+    if json {
+        arguments.extend(["--diagnostic-format".to_owned(), "json".to_owned()]);
+    }
+    if let Some(project) = &request.project {
+        let path = Utf8Path::new(project);
+        arguments.push("--project".to_owned());
+        arguments.push(if path.is_relative() {
+            working_directory.join(path).into_string()
+        } else {
+            project.clone()
+        });
+    }
+    arguments.extend([
+        "production".to_owned(),
+        "run".to_owned(),
+        "--root".to_owned(),
+        root.clone(),
+        "--argument".to_owned(),
+        hex(media_type.as_bytes()),
+        "--argument".to_owned(),
+        hex(seed),
+    ]);
+    let mut stdout: Vec<u8> = Vec::new();
+    let mut stderr: Vec<u8> = Vec::new();
+    let exit_code = run_request(
+        &arguments,
+        working_directory,
+        &mut stdout,
+        &mut stderr,
+        true,
+    );
+    (exit_code, stdout)
+}
+
+/// A generated body with its κ-label, the label of its bytes: text as
+/// `body`, other bytes as hex in `body_hex`.
+fn serve_generated_labelled(
+    body: &[u8],
+) -> Vec<(&'static str, crate::artifact::canonical_json::Json)> {
+    use crate::artifact::canonical_json::Json;
+    let kappa = Json::Str(crate::artifact::content_id::Kappa::of(body).label());
+    match std::str::from_utf8(body) {
+        Ok(text) => vec![("body", Json::Str(text.to_owned())), ("kappa", kappa)],
+        Err(_) => vec![
+            (
+                "body_hex",
+                Json::Str(body.iter().map(|byte| format!("{byte:02x}")).collect()),
+            ),
+            ("kappa", kappa),
+        ],
+    }
+}
+
 /// The name `production project` is given for a request `serve` holds
 /// inline; it names no file.
 const INLINE_REQUEST_NAME: &str = "params.request";
+
+std::thread_local! {
+    /// The steps of the last `production run` on this thread, for the
+    /// `timing` of `serve`: outside every label, as the time is.
+    static RUN_STEPS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
 
 std::thread_local! {
     /// The production request of the projection facet being answered.
@@ -909,6 +1041,10 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         .unwrap_or_else(|_| working_directory.as_std_path().to_path_buf());
     let shared_checks = crate::api::share_checks();
     let mut timings: Vec<(usize, u128, u64)> = Vec::new();
+    let mut generated_timings: Vec<(String, u128, Option<u64>)> = Vec::new();
+    let mut generated_bodies: Vec<Option<Vec<u8>>> = Vec::new();
+    let mut generator_refusal: Option<String> = None;
+    let mut generator_listing: Option<Vec<u8>> = None;
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
         let mut bodies: Vec<Option<String>> = Vec::new();
         let mut result: Option<(i32, String)> = None;
@@ -933,10 +1069,40 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                 bodies.push((exit_code == 0).then_some(stdout));
             }
         }
+        for media_type in &request.generated {
+            let started = std::time::Instant::now();
+            RUN_STEPS.with(|held| held.set(None));
+            let (exit_code, stdout) =
+                serve_generated(&request, media_type, working_directory, false);
+            generated_timings.push((
+                media_type.clone(),
+                started.elapsed().as_millis(),
+                RUN_STEPS.with(std::cell::Cell::get),
+            ));
+            if exit_code != 0 && generator_refusal.is_none() {
+                generator_refusal = Some(
+                    String::from_utf8_lossy(
+                        &serve_generated(&request, media_type, working_directory, true).1,
+                    )
+                    .into_owned(),
+                );
+            }
+            generated_bodies.push((exit_code == 0).then_some(stdout));
+        }
+        // The generator's own list: the router given the empty media type.
+        if request.facets.is_empty() && request.generated.is_empty() && request.generator.is_some()
+        {
+            let (exit_code, stdout) = serve_generated(&request, "", working_directory, false);
+            if exit_code == 0 {
+                generator_listing = Some(stdout);
+            }
+        }
         // A facet with no body is refused, and the refusal is stated once,
         // as a command result: the project's, when it does not check, and
         // otherwise the projection's, when what it refused is the request.
-        let refusal = if bodies.iter().any(Option::is_none) {
+        let refusal = if generator_refusal.is_some() && !bodies.iter().any(Option::is_none) {
+            generator_refusal.clone()
+        } else if bodies.iter().any(Option::is_none) {
             Some(match (result, projection_refusal) {
                 (Some((exit_code, result)), _) if exit_code != 0 => result,
                 (_, Some(projection)) => projection,
@@ -975,6 +1141,19 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                     ),
                 ])
             })
+            .chain(generated_timings.iter().map(|(media_type, millis, steps)| {
+                let mut row = vec![
+                    ("media_type", Json::Str(media_type.clone())),
+                    ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
+                ];
+                if let Some(steps) = steps {
+                    row.push((
+                        "steps",
+                        Json::Int(i64::try_from(*steps).unwrap_or(i64::MAX)),
+                    ));
+                }
+                Json::object(row)
+            }))
             .collect();
         fields.push(("timing", Json::Arr(rows)));
     }
@@ -1045,6 +1224,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         .facets
         .iter()
         .map(|at| Json::Str(FACETS[*at].media_type.to_owned()))
+        .chain(request.generated.iter().cloned().map(Json::Str))
         .collect();
     let listed: Vec<&str> = observed.listed.iter().map(String::as_str).collect();
     let question = Json::object(vec![
@@ -1064,13 +1244,24 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     ));
 
     let mut facets: Vec<Json> = Vec::new();
-    if request.facets.is_empty() {
+    if request.facets.is_empty() && request.generated.is_empty() {
         let mut row = vec![
             ("media_type", Json::Str(SERVE_FACETS_MEDIA_TYPE.to_owned())),
             ("spec", Json::Str(SERVE_FACETS_SPEC.to_owned())),
         ];
         row.extend(serve_labelled(&serve_facets_body()));
         facets.push(Json::object(row));
+        if let Some(listing) = &generator_listing {
+            let mut row = vec![
+                (
+                    "media_type",
+                    Json::Str(GENERATOR_FACETS_MEDIA_TYPE.to_owned()),
+                ),
+                ("spec", Json::Str(GENERATOR_FACETS_SPEC.to_owned())),
+            ];
+            row.extend(serve_generated_labelled(listing));
+            facets.push(Json::object(row));
+        }
     }
     for (at, body) in request.facets.iter().zip(&bodies) {
         let mut row = vec![("media_type", Json::Str(FACETS[*at].media_type.to_owned()))];
@@ -1084,6 +1275,17 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                 row.push(("spec", Json::Str(stated)));
                 row.extend(serve_labelled(body));
             }
+            None => row.push(("refused", Json::Bool(true))),
+        }
+        facets.push(Json::object(row));
+    }
+    for (media_type, body) in request.generated.iter().zip(&generated_bodies) {
+        let mut row = vec![
+            ("media_type", Json::Str(media_type.clone())),
+            ("spec", Json::Str(GENERATED_SPEC.to_owned())),
+        ];
+        match body {
+            Some(body) => row.extend(serve_generated_labelled(body)),
             None => row.push(("refused", Json::Bool(true))),
         }
         facets.push(Json::object(row));
@@ -1523,6 +1725,40 @@ fn run_request(
                         output.bundle,
                         result.result_id.label()
                     );
+                    Ok(())
+                }
+                CommandKind::Production {
+                    action: ProductionAction::Run { root, arguments },
+                } => {
+                    let mut values = Vec::new();
+                    for argument in arguments.iter() {
+                        if let Some(file) = argument.strip_prefix('@') {
+                            let path = Utf8Path::new(file);
+                            let path = if path.is_relative() {
+                                working_directory.join(path)
+                            } else {
+                                path.to_owned()
+                            };
+                            values.push(crate::observe::read(path.as_std_path()).map_err(
+                                |io_error| {
+                                    usage_error(format!("`--argument {argument}`: {io_error}"))
+                                },
+                            )?);
+                            continue;
+                        }
+                        values.push(crate::api::production::bytes_of(argument).ok_or_else(
+                            || {
+                                usage_error(format!(
+                                    "`--argument {argument}` is not hex or `@path`"
+                                ))
+                            },
+                        )?);
+                    }
+                    let run = crate::api::production::run(&engine, &root, &values)?;
+                    RUN_STEPS.with(|held| held.set(Some(run.steps)));
+                    outcome.ids.source_id = Some(run.source_id);
+                    outcome.ids.semantic_id = Some(run.semantic_id);
+                    outcome.document = Some(run.bytes);
                     Ok(())
                 }
                 CommandKind::Production {
