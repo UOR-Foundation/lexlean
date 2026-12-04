@@ -165,13 +165,6 @@ pub enum Out {
     Exhausted,
 }
 
-enum Outs {
-    Values(Vec<Rv>, u64),
-    Overflow(u64),
-    Stuck,
-    Exhausted,
-}
-
 fn add_steps(outcome: Out, extra: u64) -> Out {
     match outcome {
         Out::Value(value, steps) => Out::Value(value, steps + extra),
@@ -573,182 +566,467 @@ fn bind_all(names: &[u64], values: Vec<Rv>, env: &Env) -> Option<Env> {
     Some(out)
 }
 
-struct Interp<'a> {
-    program: &'a Program,
+/// What evaluation does next: evaluate an expression, or hand an outcome to
+/// the innermost waiting frame.
+enum Next<'p> {
+    Eval(u64, Env, &'p Expr),
+    Done(Out),
 }
 
-impl Interp<'_> {
-    fn call(&self, remaining: u64, function: u64, values: Vec<Rv>, steps: u64) -> Out {
-        let Some(callee) = usize::try_from(function)
-            .ok()
-            .and_then(|index| self.program.functions.get(index))
-        else {
-            return Out::Stuck;
-        };
-        let Some(env) = bind_all(&callee.parameters, values, &None) else {
-            return Out::Stuck;
-        };
-        add_steps(self.eval(remaining, &env, &callee.body), steps)
-    }
+/// What an operand list's values are for, once all are evaluated.
+enum Then<'p> {
+    Build(Shape),
+    Call {
+        function: u64,
+        fuel: u64,
+    },
+    Closure(u64),
+    Apply {
+        function: u64,
+        captured: Rc<[Rv]>,
+        target_steps: u64,
+        fuel: u64,
+    },
+    Prim(&'p Prim),
+}
 
-    fn propagate(outcome: Out, then: impl FnOnce(Rv, u64) -> Out) -> Out {
-        match outcome {
-            Out::Value(value, steps) => then(value, steps),
-            Out::Overflow(steps) => Out::Overflow(steps + 1),
-            other => other,
+/// A computation waiting for the outcome of an inner evaluation. Each frame
+/// does exactly what the recursive transcription of `TargetSemantics.eval`
+/// does after that inner evaluation returns, so outcomes and steps are the
+/// denotation's.
+enum Frame<'p> {
+    /// The outcome gains these steps (`add_steps`).
+    Add(u64),
+    Let {
+        name: u64,
+        env: Env,
+        body: &'p Expr,
+        fuel: u64,
+    },
+    Cond {
+        env: Env,
+        then_branch: &'p Expr,
+        else_branch: &'p Expr,
+        fuel: u64,
+    },
+    Match {
+        env: Env,
+        arms: &'p [Arm],
+        fuel: u64,
+    },
+    List {
+        env: Env,
+        exprs: &'p [Expr],
+        next: usize,
+        fuel: u64,
+        values: Vec<Rv>,
+        steps: u64,
+        then: Then<'p>,
+    },
+    ApplyTarget {
+        env: Env,
+        operands: &'p [Expr],
+        fuel: u64,
+    },
+    First,
+    Second,
+    Field(u64),
+}
+
+/// The evaluator. It keeps its continuation on a stack of its own, on the
+/// heap, so the depth an evaluation reaches is bounded by its fuel and the
+/// host's memory, never by the host's call stack.
+struct Interp<'p> {
+    program: &'p Program,
+}
+
+/// Push `steps` to be added to the outcome; consecutive additions merge, so
+/// a chain of tail calls holds one frame.
+fn push_add(stack: &mut Vec<Frame<'_>>, steps: u64) {
+    if let Some(Frame::Add(held)) = stack.last_mut() {
+        *held += steps;
+    } else {
+        stack.push(Frame::Add(steps));
+    }
+}
+
+/// An operand's outcome that is no value: overflow gains the step of the
+/// expression that waited for it, the rest pass through.
+fn passed(outcome: Out) -> Out {
+    match outcome {
+        Out::Overflow(steps) => Out::Overflow(steps + 1),
+        other => other,
+    }
+}
+
+impl<'p> Interp<'p> {
+    fn eval(&self, fuel: u64, env: &Env, expr: &'p Expr) -> Out {
+        let mut stack: Vec<Frame<'p>> = Vec::new();
+        let mut next = self.start(fuel, env.clone(), expr, &mut stack);
+        loop {
+            next = match next {
+                Next::Eval(fuel, env, expr) => self.start(fuel, env, expr, &mut stack),
+                Next::Done(outcome) => match stack.pop() {
+                    None => return outcome,
+                    Some(frame) => self.resume(frame, outcome, &mut stack),
+                },
+            };
         }
     }
 
-    fn propagate_list(outcomes: Outs, then: impl FnOnce(Vec<Rv>, u64) -> Out) -> Out {
-        match outcomes {
-            Outs::Values(values, steps) => then(values, steps),
-            Outs::Overflow(steps) => Out::Overflow(steps + 1),
-            Outs::Stuck => Out::Stuck,
-            Outs::Exhausted => Out::Exhausted,
-        }
-    }
-
-    fn eval(&self, fuel: u64, env: &Env, expr: &Expr) -> Out {
+    /// Begin evaluating `expr`: an outcome now, or a frame and the first
+    /// inner evaluation.
+    fn start(&self, fuel: u64, env: Env, expr: &'p Expr, stack: &mut Vec<Frame<'p>>) -> Next<'p> {
         let Some(remaining) = fuel.checked_sub(1) else {
-            return Out::Exhausted;
+            return Next::Done(Out::Exhausted);
         };
         match expr {
             Expr::Value { value, .. } => {
-                to_runtime(value).map_or(Out::Stuck, |value| Out::Value(value, 1))
+                Next::Done(to_runtime(value).map_or(Out::Stuck, |value| Out::Value(value, 1)))
             }
-            Expr::Var { name } => {
-                lookup(env, *name).map_or(Out::Stuck, |(value, depth)| Out::Value(value, 1 + depth))
-            }
+            Expr::Var { name } => Next::Done(
+                lookup(&env, *name)
+                    .map_or(Out::Stuck, |(value, depth)| Out::Value(value, 1 + depth)),
+            ),
             Expr::Let {
                 name, bound, body, ..
-            } => Self::propagate(self.eval(remaining, env, bound), |value, steps| {
-                let extended = Some(Rc::new(Binding {
+            } => {
+                stack.push(Frame::Let {
                     name: *name,
-                    value,
-                    outer: env.clone(),
-                }));
-                add_steps(self.eval(remaining, &extended, body), steps + 1)
-            }),
+                    env: env.clone(),
+                    body,
+                    fuel: remaining,
+                });
+                Next::Eval(remaining, env, bound)
+            }
             Expr::Cond {
                 condition,
                 then_branch,
                 else_branch,
-            } => Self::propagate(
-                self.eval(remaining, env, condition),
-                |value, steps| match value {
-                    Rv::Bool(flag) => add_steps(
-                        self.eval(remaining, env, if flag { then_branch } else { else_branch }),
-                        steps + 1,
-                    ),
-                    _ => Out::Stuck,
-                },
-            ),
+            } => {
+                stack.push(Frame::Cond {
+                    env: env.clone(),
+                    then_branch,
+                    else_branch,
+                    fuel: remaining,
+                });
+                Next::Eval(remaining, env, condition)
+            }
             Expr::Match {
                 scrutinee, arms, ..
-            } => Self::propagate(self.eval(remaining, env, scrutinee), |value, steps| {
-                add_steps(self.eval_arms(remaining, env, &value, arms), steps + 1)
-            }),
+            } => {
+                stack.push(Frame::Match {
+                    env: env.clone(),
+                    arms,
+                    fuel: remaining,
+                });
+                Next::Eval(remaining, env, scrutinee)
+            }
             Expr::Build {
                 shape, operands, ..
-            } => Self::propagate_list(self.eval_list(remaining, env, operands), |values, steps| {
-                add_steps(construct(*shape, values), steps + 1)
-            }),
-            Expr::Call { function, operands } => {
-                Self::propagate_list(self.eval_list(remaining, env, operands), |values, steps| {
-                    self.call(remaining, *function, values, steps + 1)
-                })
-            }
-            Expr::Closure { function, captures } => {
-                Self::propagate_list(self.eval_list(remaining, env, captures), |values, steps| {
-                    Out::Value(Rv::Closure(*function, values.into()), steps + 1)
-                })
-            }
+            } => self.list(
+                env,
+                operands,
+                0,
+                remaining,
+                Vec::new(),
+                0,
+                Then::Build(*shape),
+                stack,
+            ),
+            Expr::Call { function, operands } => self.list(
+                env,
+                operands,
+                0,
+                remaining,
+                Vec::new(),
+                0,
+                Then::Call {
+                    function: *function,
+                    fuel: remaining,
+                },
+                stack,
+            ),
+            Expr::Closure { function, captures } => self.list(
+                env,
+                captures,
+                0,
+                remaining,
+                Vec::new(),
+                0,
+                Then::Closure(*function),
+                stack,
+            ),
             Expr::Apply { target, operands } => {
-                Self::propagate(self.eval(remaining, env, target), |value, target_steps| {
-                    let Rv::Closure(function, captured) = value else {
-                        return Out::Stuck;
-                    };
-                    Self::propagate_list(
-                        self.eval_list(remaining, env, operands),
-                        |values, steps| {
-                            let passed = captured.len() as u64;
-                            let mut all = captured.to_vec();
-                            all.extend(values);
-                            self.call(remaining, function, all, target_steps + steps + 1 + passed)
-                        },
-                    )
-                })
+                stack.push(Frame::ApplyTarget {
+                    env: env.clone(),
+                    operands,
+                    fuel: remaining,
+                });
+                Next::Eval(remaining, env, target)
             }
             Expr::Prim {
                 operation,
                 operands,
-            } => Self::propagate_list(self.eval_list(remaining, env, operands), |values, steps| {
-                charge_result(primitive(operation, &values), steps + 1 + weights(&values))
-            }),
-            Expr::First { value } => Self::propagate(
-                self.eval(remaining, env, value),
-                |value, steps| match value {
-                    Rv::Pair(left, _) => Out::Value(Rv::clone(&left), steps + 1),
-                    _ => Out::Stuck,
-                },
+            } => self.list(
+                env,
+                operands,
+                0,
+                remaining,
+                Vec::new(),
+                0,
+                Then::Prim(operation),
+                stack,
             ),
-            Expr::Second { value } => Self::propagate(
-                self.eval(remaining, env, value),
-                |value, steps| match value {
-                    Rv::Pair(_, right) => Out::Value(Rv::clone(&right), steps + 1),
-                    _ => Out::Stuck,
-                },
-            ),
-            Expr::Field { value, index } => Self::propagate(
-                self.eval(remaining, env, value),
-                |value, steps| match value {
-                    Rv::Adt(_, fields) => usize::try_from(*index)
+            Expr::First { value } => {
+                stack.push(Frame::First);
+                Next::Eval(remaining, env, value)
+            }
+            Expr::Second { value } => {
+                stack.push(Frame::Second);
+                Next::Eval(remaining, env, value)
+            }
+            Expr::Field { value, index } => {
+                stack.push(Frame::Field(*index));
+                Next::Eval(remaining, env, value)
+            }
+        }
+    }
+
+    /// The operand list from `next` on, at the fuel the list has there
+    /// (`eval_list`: each operand one level deeper than the one before it,
+    /// and the end of the list one level deeper than the last).
+    #[allow(clippy::too_many_arguments)]
+    fn list(
+        &self,
+        env: Env,
+        exprs: &'p [Expr],
+        next: usize,
+        fuel: u64,
+        values: Vec<Rv>,
+        steps: u64,
+        then: Then<'p>,
+        stack: &mut Vec<Frame<'p>>,
+    ) -> Next<'p> {
+        let Some(remaining) = fuel.checked_sub(1) else {
+            return Next::Done(Out::Exhausted);
+        };
+        let Some(head) = exprs.get(next) else {
+            return self.listed(values, steps, then, stack);
+        };
+        stack.push(Frame::List {
+            env: env.clone(),
+            exprs,
+            next: next + 1,
+            fuel: remaining,
+            values,
+            steps,
+            then,
+        });
+        Next::Eval(remaining, env, head)
+    }
+
+    /// Every operand has its value: what the expression that waited for
+    /// them does with them.
+    fn listed(
+        &self,
+        values: Vec<Rv>,
+        steps: u64,
+        then: Then<'p>,
+        stack: &mut Vec<Frame<'p>>,
+    ) -> Next<'p> {
+        match then {
+            Then::Build(shape) => Next::Done(add_steps(construct(shape, values), steps + 1)),
+            Then::Call { function, fuel } => self.enter(fuel, function, values, steps + 1, stack),
+            Then::Closure(function) => {
+                Next::Done(Out::Value(Rv::Closure(function, values.into()), steps + 1))
+            }
+            Then::Apply {
+                function,
+                captured,
+                target_steps,
+                fuel,
+            } => {
+                let passed = captured.len() as u64;
+                let mut all = captured.to_vec();
+                all.extend(values);
+                self.enter(
+                    fuel,
+                    function,
+                    all,
+                    target_steps + steps + 1 + passed,
+                    stack,
+                )
+            }
+            Then::Prim(operation) => Next::Done(charge_result(
+                primitive(operation, &values),
+                steps + 1 + weights(&values),
+            )),
+        }
+    }
+
+    /// Enter `function` with `values` (`call`): its body at `fuel`, its
+    /// outcome charged `steps` more.
+    fn enter(
+        &self,
+        fuel: u64,
+        function: u64,
+        values: Vec<Rv>,
+        steps: u64,
+        stack: &mut Vec<Frame<'p>>,
+    ) -> Next<'p> {
+        let Some(callee) = usize::try_from(function)
+            .ok()
+            .and_then(|index| self.program.functions.get(index))
+        else {
+            return Next::Done(Out::Stuck);
+        };
+        let Some(env) = bind_all(&callee.parameters, values, &None) else {
+            return Next::Done(Out::Stuck);
+        };
+        push_add(stack, steps);
+        Next::Eval(fuel, env, &callee.body)
+    }
+
+    /// The tried arms (`eval_arms`): each one a level deeper and a step more.
+    fn arms(
+        fuel: u64,
+        env: &Env,
+        value: &Rv,
+        arms: &'p [Arm],
+        stack: &mut Vec<Frame<'p>>,
+    ) -> Next<'p> {
+        let mut fuel = fuel;
+        for (tried, arm) in arms.iter().enumerate() {
+            let Some(remaining) = fuel.checked_sub(1) else {
+                return Next::Done(Out::Exhausted);
+            };
+            if let Some(fields) = destruct(arm.shape, value) {
+                return match bind_all(&arm.binders, fields, env) {
+                    None => Next::Done(Out::Stuck),
+                    Some(extended) => {
+                        push_add(stack, tried as u64 + 1);
+                        Next::Eval(remaining, extended, &arm.body)
+                    }
+                };
+            }
+            fuel = remaining;
+        }
+        Next::Done(if fuel == 0 {
+            Out::Exhausted
+        } else {
+            Out::Stuck
+        })
+    }
+
+    /// Hand `outcome` to `frame`.
+    fn resume(&self, frame: Frame<'p>, outcome: Out, stack: &mut Vec<Frame<'p>>) -> Next<'p> {
+        match frame {
+            Frame::Add(steps) => Next::Done(add_steps(outcome, steps)),
+            Frame::Let {
+                name,
+                env,
+                body,
+                fuel,
+            } => match outcome {
+                Out::Value(value, steps) => {
+                    let extended = Some(Rc::new(Binding {
+                        name,
+                        value,
+                        outer: env,
+                    }));
+                    push_add(stack, steps + 1);
+                    Next::Eval(fuel, extended, body)
+                }
+                other => Next::Done(passed(other)),
+            },
+            Frame::Cond {
+                env,
+                then_branch,
+                else_branch,
+                fuel,
+            } => match outcome {
+                Out::Value(Rv::Bool(flag), steps) => {
+                    push_add(stack, steps + 1);
+                    Next::Eval(fuel, env, if flag { then_branch } else { else_branch })
+                }
+                Out::Value(..) => Next::Done(Out::Stuck),
+                other => Next::Done(passed(other)),
+            },
+            Frame::Match { env, arms, fuel } => match outcome {
+                Out::Value(value, steps) => {
+                    push_add(stack, steps + 1);
+                    Self::arms(fuel, &env, &value, arms, stack)
+                }
+                other => Next::Done(passed(other)),
+            },
+            Frame::List {
+                env,
+                exprs,
+                next,
+                fuel,
+                mut values,
+                steps,
+                then,
+            } => match outcome {
+                Out::Value(value, head) => {
+                    values.push(value);
+                    self.list(env, exprs, next, fuel, values, steps + head, then, stack)
+                }
+                // An operand that overflows ends the list with the steps of
+                // the operands before it, and the expression that waited for
+                // the list gains its own step.
+                Out::Overflow(head) => Next::Done(Out::Overflow(steps + head + 1)),
+                other => Next::Done(other),
+            },
+            Frame::ApplyTarget {
+                env,
+                operands,
+                fuel,
+            } => match outcome {
+                Out::Value(Rv::Closure(function, captured), target_steps) => self.list(
+                    env,
+                    operands,
+                    0,
+                    fuel,
+                    Vec::new(),
+                    0,
+                    Then::Apply {
+                        function,
+                        captured,
+                        target_steps,
+                        fuel,
+                    },
+                    stack,
+                ),
+                Out::Value(..) => Next::Done(Out::Stuck),
+                other => Next::Done(passed(other)),
+            },
+            Frame::First => match outcome {
+                Out::Value(Rv::Pair(left, _), steps) => {
+                    Next::Done(Out::Value(Rv::clone(&left), steps + 1))
+                }
+                Out::Value(..) => Next::Done(Out::Stuck),
+                other => Next::Done(passed(other)),
+            },
+            Frame::Second => match outcome {
+                Out::Value(Rv::Pair(_, right), steps) => {
+                    Next::Done(Out::Value(Rv::clone(&right), steps + 1))
+                }
+                Out::Value(..) => Next::Done(Out::Stuck),
+                other => Next::Done(passed(other)),
+            },
+            Frame::Field(index) => match outcome {
+                Out::Value(Rv::Adt(_, fields), steps) => Next::Done(
+                    usize::try_from(index)
                         .ok()
                         .and_then(|position| fields.get(position))
                         .map_or(Out::Stuck, |selected| {
                             Out::Value(selected.clone(), steps + 1 + index)
                         }),
-                    _ => Out::Stuck,
-                },
-            ),
-        }
-    }
-
-    fn eval_list(&self, fuel: u64, env: &Env, exprs: &[Expr]) -> Outs {
-        let Some(remaining) = fuel.checked_sub(1) else {
-            return Outs::Exhausted;
-        };
-        let Some((head, rest)) = exprs.split_first() else {
-            return Outs::Values(Vec::new(), 0);
-        };
-        match self.eval(remaining, env, head) {
-            Out::Value(value, head_steps) => match self.eval_list(remaining, env, rest) {
-                Outs::Values(mut values, rest_steps) => {
-                    values.insert(0, value);
-                    Outs::Values(values, head_steps + rest_steps)
-                }
-                Outs::Overflow(rest_steps) => Outs::Overflow(head_steps + rest_steps),
-                other => other,
-            },
-            Out::Overflow(steps) => Outs::Overflow(steps),
-            Out::Stuck => Outs::Stuck,
-            Out::Exhausted => Outs::Exhausted,
-        }
-    }
-
-    fn eval_arms(&self, fuel: u64, env: &Env, value: &Rv, arms: &[Arm]) -> Out {
-        let Some(remaining) = fuel.checked_sub(1) else {
-            return Out::Exhausted;
-        };
-        let Some((arm, rest)) = arms.split_first() else {
-            return Out::Stuck;
-        };
-        // Each arm tried is one step.
-        match destruct(arm.shape, value) {
-            None => add_steps(self.eval_arms(remaining, env, value, rest), 1),
-            Some(fields) => match bind_all(&arm.binders, fields, env) {
-                None => Out::Stuck,
-                Some(extended) => add_steps(self.eval(remaining, &extended, &arm.body), 1),
+                ),
+                Out::Value(..) => Next::Done(Out::Stuck),
+                other => Next::Done(passed(other)),
             },
         }
     }
@@ -924,6 +1202,44 @@ mod tests {
             Out::Value(value, _) => value,
             other => panic!("no value: {other:?}"),
         }
+    }
+
+    /// The evaluator keeps its own stack: a recursion 200,000 calls deep,
+    /// not in tail position, is evaluated on a thread whose stack is
+    /// 256 KiB, with the outcome and the steps the denotation gives
+    /// (`sum-to`: 12 n + 4 steps).
+    #[test]
+    fn a_deep_recursion_needs_no_host_stack() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../compiler/fixtures/sum-to.json");
+        let fixture: crate::calculus::Fixture =
+            serde_json::from_slice(&std::fs::read(path).expect("the sum-to fixture"))
+                .expect("a fixture");
+        let depth: u64 = 200_000;
+        let outcome = std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(move || {
+                super::run(
+                    &fixture.program,
+                    u64::MAX,
+                    fixture.entry,
+                    &[crate::calculus::Value::Nat {
+                        value: depth.to_string(),
+                    }],
+                )
+            })
+            .expect("a thread")
+            .join()
+            .expect("no overflow of the host stack");
+        assert_eq!(
+            outcome,
+            crate::calculus::Outcome::Value {
+                value: crate::calculus::Value::Nat {
+                    value: (depth * (depth + 1) / 2).to_string(),
+                },
+                steps: 12 * depth + 4,
+            }
+        );
     }
 
     /// A list of cells over a run is the list a run alone is, to every
