@@ -26,7 +26,8 @@ and Unreleased holds what has landed since.
   κ-label of the bytes, spec `lexlean/generated/1`, and with no media types adds the router's own
   list as `text/vnd.lexlean.generator-facets` (§23.4). `timing` reports the interpreter's steps. A
   run gets a thread with a 4 GiB reserved stack where the host has threads, since the interpreter
-  recurses on the host stack.
+  recurses on the host stack; on `wasm32-wasip1` the engine's stack is the bound, and a generator
+  that recurses once per seed byte takes a few hundred bytes in a browser worker.
 - `serve` answers the projection: `application/vnd.lexlean.production-projection+json`, whose body is
   byte for byte what `production project --request` prints for the request object held inline at
   `params.request` (`CL-37`, §23.4). The facets of one request now share one check of the project, so
