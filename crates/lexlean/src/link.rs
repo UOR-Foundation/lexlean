@@ -365,11 +365,14 @@ pub fn check_project(
     lock: &Lock,
     packages: Vec<LexiconPackage>,
 ) -> Result<CheckedProject, LexLeanError> {
+    // The compile thread's reads are the caller's (`observe`, §23.4).
+    let owner = crate::observe::owner();
     std::thread::scope(|scope| {
         let handle = std::thread::Builder::new()
             .name("lexlean-compile".to_owned())
             .stack_size(project.config.limits.compile_stack_plan().stack_bytes)
-            .spawn_scoped(scope, || {
+            .spawn_scoped(scope, move || {
+                crate::observe::adopt(owner);
                 check_project_inline(project, selection, lock, packages)
             });
         match handle {

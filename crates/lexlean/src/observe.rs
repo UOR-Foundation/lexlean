@@ -9,8 +9,8 @@
 //! through [`listed`], and the linker names each module it read through
 //! [`module`].
 //! While a [`record`] is open on a directory, they are noted against it,
-//! for the reads of the thread that opened it; with none open they cost one
-//! atomic load.
+//! for the reads made under the owner that opened it (that thread, and the
+//! compile thread it spawns); with none open they cost one atomic load.
 //!
 //! The record is of paths beneath the directory it is open on, `/`
 //! separated. A file outside that directory is not recorded (a workspace
@@ -40,10 +40,32 @@ pub(crate) struct Observed {
 
 struct Open {
     id: usize,
-    /// The thread the record was opened on; only its reads are noted.
-    thread: std::thread::ThreadId,
+    /// The owner the record was opened under; only its reads are noted.
+    owner: usize,
     root: PathBuf,
     observed: Observed,
+}
+
+std::thread_local! {
+    /// Whose reads this thread makes: its own, unless it adopted the owner
+    /// of the thread that spawned it.
+    static OWNER: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The owner of this thread's reads.
+pub(crate) fn owner() -> usize {
+    OWNER.with(|owner| {
+        if owner.get() == 0 {
+            owner.set(NEXT.fetch_add(1, Ordering::SeqCst));
+        }
+        owner.get()
+    })
+}
+
+/// Make this thread's reads count as `owner`'s: a thread spawned to do part
+/// of another's work (the compile thread of a check) calls it first.
+pub(crate) fn adopt(owner: usize) {
+    OWNER.with(|cell| cell.set(owner));
 }
 
 /// How many records are open; zero is the fast path of every read.
@@ -76,7 +98,7 @@ pub(crate) fn record<T>(root: &Path, work: impl FnOnce() -> T) -> (T, Observed) 
     let id = NEXT.fetch_add(1, Ordering::SeqCst);
     records().push(Open {
         id,
-        thread: std::thread::current().id(),
+        owner: owner(),
         root: root.to_path_buf(),
         observed: Observed::default(),
     });
@@ -123,14 +145,11 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
 }
 
 fn note(path: &Path, what: impl Fn(&mut Observed, String)) {
-    // A record notes the reads of the thread that opened it: `serve`
-    // answers each request on one thread, and a read made by another
-    // thread is no part of that answer.
-    let thread = std::thread::current().id();
-    for record in records()
-        .iter_mut()
-        .filter(|record| record.thread == thread)
-    {
+    // A record notes the reads made under the owner that opened it: the
+    // thread of one `serve` request and the compile thread it spawns, never
+    // work on other threads (§23.4).
+    let owner = owner();
+    for record in records().iter_mut().filter(|record| record.owner == owner) {
         if let Some(name) = relative(&record.root, path) {
             what(&mut record.observed, name);
         }
