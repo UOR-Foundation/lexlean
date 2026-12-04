@@ -2925,12 +2925,14 @@ pub(crate) fn serve_prefix_reuse() {
             linked, expected,
             "CL-40: state {state}: {expected} of {modules} modules link again: {timing}"
         );
-        if state == 6 || state == 7 {
-            assert!(
-                answer.get("refused").is_some(),
-                "CL-40: state {state} is refused as a process of its own refuses it"
-            );
-        }
+        let result: serde_json::Value =
+            serde_json::from_str(answer["facets"][0]["body"].as_str().expect("a body"))
+                .expect("a command result");
+        assert_eq!(
+            result["success"],
+            state != 6 && state != 7,
+            "CL-40: state {state}: the check succeeds or fails as in a process of its own"
+        );
     }
     eprintln!("CL-40: an edit links again only the modules from the first one changed onward");
 }
