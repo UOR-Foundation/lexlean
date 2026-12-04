@@ -24,6 +24,13 @@ allocation = true
 natural_bits = 64
 integer_bits = 64
 
+[[target]]
+id = "ts-std"
+statement = "TypeScript of the erasable subset with the ECMAScript standard library, projected uncertified: heap allocation, 64-bit natural and integer representations as range-checked bigint."
+allocation = true
+natural_bits = 64
+integer_bits = 64
+
 [[effect]]
 id = "allocation"
 statement = "The realization allocates heap storage; allocation failure stops it with an explicit failure."

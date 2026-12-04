@@ -376,12 +376,22 @@ pub fn targets() -> Result<Vec<TargetDescriptor>, LexLeanError> {
     let renderer = record("rust_renderer")?;
     let mut out = Vec::new();
     for target in registry.targets.values() {
-        let profile = Profile::named(&target.id)
-            .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
-        let runtime = record(match profile {
-            Profile::Core => "rust_runtime_core",
-            Profile::Std => "rust_runtime_std",
-        })?;
+        // `ts-std` (uncertified slice): its runtime and renderer are the
+        // TypeScript renderer's own, computed rather than recorded.
+        let (runtime, renderer) = if target.id == crate::calculus::ts::TARGET {
+            (
+                crate::calculus::ts::runtime_kappa(),
+                crate::calculus::ts::renderer_digest(),
+            )
+        } else {
+            let profile = Profile::named(&target.id)
+                .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
+            let runtime = record(match profile {
+                Profile::Core => "rust_runtime_core",
+                Profile::Std => "rust_runtime_std",
+            })?;
+            (runtime, renderer)
+        };
         let mut descriptor = TargetDescriptor {
             spec: TARGET_SPEC.to_owned(),
             id: target.id.clone(),
@@ -1152,6 +1162,8 @@ fn plan(
                 )));
             }
         }
+        let timing = std::env::var_os("LEXLEAN_PROJECTION_TIMING").is_some();
+        let lower_started = std::time::Instant::now();
         let lowered = crate::production::lower::lower_root(
             &linked,
             &root.module,
@@ -1162,6 +1174,14 @@ fn plan(
         .map_err(LexLeanError::from_diagnostic)?;
         let entry = lowered.entry();
         let program = lowered.program;
+        if timing {
+            eprintln!(
+                "timing root={} phase=lower us={} functions={}",
+                wanted.root,
+                lower_started.elapsed().as_micros(),
+                program.functions.len()
+            );
+        }
         let mut packages = Vec::new();
         for target in &wanted.targets {
             let effects: Vec<String> = root
@@ -1187,7 +1207,8 @@ fn plan(
                 effects.clone(),
             )
             .map_err(|reason| internal(format!("root `{}`: {reason}", wanted.root)))?;
-            let rendered = package::package(&manifest).map_err(|reason| {
+            let render_started = std::time::Instant::now();
+            let refuse = |reason: String| {
                 LexLeanError::from_diagnostic(Diagnostic::new(
                     code!("LLB6005"),
                     format!(
@@ -1195,7 +1216,41 @@ fn plan(
                         wanted.root, wanted.package.name, target.id
                     ),
                 ))
-            })?;
+            };
+            let rendered = if target.id == crate::calculus::ts::TARGET {
+                // No certificate B exists for `ts-std`: `project` answers it,
+                // `build` refuses it before any Lean runs.
+                if with_evidence {
+                    return Err(target_error(format!(
+                        "root `{}`: `{}` is projected uncertified only; `production build` cannot certify it",
+                        wanted.root, target.id
+                    )));
+                }
+                let program_kappa = Kappa::of(&program.to_file_bytes());
+                let text = crate::calculus::ts::render(
+                    &program,
+                    entry,
+                    EXPORT_NAME,
+                    &program_kappa.label(),
+                )
+                .map_err(refuse)?;
+                package::Package {
+                    files: std::iter::once(("src/index.ts".to_owned(), text.into_bytes()))
+                        .collect(),
+                }
+            } else {
+                package::package(&manifest).map_err(refuse)?
+            };
+            if timing {
+                let bytes: usize = rendered.files.values().map(Vec::len).sum();
+                eprintln!(
+                    "timing root={} phase=render target={} us={} bytes={}",
+                    wanted.root,
+                    target.id,
+                    render_started.elapsed().as_micros(),
+                    bytes
+                );
+            }
             packages.push((target.clone(), manifest, rendered, effects));
         }
         let evidence = match request
