@@ -45,16 +45,24 @@ pub enum Rhs {
         operands: Vec<Atom>,
     },
     Closure { function: u64, captures: Vec<Atom> },
-    Dispatch { dispatcher: usize, closure: Atom, operands: Vec<Atom> },
     First { value: Atom },
     Second { value: Atom },
     Field { value: Atom, index: u64 },
 }
 
+/// The shape an arm matches: a calculus shape, or a closure of one function
+/// with its captures (the closure family, which only dispatchers switch on).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ArmShape {
+    Value { shape: Shape },
+    Closure { function: u64, captured: usize },
+}
+
 /// One arm of a `switch`: a shape and the locals its fields bind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Arm {
-    pub shape: Shape,
+    pub shape: ArmShape,
     pub binders: Vec<(u64, Ty)>,
     pub body: Vec<Stmt>,
 }
@@ -75,7 +83,7 @@ pub enum Stmt {
     },
     /// When `join` names a local, the branches end in `Yield` to it and the
     /// block continues after the `If`; otherwise they end the function.
-    If { condition: Atom, then_block: Vec<Stmt>, else_block: Vec<Stmt>, join: Option<(u64, Ty)> },
+    Cond { condition: Atom, then_block: Vec<Stmt>, else_block: Vec<Stmt>, join: Option<(u64, Ty)> },
     Switch {
         scrutinee: Atom,
         #[serde(rename = "type")]
@@ -86,9 +94,12 @@ pub enum Stmt {
     /// Rebind every parameter of a looping function, simultaneously, and
     /// run its body again.
     Next { operands: Vec<Atom> },
-    Return { atom: Atom },
+    Ret { atom: Atom },
     /// Assign the innermost enclosing join's local and leave its branch.
-    Yield { name: u64, atom: Atom },
+    Give { name: u64, atom: Atom },
+    /// Never reached: the body of a dispatcher of a function type no
+    /// closure inhabits.
+    Unreachable,
 }
 
 /// A function of the core.
@@ -107,23 +118,25 @@ pub struct Function {
     pub body: Vec<Stmt>,
 }
 
-/// One function type's dispatcher: the closures that inhabit it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Dispatcher {
-    pub parameters: Vec<Ty>,
-    pub result: Ty,
+/// One function type's dispatcher while lowering: the closures that inhabit
+/// it. Each becomes an ordinary core function after the program's own.
+struct Dispatcher {
+    parameters: Vec<Ty>,
+    result: Ty,
     /// `(function, captured)`: the closed function and how many of its
     /// parameters the closure captures, ascending.
-    pub members: Vec<(u64, usize)>,
-    pub fallible: bool,
+    members: Vec<(u64, usize)>,
 }
 
-/// A program of the core.
+/// A program of the core. Functions `0..calculus` are the calculus
+/// program's, at their own indices; the rest are dispatchers, one per
+/// function type, each a `switch` over the closure family that calls the
+/// closed function.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CoreProgram {
     pub adts: Vec<Adt>,
     pub functions: Vec<Function>,
-    pub dispatchers: Vec<Dispatcher>,
+    pub calculus: usize,
 }
 
 fn fail<T>(reason: impl Into<String>) -> Result<T, String> {
@@ -311,7 +324,10 @@ impl<'a> Lowerer<'a> {
                 };
                 let result = *result.clone();
                 let dispatcher = self.dispatcher_for(&ty);
-                Ok(self.bind(out, result, Rhs::Dispatch { dispatcher, closure, operands: atoms }))
+                let function = (self.program.functions.len() + dispatcher) as u64;
+                let mut all = vec![closure];
+                all.extend(atoms);
+                Ok(self.bind(out, result, Rhs::Call { function, operands: all }))
             }
             Expr::Prim { operation, operands } => {
                 let (atoms, types) = self.atoms(operands, scope, out)?;
@@ -350,7 +366,7 @@ impl<'a> Lowerer<'a> {
             _ => (Vec::new(), Ty::Unit),
         };
         let index = self.dispatchers.len();
-        self.dispatchers.push(Dispatcher { parameters, result, members: Vec::new(), fallible: false });
+        self.dispatchers.push(Dispatcher { parameters, result, members: Vec::new() });
         self.dispatcher_index.insert(key, index);
         index
     }
@@ -380,7 +396,7 @@ impl<'a> Lowerer<'a> {
                 self.tail(then_branch, scope, &mut then_block, dest, None)?;
                 let mut else_block = Vec::new();
                 self.tail(else_branch, scope, &mut else_block, dest, None)?;
-                out.push(Stmt::If { condition, then_block, else_block, join });
+                out.push(Stmt::Cond { condition, then_block, else_block, join });
                 Ok(())
             }
             Expr::Match { ty, scrutinee, arms } => {
@@ -395,7 +411,7 @@ impl<'a> Lowerer<'a> {
                     let result = self.tail(&arm.body, scope, &mut body, dest, None);
                     scope.truncate(depth);
                     result?;
-                    lowered.push(Arm { shape: arm.shape, binders, body });
+                    lowered.push(Arm { shape: ArmShape::Value { shape: arm.shape }, binders, body });
                 }
                 let _ = ty;
                 out.push(Stmt::Switch { scrutinee: atom, ty: scrutinee_ty, arms: lowered, join });
@@ -411,8 +427,8 @@ impl<'a> Lowerer<'a> {
                 out.push(match (dest, join) {
                     // A join no `If` or `Switch` took: the value is bound directly.
                     (Dest::Yield(name), Some((_, ty))) => Stmt::Let { name: *name, ty, rhs: Rhs::Atom { atom }, fallible: false },
-                    (Dest::Return, _) => Stmt::Return { atom },
-                    (Dest::Yield(name), None) => Stmt::Yield { name: *name, atom },
+                    (Dest::Return, _) => Stmt::Ret { atom },
+                    (Dest::Yield(name), None) => Stmt::Give { name: *name, atom },
                 });
                 Ok(())
             }
@@ -424,7 +440,7 @@ fn visit_stmts(block: &[Stmt], visit: &mut dyn FnMut(&Stmt)) {
     for stmt in block {
         visit(stmt);
         match stmt {
-            Stmt::If { then_block, else_block, .. } => {
+            Stmt::Cond { then_block, else_block, .. } => {
                 visit_stmts(then_block, visit);
                 visit_stmts(else_block, visit);
             }
@@ -438,7 +454,7 @@ fn visit_stmts(block: &[Stmt], visit: &mut dyn FnMut(&Stmt)) {
     }
 }
 
-fn mark_fallible(block: &mut [Stmt], functions: &[bool], dispatchers: &[bool]) {
+fn mark_fallible(block: &mut [Stmt], functions: &[bool]) {
     for stmt in block {
         match stmt {
             Stmt::Let { rhs, fallible, .. } => {
@@ -446,17 +462,16 @@ fn mark_fallible(block: &mut [Stmt], functions: &[bool], dispatchers: &[bool]) {
                     Rhs::Prim { operation, .. } => prim_fallible(operation),
                     Rhs::Make { shape, .. } => *shape == Shape::Succ,
                     Rhs::Call { function, .. } => functions[*function as usize],
-                    Rhs::Dispatch { dispatcher, .. } => dispatchers[*dispatcher],
                     _ => false,
                 };
             }
-            Stmt::If { then_block, else_block, .. } => {
-                mark_fallible(then_block, functions, dispatchers);
-                mark_fallible(else_block, functions, dispatchers);
+            Stmt::Cond { then_block, else_block, .. } => {
+                mark_fallible(then_block, functions);
+                mark_fallible(else_block, functions);
             }
             Stmt::Switch { arms, .. } => {
                 for arm in arms {
-                    mark_fallible(&mut arm.body, functions, dispatchers);
+                    mark_fallible(&mut arm.body, functions);
                 }
             }
             _ => {}
@@ -516,12 +531,46 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
             body,
         });
     }
-    let mut dispatchers = lowerer.dispatchers;
-    for dispatcher in &mut dispatchers {
+    // Each dispatcher becomes an ordinary function after the program's own:
+    // a switch over the closure family whose arms bind the captures and call
+    // the closed function.
+    let calculus = functions.len();
+    for dispatcher in &mut lowerer.dispatchers {
         dispatcher.members.sort_unstable();
     }
-    // The failure typing: the least fixed point over calls and dispatch.
-    let own: Vec<bool> = functions
+    for dispatcher in &lowerer.dispatchers {
+        let closure_ty = Ty::Fn { parameters: dispatcher.parameters.clone(), result: Box::new(dispatcher.result.clone()) };
+        let mut parameters = vec![(0u64, closure_ty.clone())];
+        for (at, ty) in dispatcher.parameters.iter().enumerate() {
+            parameters.push((at as u64 + 1, ty.clone()));
+        }
+        let first_free = dispatcher.parameters.len() as u64 + 1;
+        let body = if dispatcher.members.is_empty() {
+            vec![Stmt::Unreachable]
+        } else {
+            let mut arms = Vec::new();
+            for (member, captured) in &dispatcher.members {
+                let callee = &program.functions[*member as usize];
+                let binders: Vec<(u64, Ty)> = (0..*captured).map(|at| (first_free + at as u64, callee.types[at].clone())).collect();
+                let mut operands: Vec<Atom> = binders.iter().map(|(name, _)| Atom::Var { name: *name }).collect();
+                operands.extend((1..first_free).map(|name| Atom::Var { name }));
+                let result = first_free + *captured as u64;
+                arms.push(Arm {
+                    shape: ArmShape::Closure { function: *member, captured: *captured },
+                    binders,
+                    body: vec![
+                        Stmt::Let { name: result, ty: dispatcher.result.clone(), rhs: Rhs::Call { function: *member, operands }, fallible: false },
+                        Stmt::Ret { atom: Atom::Var { name: result } },
+                    ],
+                });
+            }
+            vec![Stmt::Switch { scrutinee: Atom::Var { name: 0 }, ty: closure_ty, arms, join: None }]
+        };
+        functions.push(Function { parameters, result: dispatcher.result.clone(), fallible: false, looped: false, recursive: false, body });
+    }
+    // The failure typing: the least fixed point over calls (dispatchers are
+    // calls now).
+    let mut fallible: Vec<bool> = functions
         .iter()
         .map(|function| {
             let mut fails = false;
@@ -537,28 +586,16 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
             fails
         })
         .collect();
-    let mut fallible = own;
-    let mut dispatch_fallible = vec![false; dispatchers.len()];
     loop {
         let mut changed = false;
-        for (index, dispatcher) in dispatchers.iter().enumerate() {
-            if !dispatch_fallible[index] && dispatcher.members.iter().any(|(f, _)| fallible[*f as usize]) {
-                dispatch_fallible[index] = true;
-                changed = true;
-            }
-        }
         for (index, function) in functions.iter().enumerate() {
             if fallible[index] {
                 continue;
             }
             let mut fails = false;
             visit_stmts(&function.body, &mut |stmt| {
-                if let Stmt::Let { rhs, .. } = stmt {
-                    fails |= match rhs {
-                        Rhs::Call { function, .. } => fallible[*function as usize],
-                        Rhs::Dispatch { dispatcher, .. } => dispatch_fallible[*dispatcher],
-                        _ => false,
-                    };
+                if let Stmt::Let { rhs: Rhs::Call { function, .. }, .. } = stmt {
+                    fails |= fallible[*function as usize];
                 }
             });
             if fails {
@@ -577,13 +614,8 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
         .map(|function| {
             let mut out = BTreeSet::new();
             visit_stmts(&function.body, &mut |stmt| {
-                if let Stmt::Let { rhs, .. } = stmt {
-                    match rhs {
-                        Rhs::Call { function, .. } | Rhs::Closure { function, .. } => {
-                            out.insert(*function as usize);
-                        }
-                        _ => {}
-                    }
+                if let Stmt::Let { rhs: Rhs::Call { function, .. } | Rhs::Closure { function, .. }, .. } = stmt {
+                    out.insert(*function as usize);
                 }
             });
             out
@@ -591,7 +623,7 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
         .collect();
     for (index, function) in functions.iter_mut().enumerate() {
         function.fallible = fallible[index];
-        mark_fallible(&mut function.body, &fallible, &dispatch_fallible);
+        mark_fallible(&mut function.body, &fallible);
         let mut seen = BTreeSet::new();
         let mut stack: Vec<usize> = edges[index].iter().copied().collect();
         while let Some(next) = stack.pop() {
@@ -604,10 +636,139 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
             }
         }
     }
-    for (index, dispatcher) in dispatchers.iter_mut().enumerate() {
-        dispatcher.fallible = dispatch_fallible[index];
+    let core = CoreProgram { adts: program.adts.clone(), functions, calculus };
+    check(&core)?;
+    Ok(core)
+}
+
+/// Checks the shape rules every language's realization relies on:
+///
+/// 1. every path through a joined `cond` or `switch` ends in a `give` to
+///    that join (a fallible `let` may leave the function earlier);
+/// 2. `give` appears only under a join, and names the innermost one;
+/// 3. `next` appears only in a looped function, outside every join, with
+///    one operand per parameter;
+/// 4. a block that is not under a join ends in `ret`, `next`, `unreachable`,
+///    or a `cond`/`switch` without a join each of whose branches does;
+/// 5. a `let` is marked fallible exactly when its right-hand side can
+///    overflow, and a function exactly when one of its `let`s is.
+///
+/// # Errors
+///
+/// The first rule broken, naming the function.
+pub fn check(program: &CoreProgram) -> Result<(), String> {
+    for (index, function) in program.functions.iter().enumerate() {
+        let context = Context { program, function, join: None };
+        context
+            .block(&function.body)
+            .map_err(|reason| format!("core function {index}: {reason}"))?;
+        let mut any = false;
+        visit_stmts(&function.body, &mut |stmt| {
+            if let Stmt::Let { fallible: true, .. } = stmt {
+                any = true;
+            }
+        });
+        if any != function.fallible {
+            return fail(format!("core function {index}: fallible is {} but its lets say {any}", function.fallible));
+        }
+        let mut wrong = None;
+        visit_stmts(&function.body, &mut |stmt| {
+            if let Stmt::Let { rhs, fallible, name, .. } = stmt {
+                let can = match rhs {
+                    Rhs::Prim { operation, .. } => prim_fallible(operation),
+                    Rhs::Make { shape, .. } => *shape == Shape::Succ,
+                    Rhs::Call { function, .. } => program.functions.get(*function as usize).is_some_and(|f| f.fallible),
+                    _ => false,
+                };
+                if can != *fallible && wrong.is_none() {
+                    wrong = Some(*name);
+                }
+            }
+        });
+        if let Some(name) = wrong {
+            return fail(format!("core function {index}: the let of {name} is marked against its right-hand side"));
+        }
     }
-    Ok(CoreProgram { adts: program.adts.clone(), functions, dispatchers })
+    Ok(())
+}
+
+struct Context<'a> {
+    program: &'a CoreProgram,
+    function: &'a Function,
+    join: Option<u64>,
+}
+
+impl Context<'_> {
+    /// Checks a block in its position: it must end the way its position
+    /// requires (rules 1 to 4).
+    fn block(&self, block: &[Stmt]) -> Result<(), String> {
+        let Some((last, init)) = block.split_last() else {
+            return fail("an empty block");
+        };
+        for stmt in init {
+            match stmt {
+                Stmt::Let { .. } => {}
+                Stmt::Cond { join: Some((name, _)), then_block, else_block, .. } => {
+                    let inner = Context { join: Some(*name), ..*self };
+                    inner.block(then_block)?;
+                    inner.block(else_block)?;
+                }
+                Stmt::Switch { join: Some((name, _)), arms, .. } => {
+                    let inner = Context { join: Some(*name), ..*self };
+                    for arm in arms {
+                        inner.block(&arm.body)?;
+                    }
+                }
+                other => return fail(format!("a statement that ends its block is followed by more: {other:?}")),
+            }
+        }
+        self.last(last)
+    }
+
+    fn last(&self, stmt: &Stmt) -> Result<(), String> {
+        match stmt {
+            Stmt::Give { name, .. } => match self.join {
+                Some(join) if join == *name => Ok(()),
+                Some(join) => fail(format!("a give to {name} under the join {join}")),
+                None => fail(format!("a give to {name} under no join")),
+            },
+            Stmt::Ret { .. } | Stmt::Unreachable if self.join.is_some() => fail("a branch of a join leaves without giving"),
+            Stmt::Ret { .. } | Stmt::Unreachable => Ok(()),
+            Stmt::Next { operands } => {
+                if self.join.is_some() {
+                    return fail("a next under a join");
+                }
+                if !self.function.looped {
+                    return fail("a next in a function that does not loop");
+                }
+                if operands.len() != self.function.parameters.len() {
+                    return fail("a next with the wrong number of operands");
+                }
+                Ok(())
+            }
+            Stmt::Cond { join: None, then_block, else_block, .. } => {
+                self.block(then_block)?;
+                self.block(else_block)
+            }
+            Stmt::Switch { join: None, arms, .. } => {
+                if arms.is_empty() {
+                    return fail("a switch with no arms");
+                }
+                for arm in arms {
+                    self.block(&arm.body)?;
+                }
+                Ok(())
+            }
+            Stmt::Let { .. } if self.join.is_some() => fail("a branch of a join ends in a let"),
+            Stmt::Let { name, .. } => {
+                let _ = self.program;
+                fail(format!("a block ends in the let of {name}"))
+            }
+            Stmt::Cond { join: Some(_), .. } | Stmt::Switch { join: Some(_), .. } => {
+                fail("a block ends in a join, whose value nothing reads")
+            }
+        }
+    }
 }
 
 enum Flow {
@@ -678,18 +839,6 @@ impl Machine<'_> {
                 Some(values) => Out::Value(Rv::Closure(*function, values.into()), 0),
                 None => Out::Stuck,
             },
-            Rhs::Dispatch { dispatcher, closure, operands } => {
-                let (Some(Rv::Closure(function, captured)), Some(values)) = (self.atom(env, closure), self.atoms(env, operands)) else {
-                    return Out::Stuck;
-                };
-                let Some(table) = self.program.dispatchers.get(*dispatcher) else { return Out::Stuck };
-                if !table.members.contains(&(function, captured.len())) {
-                    return Out::Stuck;
-                }
-                let mut all = captured.to_vec();
-                all.extend(values);
-                self.call(function, all)
-            }
             Rhs::First { value: atom } => match self.atom(env, atom) {
                 Some(Rv::Pair(left, _)) => Out::Value(Rv::clone(&left), 0),
                 _ => Out::Stuck,
@@ -720,7 +869,7 @@ impl Machine<'_> {
                     Out::Exhausted => return Flow::Exhausted,
                     Out::Stuck => return Flow::Stuck,
                 },
-                Stmt::If { condition, then_block, else_block, join } => {
+                Stmt::Cond { condition, then_block, else_block, join } => {
                     let flow = match self.atom(env, condition) {
                         Some(Rv::Bool(true)) => self.block(env, then_block),
                         Some(Rv::Bool(false)) => self.block(env, else_block),
@@ -735,7 +884,14 @@ impl Machine<'_> {
                     let Some(value) = self.atom(env, scrutinee) else { return Flow::Stuck };
                     let mut flow = Flow::Stuck;
                     for arm in arms {
-                        if let Some(fields) = interp::destruct(arm.shape, &value) {
+                        let matched = match (arm.shape, &value) {
+                            (ArmShape::Value { shape }, value) => interp::destruct(shape, value),
+                            (ArmShape::Closure { function, captured }, Rv::Closure(f, caps)) => {
+                                (*f == function && caps.len() == captured).then(|| caps.to_vec())
+                            }
+                            (ArmShape::Closure { .. }, _) => None,
+                        };
+                        if let Some(fields) = matched {
                             if fields.len() != arm.binders.len() {
                                 return Flow::Stuck;
                             }
@@ -754,12 +910,13 @@ impl Machine<'_> {
                 Stmt::Next { operands } => {
                     return self.atoms(env, operands).map_or(Flow::Stuck, Flow::Next);
                 }
-                Stmt::Return { atom } => return self.atom(env, atom).map_or(Flow::Stuck, Flow::Return),
-                Stmt::Yield { name, atom } => {
+                Stmt::Ret { atom } => return self.atom(env, atom).map_or(Flow::Stuck, Flow::Return),
+                Stmt::Give { name, atom } => {
                     let Some(value) = self.atom(env, atom) else { return Flow::Stuck };
                     env.insert(*name, value);
                     return Flow::Yield;
                 }
+                Stmt::Unreachable => return Flow::Stuck,
             }
         }
         Flow::Normal

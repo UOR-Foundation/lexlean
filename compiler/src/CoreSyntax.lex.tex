@@ -1,0 +1,94 @@
+\begin{lexlean}{CoreSyntax}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{TargetSyntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Atom,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: var, fields: [Nat]},
+    {name: lit, fields: [TargetSyntax::Ty, TargetSyntax::Value]}
+  ]
+}
+
+inductive{
+  name: Rhs,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: atom, fields: [Atom]},
+    {name: prim, fields: [TargetSyntax::Prim, (List TargetSyntax::Ty), (List Atom)]},
+    {name: call, fields: [Nat, (List Atom)]},
+    {name: make, fields: [TargetSyntax::Ty, TargetSyntax::Shape, (List Atom)]},
+    {name: closure, fields: [Nat, (List Atom)]},
+    {name: first, fields: [Atom]},
+    {name: second, fields: [Atom]},
+    {name: field, fields: [Atom, Nat]}
+  ]
+}
+
+inductive{
+  name: ArmShape,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: value, fields: [TargetSyntax::Shape]},
+    {name: closure, fields: [Nat, Nat]}
+  ]
+}
+
+inductive{
+  name: Stmt,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: let, fields: [Nat, TargetSyntax::Ty, Rhs, Bool]},
+    {name: cond, fields: [Atom, (List Stmt), (List Stmt)]},
+    {name: condJoin, fields: [Nat, TargetSyntax::Ty, Atom, (List Stmt), (List Stmt)]},
+    {name: switch, fields: [Atom, TargetSyntax::Ty, (List Arm)]},
+    {name: switchJoin, fields: [Nat, TargetSyntax::Ty, Atom, TargetSyntax::Ty, (List Arm)]},
+    {name: next, fields: [(List Atom)]},
+    {name: ret, fields: [Atom]},
+    {name: give, fields: [Nat, Atom]},
+    {name: unreachable, fields: []}
+  ],
+  mutual: Block
+}
+
+inductive{
+  name: Arm,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: arm, fields: [ArmShape, (List Nat), (List TargetSyntax::Ty), (List Stmt)]}],
+  mutual: Block
+}
+
+structure{
+  name: Function,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: parameters, type: (List Nat)},
+    {name: types, type: (List TargetSyntax::Ty)},
+    {name: result, type: TargetSyntax::Ty},
+    {name: fallible, type: Bool},
+    {name: looped, type: Bool},
+    {name: recursive, type: Bool},
+    {name: body, type: (List Stmt)}
+  ]
+}
+
+structure{
+  name: Program,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: adts, type: (List TargetSyntax::Adt)},
+    {name: functions, type: (List Function)},
+    {name: calculus, type: Nat}
+  ]
+}
+\end{semanticmodule}
+\end{lexlean}

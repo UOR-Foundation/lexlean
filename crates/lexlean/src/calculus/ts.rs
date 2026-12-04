@@ -13,7 +13,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use super::imperative::{Atom, CoreProgram, Rhs, Stmt};
+use super::imperative::{Arm, ArmShape, Atom, CoreProgram, Rhs, Stmt};
 use super::{IntKind, OrderingValue, Prim, Program, Shape, Ty, Value};
 
 /// The runtime every `ts-std` module carries, printed before the program.
@@ -193,11 +193,6 @@ impl Printer<'_> {
             Rhs::Atom { atom: a } => atom(a)?,
             Rhs::Prim { operation, types, operands } => prim(operation, types, &atoms(operands)?)?,
             Rhs::Call { function, operands } => format!("f{function}({})", atoms(operands)?.join(", ")),
-            Rhs::Dispatch { dispatcher, closure, operands } => {
-                let mut all = vec![atom(closure)?];
-                all.extend(atoms(operands)?);
-                format!("ap{dispatcher}({})", all.join(", "))
-            }
             Rhs::Closure { function, captures } => {
                 format!("Object.freeze({{ fn: {function}, k: Object.freeze([{}]) }})", atoms(captures)?.join(", "))
             }
@@ -246,7 +241,7 @@ impl Printer<'_> {
                         self.line(indent, &format!("if (v{name} === OVERFLOW) return OVERFLOW;"));
                     }
                 }
-                Stmt::If { condition, then_block, else_block, join } => {
+                Stmt::Cond { condition, then_block, else_block, join } => {
                     if let Some((name, ty)) = join {
                         self.line(indent, &format!("let v{name}: {};", ts_type(ty)));
                     }
@@ -263,7 +258,16 @@ impl Printer<'_> {
                     let m = atom(scrutinee)?;
                     let _ = ty;
                     for (position, arm) in arms.iter().enumerate() {
-                        let (test, reads): (String, Vec<String>) = match arm.shape {
+                        let shape = match arm.shape {
+                            ArmShape::Value { shape } => shape,
+                            ArmShape::Closure { function, captured } => {
+                                let test = format!("{m}.fn === {function}");
+                                let reads: Vec<String> = (0..captured).map(|at| format!("({m}.k as any[])[{at}]")).collect();
+                                self.arm(indent, position, arms.len(), &test, &reads, arm, parameters)?;
+                                continue;
+                            }
+                        };
+                        let (test, reads): (String, Vec<String>) = match shape {
                             Shape::None => (format!("{m}.c === 0"), vec![]),
                             Shape::Some | Shape::Error => (format!("{m}.c === 1"), vec![format!("{m}.f0")]),
                             Shape::Ok => (format!("{m}.c === 0"), vec![format!("{m}.f0")]),
@@ -283,23 +287,11 @@ impl Printer<'_> {
                                 (0..arm.binders.len()).map(|at| format!("{m}.f{at}")).collect(),
                             ),
                         };
-                        let last = position + 1 == arms.len();
-                        if position == 0 && last {
-                            self.line(indent, "{");
-                        } else if position == 0 {
-                            self.line(indent, &format!("if ({test}) {{"));
-                        } else if last {
-                            self.line(indent, "} else {");
-                        } else {
-                            self.line(indent, &format!("}} else if ({test}) {{"));
-                        }
-                        for ((binder, field_ty), read) in arm.binders.iter().zip(&reads) {
-                            self.line(indent + 1, &format!("const v{binder}: {} = {read};", ts_type(field_ty)));
-                        }
-                        self.block(&arm.body, indent + 1, parameters)?;
+                        self.arm(indent, position, arms.len(), &test, &reads, arm, parameters)?;
                     }
                     self.line(indent, "}");
                 }
+                Stmt::Unreachable => self.line(indent, "return unreachable();"),
                 Stmt::Next { operands } => {
                     let values = atoms(operands)?;
                     let mut next = Vec::new();
@@ -314,17 +306,44 @@ impl Printer<'_> {
                     }
                     self.line(indent, "continue;");
                 }
-                Stmt::Return { atom: a } => {
+                Stmt::Ret { atom: a } => {
                     let value = atom(a)?;
                     self.line(indent, &format!("return {value};"));
                 }
-                Stmt::Yield { name, atom: a } => {
+                Stmt::Give { name, atom: a } => {
                     let value = atom(a)?;
                     self.line(indent, &format!("v{name} = {value};"));
                 }
             }
         }
         Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn arm(
+        &mut self,
+        indent: usize,
+        position: usize,
+        count: usize,
+        test: &str,
+        reads: &[String],
+        arm: &Arm,
+        parameters: &[u64],
+    ) -> Result<(), String> {
+        let last = position + 1 == count;
+        if position == 0 && last {
+            self.line(indent, "{");
+        } else if position == 0 {
+            self.line(indent, &format!("if ({test}) {{"));
+        } else if last {
+            self.line(indent, "} else {");
+        } else {
+            self.line(indent, &format!("}} else if ({test}) {{"));
+        }
+        for ((binder, field_ty), read) in arm.binders.iter().zip(reads) {
+            self.line(indent + 1, &format!("const v{binder}: {} = {read};", ts_type(field_ty)));
+        }
+        self.block(&arm.body, indent + 1, parameters)
     }
 
     fn function(&mut self, index: usize) -> Result<(), String> {
@@ -358,30 +377,6 @@ impl Printer<'_> {
         }
         self.line(0, "}");
         Ok(())
-    }
-
-    fn dispatchers(&mut self) {
-        let dispatchers = self.program.dispatchers.clone();
-        for (index, dispatcher) in dispatchers.iter().enumerate() {
-            let result = if dispatcher.fallible {
-                format!("R<{}>", ts_type(&dispatcher.result))
-            } else {
-                ts_type(&dispatcher.result)
-            };
-            let mut head = vec!["c: Clo".to_owned()];
-            head.extend(dispatcher.parameters.iter().enumerate().map(|(at, ty)| format!("a{at}: {}", ts_type(ty))));
-            self.line(0, &format!("function ap{index}({}): {result} {{", head.join(", ")));
-            self.line(1, "const k = c.k as any[];");
-            self.line(1, "switch (c.fn) {");
-            for (member, captured) in &dispatcher.members {
-                let mut arguments: Vec<String> = (0..*captured).map(|at| format!("k[{at}]")).collect();
-                arguments.extend((0..dispatcher.parameters.len()).map(|at| format!("a{at}")));
-                self.line(2, &format!("case {member}: return f{member}({});", arguments.join(", ")));
-            }
-            self.line(2, "default: return unreachable();");
-            self.line(1, "}");
-            self.line(0, "}");
-        }
     }
 }
 
@@ -554,7 +549,6 @@ pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) ->
     for index in 0..core.functions.len() {
         printer.function(index)?;
     }
-    printer.dispatchers();
     text.push_str(&printer.out);
     let function = program
         .functions
