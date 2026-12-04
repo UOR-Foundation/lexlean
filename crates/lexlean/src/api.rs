@@ -33,11 +33,17 @@ pub struct Engine {
     project: Project,
 }
 
+/// One shared check: the project root, its configuration name and the
+/// selection, with what checking them gave.
+type SharedCheck = (
+    (Utf8PathBuf, String, Selection),
+    std::rc::Rc<(CheckedProject, Lock)>,
+);
+
 std::thread_local! {
     /// The checks shared within one `serve` request, when one is open.
-    static SHARED: std::cell::RefCell<
-        Option<Vec<((Utf8PathBuf, String, Selection), std::rc::Rc<(CheckedProject, Lock)>)>>,
-    > = const { std::cell::RefCell::new(None) };
+    static SHARED: std::cell::RefCell<Option<Vec<SharedCheck>>> =
+        const { std::cell::RefCell::new(None) };
     /// How many times this thread has checked a project.
     static CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -1169,7 +1175,7 @@ impl Engine {
         let shared = self.checked_shared(&request.selection)?;
         let (checked, _lock) = &*shared;
         Ok(crate::artifact::snapshot::SemanticSnapshot::from_checked(
-            &checked,
+            checked,
             &self.project.config.language,
             crate::compiler_semantics_id_for(&self.project.config.language),
         ))
@@ -1186,7 +1192,7 @@ impl Engine {
     fn lean_modules_inner(&self, request: &BuildRequest) -> Result<LeanModules, LexLeanError> {
         let shared = self.checked_shared(&request.selection)?;
         let (checked, _lock) = &*shared;
-        let rendered = render_build(&self.project, &checked)?;
+        let rendered = render_build(&self.project, checked)?;
         let mut modules: Vec<LeanModule> = Vec::new();
         // The shipped libraries the generated modules import come first, in
         // the order verification compiles them (§22.3): the text laws, then
@@ -1222,7 +1228,7 @@ impl Engine {
         });
         // The table verification's policy stage evaluates, by module.
         let mut policies: BTreeMap<String, Vec<crate::verify::policy::Entry>> =
-            crate::verify::policy::table(&checked, &rendered.modules, &runtime)
+            crate::verify::policy::table(checked, &rendered.modules, &runtime)
                 .into_iter()
                 .map(|table| (table.lean_module, table.entries))
                 .collect();

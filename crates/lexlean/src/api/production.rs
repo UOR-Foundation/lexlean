@@ -1109,9 +1109,9 @@ fn plan(
         .into_iter()
         .map(|descriptor| (descriptor.id.clone(), descriptor))
         .collect();
-    let linked = crate::production::lower::linked_modules(&checked);
+    let linked = crate::production::lower::linked_modules(checked);
     let all_roots =
-        crate::production::lower::roots(&checked).map_err(LexLeanError::from_diagnostic)?;
+        crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
     let limits = project.config.limits;
     let mut planned = Vec::new();
     for wanted in &request.roots {
