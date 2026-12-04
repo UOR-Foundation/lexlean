@@ -3046,4 +3046,78 @@ pub(crate) fn serve_generated() {
             "CL-39: {why}: refused as LLC0001"
         );
     }
+
+    // The same questions have the same answers on WASI, where a run has no
+    // thread of its own and takes the instance's one stack.
+    if !wasi_backed("CL-39") {
+        return;
+    }
+    let module = build();
+    let (_scratch, host) = serve_host("lexlean-wasi-generated-");
+    let on_wasi = generator_project();
+    let files = labels(&on_wasi.root);
+    let mut timed_request: serde_json::Value =
+        serde_json::from_str(&serve_request(&files, &[svg, binary], &params(b"abc"), "g"))
+            .expect("a request");
+    timed_request["timing"] = serde_json::json!(true);
+    let input = [
+        serve_request(&files, &[svg, binary], &params(b"abc"), "g"),
+        serve_request(&files, &[], &params(b""), "l"),
+        serve_request(
+            &files,
+            &[svg],
+            &serde_json::json!({"generator": "Gen.Gen.Router.svg", "seed": "616263"}),
+            "r",
+        ),
+        format!(
+            "{timed_request}
+"
+        ),
+    ]
+    .concat();
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &input);
+    assert_eq!(exit, 0, "CL-39: serve on WASI exits 0: {stderr}");
+    let answers: Vec<serde_json::Value> = stdout
+        .lines()
+        .map(|line| serve_answer("CL-39", line))
+        .collect();
+    assert_eq!(answers.len(), 4, "CL-39: one answer for each request");
+    assert_eq!(answers[0], answer, "CL-39: WASI gives the same bodies");
+    assert_eq!(answers[1], listed, "CL-39: and the same lists");
+    assert_eq!(answers[2], refused, "CL-39: and the same refusal");
+    let steps = |answer: &serde_json::Value| -> Vec<Option<u64>> {
+        answer["timing"]
+            .as_array()
+            .expect("the times")
+            .iter()
+            .map(|row| row["steps"].as_u64())
+            .collect()
+    };
+    assert_eq!(
+        steps(&answers[3]),
+        steps(&timed),
+        "CL-39: a run charges the same steps on both hosts"
+    );
+    std::fs::write(on_wasi.root.join("seed.bin").as_std_path(), b"abc").expect("write the seed");
+    let ran = wasi(
+        &module,
+        &host,
+        &on_wasi.root,
+        &[
+            "production",
+            "run",
+            "--root",
+            GENERATOR_ROOT,
+            "--argument",
+            &hex_of(svg.as_bytes()),
+            "--argument",
+            "@seed.bin",
+        ],
+    );
+    assert_eq!(ran.0, 0, "CL-39: production run on WASI: {}", ran.2);
+    assert_eq!(
+        ran.1, "<svg>abc</svg>",
+        "CL-39: production run on WASI writes the same bytes"
+    );
+    eprintln!("CL-39: generated bodies are production run's bytes, natively and on WASI");
 }
