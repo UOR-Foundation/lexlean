@@ -587,6 +587,38 @@ pub fn run(id: &str) {
         "PD-08" => super::bootstrap::stack_bounds(),
         // §17.13, §17.22: a request's effect is declared and checked.
         "PD-10" => host_effects(),
+        // §17.13: the C target without allocation.
+        "PD-13" => {
+            let descriptor = lexlean::api::production::targets()
+                .expect("the descriptors")
+                .into_iter()
+                .find(|target| target.id == "c-core")
+                .expect("PD-13: the registry holds c-core");
+            assert!(!descriptor.allocation, "PD-13: c-core allocates nothing");
+            assert_eq!((descriptor.natural_bits, descriptor.integer_bits), (64, 64), "PD-13: 64-bit representations");
+            let project = P::copy_example("production");
+            let main = project.read_raw(MAIN);
+            let no_allocation = "targets: [rust-core, rust-std, ts-std]";
+            assert_eq!(main.matches(no_allocation).count(), 4, "PD-13: four roots need no allocation");
+            project.write_raw(MAIN, &main.replace(no_allocation, "targets: [c-core, rust-core, rust-std, ts-std]"));
+            let report = main_report(&project);
+            for name in ["checkedSum", "halvings", "quadruple", "shapeArea"] {
+                let realized = root(&report, name);
+                assert_eq!(effects(realized, "c-core"), effects(realized, "rust-core"), "PD-13: {name} realizes on c-core what it realizes on rust-core");
+            }
+            let mutated = P::copy_example("production");
+            let main = mutated.read_raw(MAIN);
+            let allocating = "effects: [allocation, overflow, recursion], targets: [rust-std, ts-std]";
+            assert!(main.contains(allocating), "PD-13: sumAll declares allocation");
+            mutated.write_raw(MAIN, &main.replacen(allocating, "effects: [allocation, overflow, recursion], targets: [c-core, rust-std, ts-std]", 1));
+            let error = mutated.check_fails_with("LLT4005");
+            let text = error.to_string();
+            assert!(
+                text.contains("`Production.Main.sumAll` is not eligible for target `c-core`") && text.contains("requires heap allocation"),
+                "PD-13: {text}"
+            );
+            mutated.assert_no_backend_output_with("LLT4005");
+        }
         "PD-01" => {
             let registry = registry().expect("the embedded production registry parses");
             // Every key the analysis can produce has exactly one row, and
