@@ -1384,6 +1384,7 @@ fn serve_answer(id: &str, line: &str) -> serde_json::Value {
         "refused",
         "request",
         "spec",
+        "timing",
     ];
     for member in value.as_object().expect("an answer is an object").keys() {
         assert!(
@@ -1511,8 +1512,8 @@ pub(crate) fn serve() {
     }
     assert_eq!(answer["id"], "a", "CL-30: the id is echoed");
     assert_eq!(
-        answer["elaborations"], 3,
-        "CL-30: one elaboration for each facet"
+        answer["elaborations"], 1,
+        "CL-30: the facets of one request share one check"
     );
     assert_eq!(
         answer["mismatches"],
