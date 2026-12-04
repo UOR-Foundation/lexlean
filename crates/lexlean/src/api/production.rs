@@ -2560,7 +2560,7 @@ fn hex_of(bytes: &[u8]) -> String {
 /// Bytes from hex, or `None`.
 #[must_use]
 pub fn bytes_of(hex: &str) -> Option<Vec<u8>> {
-    if hex.len() % 2 != 0 {
+    if !hex.len().is_multiple_of(2) {
         return None;
     }
     (0..hex.len())
