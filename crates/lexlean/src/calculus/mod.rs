@@ -16,6 +16,7 @@
 pub mod check;
 pub mod imperative;
 pub mod interp;
+pub mod language;
 pub mod library;
 pub mod realization;
 pub mod rust;

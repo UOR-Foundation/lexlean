@@ -170,7 +170,7 @@ struct Printer<'a> {
 
 fn atom(value: &Atom) -> Result<String, String> {
     match value {
-        Atom::Var { name } => Ok(format!("v{name}")),
+        Atom::Var { name, .. } => Ok(format!("v{name}")),
         Atom::Lit { ty, value } => literal(value, ty),
     }
 }
@@ -234,14 +234,14 @@ impl Printer<'_> {
     fn block(&mut self, block: &[Stmt], indent: usize, parameters: &[u64]) -> Result<(), String> {
         for stmt in block {
             match stmt {
-                Stmt::Let { name, ty, rhs, fallible } => {
+                Stmt::Let { name, ty, rhs, fallible, .. } => {
                     let value = self.rhs(rhs)?;
                     self.line(indent, &format!("const v{name}: {} = {value};", if *fallible { format!("R<{}>", ts_type(ty)) } else { ts_type(ty) }));
                     if *fallible {
                         self.line(indent, &format!("if (v{name} === OVERFLOW) return OVERFLOW;"));
                     }
                 }
-                Stmt::Cond { condition, then_block, else_block, join } => {
+                Stmt::Cond { condition, then_block, else_block, join, .. } => {
                     if let Some((name, ty)) = join {
                         self.line(indent, &format!("let v{name}: {};", ts_type(ty)));
                     }
@@ -528,6 +528,18 @@ impl Checks {
 ///
 /// A reason when the program cannot be rendered faithfully.
 pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
+    let core = super::imperative::lower(program)?;
+    let language = super::language::Language::embedded_ts()?;
+    super::language::Printer::new(language, &core).module(program, entry, name, program_kappa)
+}
+
+/// The hand-written printer the language module replaced, kept as the
+/// oracle of the generic printer's byte-identity test.
+///
+/// # Errors
+///
+/// A reason when the program cannot be rendered faithfully.
+pub fn render_reference(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
     let core = super::imperative::lower(program)?;
     let mut printer = Printer { program: &core, out: String::new(), temp: 0 };
     let mut text = String::new();

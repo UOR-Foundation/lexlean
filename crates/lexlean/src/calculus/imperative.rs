@@ -23,7 +23,9 @@ use super::{Adt, Expr, Outcome, Prim, Program, Shape, Ty, Value};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Atom {
-    Var { name: u64 },
+    /// `last`: nothing after this read reads the local (filled by the
+    /// liveness pass; a realization may move the value).
+    Var { name: u64, last: bool },
     Lit {
         #[serde(rename = "type")]
         ty: Ty,
@@ -64,6 +66,8 @@ pub enum ArmShape {
 pub struct Arm {
     pub shape: ArmShape,
     pub binders: Vec<(u64, Ty)>,
+    /// Heap locals that die on entering the arm, unread binders included.
+    pub drops: Vec<u64>,
     pub body: Vec<Stmt>,
 }
 
@@ -80,10 +84,22 @@ pub enum Stmt {
         ty: Ty,
         rhs: Rhs,
         fallible: bool,
+        /// Heap locals that die here unread: the bound local when nothing reads it.
+        drops: Vec<u64>,
+        /// When `fallible`: the heap locals live after it, released on the overflow exit.
+        overflow_drops: Vec<u64>,
     },
     /// When `join` names a local, the branches end in `Yield` to it and the
     /// block continues after the `If`; otherwise they end the function.
-    Cond { condition: Atom, then_block: Vec<Stmt>, else_block: Vec<Stmt>, join: Option<(u64, Ty)> },
+    Cond {
+        condition: Atom,
+        then_block: Vec<Stmt>,
+        else_block: Vec<Stmt>,
+        join: Option<(u64, Ty)>,
+        /// Heap locals live before that die on entering the branch.
+        then_drops: Vec<u64>,
+        else_drops: Vec<u64>,
+    },
     Switch {
         scrutinee: Atom,
         #[serde(rename = "type")]
@@ -115,6 +131,10 @@ pub struct Function {
     /// Reachable from itself through calls or closures other than the self
     /// tail calls of a loop: its stack depth is bounded only by its input.
     pub recursive: bool,
+    /// Holds or builds heap storage.
+    pub heap: bool,
+    /// Heap parameters nothing reads.
+    pub entry_drops: Vec<u64>,
     pub body: Vec<Stmt>,
 }
 
@@ -137,6 +157,8 @@ pub struct CoreProgram {
     pub adts: Vec<Adt>,
     pub functions: Vec<Function>,
     pub calculus: usize,
+    /// One per ADT, in ADT order.
+    pub records: Vec<Record>,
 }
 
 fn fail<T>(reason: impl Into<String>) -> Result<T, String> {
@@ -257,8 +279,8 @@ impl<'a> Lowerer<'a> {
 
     fn bind(&mut self, out: &mut Vec<Stmt>, ty: Ty, rhs: Rhs) -> (Atom, Ty) {
         let name = self.temp();
-        out.push(Stmt::Let { name, ty: ty.clone(), rhs, fallible: false });
-        (Atom::Var { name }, ty)
+        out.push(Stmt::Let { name, ty: ty.clone(), rhs, fallible: false, drops: Vec::new(), overflow_drops: Vec::new() });
+        (Atom::Var { name, last: false }, ty)
     }
 
     fn atoms(&mut self, exprs: &[Expr], scope: &mut Vec<(u64, Ty)>, out: &mut Vec<Stmt>) -> Result<(Vec<Atom>, Vec<Ty>), String> {
@@ -284,13 +306,13 @@ impl<'a> Lowerer<'a> {
                     .find(|(bound, _)| bound == name)
                     .map(|(_, ty)| ty.clone())
                     .ok_or_else(|| format!("core: local {name} is unbound"))?;
-                Ok((Atom::Var { name: *name }, ty))
+                Ok((Atom::Var { name: *name, last: false }, ty))
             }
             Expr::Let { .. } | Expr::Cond { .. } | Expr::Match { .. } => {
                 let ty = Checker { program: self.program }.expr(expr, scope)?;
                 let join = self.temp();
                 self.tail(expr, scope, out, &Dest::Yield(join), Some((join, ty.clone())))?;
-                Ok((Atom::Var { name: join }, ty))
+                Ok((Atom::Var { name: join, last: false }, ty))
             }
             Expr::Build { shape, ty, operands } => {
                 let (atoms, _) = self.atoms(operands, scope, out)?;
@@ -384,7 +406,7 @@ impl<'a> Lowerer<'a> {
         match expr {
             Expr::Let { name, ty, bound, body } => {
                 let (atom, _) = self.expr(bound, scope, out)?;
-                out.push(Stmt::Let { name: *name, ty: ty.clone(), rhs: Rhs::Atom { atom }, fallible: false });
+                out.push(Stmt::Let { name: *name, ty: ty.clone(), rhs: Rhs::Atom { atom }, fallible: false, drops: Vec::new(), overflow_drops: Vec::new() });
                 scope.push((*name, ty.clone()));
                 let result = self.tail(body, scope, out, dest, join);
                 scope.pop();
@@ -396,7 +418,7 @@ impl<'a> Lowerer<'a> {
                 self.tail(then_branch, scope, &mut then_block, dest, None)?;
                 let mut else_block = Vec::new();
                 self.tail(else_branch, scope, &mut else_block, dest, None)?;
-                out.push(Stmt::Cond { condition, then_block, else_block, join });
+                out.push(Stmt::Cond { condition, then_block, else_block, join, then_drops: Vec::new(), else_drops: Vec::new() });
                 Ok(())
             }
             Expr::Match { ty, scrutinee, arms } => {
@@ -411,7 +433,7 @@ impl<'a> Lowerer<'a> {
                     let result = self.tail(&arm.body, scope, &mut body, dest, None);
                     scope.truncate(depth);
                     result?;
-                    lowered.push(Arm { shape: ArmShape::Value { shape: arm.shape }, binders, body });
+                    lowered.push(Arm { shape: ArmShape::Value { shape: arm.shape }, binders, drops: Vec::new(), body });
                 }
                 let _ = ty;
                 out.push(Stmt::Switch { scrutinee: atom, ty: scrutinee_ty, arms: lowered, join });
@@ -426,7 +448,7 @@ impl<'a> Lowerer<'a> {
                 let (atom, _) = self.expr(other, scope, out)?;
                 out.push(match (dest, join) {
                     // A join no `If` or `Switch` took: the value is bound directly.
-                    (Dest::Yield(name), Some((_, ty))) => Stmt::Let { name: *name, ty, rhs: Rhs::Atom { atom }, fallible: false },
+                    (Dest::Yield(name), Some((_, ty))) => Stmt::Let { name: *name, ty, rhs: Rhs::Atom { atom }, fallible: false, drops: Vec::new(), overflow_drops: Vec::new() },
                     (Dest::Return, _) => Stmt::Ret { atom },
                     (Dest::Yield(name), None) => Stmt::Give { name: *name, atom },
                 });
@@ -528,6 +550,8 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
             fallible: false,
             looped: lowerer.looped,
             recursive: false,
+            heap: false,
+            entry_drops: Vec::new(),
             body,
         });
     }
@@ -552,21 +576,22 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
             for (member, captured) in &dispatcher.members {
                 let callee = &program.functions[*member as usize];
                 let binders: Vec<(u64, Ty)> = (0..*captured).map(|at| (first_free + at as u64, callee.types[at].clone())).collect();
-                let mut operands: Vec<Atom> = binders.iter().map(|(name, _)| Atom::Var { name: *name }).collect();
-                operands.extend((1..first_free).map(|name| Atom::Var { name }));
+                let mut operands: Vec<Atom> = binders.iter().map(|(name, _)| Atom::Var { name: *name, last: false }).collect();
+                operands.extend((1..first_free).map(|name| Atom::Var { name, last: false }));
                 let result = first_free + *captured as u64;
                 arms.push(Arm {
                     shape: ArmShape::Closure { function: *member, captured: *captured },
                     binders,
+                    drops: Vec::new(),
                     body: vec![
-                        Stmt::Let { name: result, ty: dispatcher.result.clone(), rhs: Rhs::Call { function: *member, operands }, fallible: false },
-                        Stmt::Ret { atom: Atom::Var { name: result } },
+                        Stmt::Let { name: result, ty: dispatcher.result.clone(), rhs: Rhs::Call { function: *member, operands }, fallible: false, drops: Vec::new(), overflow_drops: Vec::new() },
+                        Stmt::Ret { atom: Atom::Var { name: result, last: false } },
                     ],
                 });
             }
-            vec![Stmt::Switch { scrutinee: Atom::Var { name: 0 }, ty: closure_ty, arms, join: None }]
+            vec![Stmt::Switch { scrutinee: Atom::Var { name: 0, last: false }, ty: closure_ty, arms, join: None }]
         };
-        functions.push(Function { parameters, result: dispatcher.result.clone(), fallible: false, looped: false, recursive: false, body });
+        functions.push(Function { parameters, result: dispatcher.result.clone(), fallible: false, looped: false, recursive: false, heap: false, entry_drops: Vec::new(), body });
     }
     // The failure typing: the least fixed point over calls (dispatchers are
     // calls now).
@@ -636,7 +661,8 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
             }
         }
     }
-    let core = CoreProgram { adts: program.adts.clone(), functions, calculus };
+    let mut core = CoreProgram { adts: program.adts.clone(), functions, calculus, records: Vec::new() };
+    annotate(&mut core);
     check(&core)?;
     Ok(core)
 }
@@ -771,6 +797,312 @@ impl Context<'_> {
     }
 }
 
+
+/// What a language needs to know of each ADT (C's needs 4 and 6).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Record {
+    /// Field count per constructor.
+    pub fields: Vec<usize>,
+    /// The flattened scalar slots of the largest constructor: a scalar, a
+    /// handle to heap storage, and an indirect field are one slot each; an
+    /// inline pair or record is its slots; an option or result is a tag slot
+    /// plus its payload's.
+    pub slots: usize,
+    /// Whether a value of it holds heap storage.
+    pub heap: bool,
+    /// Per constructor and field: the field's type can hold this ADT, so a
+    /// realization must put it behind an indirection (Rust's `Rc`, C's
+    /// pointer).
+    pub indirect: Vec<Vec<bool>>,
+}
+
+/// The ADTs `ty` names, through every type constructor.
+fn adts_in(ty: &Ty, out: &mut BTreeSet<u64>) {
+    match ty {
+        Ty::Adt { index } => {
+            out.insert(*index);
+        }
+        Ty::Option { value } | Ty::List { element: value } => adts_in(value, out),
+        Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
+            adts_in(a, out);
+            adts_in(b, out);
+        }
+        Ty::Fn { parameters, result } => {
+            for parameter in parameters {
+                adts_in(parameter, out);
+            }
+            adts_in(result, out);
+        }
+        _ => {}
+    }
+}
+
+fn records(adts: &[Adt]) -> Vec<Record> {
+    let count = adts.len();
+    let direct: Vec<BTreeSet<u64>> = adts
+        .iter()
+        .map(|adt| {
+            let mut out = BTreeSet::new();
+            for ty in adt.constructors.iter().flatten() {
+                adts_in(ty, &mut out);
+            }
+            out
+        })
+        .collect();
+    let reaches = |from: u64, to: u64| -> bool {
+        let mut seen = BTreeSet::new();
+        let mut stack = vec![from];
+        while let Some(at) = stack.pop() {
+            if at == to {
+                return true;
+            }
+            if seen.insert(at) {
+                if let Some(next) = direct.get(at as usize) {
+                    stack.extend(next.iter().copied());
+                }
+            }
+        }
+        false
+    };
+    // Heap: a string, bytes, a list, a function value, or an ADT holding one
+    // or holding itself (the least fixed point).
+    let mut heap = vec![false; count];
+    loop {
+        let mut changed = false;
+        for (index, adt) in adts.iter().enumerate() {
+            if heap[index] {
+                continue;
+            }
+            let holds = adt.constructors.iter().flatten().any(|ty| type_heap(ty, &heap))
+                || direct[index].iter().any(|other| reaches(*other, index as u64));
+            if holds {
+                heap[index] = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    adts.iter()
+        .enumerate()
+        .map(|(index, adt)| {
+            let indirect: Vec<Vec<bool>> = adt
+                .constructors
+                .iter()
+                .map(|fields| {
+                    fields
+                        .iter()
+                        .map(|ty| {
+                            let mut named = BTreeSet::new();
+                            adts_in(ty, &mut named);
+                            named.iter().any(|other| reaches(*other, index as u64))
+                        })
+                        .collect()
+                })
+                .collect();
+            let slots = adt
+                .constructors
+                .iter()
+                .zip(&indirect)
+                .map(|(fields, boxed)| {
+                    fields
+                        .iter()
+                        .zip(boxed)
+                        .map(|(ty, boxed)| if *boxed { 1 } else { type_slots(ty, adts, 0) })
+                        .sum::<usize>()
+                })
+                .max()
+                .unwrap_or(0);
+            Record { fields: adt.constructors.iter().map(Vec::len).collect(), slots, heap: heap[index], indirect }
+        })
+        .collect()
+}
+
+/// Whether a value of `ty` holds heap storage, given the ADTs' bits.
+fn type_heap(ty: &Ty, adts: &[bool]) -> bool {
+    match ty {
+        Ty::String | Ty::Bytes | Ty::List { .. } | Ty::Fn { .. } => true,
+        Ty::Option { value } => type_heap(value, adts),
+        Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => type_heap(a, adts) || type_heap(b, adts),
+        Ty::Adt { index } => adts.get(*index as usize).copied().unwrap_or(true),
+        _ => false,
+    }
+}
+
+fn type_slots(ty: &Ty, adts: &[Adt], depth: usize) -> usize {
+    if depth > 16 {
+        return 1;
+    }
+    match ty {
+        Ty::Pair { left, right } => type_slots(left, adts, depth + 1) + type_slots(right, adts, depth + 1),
+        Ty::Option { value } => 1 + type_slots(value, adts, depth + 1),
+        Ty::Result { ok, error } => 1 + type_slots(ok, adts, depth + 1).max(type_slots(error, adts, depth + 1)),
+        Ty::Adt { index } => adts.get(*index as usize).map_or(1, |adt| {
+            1 + adt.constructors.iter().map(|fields| fields.iter().map(|f| type_slots(f, adts, depth + 1)).sum::<usize>()).max().unwrap_or(0)
+        }),
+        _ => 1,
+    }
+}
+
+/// Whether a binding of `ty` carries nothing a realization must keep: unit.
+#[must_use]
+pub fn erasable(ty: &Ty) -> bool {
+    *ty == Ty::Unit
+}
+
+fn rhs_vars(rhs: &mut Rhs) -> Vec<&mut Atom> {
+    match rhs {
+        Rhs::Atom { atom } | Rhs::First { value: atom } | Rhs::Second { value: atom } | Rhs::Field { value: atom, .. } => vec![atom],
+        Rhs::Prim { operands, .. } | Rhs::Call { operands, .. } | Rhs::Make { operands, .. } => operands.iter_mut().collect(),
+        Rhs::Closure { captures, .. } => captures.iter_mut().collect(),
+    }
+}
+
+/// Marks, right to left, each read of a local that nothing after it reads
+/// (`after`) and that no later operand of the same statement reads, as its
+/// last read; returns the locals read.
+fn mark_reads(atoms: Vec<&mut Atom>, after: &BTreeSet<u64>) -> (BTreeSet<u64>, BTreeSet<u64>) {
+    let mut read = BTreeSet::new();
+    let mut moved = BTreeSet::new();
+    for atom in atoms.into_iter().rev() {
+        if let Atom::Var { name, last } = atom {
+            *last = !after.contains(name) && !read.contains(name);
+            if *last {
+                moved.insert(*name);
+            }
+            read.insert(*name);
+        }
+    }
+    (read, moved)
+}
+
+struct Liveness<'a> {
+    heap: &'a dyn Fn(u64) -> bool,
+}
+
+impl Liveness<'_> {
+    fn heap_set(&self, names: impl IntoIterator<Item = u64>) -> Vec<u64> {
+        names.into_iter().filter(|name| (self.heap)(*name)).collect()
+    }
+
+    /// Annotates a block whose live-out is `after`; returns its live-in.
+    fn block(&self, block: &mut [Stmt], after: &BTreeSet<u64>) -> BTreeSet<u64> {
+        let mut live = after.clone();
+        for stmt in block.iter_mut().rev() {
+            live = self.stmt(stmt, &live);
+        }
+        live
+    }
+
+    fn stmt(&self, stmt: &mut Stmt, after: &BTreeSet<u64>) -> BTreeSet<u64> {
+        match stmt {
+            Stmt::Let { name, rhs, fallible, drops, overflow_drops, .. } => {
+                let (read, _) = mark_reads(rhs_vars(rhs), after);
+                *drops = if after.contains(name) { Vec::new() } else { self.heap_set([*name]) };
+                *overflow_drops = if *fallible { self.heap_set(after.iter().copied().filter(|v| v != name)) } else { Vec::new() };
+                let mut before: BTreeSet<u64> = after.iter().copied().filter(|v| v != name).collect();
+                before.extend(read);
+                before
+            }
+            Stmt::Cond { condition, then_block, else_block, join, then_drops, else_drops } => {
+                let out = if join.is_some() { after.clone() } else { BTreeSet::new() };
+                let lt = self.block(then_block, &out);
+                let le = self.block(else_block, &out);
+                let both: BTreeSet<u64> = lt.union(&le).copied().collect();
+                let (read, moved) = mark_reads(vec![condition], &both);
+                let mut before = both.clone();
+                before.extend(read);
+                let owned: BTreeSet<u64> = before.difference(&moved).copied().collect();
+                *then_drops = self.heap_set(owned.difference(&lt).copied());
+                *else_drops = self.heap_set(owned.difference(&le).copied());
+                before
+            }
+            Stmt::Switch { scrutinee, arms, join, .. } => {
+                let out = if join.is_some() { after.clone() } else { BTreeSet::new() };
+                let mut ins = Vec::new();
+                for arm in arms.iter_mut() {
+                    let live = self.block(&mut arm.body, &out);
+                    let binders: BTreeSet<u64> = arm.binders.iter().map(|(name, _)| *name).collect();
+                    ins.push((live.difference(&binders).copied().collect::<BTreeSet<u64>>(), live, binders));
+                }
+                let all: BTreeSet<u64> = ins.iter().flat_map(|(arm_in, _, _)| arm_in.iter().copied()).collect();
+                let (read, moved) = mark_reads(vec![scrutinee], &all);
+                let mut before = all.clone();
+                before.extend(read);
+                let owned: BTreeSet<u64> = before.difference(&moved).copied().collect();
+                for (arm, (arm_in, live, binders)) in arms.iter_mut().zip(ins) {
+                    let mut dying: Vec<u64> = self.heap_set(owned.difference(&arm_in).copied());
+                    dying.extend(self.heap_set(binders.difference(&live).copied()));
+                    arm.drops = dying;
+                }
+                before
+            }
+            Stmt::Next { operands } => mark_reads(operands.iter_mut().collect(), &BTreeSet::new()).0,
+            Stmt::Ret { atom } => mark_reads(vec![atom], &BTreeSet::new()).0,
+            Stmt::Give { name, atom } => {
+                let rest: BTreeSet<u64> = after.iter().copied().filter(|v| v != name).collect();
+                let (read, _) = mark_reads(vec![atom], &rest);
+                let mut before = rest;
+                before.extend(read);
+                before
+            }
+            Stmt::Unreachable => BTreeSet::new(),
+        }
+    }
+}
+
+/// Fills the core data every language reads: the records, each function's
+/// heap bit and entry drops, the last-read bits, and the drop sets.
+fn annotate(program: &mut CoreProgram) {
+    program.records = records(&program.adts);
+    let adt_heap: Vec<bool> = program.records.iter().map(|record| record.heap).collect();
+    for function in &mut program.functions {
+        let mut types: HashMap<u64, Ty> = function.parameters.iter().cloned().collect();
+        fn collect(block: &[Stmt], types: &mut HashMap<u64, Ty>) {
+            for stmt in block {
+                match stmt {
+                    Stmt::Let { name, ty, .. } => {
+                        types.insert(*name, ty.clone());
+                    }
+                    Stmt::Cond { then_block, else_block, join, .. } => {
+                        if let Some((name, ty)) = join {
+                            types.insert(*name, ty.clone());
+                        }
+                        collect(then_block, types);
+                        collect(else_block, types);
+                    }
+                    Stmt::Switch { arms, join, .. } => {
+                        if let Some((name, ty)) = join {
+                            types.insert(*name, ty.clone());
+                        }
+                        for arm in arms {
+                            for (name, ty) in &arm.binders {
+                                types.insert(*name, ty.clone());
+                            }
+                            collect(&arm.body, types);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        collect(&function.body, &mut types);
+        function.heap = types.values().any(|ty| type_heap(ty, &adt_heap)) || type_heap(&function.result, &adt_heap);
+        let heap = |name: u64| types.get(&name).is_some_and(|ty| type_heap(ty, &adt_heap));
+        let liveness = Liveness { heap: &heap };
+        let live_in = liveness.block(&mut function.body, &BTreeSet::new());
+        // A looped function's parameters are read again by `next`; its entry
+        // drops are those no iteration reads.
+        function.entry_drops = function
+            .parameters
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| !live_in.contains(name) && heap(*name))
+            .collect();
+    }
+}
+
 enum Flow {
     Normal,
     Return(Rv),
@@ -789,7 +1121,7 @@ struct Machine<'a> {
 impl Machine<'_> {
     fn atom(&self, env: &HashMap<u64, Rv>, atom: &Atom) -> Option<Rv> {
         match atom {
-            Atom::Var { name } => env.get(name).cloned(),
+            Atom::Var { name, .. } => env.get(name).cloned(),
             Atom::Lit { value, .. } => interp::to_runtime(value),
         }
     }
@@ -869,7 +1201,7 @@ impl Machine<'_> {
                     Out::Exhausted => return Flow::Exhausted,
                     Out::Stuck => return Flow::Stuck,
                 },
-                Stmt::Cond { condition, then_block, else_block, join } => {
+                Stmt::Cond { condition, then_block, else_block, join, .. } => {
                     let flow = match self.atom(env, condition) {
                         Some(Rv::Bool(true)) => self.block(env, then_block),
                         Some(Rv::Bool(false)) => self.block(env, else_block),
@@ -973,5 +1305,42 @@ mod tests {
         eprintln!("core differential: {compared} agree, {skipped} without an observation, {} disagree", failures.len());
         assert!(failures.is_empty(), "{}", failures.join("\n"));
         assert!(compared > 100, "too few fixtures compared: {compared}");
+    }
+
+    /// The liveness data: every local an exit reads is its last read, every
+    /// local is read last at most once on any path through a block, and a
+    /// heap local that dies unread is in a drop set.
+    #[test]
+    fn liveness_marks_last_reads_and_drops() {
+        use super::{Atom, Stmt};
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let (mut lasts, mut drops, mut records) = (0usize, 0usize, 0usize);
+        for (name, fixture) in fixtures(&dir).expect("fixtures") {
+            let core = lower(&fixture.program).expect("lowers");
+            records += core.records.len();
+            assert_eq!(core.records.len(), fixture.program.adts.len(), "{name}: one record per ADT");
+            for function in &core.functions {
+                drops += function.entry_drops.len();
+                super::visit_stmts(&function.body, &mut |stmt| match stmt {
+                    Stmt::Ret { atom: Atom::Var { last, .. } } => {
+                        assert!(*last, "{name}: a returned local is not its last read");
+                        lasts += 1;
+                    }
+                    Stmt::Next { operands } => {
+                        for operand in operands {
+                            if let Atom::Var { name: local, last } = operand {
+                                let later = operands.iter().filter(|o| matches!(o, Atom::Var { name: n, .. } if n == local)).count();
+                                assert!(*last || later > 1, "{name}: next's operand {local} is not a last read");
+                            }
+                        }
+                    }
+                    Stmt::Let { drops: d, overflow_drops: o, .. } => drops += d.len() + o.len(),
+                    Stmt::Cond { then_drops, else_drops, .. } => drops += then_drops.len() + else_drops.len(),
+                    _ => {}
+                });
+            }
+        }
+        eprintln!("liveness: {lasts} returned last reads, {drops} drops, {records} records");
+        assert!(lasts > 100);
     }
 }

@@ -1234,9 +1234,18 @@ fn plan(
                     &program_kappa.label(),
                 )
                 .map_err(refuse)?;
+                // npm's manifest: canonical JSON, no dependencies.
+                let npm = format!(
+                    "{{\"exports\":\"./src/index.ts\",\"name\":\"{}\",\"private\":true,\"type\":\"module\",\"version\":\"{}\"}}\n",
+                    wanted.package.name, wanted.package.version
+                );
                 package::Package {
-                    files: std::iter::once(("src/index.ts".to_owned(), text.into_bytes()))
-                        .collect(),
+                    files: [
+                        ("package.json".to_owned(), npm.into_bytes()),
+                        ("src/index.ts".to_owned(), text.into_bytes()),
+                    ]
+                    .into_iter()
+                    .collect(),
                 }
             } else {
                 package::package(&manifest).map_err(refuse)?
@@ -1308,7 +1317,15 @@ fn package_entries(
     let manifest_bytes = manifest
         .to_file_bytes()
         .map_err(|reason| internal(format!("package manifest: {reason}")))?;
-    let mut entries = vec![(format!("{directory}/package.json"), manifest_bytes)];
+    // Decision 11 (2026-12-04): Rust keeps `package.json`; every other
+    // language names LexLean's manifest `lexlean-package.json`, leaving its
+    // native manifest's name to its own tools.
+    let manifest_name = if crate::calculus::rust::Profile::named(&manifest.profile).is_some() {
+        "package.json"
+    } else {
+        "lexlean-package.json"
+    };
+    let mut entries = vec![(format!("{directory}/{manifest_name}"), manifest_bytes)];
     for (relative, bytes) in rendered.files {
         entries.push((format!("{directory}/{relative}"), bytes));
     }
