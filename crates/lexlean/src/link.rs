@@ -2716,7 +2716,8 @@ mod identity_tests {
     /// and the semantic ID hashed from the parts is the check's.
     fn spliced_is_whole(config: &camino::Utf8Path) {
         let project = Project::load(config).expect("the project loads");
-        let (lock, packages) = crate::lock::read_current_lock(&project).expect("the lock is current");
+        let (lock, packages) =
+            crate::lock::read_current_lock(&project).expect("the lock is current");
         let checked = check_project(&project, &Selection::Entrypoints, &lock, packages)
             .expect("the project checks");
         let whole = linked_json(&checked.modules).to_canonical_string();
@@ -2754,8 +2755,7 @@ mod identity_tests {
         // A project beside the repository, such as a large model, named by
         // the environment.
         if let Some(config) = std::env::var_os("LEXLEAN_IDENTITY_PROJECT") {
-            let config = camino::Utf8PathBuf::from_path_buf(config.into())
-                .expect("a UTF-8 path");
+            let config = camino::Utf8PathBuf::from_path_buf(config.into()).expect("a UTF-8 path");
             spliced_is_whole(&config);
         }
     }

@@ -4361,8 +4361,7 @@ pub(crate) fn serve_prefix_reuse() {
             serde_json::from_str(answer["facets"][0]["body"].as_str().expect("a body"))
                 .expect("a command result");
         assert_eq!(
-            result["success"],
-            !refused,
+            result["success"], !refused,
             "CL-40: state {state}: the check succeeds or fails as in a process of its own"
         );
         // The semantic ID of a resumed check, its linked IR spliced from the
@@ -4373,7 +4372,10 @@ pub(crate) fn serve_prefix_reuse() {
                     .expect("a semantic snapshot")
             };
             let semantic_id = snapshot(&answer)["semantic_id"].clone();
-            assert!(semantic_id.is_string(), "CL-40: state {state}: a semantic ID");
+            assert!(
+                semantic_id.is_string(),
+                "CL-40: state {state}: a semantic ID"
+            );
             assert_eq!(
                 semantic_id,
                 snapshot(&fresh[state])["semantic_id"],

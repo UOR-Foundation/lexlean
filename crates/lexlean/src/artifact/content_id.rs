@@ -172,7 +172,8 @@ impl FramedHasher {
         );
         self.message.extend_from_slice(label_bytes);
         let length: usize = parts.iter().map(|part| part.len()).sum();
-        self.message.extend_from_slice(&(length as u64).to_be_bytes());
+        self.message
+            .extend_from_slice(&(length as u64).to_be_bytes());
         self.message.reserve(length);
         for part in parts {
             self.message.extend_from_slice(part.as_bytes());
