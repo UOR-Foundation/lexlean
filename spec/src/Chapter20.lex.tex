@@ -459,7 +459,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Absent IDs are omitted rather than encoded as JSON `null`. Module and artifact rows are sorted. `success` is true exactly when `exit_code` is zero." (nil String))
+      (cons "Absent IDs are omitted rather than encoded as JSON `null`. Module and artifact rows are sorted. `success` is true exactly when `exit_code` is zero. With the global option `--explain-diagnostics` (§23.1) the object has one more member, `explanations`: an object with one member for each distinct code in `diagnostics`, named by the code, whose value is exactly the text `lexlean explain` prints for that code (§23.4), and the empty object when `diagnostics` is empty; no other member, the exit code, or stderr changes. The option is read from the command line as `--diagnostic-format` is, so the result of a usage error holds the member too. Without the option no result has the member, and in human mode the option changes nothing (`CL-33`)." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []

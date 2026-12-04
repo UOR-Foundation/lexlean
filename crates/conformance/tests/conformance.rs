@@ -1336,6 +1336,26 @@ fn conformance_cl_30() {
 }
 
 #[test]
+fn conformance_cl_31() {
+    repo_conformance::cases::run("CL-31");
+}
+
+#[test]
+fn conformance_cl_32() {
+    repo_conformance::cases::run("CL-32");
+}
+
+#[test]
+fn conformance_cl_33() {
+    repo_conformance::cases::run("CL-33");
+}
+
+#[test]
+fn conformance_cl_34() {
+    repo_conformance::cases::run("CL-34");
+}
+
+#[test]
 fn conformance_cl_35() {
     repo_conformance::cases::run("CL-35");
 }
@@ -1353,6 +1373,11 @@ fn conformance_cl_37() {
 #[test]
 fn conformance_cl_38() {
     repo_conformance::cases::run("CL-38");
+}
+
+#[test]
+fn conformance_cl_39() {
+    repo_conformance::cases::run("CL-39");
 }
 
 #[test]

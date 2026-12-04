@@ -480,18 +480,35 @@ pub fn check_project(
     lock: &Lock,
     packages: Vec<LexiconPackage>,
 ) -> Result<CheckedProject, LexLeanError> {
-    check_project_resuming(project, selection, lock, packages, None)
+    check_project_over(project, selection, lock, packages, &BTreeMap::new())
 }
 
-/// [`check_project`], resuming the check `resume` keeps when there is one
-/// and keeping this one in it (`serve`, §23.4), on the compile thread. On an
-/// error what it keeps is not a check's and must be discarded.
+/// [`check_project`] with the bytes of some of the project's own modules
+/// given by the caller in place of their files: `overlay` maps a
+/// project-relative module path to the bytes to check. The file must still
+/// exist and be confined; nothing else about the project is replaced. The
+/// formatter proves its canonical text this way without writing it (§23.5).
+pub(crate) fn check_project_over(
+    project: &Project,
+    selection: &Selection,
+    lock: &Lock,
+    packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
+) -> Result<CheckedProject, LexLeanError> {
+    check_project_resuming(project, selection, lock, packages, overlay, None)
+}
+
+/// [`check_project_over`], resuming the check `resume` keeps when there is
+/// one and keeping this one in it (`serve`, §23.4), on the compile thread.
+/// An overlaid module is keyed by the bytes it is checked from. On an error
+/// what it keeps is not a check's and must be discarded.
 #[cfg(not(target_os = "wasi"))]
 pub(crate) fn check_project_resuming(
     project: &Project,
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
     resume: Option<&mut Resume>,
 ) -> Result<CheckedProject, LexLeanError> {
     // The compile thread's reads are the caller's (`observe`, §23.4).
@@ -502,7 +519,7 @@ pub(crate) fn check_project_resuming(
             .stack_size(project.config.limits.compile_stack_plan().stack_bytes)
             .spawn_scoped(scope, move || {
                 crate::observe::adopt(owner);
-                check_project_inline(project, selection, lock, packages, resume)
+                check_project_inline(project, selection, lock, packages, overlay, resume)
             });
         match handle {
             Ok(joined) => match joined.join() {
@@ -520,18 +537,19 @@ pub(crate) fn check_project_resuming(
     })
 }
 
-/// [`check_project`], resuming the check `resume` keeps when there is one
-/// and keeping this one in it (`serve`, §23.4), on the caller's stack: WASI
-/// has no threads. On an error what it keeps must be discarded.
+/// [`check_project_over`], resuming the check `resume` keeps when there is
+/// one and keeping this one in it (`serve`, §23.4), on the caller's stack:
+/// WASI has no threads. On an error what it keeps must be discarded.
 #[cfg(target_os = "wasi")]
 pub(crate) fn check_project_resuming(
     project: &Project,
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
     resume: Option<&mut Resume>,
 ) -> Result<CheckedProject, LexLeanError> {
-    check_project_inline(project, selection, lock, packages, resume)
+    check_project_inline(project, selection, lock, packages, overlay, resume)
 }
 
 /// Read every configured model artifact (§10.1): a confined regular file of
@@ -597,6 +615,7 @@ fn check_project_inline(
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
     mut resume: Option<&mut Resume>,
 ) -> Result<CheckedProject, LexLeanError> {
     let limits = project.config.limits.within_compile_stack();
@@ -688,12 +707,15 @@ fn check_project_inline(
                         Diagnostic::new(code!("LLC0002"), format!("`{relative}` does not exist"))
                     })
                     .map_err(|diagnostic| err(vec![diagnostic]))?;
-                let bytes = crate::observe::read(absolute.as_std_path()).map_err(|io_error| {
-                    err(vec![Diagnostic::new(
-                        code!("LLS8001"),
-                        format!("{relative}: {io_error}"),
-                    )])
-                })?;
+                let bytes = match overlay.get(&relative) {
+                    Some(given) => given.clone(),
+                    None => crate::observe::read(absolute.as_std_path()).map_err(|io_error| {
+                        err(vec![Diagnostic::new(
+                            code!("LLS8001"),
+                            format!("{relative}: {io_error}"),
+                        )])
+                    })?,
+                };
                 crate::observe::module(&module_name, absolute.as_std_path());
                 (relative, bytes)
             }
