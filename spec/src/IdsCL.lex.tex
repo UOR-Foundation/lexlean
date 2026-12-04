@@ -331,5 +331,13 @@ definition{
   body: (record Rows::IdRow {id := "CL-41", level := "build", suite := "cli-api", statement := "lexlean production project answers a request naming `ts-std` with each package's `lexlean-package.json` (LexLean's manifest), npm's `package.json` (an ES module, private, with no dependencies), and `src/index.ts`, one ECMAScript module of the erasable TypeScript subset printed from the imperative core, while a Rust package keeps `package.json` as LexLean's manifest; and every package manifest is the canonical manifest byte for byte whether it is written whole or with its program's canonical bytes spliced in.", sections := "§17.24, §23.4, §24.7"}),
   executable: true
 }
+
+definition{
+  name: cl43,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-43", level := "build", suite := "cli-api", statement := "lexlean production project answers c-core: the package of a root eligible without allocation is src/<package>.c, include/<package>.h, provenance.json and lexlean-package.json, printed by the generic printer from the C language module language/c-1.2/CLanguage.lex.tex, and the compiler holds no C of its own; every compiler fixture whose core holds and builds no heap storage is printed and every other is refused; every printed translation unit compiles under gcc and clang at -O0 and -O2 with -std=c11 -pedantic -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Werror, compiled freestanding needs no symbol from outside it, and runs clean under the undefined-behaviour sanitizer with the interpreter's outcome wherever that outcome can be stated; a planted dropped overflow test, nat_mul for nat_add, unguarded signed multiply, shift without its width guard, narrow multiply without widening, and swapped arms each make some fixture fail; the production example's four roots that need no allocation project to the same bytes twice, their headers and sources build a caller that meets quadruple 3 = 12 and the width edges, and production build refuses c-core.", sections := "§24.7"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

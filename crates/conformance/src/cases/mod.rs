@@ -13,6 +13,7 @@ mod imperative_core;
 pub(crate) use bootstrap::check_bs07_certificate_budget;
 /// The performance of the certified components against their oracles (#277).
 pub use bootstrap::perf as bootstrap_perf;
+mod c_target;
 mod calculus;
 mod certification;
 mod ci_impact;
