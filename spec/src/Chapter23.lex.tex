@@ -431,7 +431,10 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "lexlean build [--stdout [--kind <KIND>]...] [--all | INPUT...]" (nil String))],
+    arguments: [
+      "text",
+      (cons "lexlean build [--stdout [--kind <KIND>]...] [--all | INPUT...]" (nil String))
+    ],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
