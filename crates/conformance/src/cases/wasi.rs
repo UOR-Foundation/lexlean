@@ -2755,7 +2755,7 @@ pub(crate) fn serve_kept_check() {
 /// `Policy`, `Pipeline`, `Main`: the example, the example again, the last
 /// module edited, the first edited, a module `Zeta` that `Main` imports
 /// added beside it, `Zeta` removed again, a limit of the configuration
-/// changed, `Main` refused while it links, and the first edited once more.
+/// changed (which leaves the lock stale), `Main` refused while it links, and the first edited once more.
 fn prefix_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
     let read = |path: &str| {
         std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
@@ -2821,7 +2821,7 @@ pub(crate) fn serve_prefix_reuse() {
     let timed = |files: &std::collections::BTreeMap<String, String>| {
         let mut line: serde_json::Value = serde_json::from_str(&serve_request(
             files,
-            &[RESULT, SNAPSHOT],
+            &[RESULT],
             &serde_json::json!({}),
             "p",
         ))
@@ -2903,31 +2903,32 @@ pub(crate) fn serve_prefix_reuse() {
         let checks = count(&timing, "checks");
         let linked = count(&timing, "modules_checked");
         let modules = answer["modules"].as_array().expect("modules").len() as u64;
+        // The changed configuration no longer matches the lock, which is
+        // refused before anything is checked, as a fresh process refuses it.
         assert_eq!(
             checks,
-            u64::from(state != 1),
-            "CL-40: state {state}: one check, none for the repeat"
+            u64::from(state != 1 && state != 6),
+            "CL-40: state {state}: one check, none for the repeat or the stale lock"
         );
         let expected = match state {
-            1 => 0,
+            1 | 6 => 0,
             // The last module in order changed: it alone links again.
             2 | 5 => 1,
             // A module added before the last: it and the last link.
             4 => 2,
             // `Main` links and is refused; on a refusal nothing is kept.
             7 => 1,
-            // The first module changed, a new configuration, or nothing
-            // kept: every module links.
+            // The first module changed, or nothing kept: every module links.
             _ => modules,
         };
         assert_eq!(
             linked, expected,
             "CL-40: state {state}: {expected} of {modules} modules link again: {timing}"
         );
-        if state == 7 {
+        if state == 6 || state == 7 {
             assert!(
                 answer.get("refused").is_some(),
-                "CL-40: state 7 is refused as a process of its own refuses it"
+                "CL-40: state {state} is refused as a process of its own refuses it"
             );
         }
     }
