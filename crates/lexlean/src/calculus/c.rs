@@ -53,14 +53,14 @@ pub fn export_name(package: &str, root: &str) -> String {
 /// # Errors
 ///
 /// A reason when the program needs heap storage, or uses a construct the
-/// module has no row for. A string, bytes or list has no `c-core` type row, so
-/// the printer refuses it; a record that reaches itself is refused here, since
-/// C holds records by value. A closure is a tagged record by value, as in
-/// `rust-core`, so the core's heap bit on function values does not refuse it.
+/// module has no row for. The core's heap bit decides heap storage: a string,
+/// bytes, a list, a record that holds itself, or a function type some closure
+/// of which captures one of those. A closure that captures its own function
+/// type is refused here too, since C holds closures by value.
 pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
     let core = imperative::lower(program)?;
-    if core.records.iter().any(|record| record.indirect.iter().flatten().any(|boxed| *boxed)) {
-        return Err("c-core realizes no heap storage, and this program has a record that holds itself".to_owned());
+    if core.functions.iter().any(|function| function.heap) || core.records.iter().any(|record| record.heap) {
+        return Err("c-core realizes no heap storage, and this program holds or builds some".to_owned());
     }
     if let Some(ty) = self_holding_closure(&core) {
         return Err(format!("c-core realizes no heap storage, and a closure of {ty:?} captures a value holding its own type"));
