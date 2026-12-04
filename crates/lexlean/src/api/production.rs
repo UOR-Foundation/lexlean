@@ -1083,7 +1083,8 @@ fn plan(
     with_evidence: bool,
 ) -> Result<Plan, LexLeanError> {
     let project = &engine.project;
-    let (checked, _lock) = engine.checked(&Selection::Entrypoints)?;
+    let shared = engine.checked_shared(&Selection::Entrypoints)?;
+    let (checked, _lock) = &*shared;
     let lock_bytes =
         crate::lock::read_lock_bytes(project).map_err(LexLeanError::from_diagnostic)?;
     let lock_kappa = Kappa::of(&lock_bytes);

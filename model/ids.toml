@@ -1622,7 +1622,7 @@ statement = "lexlean serve keeps nothing of a project between requests: over a p
 id = "CL-37"
 level = "build"
 suite = "cli-api"
-statement = "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request named by params.request, byte for byte: the request file is a row of the answer's read map, so another request in it is another question and a stale label for it is a mismatch; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, or params.request without the facet, is a line that is no request; and the WASI instance gives the same answer."
+statement = "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request held inline at params.request, byte for byte, its files in path order: the request is part of the question, so another request is another question; beside the diagnostics both facets come from one check of the project; times are given only when asked for and are no part of the question; a module that appears where the compiler looks is another question; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, params.request without the facet, or a request that is not an object is a line that is no request; and the WASI instance gives the same answer."
 
 [[id]]
 id = "SE-01"

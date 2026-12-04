@@ -2387,18 +2387,36 @@ pub(crate) fn serve_projection() {
         ),
         ("Production.Main.sumAll", "sum_all", &["rust-std"]),
     ]);
-    project.write("project.json", &two);
+    let inline = |request: &str| {
+        serde_json::json!({
+            "request": serde_json::from_str::<serde_json::Value>(request).expect("a request")
+        })
+    };
+    // The separate command reads its request from a file outside the
+    // project, so the project holds only what `serve` is asked about.
+    let outside = tempfile::tempdir().expect("tempdir");
+    let projected_by = |request: &str| {
+        let file = outside.path().join("request.json");
+        std::fs::write(&file, request).expect("write the request");
+        native(
+            &project.root,
+            &[
+                "production",
+                "project",
+                "--request",
+                file.to_str().expect("a UTF-8 path"),
+            ],
+        )
+    };
     let before = support::file_set(&project.root);
     let files = labels(&project.root);
-    let params = serde_json::json!({"request": "project.json"});
-    let projected = native(
-        &project.root,
-        &["production", "project", "--request", "project.json"],
-    );
+    let params = inline(&two);
+    let projected = projected_by(&two);
     assert_eq!(projected.0, 0, "CL-37: the example projects: {projected:?}");
 
-    // The facet's body is what `production project` prints, byte for byte,
-    // and the request file is part of what the answer was computed over.
+    // The facet's body is what `production project` prints for the same
+    // request, byte for byte; the request is a parameter, so it is part of
+    // the question and no file of the project.
     let answer = serve_answer(
         "CL-37",
         &serve_one(
@@ -2417,15 +2435,30 @@ pub(crate) fn serve_projection() {
         facets[0]["body"].as_str() == Some(projected.1.as_str()),
         "CL-37: the body is the stdout of production project"
     );
+    let document: serde_json::Value =
+        serde_json::from_str(&projected.1).expect("the projection document");
+    let paths: Vec<&str> = document["files"]
+        .as_array()
+        .expect("files")
+        .iter()
+        .map(|file| file["path"].as_str().expect("a path"))
+        .collect();
+    let mut sorted = paths.clone();
+    sorted.sort_unstable();
     assert_eq!(
-        answer["read"]["project.json"], files["project.json"],
-        "CL-37: the request file was read, under the label of its bytes"
+        paths, sorted,
+        "CL-37: the projected files are in path order"
     );
     assert_eq!(answer["mismatches"], serde_json::json!([]), "CL-37");
     assert!(answer.get("refused").is_none(), "CL-37: nothing is refused");
+    assert!(
+        answer.get("timing").is_none(),
+        "CL-37: no times unless they are asked for"
+    );
     let label = answer["request"].as_str().expect("a label").to_owned();
 
-    // With the diagnostics in the same request: both facets, in order.
+    // With the diagnostics in the same request: both facets, in order, from
+    // one check of the project.
     let both = serve_answer(
         "CL-37",
         &serve_one(
@@ -2443,61 +2476,89 @@ pub(crate) fn serve_projection() {
         facets[1]["body"].as_str() == Some(projected.1.as_str()),
         "CL-37: the projection beside the diagnostics is the same document"
     );
-
-    // Another request in the same file is another question, answered with
-    // what that request projects.
-    let one = projection_request(&[("Production.Main.sumAll", "sum_all", &["rust-std"])]);
-    project.write("project.json", &one);
-    let changed = labels(&project.root);
-    let separate = native(
-        &project.root,
-        &["production", "project", "--request", "project.json"],
+    assert_eq!(
+        both["elaborations"], 1,
+        "CL-37: the diagnostics and the projection share one check"
     );
+
+    // Times are given when asked for, one row for each facet, and are no
+    // part of the question.
+    let mut timed: serde_json::Value =
+        serde_json::from_str(&serve_request(&files, &[RESULT, PROJECTION], &params, "q"))
+            .expect("a request");
+    timed["timing"] = serde_json::json!(true);
+    let timed = serve_answer("CL-37", &serve_one(&project.root, &format!("{timed}\n")));
+    let rows = timed["timing"].as_array().expect("the times");
+    assert_eq!(rows.len(), 2, "CL-37: one time for each facet");
+    assert_eq!(rows[0]["checks"], 1, "CL-37: the first facet checks");
+    assert_eq!(rows[1]["checks"], 0, "CL-37: the second reuses that check");
+    assert!(rows.iter().all(|row| row["ms"].as_u64().is_some()), "CL-37");
+    assert_eq!(
+        timed["request"], both["request"],
+        "CL-37: asking for times does not change the question"
+    );
+
+    // Another request is another question, answered with what that request
+    // projects.
+    let one = projection_request(&[("Production.Main.sumAll", "sum_all", &["rust-std"])]);
     let other = serve_answer(
         "CL-37",
         &serve_one(
             &project.root,
-            &serve_request(&changed, &[PROJECTION], &params, "r"),
+            &serve_request(&files, &[PROJECTION], &inline(&one), "r"),
         ),
     );
     assert_ne!(
         other["request"].as_str(),
         Some(label.as_str()),
-        "CL-37: a changed request file changes the question's label"
+        "CL-37: another request changes the question's label"
     );
     assert!(
-        other["facets"][0]["body"].as_str() == Some(separate.1.as_str()),
+        other["facets"][0]["body"].as_str() == Some(projected_by(&one).1.as_str()),
         "CL-37: and the answer is what that request projects"
     );
-    // The old labels for the changed file are a mismatch, not an answer.
-    let stale = serve_answer(
+
+    // A module that appears where the compiler looks is another question:
+    // an answer held for the project without it no longer holds.
+    project.write(
+        "src/Appeared.lex.tex",
+        &std::fs::read_to_string(example.join("src/Kernel.lex.tex").as_std_path())
+            .expect("a module")
+            .replace("Kernel", "Appeared"),
+    );
+    let appeared = serve_answer(
         "CL-37",
         &serve_one(
             &project.root,
-            &serve_request(&files, &[PROJECTION], &params, "s"),
+            &serve_request(&labels(&project.root), &[PROJECTION], &params, "a"),
+        ),
+    );
+    assert_ne!(
+        appeared["request"].as_str(),
+        Some(label.as_str()),
+        "CL-37: a module that appears changes the question"
+    );
+    std::fs::remove_file(project.root.join("src/Appeared.lex.tex").as_std_path()).expect("remove");
+    let again = serve_answer(
+        "CL-37",
+        &serve_one(
+            &project.root,
+            &serve_request(&files, &[PROJECTION], &params, "p"),
         ),
     );
     assert_eq!(
-        stale["mismatches"][0]["path"], "project.json",
-        "CL-37: a stale label for the request file is a mismatch"
+        again, answer,
+        "CL-37: and its removal gives the first answer"
     );
-    project.write("project.json", &two);
 
     // A request the project cannot meet is a refused facet, stated as the
     // projection's own command result, and the call still answers.
     let unknown = projection_request(&[("Production.Main.absent", "absent", &["rust-std"])]);
-    project.write("unknown.json", &unknown);
-    let with_unknown = labels(&project.root);
     let refused = serve_answer(
         "CL-37",
         &serve_one(
             &project.root,
-            &serve_request(
-                &with_unknown,
-                &[PROJECTION],
-                &serde_json::json!({"request": "unknown.json"}),
-                "u",
-            ),
+            &serve_request(&files, &[PROJECTION], &inline(&unknown), "u"),
         ),
     );
     assert_eq!(
@@ -2515,14 +2576,15 @@ pub(crate) fn serve_projection() {
         result["diagnostics"][0]["code"], "LLC0202",
         "CL-37: an unknown root is LLC0202"
     );
-    std::fs::remove_file(project.root.join("unknown.json").as_std_path()).expect("remove");
 
-    // `params.request` and the projection facet go together.
+    // `params.request` and the projection facet go together, and the
+    // request is an object.
     for (media_types, params) in [
         (&[PROJECTION][..], serde_json::json!({})),
+        (&[RESULT][..], params.clone()),
         (
-            &[RESULT][..],
-            serde_json::json!({"request": "project.json"}),
+            &[PROJECTION][..],
+            serde_json::json!({"request": "request.json"}),
         ),
     ] {
         let answer = serve_answer(
@@ -2553,7 +2615,6 @@ pub(crate) fn serve_projection() {
     let module = build();
     let (_scratch, host) = serve_host("lexlean-wasi-projection-");
     let on_wasi = copy(&example);
-    on_wasi.write("project.json", &two);
     let request = serve_request(&labels(&on_wasi.root), &[PROJECTION], &params, "p");
     let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &request);
     assert_eq!(exit, 0, "CL-37: serve on WASI exits 0: {stderr}");

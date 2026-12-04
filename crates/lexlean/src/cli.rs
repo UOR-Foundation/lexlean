@@ -602,8 +602,12 @@ struct ServeRequest {
     selection: Vec<String>,
     /// The project configuration, when it is named.
     project: Option<String>,
-    /// The production request the projection facet reads, when it is named.
-    production_request: Option<String>,
+    /// The production request the projection facet reads, inline: the
+    /// canonical bytes of the `lexlean/production-request/2` object at
+    /// `params.request`.
+    production_request: Option<Vec<u8>>,
+    /// Whether the caller asked for the time each facet took.
+    timing: bool,
     /// The caller's name for the request, echoed.
     id: Option<String>,
 }
@@ -690,15 +694,19 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
     };
     let production_request = match given.remove("request") {
         None => None,
-        Some(Json::Str(path)) => Some(path),
-        Some(_) => return Err("`params.request` is not a path".to_owned()),
+        Some(object @ Json::Obj(_)) => Some(object.to_file_bytes()),
+        Some(_) => {
+            return Err(
+                "`params.request` is not a `lexlean/production-request/2` object".to_owned(),
+            )
+        }
     };
     let projects = facets
         .iter()
         .any(|at| FACETS[*at].media_type == PROJECTION_MEDIA_TYPE);
     if projects && production_request.is_none() {
         return Err(format!(
-            "`{PROJECTION_MEDIA_TYPE}` needs `params.request`, the path of a production request"
+            "`{PROJECTION_MEDIA_TYPE}` needs `params.request`, a production request"
         ));
     }
     if !projects && production_request.is_some() {
@@ -714,6 +722,11 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
         Some(Json::Str(id)) => Some(id),
         Some(_) => return Err("`id` is not a string".to_owned()),
     };
+    let timing = match members.remove("timing") {
+        None | Some(Json::Bool(false)) => false,
+        Some(Json::Bool(true)) => true,
+        Some(_) => return Err("`timing` is not a boolean".to_owned()),
+    };
     if members.contains_key("supply") {
         return Err("`supply` is reserved and is not read by this version".to_owned());
     }
@@ -727,6 +740,7 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
         selection,
         project,
         production_request,
+        timing,
         id,
     })
 }
@@ -802,11 +816,11 @@ fn serve_command(
         });
     }
     arguments.extend(facet.command.iter().map(|argument| (*argument).to_owned()));
-    if facet.params.contains(&"request") {
-        if let Some(path) = &request.production_request {
-            arguments.push("--request".to_owned());
-            arguments.push(path.clone());
-        }
+    let inline = facet.params.contains(&"request");
+    if inline {
+        arguments.push("--request".to_owned());
+        arguments.push(INLINE_REQUEST_NAME.to_owned());
+        INLINE_REQUEST.with(|held| held.borrow_mut().clone_from(&request.production_request));
     } else {
         arguments.extend(request.selection.iter().cloned());
     }
@@ -819,7 +833,20 @@ fn serve_command(
         &mut stderr,
         true,
     );
+    if inline {
+        INLINE_REQUEST.with(|held| *held.borrow_mut() = None);
+    }
     (exit_code, String::from_utf8_lossy(&stdout).into_owned())
+}
+
+/// The name `production project` is given for a request `serve` holds
+/// inline; it names no file.
+const INLINE_REQUEST_NAME: &str = "params.request";
+
+std::thread_local! {
+    /// The production request of the projection facet being answered.
+    static INLINE_REQUEST: std::cell::RefCell<Option<Vec<u8>>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 /// The body that lists what `serve` offers (§23.4): the answer to an empty
@@ -880,20 +907,26 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     // the working directory holds.
     let root = std::fs::canonicalize(working_directory.as_std_path())
         .unwrap_or_else(|_| working_directory.as_std_path().to_path_buf());
-    let mut elaborations: i64 = 0;
+    let shared_checks = crate::api::share_checks();
+    let mut timings: Vec<(usize, u128, u64)> = Vec::new();
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
         let mut bodies: Vec<Option<String>> = Vec::new();
         let mut result: Option<(i32, String)> = None;
         let mut projection_refusal: Option<String> = None;
         for at in &request.facets {
+            let started = std::time::Instant::now();
+            let checks_before = shared_checks.made();
             let (exit_code, stdout) = serve_command(&FACETS[*at], &request, working_directory);
-            elaborations += 1;
+            timings.push((
+                *at,
+                started.elapsed().as_millis(),
+                shared_checks.made() - checks_before,
+            ));
             if *at == 0 {
                 result = Some((exit_code, stdout.clone()));
                 bodies.push(Some(stdout));
             } else {
                 if exit_code != 0 && FACETS[*at].media_type == PROJECTION_MEDIA_TYPE {
-                    elaborations += 1;
                     projection_refusal =
                         Some(serve_command(&PROJECTION_RESULT, &request, working_directory).1);
                 }
@@ -908,10 +941,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                 (Some((exit_code, result)), _) if exit_code != 0 => result,
                 (_, Some(projection)) => projection,
                 (Some((_, result)), None) => result,
-                (None, None) => {
-                    elaborations += 1;
-                    serve_command(&FACETS[0], &request, working_directory).1
-                }
+                (None, None) => serve_command(&FACETS[0], &request, working_directory).1,
             })
         } else {
             None
@@ -922,10 +952,31 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     let mut fields = vec![
         ("spec", Json::Str(SERVE_ANSWER_SPEC.to_owned())),
         ("compiler", Json::Str(serve_compiler())),
-        ("elaborations", Json::Int(elaborations)),
+        (
+            "elaborations",
+            Json::Int(i64::try_from(shared_checks.made()).unwrap_or(i64::MAX)),
+        ),
     ];
     if let Some(id) = &request.id {
         fields.push(("id", Json::Str(id.clone())));
+    }
+    // Times are asked for apart from the question and stand outside every
+    // label: they differ from run to run, as the answer does not.
+    if request.timing {
+        let rows = timings
+            .iter()
+            .map(|(at, millis, checks)| {
+                Json::object(vec![
+                    ("media_type", Json::Str(FACETS[*at].media_type.to_owned())),
+                    ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
+                    (
+                        "checks",
+                        Json::Int(i64::try_from(*checks).unwrap_or(i64::MAX)),
+                    ),
+                ])
+            })
+            .collect();
+        fields.push(("timing", Json::Arr(rows)));
     }
     // Every file read must hold the bytes the request names for it, and a
     // path that was looked for and is not there must not be named.
@@ -1482,12 +1533,15 @@ fn run_request(
                     } else {
                         request.clone()
                     };
-                    // Read through the recorder, so that under `serve` the
-                    // request file is part of what the answer was computed
-                    // over (§23.4).
-                    let bytes = crate::observe::read(path.as_std_path()).map_err(|io_error| {
-                        usage_error(format!("production request {request}: {io_error}"))
-                    })?;
+                    // Under `serve` the request is held inline (§23.4);
+                    // otherwise it is read through the recorder.
+                    let held = INLINE_REQUEST.with(|held| held.borrow().clone());
+                    let bytes = match held {
+                        Some(bytes) => bytes,
+                        None => crate::observe::read(path.as_std_path()).map_err(|io_error| {
+                            usage_error(format!("production request {request}: {io_error}"))
+                        })?,
+                    };
                     let parsed = crate::api::production::ProductionRequest::from_json(&bytes)?;
                     let projection = crate::api::production::project(&engine, &parsed)?;
                     outcome.ids.source_id = Some(projection.source_id);
