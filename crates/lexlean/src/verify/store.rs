@@ -116,7 +116,11 @@ impl Store {
             }
             std::fs::write(path.as_std_path(), stored).ok()?;
         }
-        // The entry was used: its time orders what a pruning keeps.
+        // The entry was used: its time orders what a pruning keeps. A WASI
+        // host runs no child process, so it has no store to order, and the
+        // call would make every instance import `fd_filestat_set_times`,
+        // which a host that only checks does not provide.
+        #[cfg(not(target_os = "wasi"))]
         let _ = std::fs::File::options()
             .append(true)
             .open(entry.join("outputs.txt"))
