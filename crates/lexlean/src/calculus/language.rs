@@ -497,7 +497,12 @@ fn fill(line: &str, holes: &Holes) -> Result<String, String> {
                         .lists
                         .get(name)
                         .map_or_else(|| fail(format!("no list hole `{name}`")), Ok)?;
-                    out.push_str(&items.join(separator));
+                    // `{name|sep?empty}` (P11): `empty` stands for an empty list.
+                    match separator.rsplit_once('?') {
+                        Some((_, empty)) if items.is_empty() => out.push_str(empty),
+                        Some((separator, _)) => out.push_str(&items.join(separator)),
+                        None => out.push_str(&items.join(separator)),
+                    }
                 } else {
                     out.push_str(
                         holes
@@ -1719,19 +1724,7 @@ impl<'a> Printer<'a> {
             .t("entry", entry.to_string())
             .l("args", args);
         lines.extend(render(lang.row("export")?, &holes)?);
-        let mut text = String::new();
-        let mut offsets = Vec::with_capacity(lines.len() + 1);
-        for (depth, line) in lines {
-            offsets.push(text.len());
-            if !line.is_empty() {
-                for _ in 0..depth {
-                    text.push_str("  ");
-                }
-            }
-            text.push_str(&line);
-            text.push('\n');
-        }
-        offsets.push(text.len());
+        let (text, offsets) = layout(lines);
         let provenance = spans
             .into_iter()
             .map(|(function, first, end)| PrintedFrom {
@@ -1743,6 +1736,81 @@ impl<'a> Printer<'a> {
             .collect();
         Ok((text, provenance))
     }
+
+    /// The interface file of a language that states an `interface` row (P9):
+    /// every type the program names, declared as the module declares it, and
+    /// the signature of the export of `entry` as `name` (`export/decl`).
+    /// `None` for a language with no interface file.
+    ///
+    /// # Errors
+    ///
+    /// As [`Printer::module`].
+    pub fn interface(
+        &self,
+        program: &Program,
+        entry: u64,
+        name: &str,
+        program_kappa: &str,
+    ) -> Result<Option<String>, String> {
+        let lang = self.language;
+        if !lang.has("interface") {
+            return Ok(None);
+        }
+        let root = program
+            .functions
+            .get(entry as usize)
+            .map_or_else(|| fail(format!("no function {entry}")), Ok)?;
+        let mut params = Vec::new();
+        for (at, ty) in root.types.iter().enumerate() {
+            let holes = Holes::default()
+                .t("i", at.to_string())
+                .t("name", name)
+                .t("type", self.ty(ty)?);
+            params.push(lang.inline("export/param", &holes)?);
+        }
+        let fallible = self
+            .program
+            .functions
+            .get(entry as usize)
+            .is_some_and(|f| f.fallible);
+        let result = if fallible {
+            self.fallible_ty(&root.result)?
+        } else {
+            self.ty(&root.result)?
+        };
+        let export = render(
+            lang.row("export/decl")?,
+            &Holes::default()
+                .t("name", name)
+                .l("params", params)
+                .t("result", result),
+        )?;
+        let holes = Holes::default()
+            .t("kappa", program_kappa)
+            .t("name", name)
+            .b("decls", self.declarations()?)
+            .b("export", export);
+        Ok(Some(layout(render(lang.row("interface")?, &holes)?).0))
+    }
+}
+
+/// Lines at their depths as text (two spaces a level), with the byte offset
+/// at which each line starts and, last, the length.
+fn layout(lines: Vec<(usize, String)>) -> (String, Vec<usize>) {
+    let mut text = String::new();
+    let mut offsets = Vec::with_capacity(lines.len() + 1);
+    for (depth, line) in lines {
+        offsets.push(text.len());
+        if !line.is_empty() {
+            for _ in 0..depth {
+                text.push_str("  ");
+            }
+        }
+        text.push_str(&line);
+        text.push('\n');
+    }
+    offsets.push(text.len());
+    (text, offsets)
 }
 
 #[cfg(test)]
