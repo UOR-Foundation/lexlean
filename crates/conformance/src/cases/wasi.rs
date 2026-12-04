@@ -1593,7 +1593,7 @@ pub(crate) fn serve() {
         .collect();
     assert_eq!(
         offered,
-        [RESULT, SNAPSHOT, LEAN_MODULES],
+        [RESULT, SNAPSHOT, LEAN_MODULES, PROJECTION],
         "CL-30: the listing names every facet"
     );
     for (facet, media_type) in facets.iter().zip(&offered) {
