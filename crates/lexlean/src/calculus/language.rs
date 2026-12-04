@@ -90,6 +90,11 @@ pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
     module: TS_PATH,
     descriptor_kappas: super::ts::descriptor_kappas,
     package: super::ts::package,
+}, LanguageTarget {
+    id: "c-core",
+    manifest_spec: "lexlean/c-package/1",
+    descriptor_kappas: super::c::descriptor_kappas,
+    package: super::c::package,
 }];
 
 impl LanguageTarget {
