@@ -243,3 +243,9 @@ Feature: cli-api
     Given the production example, whose roots declare `ts-std`
     When lexlean production project answers a request naming `rust-std` and `ts-std`
     Then each `ts-std` package holds its three files, each Rust package keeps its layout, and every manifest equals its canonical bytes
+
+  @CL-42 @build
+  Scenario: lexlean production project answers `py-std`: each root's package holds `pyproject.toml`, `src/<name>/__init__.py`, `py.typed`, `provenance.json` (`lexlean/py-provenance/1`), and LexLean's manifest `lexlean-package.json` (`lexlean/py-package/1`), printed by the generic printer from the language module, the target's Rust module holding no Python text, with the same bytes on every run; the production example's `decide{}` theorems hold on CPython 3.11 or later and each export refuses an argument outside its type; and every calculus fixture with an observable outcome, rendered on `py-std` and run on CPython, returns the calculus interpreter's value, or `OVERFLOW` exactly where it overflows, also under `python -O`.
+    Given the production example's six roots, the committed calculus fixtures, and CPython 3.11 or later
+    When production project is asked for py-std twice, the packages run the example's theorems, and every fixture is rendered on py-std and run with and without -O
+    Then each package holds exactly its five files with their specs, both runs give the same bytes, every theorem and refusal holds, every observable fixture equals the interpreter, and py.rs holds no Python text
