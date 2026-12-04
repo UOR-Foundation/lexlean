@@ -587,6 +587,8 @@ pub fn run(id: &str) {
         "PD-08" => super::bootstrap::stack_bounds(),
         // §17.13, §17.22: a request's effect is declared and checked.
         "PD-10" => host_effects(),
+        // §17.13, §24.7: the py-std target row and descriptor.
+        "PD-12" => super::py_std::registry(),
         "PD-01" => {
             let registry = registry().expect("the embedded production registry parses");
             // Every key the analysis can produce has exactly one row, and

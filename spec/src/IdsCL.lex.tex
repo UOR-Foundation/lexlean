@@ -267,5 +267,12 @@ definition{
   body: (record Rows::IdRow {id := "CL-37", level := "build", suite := "cli-api", statement := "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request held inline at params.request, byte for byte, its files in path order: the request is part of the question, so another request is another question; beside the diagnostics both facets come from one check of the project; times are given only when asked for and are no part of the question; a module that appears where the compiler looks is another question; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, params.request without the facet, or a request that is not an object is a line that is no request; and the WASI instance gives the same answer.", sections := "§8.3, §23.4"}),
   executable: true
 }
+definition{
+  name: cl42,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-42", level := "build", suite := "cli-api", statement := "lexlean production project answers `py-std`: each root's package holds `pyproject.toml`, `src/<name>/__init__.py`, `py.typed`, `provenance.json` (`lexlean/py-provenance/1`), and LexLean's manifest `lexlean-package.json` (`lexlean/py-package/1`), printed by the generic printer from the language module, the target's Rust module holding no Python text, with the same bytes on every run; the production example's `decide{}` theorems hold on CPython 3.11 or later and each export refuses an argument outside its type; and every calculus fixture with an observable outcome, rendered on `py-std` and run on CPython, returns the calculus interpreter's value, or `OVERFLOW` exactly where it overflows, also under `python -O`.", sections := "§24.7, §17.16"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

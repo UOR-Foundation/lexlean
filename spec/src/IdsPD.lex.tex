@@ -75,5 +75,12 @@ definition{
   body: (record Rows::IdRow {id := "PD-10", level := "build", suite := "production", statement := "The registry holds the effects `files` and `process` and one row per constructor of `LexLeanStd.Host::Request` naming the effect it realizes, so a production root whose closure builds a request admits that request's effect, and a root that does not, or that is declared for a target without allocation, fails with `LLT4005`.", sections := "§17.13, §17.22"}),
   executable: true
 }
+definition{
+  name: pd12,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "PD-12", level := "build", suite := "production", statement := "The production registry declares `py-std` with heap allocation and 64-bit natural and integer representations, so a production root is eligible on it exactly as on `rust-std`; its target descriptor states the κ-label of the runtime its language module `language/py-1.2/PyLanguage.lex.tex` carries and a renderer digest over the generic printer, the target's module, and that language module; and `production build` refuses it with `LLC0203` before any Lean runs, because no certificate relates a Python rendering to its program.", sections := "§17.13, §24.7"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

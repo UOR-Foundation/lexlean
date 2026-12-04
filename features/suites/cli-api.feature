@@ -237,3 +237,9 @@ Feature: cli-api
     Given the production example, production requests for two of its roots and for one, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
     When serve is asked for the projection facet alone, beside the diagnostics, with times, for another request, after a module appears, for an unknown root, and without its parameter
     Then the body is production project's stdout in path order, both facets share one check, times change no label, each new request or module is a new question, an unknown root is refused as LLC0202, a malformed request is LLC0001, nothing is written, and WASI answers alike
+
+  @CL-42 @build
+  Scenario: lexlean production project answers `py-std`: each root's package holds `pyproject.toml`, `src/<name>/__init__.py`, `py.typed`, `provenance.json` (`lexlean/py-provenance/1`), and LexLean's manifest `lexlean-package.json` (`lexlean/py-package/1`), printed by the generic printer from the language module, the target's Rust module holding no Python text, with the same bytes on every run; the production example's `decide{}` theorems hold on CPython 3.11 or later and each export refuses an argument outside its type; and every calculus fixture with an observable outcome, rendered on `py-std` and run on CPython, returns the calculus interpreter's value, or `OVERFLOW` exactly where it overflows, also under `python -O`.
+    Given the production example's six roots, the committed calculus fixtures, and CPython 3.11 or later
+    When production project is asked for py-std twice, the packages run the example's theorems, and every fixture is rendered on py-std and run with and without -O
+    Then each package holds exactly its five files with their specs, both runs give the same bytes, every theorem and refusal holds, every observable fixture equals the interpreter, and py.rs holds no Python text
