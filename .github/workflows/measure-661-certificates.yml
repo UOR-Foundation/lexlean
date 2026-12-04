@@ -1,0 +1,94 @@
+name: Isolated certificate measurement
+on:
+  push:
+    branches: ['measure/661-certificates-8c8ff7a9']
+permissions:
+  contents: read
+jobs:
+  bootstrap-export:
+    name: bootstrap export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      LEXLEAN_CI_TELEMETRY: ${{ github.workspace }}/ci-evidence
+      # The resource profile of the examples leg (§22.11); operational only.
+      LEXLEAN_VERIFY_WIDTH: "2"
+      LEXLEAN_VERIFY_MEMORY_KIB: "12582912"
+      LEXLEAN_VERIFY_HINTS: ${{ github.workspace }}/.github/verify-hints.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 8c8ff7a9199feda7a94244e1f76611a2b30e4ed8
+          persist-credentials: false
+      # Advisory (#603 phase 1): which workspace files this job opens, printed
+      # into this job's log. It never decides what runs and never fails the job.
+      - uses: ./.github/actions/read-trace-start
+        with:
+          job: bootstrap-export
+          row: ${{ toJSON(matrix) }}
+          job-index: ${{ strategy.job-index }}
+      - name: Install the pinned Rust toolchain
+        run: bash .github/retry.sh rustup toolchain install
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Reserve bounded overflow memory for the export
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 4G "$RUNNER_TEMP/lexlean-atlas.swap"
+          sudo chmod 600 "$RUNNER_TEMP/lexlean-atlas.swap"
+          sudo mkswap "$RUNNER_TEMP/lexlean-atlas.swap"
+          sudo swapon "$RUNNER_TEMP/lexlean-atlas.swap"
+          sudo sysctl vm.swappiness=10
+          swapon --show
+      - name: Export the bootstrap project once for the run
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-evidence
+          sample_resources() {
+            set +e
+            while true; do
+              avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+              swap=$(awk '/^SwapTotal:/ {t=$2} /^SwapFree:/ {f=$2} END {print t-f}' /proc/meminfo)
+              top=$( (ps -eo rss= --sort=-rss || true) | awk 'NR==1 {print $1}')
+              printf '%s\t%s\t%s\t%s\n' "$(date +%s.%N | cut -c1-14)" "$avail" "$swap" "${top:-0}"
+              sleep 5
+            done
+          }
+          sample_resources > ci-evidence/resources.tsv &
+          sample_pid=$!
+          trap 'kill "$sample_pid" 2>/dev/null || true; wait "$sample_pid" 2>/dev/null || true' EXIT
+          cargo xtask export-bootstrap --output "$RUNNER_TEMP/bootstrap-export" 2>&1 | tee ci-evidence/vv.txt
+      # The bootstrap project's part of the `examples` recipe (§9.4), made
+      # visible as the Atlas join makes Atlas's: the leg names it in its part
+      # and does not verify it.
+      - name: Assert the export verified the bootstrap example
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -F "verify-examples: bootstrap verified (attestation " ci-evidence/vv.txt
+          grep -E "^verify-examples: bootstrap: [0-9]+ normalized verification records equal expected/verify " ci-evidence/vv.txt
+      - name: Summarize the run's timing and memory
+        if: ${{ !cancelled() }}
+        run: cargo xtask ci-summary --evidence ci-evidence
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bootstrap-export
+          path: ${{ runner.temp }}/bootstrap-export
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: acceptance-gate-evidence-bootstrap-export
+          path: ci-evidence
+          if-no-files-found: error
+          retention-days: 14
+      - uses: ./.github/actions/read-trace-stop
+        if: ${{ !cancelled() }}
+
