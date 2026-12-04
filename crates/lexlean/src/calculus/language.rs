@@ -77,12 +77,20 @@ pub struct LanguageTarget {
 }
 
 /// The language targets, in registry order.
-pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
-    id: "ts-std",
-    manifest_spec: "lexlean/ts-package/1",
-    descriptor_kappas: super::ts::descriptor_kappas,
-    package: super::ts::package,
-}];
+pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[
+    LanguageTarget {
+        id: "ts-std",
+        manifest_spec: "lexlean/ts-package/1",
+        descriptor_kappas: super::ts::descriptor_kappas,
+        package: super::ts::package,
+    },
+    LanguageTarget {
+        id: "py-std",
+        manifest_spec: "lexlean/py-package/1",
+        descriptor_kappas: super::py::descriptor_kappas,
+        package: super::py::package,
+    },
+];
 
 /// The language target `id` names, if it is one.
 #[must_use]

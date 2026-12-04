@@ -31,6 +31,13 @@ allocation = true
 natural_bits = 64
 integer_bits = 64
 
+[[target]]
+id = "py-std"
+statement = "Python of the closed subset the py-std language module prints, on CPython 3.11 or later, projected uncertified: heap allocation, 64-bit natural and integer representations as range-checked int."
+allocation = true
+natural_bits = 64
+integer_bits = 64
+
 [[effect]]
 id = "allocation"
 statement = "The realization allocates heap storage; allocation failure stops it with an explicit failure."
