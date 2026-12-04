@@ -1801,6 +1801,15 @@ jobs:
         lane: [producer, lower, core, print, validate, moves]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
+    # Two test threads on `moves`, four (the runner's cores) elsewhere. `moves`
+    # is the one lane whose cases run four at a time at full load: its passing
+    # run 47007086625 left 0.44 GiB available with 0.92 GiB in swap and a
+    # largest resident set of 11.14 GiB, and its runner was shut down twice on
+    # 2026-12-03 (runs 47099105254 and 47104347422, 25 and 38 minutes in, no
+    # test failing), as the single job's was before 4d330740 halved its
+    # threads. That run took 46 minutes, so halving stays far inside the bound.
+    env:
+      RUST_TEST_THREADS: ${{ matrix.lane == 'moves' && 2 || 4 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned Rust toolchain

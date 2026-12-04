@@ -173,6 +173,13 @@ enum ProductionAction {
         #[arg(long)]
         request: Utf8PathBuf,
     },
+    /// Render the packages a request names and certify nothing: no Lean, no
+    /// certificate, nothing written. Prints `lexlean/production-projection/1`.
+    Project {
+        /// The `lexlean/production-request/2` file.
+        #[arg(long)]
+        request: Utf8PathBuf,
+    },
     /// Replay a published bundle without the source, Lean, or the network.
     VerifyArtifact {
         /// The bundle directory.
@@ -841,6 +848,27 @@ pub fn run(
                         output.bundle,
                         result.result_id.label()
                     );
+                    Ok(())
+                }
+                CommandKind::Production {
+                    action: ProductionAction::Project { request },
+                } => {
+                    let path = if request.is_relative() {
+                        working_directory.join(&request)
+                    } else {
+                        request.clone()
+                    };
+                    let bytes = std::fs::read(path.as_std_path()).map_err(|io_error| {
+                        usage_error(format!("production request {request}: {io_error}"))
+                    })?;
+                    let parsed = crate::api::production::ProductionRequest::from_json(&bytes)?;
+                    let projection = crate::api::production::project(&engine, &parsed)?;
+                    outcome.ids.source_id = Some(projection.source_id);
+                    outcome.ids.semantic_id = Some(projection.semantic_id);
+                    for (path, _) in &projection.files {
+                        outcome.artifacts.push(path.clone());
+                    }
+                    outcome.document = Some(projection.document()?);
                     Ok(())
                 }
                 CommandKind::Init { .. }

@@ -207,3 +207,9 @@ Feature: cli-api
     And the hard-linked module is refused with LLC0104 on both hosts
     And fmt is refused with LLV7010 and leaves every file of the project as it was
     And nesting within the hosted depth checks as it does natively, and nesting beyond it is LLS8002 on WASI
+
+  @CL-29 @build
+  Scenario: lexlean production project --request renders the packages its request names and certifies nothing: in human mode its stdout is the canonical lexlean/production-projection/1 document, which states certified false, the project's source and semantic IDs, and each package file by its bundle-relative path with its length, its κ-label, and its text, and in JSON mode its command result lists those paths; each file is byte for byte the file production build publishes for the same request, with or without the request's evidence, which it does not read; it runs no Lean, takes no lock, and writes nothing; it refuses a request as production build does, with the exit code of the refusal's class; and the executable built for wasm32-wasip1 prints the same document.
+    Given the production example, its certified bundle, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
+    When lexlean production project runs in human and JSON mode on the request of that bundle with and without evidence, on refused requests, and under the WASI host
+    Then every projected file is the bundle's, nothing is written, each refusal exits with the code of its class, and both hosts print one document
