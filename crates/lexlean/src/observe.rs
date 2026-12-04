@@ -8,8 +8,9 @@
 //! answer could change), the walk of the source roots reports what it found
 //! through [`listed`], and the linker names each module it read through
 //! [`module`].
-//! While a [`record`] is open on a directory, they are noted against it;
-//! with none open they cost one atomic load.
+//! While a [`record`] is open on a directory, they are noted against it,
+//! for the reads of the thread that opened it; with none open they cost one
+//! atomic load.
 //!
 //! The record is of paths beneath the directory it is open on, `/`
 //! separated. A file outside that directory is not recorded (a workspace
@@ -39,6 +40,8 @@ pub(crate) struct Observed {
 
 struct Open {
     id: usize,
+    /// The thread the record was opened on; only its reads are noted.
+    thread: std::thread::ThreadId,
     root: PathBuf,
     observed: Observed,
 }
@@ -73,6 +76,7 @@ pub(crate) fn record<T>(root: &Path, work: impl FnOnce() -> T) -> (T, Observed) 
     let id = NEXT.fetch_add(1, Ordering::SeqCst);
     records().push(Open {
         id,
+        thread: std::thread::current().id(),
         root: root.to_path_buf(),
         observed: Observed::default(),
     });
@@ -119,7 +123,11 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
 }
 
 fn note(path: &Path, what: impl Fn(&mut Observed, String)) {
-    for record in records().iter_mut() {
+    // A record notes the reads of the thread that opened it: `serve`
+    // answers each request on one thread, and a read made by another
+    // thread is no part of that answer.
+    let thread = std::thread::current().id();
+    for record in records().iter_mut().filter(|record| record.thread == thread) {
         if let Some(name) = relative(&record.root, path) {
             what(&mut record.observed, name);
         }
