@@ -42,6 +42,51 @@ pub fn embedded_bytes(path: &str) -> Result<&'static [u8], String> {
         .map_or_else(|| fail(format!("`{path}` is not embedded")), Ok)
 }
 
+/// What a package of a language target is rendered from: the lowered
+/// program, its κ-label, the function exported, and the package's name and
+/// version.
+pub struct PackageRequest<'a> {
+    pub program: &'a Program,
+    /// `Kappa::of(program.to_file_bytes())`, as a label.
+    pub program_kappa: &'a str,
+    pub entry: u64,
+    pub export: &'a str,
+    pub name: &'a str,
+    pub version: &'a str,
+}
+
+/// A production target realized by a language module (not by the Rust
+/// backend): its registry ID, the κ-labels its descriptor states, and how
+/// its package's files are rendered. One row per language: Python and C
+/// each add their own row here, and nothing else in `targets()` or `plan()`
+/// names a language. Every such target is uncertified: `production build`
+/// refuses it (`LLC0203`) until its certificate B exists.
+pub struct LanguageTarget {
+    pub id: &'static str,
+    /// The `spec` of the language's `lexlean-package.json` (Rust keeps
+    /// `lexlean/rust-package/2`).
+    pub manifest_spec: &'static str,
+    /// The runtime's and the renderer's κ-labels, as the descriptor records them.
+    pub descriptor_kappas: fn() -> Result<(Kappa, Kappa), String>,
+    /// The package's files, by path relative to the package directory
+    /// (LexLean's manifest, `lexlean-package.json`, is added by the caller).
+    pub package: fn(&PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String>,
+}
+
+/// The language targets, in registry order.
+pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
+    id: "ts-std",
+    manifest_spec: "lexlean/ts-package/1",
+    descriptor_kappas: super::ts::descriptor_kappas,
+    package: super::ts::package,
+}];
+
+/// The language target `id` names, if it is one.
+#[must_use]
+pub fn language_target(id: &str) -> Option<&'static LanguageTarget> {
+    LANGUAGE_TARGETS.iter().find(|target| target.id == id)
+}
+
 /// A decoded language module.
 #[derive(Debug)]
 pub struct Language {
@@ -64,6 +109,10 @@ pub struct PrintedFrom {
 
 type Lines = Arc<Vec<(usize, String)>>;
 
+/// A function's printed result type, its printed parameters, and the lines a
+/// looped body starts with.
+type Signature = (String, Vec<String>, Vec<(usize, String)>);
+
 /// The printed lines of core functions, by the κ of their derivation: kept
 /// for the life of the process, so a kept `serve` prints a function once.
 fn printed() -> &'static Mutex<HashMap<Kappa, Lines>> {
@@ -81,11 +130,13 @@ pub fn cache_counts() -> (u64, u64) {
 }
 
 /// The derivation key of a printed function: the language, the function's
-/// place (its printed name), and the core function itself, framed so no
+/// program context (records and function-type heap bits), its place (its
+/// printed name), and the core function itself, framed so no
 /// field can run into another. Nothing else a printed function reads.
-fn function_key(language: Kappa, index: usize, function: &Function) -> Kappa {
+fn function_key(language: Kappa, context: Kappa, index: usize, function: &Function) -> Kappa {
     let mut hasher = FramedHasher::new("lexlean-core-print-v1");
     hasher.frame_kappa("language", language);
+    hasher.frame_kappa("context", context);
     hasher.frame("index", index.to_string().as_bytes());
     hasher.frame("function", serde_json::to_string(function).unwrap_or_default().as_bytes());
     hasher.finish()
@@ -874,7 +925,7 @@ impl<'a> Printer<'a> {
 
     /// A function's signature holes: its printed result and parameters, and
     /// the initializations a looped body starts with.
-    fn signature(&self, function: &Function) -> Result<(String, Vec<String>, Vec<(usize, String)>), String> {
+    fn signature(&self, function: &Function) -> Result<Signature, String> {
         let lang = self.language;
         let result = if function.fallible { self.fallible_ty(&function.result)? } else { self.ty(&function.result)? };
         let mut params = Vec::new();
@@ -1113,6 +1164,16 @@ impl<'a> Printer<'a> {
     ) -> Result<(String, Vec<PrintedFrom>), String> {
         let lang = self.language;
         let mut spans: Vec<(Kappa, usize, usize)> = Vec::new();
+        // The program-level facts a printed function may read beyond its own
+        // JSON: the records and the function types' heap bits. They are in
+        // every function's key, so a fragment printed under other facts is
+        // never served.
+        let context = {
+            let mut hasher = FramedHasher::new("lexlean-core-print-context-v1");
+            hasher.frame("records", serde_json::to_string(&self.program.records).unwrap_or_default().as_bytes());
+            hasher.frame("fn_heap", serde_json::to_string(&self.program.fn_heap).unwrap_or_default().as_bytes());
+            hasher.finish()
+        };
         let mut lines: Vec<(usize, String)> = Vec::new();
         lines.extend(render(lang.row("module/header")?, &Holes::default().t("kappa", program_kappa))?);
         lines.extend(lang.runtime.iter().map(|line| (0, line.clone())));
@@ -1126,7 +1187,7 @@ impl<'a> Printer<'a> {
             }
         }
         for (index, function) in self.program.functions.iter().enumerate() {
-            let key = function_key(lang.kappa, index, function);
+            let key = function_key(lang.kappa, context, index, function);
             let cached = printed().lock().ok().and_then(|held| held.get(&key).cloned());
             let printed_lines = if let Some(hit) = cached {
                 HITS.fetch_add(1, AtomicOrdering::Relaxed);
@@ -1245,5 +1306,28 @@ mod tests {
             checked += 1;
         }
         assert!(checked > 100);
+    }
+
+    /// A function printed under other program-level facts (a record's heap
+    /// bit) has another key, so the cache never serves it a stale fragment.
+    #[test]
+    fn the_cache_key_covers_the_program_context() {
+        let language = Language::embedded_ts().expect("the ts-std language module");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let mut checked = 0;
+        for (name, fixture) in fixtures(&dir).expect("fixtures") {
+            let mut core = imperative::lower(&fixture.program).expect("lowers");
+            if core.records.is_empty() {
+                continue;
+            }
+            let Ok((_, before)) = Printer::new(language, &core).module_with_provenance(&fixture.program, fixture.entry, "run", "k") else { continue };
+            core.records[0].heap = !core.records[0].heap;
+            let (_, after) = Printer::new(language, &core).module_with_provenance(&fixture.program, fixture.entry, "run", "k").expect("prints");
+            for (a, b) in before.iter().zip(&after) {
+                assert_ne!(a.function, b.function, "{name}: a changed record left a key unchanged");
+            }
+            checked += 1;
+        }
+        assert!(checked > 5, "too few fixtures with records: {checked}");
     }
 }

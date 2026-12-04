@@ -528,53 +528,47 @@ impl Checks {
 ///
 /// A reason when the program cannot be rendered faithfully.
 pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
-    use std::collections::HashMap;
-    use std::sync::{Mutex, OnceLock};
-    type Memo = Mutex<HashMap<crate::artifact::content_id::Kappa, String>>;
-    static MODULES: OnceLock<Memo> = OnceLock::new();
+    // No whole-module memo: a key built from a caller's label can serve
+    // another program's text (found by the Python session), and a key built
+    // from the program itself costs a serialization as large as printing.
+    // The per-function print cache, keyed by what each function is, keeps an
+    // unchanged program's printing to lookups. `program_kappa` only labels
+    // the module's header.
     let language = super::language::Language::embedded_ts()?;
-    // The whole-module memo: an unchanged program prints in one lookup.
-    let mut hasher = crate::artifact::content_id::FramedHasher::new("lexlean-ts-module-v1");
-    hasher.frame_kappa("language", language.kappa());
-    // Precondition: `program_kappa` is the program's own κ-label
-    // (`Kappa::of(program.to_file_bytes())`), computed once by the caller;
-    // serializing the program again here would cost as much as printing it.
-    // The memo trusts it, so test and debug builds check it.
-    if cfg!(any(test, debug_assertions)) {
-        let own = crate::artifact::content_id::Kappa::of(&program.to_file_bytes()).label();
-        if own != program_kappa {
-            return Err(format!("ts-std: the label {program_kappa} is not the program's own κ {own}"));
-        }
-    }
-    hasher.frame("entry", entry.to_string().as_bytes());
-    hasher.frame("name", name.as_bytes());
-    hasher.frame("label", program_kappa.as_bytes());
-    let key = hasher.finish();
-    let memo = MODULES.get_or_init(|| Mutex::new(HashMap::new()));
     let timing = std::env::var_os("LEXLEAN_PROJECTION_TIMING").is_some();
-    if let Some(text) = memo.lock().ok().and_then(|held| held.get(&key).cloned()) {
-        if timing {
-            eprintln!("timing ts module memo=hit");
-        }
-        return Ok(text);
-    }
     let started = std::time::Instant::now();
     let core = super::imperative::lower(program)?;
     let lowered = started.elapsed().as_micros();
     let text = super::language::Printer::new(language, &core).module(program, entry, name, program_kappa)?;
     if timing {
-        eprintln!(
-            "timing ts module memo=miss core_lower_us={lowered} print_us={}",
-            started.elapsed().as_micros() - lowered
-        );
-    }
-    if let Ok(mut held) = memo.lock() {
-        if held.len() >= 256 {
-            held.clear();
-        }
-        held.insert(key, text.clone());
+        eprintln!("timing ts module core_lower_us={lowered} print_us={}", started.elapsed().as_micros() - lowered);
     }
     Ok(text)
+}
+
+/// The runtime's and the renderer's κ-labels, as the `ts-std` descriptor
+/// records them.
+///
+/// # Errors
+///
+/// None today; the signature is the language-target table's.
+pub fn descriptor_kappas() -> Result<(crate::artifact::content_id::Kappa, crate::artifact::content_id::Kappa), String> {
+    Ok((runtime_kappa(), renderer_digest()))
+}
+
+/// A `ts-std` package's files: npm's manifest (`package.json`, an ES module
+/// with no dependencies, private) and `src/index.ts`.
+///
+/// # Errors
+///
+/// As [`render`].
+pub fn package(request: &super::language::PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let text = render(request.program, request.entry, request.export, request.program_kappa)?;
+    let npm = format!(
+        "{{\"exports\":\"./src/index.ts\",\"name\":\"{}\",\"private\":true,\"type\":\"module\",\"version\":\"{}\"}}\n",
+        request.name, request.version
+    );
+    Ok(vec![("package.json".to_owned(), npm.into_bytes()), ("src/index.ts".to_owned(), text.into_bytes())])
 }
 
 /// The hand-written printer the language module replaced, kept as the

@@ -378,11 +378,8 @@ pub fn targets() -> Result<Vec<TargetDescriptor>, LexLeanError> {
     for target in registry.targets.values() {
         // `ts-std` (uncertified slice): its runtime and renderer are the
         // TypeScript renderer's own, computed rather than recorded.
-        let (runtime, renderer) = if target.id == crate::calculus::ts::TARGET {
-            (
-                crate::calculus::ts::runtime_kappa(),
-                crate::calculus::ts::renderer_digest(),
-            )
+        let (runtime, renderer) = if let Some(language) = crate::calculus::language::language_target(&target.id) {
+            (language.descriptor_kappas)().map_err(internal)?
         } else {
             let profile = Profile::named(&target.id)
                 .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
@@ -1203,7 +1200,7 @@ fn plan(
                     ids.into_iter().collect()
                 })
                 .unwrap_or_default();
-            let manifest = manifest_for(
+            let mut manifest = manifest_for(
                 &wanted.package,
                 &target.id,
                 &program,
@@ -1222,35 +1219,27 @@ fn plan(
                     ),
                 ))
             };
-            let rendered = if target.id == crate::calculus::ts::TARGET {
-                // No certificate B exists for `ts-std`: `project` answers it,
-                // `build` refuses it before any Lean runs.
+            let rendered = if let Some(language) = crate::calculus::language::language_target(&target.id) {
+                // A language target has no certificate B yet: `project`
+                // answers it, `build` refuses it before any Lean runs.
                 if with_evidence {
                     return Err(target_error(format!(
                         "root `{}`: `{}` is projected uncertified only; `production build` cannot certify it",
                         wanted.root, target.id
                     )));
                 }
-                let text = crate::calculus::ts::render(
-                    &program,
+                // Each language's manifest states its own spec.
+                manifest.spec = language.manifest_spec.to_owned();
+                let files = (language.package)(&crate::calculus::language::PackageRequest {
+                    program: &program,
+                    program_kappa: &program_kappa.label(),
                     entry,
-                    EXPORT_NAME,
-                    &program_kappa.label(),
-                )
+                    export: EXPORT_NAME,
+                    name: &wanted.package.name,
+                    version: &wanted.package.version,
+                })
                 .map_err(refuse)?;
-                // npm's manifest: canonical JSON, no dependencies.
-                let npm = format!(
-                    "{{\"exports\":\"./src/index.ts\",\"name\":\"{}\",\"private\":true,\"type\":\"module\",\"version\":\"{}\"}}\n",
-                    wanted.package.name, wanted.package.version
-                );
-                package::Package {
-                    files: [
-                        ("package.json".to_owned(), npm.into_bytes()),
-                        ("src/index.ts".to_owned(), text.into_bytes()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                }
+                package::Package { files: files.into_iter().collect() }
             } else {
                 package::package(&manifest).map_err(refuse)?
             };

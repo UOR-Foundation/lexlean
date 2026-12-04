@@ -159,6 +159,20 @@ pub struct CoreProgram {
     pub calculus: usize,
     /// One per ADT, in ADT order.
     pub records: Vec<Record>,
+    /// Whether a value of each function type (by its JSON key) holds heap
+    /// storage: the least fixed point over its closures' captures.
+    pub fn_heap: BTreeMap<String, bool>,
+}
+
+impl CoreProgram {
+    /// Whether a value of `ty` holds heap storage, as the core decides it:
+    /// the records' bits and the function types' fixed point. A language
+    /// that counts references reads this; none recomputes it.
+    #[must_use]
+    pub fn heap(&self, ty: &Ty) -> bool {
+        let adts: Vec<bool> = self.records.iter().map(|record| record.heap).collect();
+        type_heap_with(ty, &adts, &self.fn_heap)
+    }
 }
 
 fn fail<T>(reason: impl Into<String>) -> Result<T, String> {
@@ -661,7 +675,7 @@ pub fn lower(program: &Program) -> Result<CoreProgram, String> {
             }
         }
     }
-    let mut core = CoreProgram { adts: program.adts.clone(), functions, calculus, records: Vec::new() };
+    let mut core = CoreProgram { adts: program.adts.clone(), functions, calculus, records: Vec::new(), fn_heap: BTreeMap::new() };
     annotate(&mut core);
     check(&core)?;
     Ok(core)
@@ -966,6 +980,33 @@ pub fn erasable(ty: &Ty) -> bool {
     *ty == Ty::Unit
 }
 
+/// Every atom a block reads, in every statement and right-hand side.
+pub fn visit_atoms(block: &[Stmt], visit: &mut dyn FnMut(&Atom)) {
+    for stmt in block {
+        match stmt {
+            Stmt::Let { rhs, .. } => match rhs {
+                Rhs::Atom { atom } | Rhs::First { value: atom } | Rhs::Second { value: atom } | Rhs::Field { value: atom, .. } => visit(atom),
+                Rhs::Prim { operands, .. } | Rhs::Call { operands, .. } | Rhs::Make { operands, .. } => operands.iter().for_each(&mut *visit),
+                Rhs::Closure { captures, .. } => captures.iter().for_each(&mut *visit),
+            },
+            Stmt::Cond { condition, then_block, else_block, .. } => {
+                visit(condition);
+                visit_atoms(then_block, visit);
+                visit_atoms(else_block, visit);
+            }
+            Stmt::Switch { scrutinee, arms, .. } => {
+                visit(scrutinee);
+                for arm in arms {
+                    visit_atoms(&arm.body, visit);
+                }
+            }
+            Stmt::Next { operands } => operands.iter().for_each(&mut *visit),
+            Stmt::Ret { atom } | Stmt::Give { atom, .. } => visit(atom),
+            Stmt::Unreachable => {}
+        }
+    }
+}
+
 fn rhs_vars(rhs: &mut Rhs) -> Vec<&mut Atom> {
     match rhs {
         Rhs::Atom { atom } | Rhs::First { value: atom } | Rhs::Second { value: atom } | Rhs::Field { value: atom, .. } => vec![atom],
@@ -1102,6 +1143,7 @@ fn annotate(program: &mut CoreProgram) {
             break;
         }
     }
+    program.fn_heap = fn_heap.clone();
     let type_heap = |ty: &Ty, adts: &[bool]| type_heap_with(ty, adts, &fn_heap);
     for function in &mut program.functions {
         let mut types: HashMap<u64, Ty> = function.parameters.iter().cloned().collect();
@@ -1134,7 +1176,16 @@ fn annotate(program: &mut CoreProgram) {
             }
         }
         collect(&function.body, &mut types);
-        function.heap = types.values().any(|ty| type_heap(ty, &adt_heap)) || type_heap(&function.result, &adt_heap);
+        // A literal operand holds storage too: a function whose only string
+        // is a literal still builds one (found by the C session, fixture
+        // decimal-overflow).
+        let mut literal_heap = false;
+        visit_atoms(&function.body, &mut |atom| {
+            if let Atom::Lit { ty, .. } = atom {
+                literal_heap |= type_heap(ty, &adt_heap);
+            }
+        });
+        function.heap = literal_heap || types.values().any(|ty| type_heap(ty, &adt_heap)) || type_heap(&function.result, &adt_heap);
         let heap = |name: u64| types.get(&name).is_some_and(|ty| type_heap(ty, &adt_heap));
         let liveness = Liveness { heap: &heap };
         let live_in = liveness.block(&mut function.body, &BTreeSet::new());
