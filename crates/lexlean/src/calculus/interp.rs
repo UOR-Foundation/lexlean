@@ -5,7 +5,6 @@
 //! the LexLean evaluator, so any divergence fails verification.
 
 use std::cmp::Ordering;
-use std::ops::Deref;
 use std::rc::Rc;
 
 use super::{Arm, Expr, IntKind, OrderingValue, Outcome, Prim, Program, Shape, Ty, Value};
@@ -33,51 +32,124 @@ pub enum Rv {
     Closure(u64, Rc<[Rv]>),
 }
 
-/// The items of a list from `start` on: the tail of a list shares its
-/// items, so taking it (`Cons`) does not copy them.
-#[derive(Debug, Clone)]
+/// A list: the cells consed onto it, newest first, in front of a run of
+/// shared items from `start` on. A `cons` makes one cell and shares the rest,
+/// and taking a list apart (`Cons`) drops a cell or advances `start`, so
+/// neither copies an item. Only the representation is here: what a list is,
+/// and every step charged for it, is the denotation's.
+#[derive(Clone)]
 pub struct Seq {
-    items: Rc<[Rv]>,
+    front: Option<Rc<Cell>>,
+    run: Rc<[Rv]>,
     start: usize,
+    len: usize,
 }
 
-impl Seq {
-    fn tail(&self) -> Self {
-        Self {
-            items: Rc::clone(&self.items),
-            start: self.start + 1,
+struct Cell {
+    head: Rv,
+    next: Option<Rc<Cell>>,
+}
+
+/// A chain of cells is released one at a time, stopping at the first cell
+/// another list holds: releasing a long list must not recurse once per item.
+impl Drop for Cell {
+    fn drop(&mut self) {
+        let mut next = self.next.take();
+        while let Some(cell) = next {
+            next = match Rc::try_unwrap(cell) {
+                Ok(mut alone) => alone.next.take(),
+                Err(_) => None,
+            };
         }
     }
 }
 
-impl Deref for Seq {
-    type Target = [Rv];
-    fn deref(&self) -> &[Rv] {
-        &self.items[self.start..]
+impl Seq {
+    /// The number of items.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Whether the list is empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// The items from first to last.
+    pub fn iter(&self) -> impl Iterator<Item = &Rv> {
+        std::iter::successors(self.front.as_deref(), |cell| cell.next.as_deref())
+            .map(|cell| &cell.head)
+            .chain(self.run[self.start..].iter())
+    }
+
+    /// The item at `index`, counted from the first: constant work in a run,
+    /// and one step along the cells for each cell before it.
+    #[must_use]
+    pub fn get(&self, index: usize) -> Option<&Rv> {
+        let cells = self.len - (self.run.len() - self.start);
+        if index < cells {
+            self.iter().nth(index)
+        } else {
+            self.run.get(self.start + (index - cells))
+        }
+    }
+
+    fn cons(&self, head: Rv) -> Self {
+        Self {
+            front: Some(Rc::new(Cell {
+                head,
+                next: self.front.clone(),
+            })),
+            run: Rc::clone(&self.run),
+            start: self.start,
+            len: self.len + 1,
+        }
+    }
+
+    /// The first item and the list of the others, or `None` for the empty
+    /// list.
+    fn uncons(&self) -> Option<(&Rv, Self)> {
+        let mut rest = self.clone();
+        rest.len = self.len.checked_sub(1)?;
+        if let Some(cell) = &self.front {
+            rest.front.clone_from(&cell.next);
+            Some((&cell.head, rest))
+        } else {
+            rest.start += 1;
+            Some((&self.run[self.start], rest))
+        }
     }
 }
 
 impl From<Vec<Rv>> for Seq {
     fn from(items: Vec<Rv>) -> Self {
+        let len = items.len();
         Self {
-            items: items.into(),
+            front: None,
+            run: items.into(),
             start: 0,
+            len,
         }
     }
 }
 
 impl FromIterator<Rv> for Seq {
     fn from_iter<I: IntoIterator<Item = Rv>>(items: I) -> Self {
-        Self {
-            items: items.into_iter().collect(),
-            start: 0,
-        }
+        Self::from(items.into_iter().collect::<Vec<_>>())
+    }
+}
+
+impl std::fmt::Debug for Seq {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_list().entries(self.iter()).finish()
     }
 }
 
 impl PartialEq for Seq {
     fn eq(&self, other: &Self) -> bool {
-        **self == **other
+        self.len == other.len && self.iter().eq(other.iter())
     }
 }
 
@@ -115,7 +187,7 @@ fn weight(value: &Rv) -> u64 {
         Rv::Str(text) => 1 + text.chars().count() as u64,
         Rv::Bytes(octets) => 1 + octets.len() as u64,
         Rv::Some(inner) | Rv::Ok(inner) | Rv::Err(inner) => 1 + weight(inner),
-        Rv::List(items) => 1 + weights(items),
+        Rv::List(items) => 1 + items.iter().map(weight).sum::<u64>(),
         Rv::Adt(_, items) | Rv::Closure(_, items) => 1 + weights(items),
         Rv::Pair(left, right) => 1 + weight(left) + weight(right),
         Rv::Unit
@@ -191,7 +263,7 @@ fn parse_decimal(text: &str) -> Option<Result<i128, ()>> {
 }
 
 #[allow(clippy::too_many_lines)]
-fn primitive(operation: &Prim, values: &[Rv]) -> Out {
+pub(crate) fn primitive(operation: &Prim, values: &[Rv]) -> Out {
     use Rv::{Bool, Bytes, Fixed, Int, List, Nat, Str};
     match (operation, values) {
         (Prim::NatAdd, [Nat(a), Nat(b)]) => nat_result(u128::from(*a) + u128::from(*b)),
@@ -285,7 +357,15 @@ fn primitive(operation: &Prim, values: &[Rv]) -> Out {
                 .map(|byte| Fixed(IntKind::U8, i128::from(*byte))),
         ),
         (Prim::Slice, [List(a), Nat(start), Nat(count)]) => {
-            option(slice(a, *start, *count).map(|part| List(part.iter().cloned().collect())))
+            option(span(a.len(), *start, *count).map(|part| {
+                List(
+                    a.iter()
+                        .skip(part.start)
+                        .take(part.len())
+                        .cloned()
+                        .collect(),
+                )
+            }))
         }
         (Prim::Slice, [Bytes(a), Nat(start), Nat(count)]) => {
             option(slice(a, *start, *count).map(|part| Bytes(part.into())))
@@ -377,26 +457,32 @@ fn compare(left: &Rv, right: &Rv) -> Option<Ordering> {
     }
 }
 
-fn slice<T>(items: &[T], start: u64, count: u64) -> Option<&[T]> {
+/// The places `start .. start + count` of a sequence of `len` items, or `None`
+/// when it has fewer.
+fn span(len: usize, start: u64, count: u64) -> Option<std::ops::Range<usize>> {
     let end = u128::from(start) + u128::from(count);
-    if end > items.len() as u128 {
+    if end > len as u128 {
         return None;
     }
     let start = usize::try_from(start).ok()?;
     let end = usize::try_from(end).ok()?;
-    Some(&items[start..end])
+    Some(start..end)
 }
 
-fn destruct(shape: Shape, value: &Rv) -> Option<Vec<Rv>> {
+fn slice<T>(items: &[T], start: u64, count: u64) -> Option<&[T]> {
+    span(items.len(), start, count).map(|part| &items[part])
+}
+
+pub(crate) fn destruct(shape: Shape, value: &Rv) -> Option<Vec<Rv>> {
     match (shape, value) {
         (Shape::None, Rv::None) | (Shape::Unit, Rv::Unit) => Some(Vec::new()),
         (Shape::Some, Rv::Some(inner))
         | (Shape::Ok, Rv::Ok(inner))
         | (Shape::Error, Rv::Err(inner)) => Some(vec![Rv::clone(inner)]),
         (Shape::Nil, Rv::List(items)) if items.is_empty() => Some(Vec::new()),
-        (Shape::Cons, Rv::List(items)) if !items.is_empty() => {
-            Some(vec![items[0].clone(), Rv::List(items.tail())])
-        }
+        (Shape::Cons, Rv::List(items)) => items
+            .uncons()
+            .map(|(head, rest)| vec![head.clone(), Rv::List(rest)]),
         (Shape::Zero, Rv::Nat(0)) => Some(Vec::new()),
         (Shape::Succ, Rv::Nat(number)) if *number > 0 => Some(vec![Rv::Nat(number - 1)]),
         (Shape::Pair, Rv::Pair(left, right)) => Some(vec![Rv::clone(left), Rv::clone(right)]),
@@ -412,7 +498,7 @@ fn destruct(shape: Shape, value: &Rv) -> Option<Vec<Rv>> {
     }
 }
 
-fn construct(shape: Shape, values: Vec<Rv>) -> Out {
+pub(crate) fn construct(shape: Shape, values: Vec<Rv>) -> Out {
     let mut values = values;
     match (shape, values.len()) {
         (Shape::None, 0) => Out::Value(Rv::None, 0),
@@ -421,14 +507,7 @@ fn construct(shape: Shape, values: Vec<Rv>) -> Out {
         (Shape::Error, 1) => Out::Value(Rv::Err(Rc::new(values.remove(0))), 0),
         (Shape::Nil, 0) => Out::Value(Rv::List(Seq::from(Vec::new())), 0),
         (Shape::Cons, 2) => match values.remove(1) {
-            Rv::List(items) => Out::Value(
-                Rv::List(
-                    std::iter::once(values.remove(0))
-                        .chain(items.iter().cloned())
-                        .collect(),
-                ),
-                0,
-            ),
+            Rv::List(items) => Out::Value(Rv::List(items.cons(values.remove(0))), 0),
             _ => Out::Stuck,
         },
         (Shape::Zero, 0) => Out::Value(Rv::Nat(0), 0),
@@ -822,5 +901,101 @@ pub fn run(program: &Program, fuel: u64, entry: u64, arguments: &[Value]) -> Out
         Out::Overflow(steps) => Outcome::Overflow { steps },
         Out::Stuck => Outcome::Stuck,
         Out::Exhausted => Outcome::Exhausted,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{construct, destruct, primitive, weight, Out, Rv, Seq};
+    use crate::calculus::{Prim, Shape};
+
+    fn nat_list(items: std::ops::Range<u64>) -> Seq {
+        items.map(Rv::Nat).collect()
+    }
+
+    fn consed(items: std::ops::Range<u64>, onto: Seq) -> Seq {
+        items
+            .rev()
+            .fold(onto, |list, item| list.cons(Rv::Nat(item)))
+    }
+
+    fn value(outcome: Out) -> Rv {
+        match outcome {
+            Out::Value(value, _) => value,
+            other => panic!("no value: {other:?}"),
+        }
+    }
+
+    /// A list of cells over a run is the list a run alone is, to every
+    /// operation that reads a list.
+    #[test]
+    fn cells_over_a_run_read_as_one_run() {
+        let flat = nat_list(0..9);
+        let mixed = consed(0..4, nat_list(4..9));
+        assert_eq!(mixed, flat);
+        assert_eq!(mixed.len(), 9);
+        assert_eq!(format!("{mixed:?}"), format!("{flat:?}"));
+        assert_eq!(
+            weight(&Rv::List(mixed.clone())),
+            weight(&Rv::List(flat.clone()))
+        );
+        for at in 0..11 {
+            assert_eq!(mixed.get(at), flat.get(at), "item {at}");
+        }
+        for (start, count) in [(0, 9), (2, 4), (5, 3), (9, 0), (9, 1), (3, u64::MAX)] {
+            let slice = |list: &Seq| {
+                primitive(
+                    &Prim::Slice,
+                    &[Rv::List(list.clone()), Rv::Nat(start), Rv::Nat(count)],
+                )
+            };
+            assert_eq!(slice(&mixed), slice(&flat), "slice {start} {count}");
+        }
+        let append = |left: &Seq, right: &Seq| {
+            value(primitive(
+                &Prim::Append,
+                &[Rv::List(left.clone()), Rv::List(right.clone())],
+            ))
+        };
+        assert_eq!(append(&mixed, &flat), append(&flat, &mixed));
+        let (mut left, mut right) = (Rv::List(mixed), Rv::List(flat));
+        while let Some(mut parts) = destruct(Shape::Cons, &left) {
+            assert_eq!(Some(&parts), destruct(Shape::Cons, &right).as_ref());
+            right = destruct(Shape::Cons, &right).expect("a cons").remove(1);
+            left = parts.remove(1);
+        }
+        assert!(destruct(Shape::Nil, &left).is_some());
+        assert!(destruct(Shape::Nil, &right).is_some());
+    }
+
+    /// Consing onto a list leaves it, and every other list that shares it,
+    /// as it was.
+    #[test]
+    fn a_cons_changes_no_list_that_shares_its_tail() {
+        let tail = consed(2..4, nat_list(4..6));
+        let one = tail.cons(Rv::Nat(1));
+        let other = tail.cons(Rv::Nat(7));
+        assert_eq!(tail, nat_list(2..6));
+        assert_eq!(one, nat_list(1..6));
+        assert_eq!(other.get(0), Some(&Rv::Nat(7)));
+        assert_eq!(other.get(1), Some(&Rv::Nat(2)));
+    }
+
+    /// A long list of cells is built in time linear in its length and
+    /// released without recursing once per item, on a test's small stack.
+    #[test]
+    fn a_long_chain_of_cells_is_released_on_a_small_stack() {
+        let mut list = Rv::List(Seq::from(Vec::new()));
+        for item in 0..1_000_000 {
+            list = value(construct(Shape::Cons, vec![Rv::Nat(item), list]));
+        }
+        let Rv::List(items) = &list else {
+            panic!("a list")
+        };
+        let shared = items.clone();
+        assert_eq!(shared.len(), 1_000_000);
+        drop(list);
+        assert_eq!(shared.get(999_999), Some(&Rv::Nat(0)));
+        drop(shared);
     }
 }
