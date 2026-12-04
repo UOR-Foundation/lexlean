@@ -227,6 +227,23 @@ definition{
   body: (record Rows::IdRow {id := "CL-28", level := "build", suite := "cli-api", statement := "lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table.", sections := "§17.12, §22.6, §23.4"}),
   executable: true
 }
+
+definition{
+  name: cl29,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-29", level := "build", suite := "cli-api", statement := "lexlean production project --request renders the packages its request names and certifies nothing: in human mode its stdout is the canonical lexlean/production-projection/1 document, which states certified false, the project's source and semantic IDs, and each package file by its bundle-relative path with its length, its κ-label, and its text, and in JSON mode its command result lists those paths; each file is byte for byte the file production build publishes for the same request, with or without the request's evidence, which it does not read; it runs no Lean, takes no lock, and writes nothing; it refuses a request as production build does, with the exit code of the refusal's class; and the executable built for wasm32-wasip1 prints the same document.", sections := "§8.4, §23.4, §24.7"}),
+  executable: true
+}
+
+definition{
+  name: cl30,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-30", level := "build", suite := "cli-api", statement := "lexlean serve answers one request for each line of its stdin in one process: a request is a lexlean/serve-request/1 object that names files by κ-label, the media types wanted, parameters, and an id, and its answer is one line, the canonical lexlean/serve-answer/1 object, which echoes the id and holds one facet for each media type in the request's order, each with the spec its body states, the body, and the body's κ-label; the body of the command-result, semantic-snapshot, and lean-modules facet is byte for byte the stdout of lexlean check in JSON mode, lexlean snapshot, and lexlean lean-modules for the selection the parameters name, and an empty list of media types is answered with the lexlean/serve-facets/1 list of the facets on offer; a project that is refused is an answer whose facet without a body says so and whose refused member is check's command result; a line that is not a request, a media type not on offer, and the reserved member supply are answered as LLC0001 in serve's own command result and the process goes on; it takes no lock and writes nothing; the end of stdin ends it with exit code 0; and the executable built for wasm32-wasip1 and run by a WASI host answers the same lines with the same bytes.", sections := "§23.4"}),
+  executable: true
+}
+
 definition{
   name: cl31,
   parameters: [],
@@ -242,6 +259,7 @@ definition{
   body: (record Rows::IdRow {id := "CL-32", level := "build", suite := "cli-api", statement := "lexlean build --stdout prints the output files of a build of a selection and publishes nothing: in human mode its stdout is the canonical lexlean/build-files/1 document, which states the source, semantic, and build IDs and gives each output row of the build manifest, in the manifest's order, by its kind, path, byte length, and κ-label with the text of the file, each byte for byte the file lexlean build then publishes at that path under that build ID; --kind, which may repeat, keeps the rows of the named kinds and changes nothing else, and a kind no manifest has, or --kind without --stdout, is LLC0001; in JSON mode it prints one command result named build with check's IDs and that build ID and names no artifact; it takes no lock and writes nothing; a project check refuses gives the same exit code and diagnostics and no document; and the executable built for wasm32-wasip1 and run by a WASI host, where build is refused, prints the same bytes.", sections := "§23.4"}),
   executable: true
 }
+
 definition{
   name: cl33,
   parameters: [],
@@ -249,11 +267,36 @@ definition{
   body: (record Rows::IdRow {id := "CL-33", level := "build", suite := "cli-api", statement := "The global option --explain-diagnostics adds to a JSON command result the member explanations, an object with one member for each distinct diagnostic code the result reports, named by the code and holding exactly the text lexlean explain prints for it: every other member of the result, the exit code, and stderr are those of the same command without the option; a result that reports no diagnostic has the empty object; a usage error of a command line that holds the option has the entry of LLC0001; without the option no result has the member; in human mode the option changes nothing; and the executable built for wasm32-wasip1 and run by a WASI host prints the same result.", sections := "§20.6, §23.1"}),
   executable: true
 }
+
 definition{
   name: cl34,
   parameters: [],
   result: Rows::IdRow,
   body: (record Rows::IdRow {id := "CL-34", level := "build", suite := "cli-api", statement := "lexlean lexicon prints entries of the project's lexicon, the packages the current lock pins, and checks no module, takes no lock, and writes nothing: in human mode its stdout is the canonical lexlean/lexicon-entries/1 document, which lists every package with its version, manifest κ-label, and tree κ-label, the values a build's lexicon closure records, and each selected entry by its qualified ID with its package, version, category, frame, surface arity, canonical signature and that signature's κ-label, precedence and associativity where the entry states them, and its surface forms, as the entry's file states them; with no option every entry is selected, --entry selects by qualified ID and an ID the lexicon does not hold is LLC0001, --search selects the entries whose qualified ID or a form's surface contains the text, and with both an entry must satisfy both; in JSON mode it prints one command result named lexicon; a project whose lock check refuses gives check's exit code and diagnostics and no document; and the executable built for wasm32-wasip1 and run by a WASI host prints the same bytes.", sections := "§23.4"}),
+  executable: true
+}
+
+definition{
+  name: cl35,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-35", level := "build", suite := "cli-api", statement := "An answer of lexlean serve is a function of what the compiler read: its request member is the κ-label of the canonical lexlean/serve-question/1 object of the compiler, the media types, the parameters, the κ-label of every file read, every path looked for with whether it was there, and the κ-label of the module paths found beneath the source roots, so the id, a file the compiler does not read, and a path the request names that does not exist change neither the label nor the answer, and another selection, a changed module, a module the walk of the roots finds, and a file that is looked for and absent each change the label, whether that file is the project configuration, the lock, a workspace pin, an entry module, the manifest or an entry of a lexicon package, a model artifact, the workspace file, or the configuration of a source package; each module read is listed with its name, its path, and source, the κ-label of its file, and the answer states beside the label, in no body, what it was computed over: read, every path the compiler read or looked for with the κ-label of the bytes read or present or absent, and listed, the module paths found, so a host that holds the same labels holds the same answer; a file read whose bytes are not the label the request names for it is reported in mismatches by its path with the label given, when the request names the path, and the label found, a path the request names that is looked for and absent is reported with the label given alone, and then no facet is answered; and the executable built for wasm32-wasip1 gives the same question the same label and the same answer.", sections := "§23.4"}),
+  executable: true
+}
+
+definition{
+  name: cl36,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-36", level := "build", suite := "cli-api", statement := "lexlean serve keeps nothing of a project between requests: over a planted run that begins with a line that is no request, breaks a module, sends such a line again, restores the module, adds and changes a file the compiler does not read, and adds a module, one kept process answers each request with exactly the bytes a process of its own gives, and requests that ask one question have one answer; the executable built for wasm32-wasip1 exports memory, _start, and __main_void, and one instance of it entered once for each request, first through _start and then through __main_void, with the request waiting on its stdin and the end of input after it, returns 0 from every call, a refusal among them, without calling proc_exit or trapping, and writes at each call the one answer a fresh instance and the native process give.", sections := "§8.3, §23.4"}),
+  executable: true
+}
+
+definition{
+  name: cl37,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-37", level := "build", suite := "cli-api", statement := "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request held inline at params.request, byte for byte, its files in path order: the request is part of the question, so another request is another question; beside the diagnostics both facets come from one check of the project; times are given only when asked for and are no part of the question; a module that appears where the compiler looks is another question; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, params.request without the facet, or a request that is not an object is a line that is no request; and the WASI instance gives the same answer.", sections := "§8.3, §23.4"}),
   executable: true
 }
 \end{semanticmodule}
