@@ -79,6 +79,11 @@ pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
     manifest_spec: "lexlean/ts-package/1",
     descriptor_kappas: super::ts::descriptor_kappas,
     package: super::ts::package,
+}, LanguageTarget {
+    id: "c-core",
+    manifest_spec: "lexlean/c-package/1",
+    descriptor_kappas: super::c::descriptor_kappas,
+    package: super::c::package,
 }];
 
 /// The language target `id` names, if it is one.
