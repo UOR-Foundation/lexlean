@@ -424,7 +424,7 @@ fn load_artifacts(
                 ),
             )
         })?;
-        let bytes = std::fs::read(path.as_std_path()).map_err(|error| {
+        let bytes = crate::observe::read(path.as_std_path()).map_err(|error| {
             Diagnostic::new(
                 code!("LLR3007"),
                 format!("model artifact `{}` cannot be read: {error}", source.path),
@@ -555,12 +555,13 @@ fn check_project_inline(
                         Diagnostic::new(code!("LLC0002"), format!("`{relative}` does not exist"))
                     })
                     .map_err(|diagnostic| err(vec![diagnostic]))?;
-                let bytes = std::fs::read(absolute.as_std_path()).map_err(|io_error| {
+                let bytes = crate::observe::read(absolute.as_std_path()).map_err(|io_error| {
                     err(vec![Diagnostic::new(
                         code!("LLS8001"),
                         format!("{relative}: {io_error}"),
                     )])
                 })?;
+                crate::observe::module(&module_name, absolute.as_std_path());
                 (relative, bytes)
             }
             Some(package) => {
