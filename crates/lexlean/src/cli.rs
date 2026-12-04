@@ -535,31 +535,59 @@ const SERVE_FACETS_SPEC: &str = "lexlean/serve-facets/1";
 const SERVE_FACETS_MEDIA_TYPE: &str = "application/vnd.lexlean.serve-facets+json";
 
 /// A facet `serve` offers: a media type, the `spec` strings its body may
-/// state, and the command whose stdout the body is, byte for byte.
+/// state, the command whose stdout the body is, byte for byte, and the
+/// `params` that command reads.
 struct Facet {
     media_type: &'static str,
     specs: &'static [&'static str],
     command: &'static [&'static str],
+    params: &'static [&'static str],
 }
 
+/// The parameters of a facet that checks a selection.
+const SELECTION_PARAMS: &[&str] = &["project", "selection"];
+
+/// The media type of the projection facet, the one facet that reads
+/// `params.request` instead of a selection.
+const PROJECTION_MEDIA_TYPE: &str = "application/vnd.lexlean.production-projection+json";
+
 /// The facets, the diagnostics first: it is the one a refusal is stated in.
-const FACETS: [Facet; 3] = [
+const FACETS: [Facet; 4] = [
     Facet {
         media_type: "application/vnd.lexlean.command-result+json",
         specs: &["lexlean/command-result/1"],
         command: &["--diagnostic-format", "json", "check"],
+        params: SELECTION_PARAMS,
     },
     Facet {
         media_type: "application/vnd.lexlean.semantic-snapshot+json",
         specs: &["lexlean/semantic-snapshot/3", "lexlean/semantic-snapshot/4"],
         command: &["--color", "never", "snapshot"],
+        params: SELECTION_PARAMS,
     },
     Facet {
         media_type: "application/vnd.lexlean.lean-modules+json",
         specs: &["lexlean/lean-modules/1"],
         command: &["--color", "never", "lean-modules"],
+        params: SELECTION_PARAMS,
+    },
+    Facet {
+        media_type: PROJECTION_MEDIA_TYPE,
+        specs: &["lexlean/production-projection/1"],
+        command: &["--color", "never", "production", "project"],
+        params: &["project", "request"],
     },
 ];
+
+/// The projection as a command result: what a refused projection states,
+/// since the project may check while the request names what it cannot
+/// project (an unknown root, a target the root does not allow).
+const PROJECTION_RESULT: Facet = Facet {
+    media_type: PROJECTION_MEDIA_TYPE,
+    specs: &["lexlean/command-result/1"],
+    command: &["--diagnostic-format", "json", "production", "project"],
+    params: &["project", "request"],
+};
 
 /// One request of `serve`, read and held to its form.
 struct ServeRequest {
@@ -574,6 +602,8 @@ struct ServeRequest {
     selection: Vec<String>,
     /// The project configuration, when it is named.
     project: Option<String>,
+    /// The production request the projection facet reads, when it is named.
+    production_request: Option<String>,
     /// The caller's name for the request, echoed.
     id: Option<String>,
 }
@@ -658,6 +688,24 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
         Some(Json::Str(path)) => Some(path),
         Some(_) => return Err("`params.project` is not a path".to_owned()),
     };
+    let production_request = match given.remove("request") {
+        None => None,
+        Some(Json::Str(path)) => Some(path),
+        Some(_) => return Err("`params.request` is not a path".to_owned()),
+    };
+    let projects = facets
+        .iter()
+        .any(|at| FACETS[*at].media_type == PROJECTION_MEDIA_TYPE);
+    if projects && production_request.is_none() {
+        return Err(format!(
+            "`{PROJECTION_MEDIA_TYPE}` needs `params.request`, the path of a production request"
+        ));
+    }
+    if !projects && production_request.is_some() {
+        return Err(format!(
+            "`params.request` is read only by `{PROJECTION_MEDIA_TYPE}`"
+        ));
+    }
     if let Some(name) = given.keys().next() {
         return Err(format!("`params` has the unknown member `{name}`"));
     }
@@ -678,6 +726,7 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
         params,
         selection,
         project,
+        production_request,
         id,
     })
 }
@@ -753,7 +802,14 @@ fn serve_command(
         });
     }
     arguments.extend(facet.command.iter().map(|argument| (*argument).to_owned()));
-    arguments.extend(request.selection.iter().cloned());
+    if facet.params.contains(&"request") {
+        if let Some(path) = &request.production_request {
+            arguments.push("--request".to_owned());
+            arguments.push(path.clone());
+        }
+    } else {
+        arguments.extend(request.selection.iter().cloned());
+    }
     let mut stdout: Vec<u8> = Vec::new();
     let mut stderr: Vec<u8> = Vec::new();
     let exit_code = run_request(
@@ -787,10 +843,13 @@ fn serve_facets_body() -> String {
                 ),
                 (
                     "params",
-                    Json::Arr(vec![
-                        Json::Str("project".to_owned()),
-                        Json::Str("selection".to_owned()),
-                    ]),
+                    Json::Arr(
+                        facet
+                            .params
+                            .iter()
+                            .map(|param| Json::Str((*param).to_owned()))
+                            .collect(),
+                    ),
                 ),
             ])
         })
@@ -824,24 +883,36 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     let mut elaborations: i64 = 0;
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
         let mut bodies: Vec<Option<String>> = Vec::new();
-        let mut result: Option<String> = None;
+        let mut result: Option<(i32, String)> = None;
+        let mut projection_refusal: Option<String> = None;
         for at in &request.facets {
             let (exit_code, stdout) = serve_command(&FACETS[*at], &request, working_directory);
             elaborations += 1;
             if *at == 0 {
-                result = Some(stdout.clone());
+                result = Some((exit_code, stdout.clone()));
                 bodies.push(Some(stdout));
             } else {
+                if exit_code != 0 && FACETS[*at].media_type == PROJECTION_MEDIA_TYPE {
+                    elaborations += 1;
+                    projection_refusal =
+                        Some(serve_command(&PROJECTION_RESULT, &request, working_directory).1);
+                }
                 bodies.push((exit_code == 0).then_some(stdout));
             }
         }
-        // A facet with no body is a refused project; the refusal is stated
-        // once, as the diagnostics facet states it.
+        // A facet with no body is refused, and the refusal is stated once,
+        // as a command result: the project's, when it does not check, and
+        // otherwise the projection's, when what it refused is the request.
         let refusal = if bodies.iter().any(Option::is_none) {
-            Some(result.unwrap_or_else(|| {
-                elaborations += 1;
-                serve_command(&FACETS[0], &request, working_directory).1
-            }))
+            Some(match (result, projection_refusal) {
+                (Some((exit_code, result)), _) if exit_code != 0 => result,
+                (_, Some(projection)) => projection,
+                (Some((_, result)), None) => result,
+                (None, None) => {
+                    elaborations += 1;
+                    serve_command(&FACETS[0], &request, working_directory).1
+                }
+            })
         } else {
             None
         };
@@ -1411,7 +1482,10 @@ fn run_request(
                     } else {
                         request.clone()
                     };
-                    let bytes = std::fs::read(path.as_std_path()).map_err(|io_error| {
+                    // Read through the recorder, so that under `serve` the
+                    // request file is part of what the answer was computed
+                    // over (§23.4).
+                    let bytes = crate::observe::read(path.as_std_path()).map_err(|io_error| {
                         usage_error(format!("production request {request}: {io_error}"))
                     })?;
                     let parsed = crate::api::production::ProductionRequest::from_json(&bytes)?;

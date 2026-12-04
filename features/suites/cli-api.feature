@@ -231,3 +231,9 @@ Feature: cli-api
     Given the nat-add-zero example, a planted run of ten steps, two of them lines that are no request, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
     When each request of the run is answered by a process of its own, by one kept process, by a fresh WASI instance, and by one kept WASI instance entered once for each request
     Then all four give the same bytes at every step, requests that ask one question have one answer, the module exports memory, _start, and __main_void, and every call of the kept instance, the first a refusal, returns 0 and none calls proc_exit
+
+  @CL-37 @build
+  Scenario: lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request named by params.request, byte for byte: the request file is a row of the answer's read map, so another request in it is another question and a stale label for it is a mismatch; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, or params.request without the facet, is a line that is no request; and the WASI instance gives the same answer.
+    Given the production example, a production request for two of its roots written into it, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
+    When serve is asked for the projection facet alone and beside the diagnostics, after the request file changes, with a stale label for it, for an unknown root, and without its parameter
+    Then the body is production project's stdout, the request file is in the read map and changes the question, a stale label is a mismatch, an unknown root is refused as LLC0202, a missing parameter is LLC0001, nothing is written, and WASI answers alike

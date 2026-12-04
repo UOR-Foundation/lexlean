@@ -18,6 +18,11 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `serve` answers the projection: `application/vnd.lexlean.production-projection+json`, whose body is
+  byte for byte what `production project --request` prints for the request at `params.request`. The
+  request file is read like any project file, so it is a row of `read` and part of the question's
+  label; a request the project cannot meet is a refused facet stating the projection's own command
+  result (`CL-37`, §23.4). `production project` now reads its request through the read recorder.
 - `lexlean production project --request <REQUEST>` and `lexlean::api::production::project` render
   the packages a request names and certify nothing (`CL-29`, §24.7). The answer is the canonical
   `lexlean/production-projection/1` document: `certified` false, the project's source and semantic

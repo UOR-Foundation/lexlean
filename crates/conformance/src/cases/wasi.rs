@@ -2332,3 +2332,235 @@ pub(crate) fn serve_history() {
         run.len()
     );
 }
+
+/// The media type of `serve`'s projection facet.
+const PROJECTION: &str = "application/vnd.lexlean.production-projection+json";
+
+/// A production request for two roots of the production example, one for
+/// both Rust targets and one for `rust-std` alone, with no evidence.
+fn projection_request(roots: &[(&str, &str, &[&str])]) -> String {
+    use lexlean::api::production::{
+        targets, Expectation, PackageName, ProductionRequest, RootRequest, TargetRef,
+    };
+    let descriptors = targets().expect("the registered targets");
+    let request = ProductionRequest {
+        spec: "lexlean/production-request/2".to_owned(),
+        roots: roots
+            .iter()
+            .map(|(root, package, ids)| RootRequest {
+                root: (*root).to_owned(),
+                package: PackageName {
+                    name: (*package).to_owned(),
+                    version: "0.1.0".to_owned(),
+                },
+                targets: ids
+                    .iter()
+                    .map(|id| {
+                        let descriptor = descriptors
+                            .iter()
+                            .find(|descriptor| descriptor.id == *id)
+                            .expect("a registered target");
+                        TargetRef {
+                            id: descriptor.id.clone(),
+                            digest: descriptor.digest,
+                        }
+                    })
+                    .collect(),
+            })
+            .collect(),
+        expect: Expectation::default(),
+        evidence: Vec::new(),
+    };
+    String::from_utf8(request.to_json()).expect("a request is UTF-8")
+}
+
+/// CL-37.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_projection() {
+    let example = support::repo_root().join("examples/production");
+    let project = copy(&example);
+    let two = projection_request(&[
+        (
+            "Production.Main.quadruple",
+            "quadruple",
+            &["rust-core", "rust-std"],
+        ),
+        ("Production.Main.sumAll", "sum_all", &["rust-std"]),
+    ]);
+    project.write("project.json", &two);
+    let before = support::file_set(&project.root);
+    let files = labels(&project.root);
+    let params = serde_json::json!({"request": "project.json"});
+    let projected = native(
+        &project.root,
+        &["production", "project", "--request", "project.json"],
+    );
+    assert_eq!(projected.0, 0, "CL-37: the example projects: {projected:?}");
+
+    // The facet's body is what `production project` prints, byte for byte,
+    // and the request file is part of what the answer was computed over.
+    let answer = serve_answer(
+        "CL-37",
+        &serve_one(
+            &project.root,
+            &serve_request(&files, &[PROJECTION], &params, "p"),
+        ),
+    );
+    let facets = answer["facets"].as_array().expect("the facets");
+    assert_eq!(facets.len(), 1, "CL-37: one facet");
+    assert_eq!(facets[0]["media_type"], PROJECTION, "CL-37");
+    assert_eq!(
+        facets[0]["spec"], "lexlean/production-projection/1",
+        "CL-37: the facet states the projection's spec"
+    );
+    assert!(
+        facets[0]["body"].as_str() == Some(projected.1.as_str()),
+        "CL-37: the body is the stdout of production project"
+    );
+    assert_eq!(
+        answer["read"]["project.json"], files["project.json"],
+        "CL-37: the request file was read, under the label of its bytes"
+    );
+    assert_eq!(answer["mismatches"], serde_json::json!([]), "CL-37");
+    assert!(answer.get("refused").is_none(), "CL-37: nothing is refused");
+    let label = answer["request"].as_str().expect("a label").to_owned();
+
+    // With the diagnostics in the same request: both facets, in order.
+    let both = serve_answer(
+        "CL-37",
+        &serve_one(
+            &project.root,
+            &serve_request(&files, &[RESULT, PROJECTION], &params, "q"),
+        ),
+    );
+    let facets = both["facets"].as_array().expect("the facets");
+    assert_eq!(facets.len(), 2, "CL-37: two facets");
+    assert_eq!(
+        facets[0]["media_type"], RESULT,
+        "CL-37: in the request's order"
+    );
+    assert!(
+        facets[1]["body"].as_str() == Some(projected.1.as_str()),
+        "CL-37: the projection beside the diagnostics is the same document"
+    );
+
+    // Another request in the same file is another question, answered with
+    // what that request projects.
+    let one = projection_request(&[("Production.Main.sumAll", "sum_all", &["rust-std"])]);
+    project.write("project.json", &one);
+    let changed = labels(&project.root);
+    let separate = native(
+        &project.root,
+        &["production", "project", "--request", "project.json"],
+    );
+    let other = serve_answer(
+        "CL-37",
+        &serve_one(
+            &project.root,
+            &serve_request(&changed, &[PROJECTION], &params, "r"),
+        ),
+    );
+    assert_ne!(
+        other["request"].as_str(),
+        Some(label.as_str()),
+        "CL-37: a changed request file changes the question's label"
+    );
+    assert!(
+        other["facets"][0]["body"].as_str() == Some(separate.1.as_str()),
+        "CL-37: and the answer is what that request projects"
+    );
+    // The old labels for the changed file are a mismatch, not an answer.
+    let stale = serve_answer(
+        "CL-37",
+        &serve_one(
+            &project.root,
+            &serve_request(&files, &[PROJECTION], &params, "s"),
+        ),
+    );
+    assert_eq!(
+        stale["mismatches"][0]["path"], "project.json",
+        "CL-37: a stale label for the request file is a mismatch"
+    );
+    project.write("project.json", &two);
+
+    // A request the project cannot meet is a refused facet, stated as the
+    // projection's own command result, and the call still answers.
+    let unknown = projection_request(&[("Production.Main.absent", "absent", &["rust-std"])]);
+    project.write("unknown.json", &unknown);
+    let with_unknown = labels(&project.root);
+    let refused = serve_answer(
+        "CL-37",
+        &serve_one(
+            &project.root,
+            &serve_request(
+                &with_unknown,
+                &[PROJECTION],
+                &serde_json::json!({"request": "unknown.json"}),
+                "u",
+            ),
+        ),
+    );
+    assert_eq!(
+        refused["facets"][0]["refused"], true,
+        "CL-37: the projection of an unknown root is refused"
+    );
+    let result: serde_json::Value =
+        serde_json::from_str(refused["refused"]["body"].as_str().expect("a body"))
+            .expect("a command result");
+    assert_eq!(
+        result["command"], "production",
+        "CL-37: the refusal is the projection's command result"
+    );
+    assert_eq!(
+        result["diagnostics"][0]["code"], "LLC0202",
+        "CL-37: an unknown root is LLC0202"
+    );
+    std::fs::remove_file(project.root.join("unknown.json").as_std_path()).expect("remove");
+
+    // `params.request` and the projection facet go together.
+    for (media_types, params) in [
+        (&[PROJECTION][..], serde_json::json!({})),
+        (
+            &[RESULT][..],
+            serde_json::json!({"request": "project.json"}),
+        ),
+    ] {
+        let answer = serve_answer(
+            "CL-37",
+            &serve_one(
+                &project.root,
+                &serve_request(&files, media_types, &params, "x"),
+            ),
+        );
+        let result: serde_json::Value =
+            serde_json::from_str(answer["refused"]["body"].as_str().expect("a body"))
+                .expect("a command result");
+        assert_eq!(
+            result["diagnostics"][0]["code"], "LLC0001",
+            "CL-37: {media_types:?} with {params} is not a request"
+        );
+    }
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-37: serve writes nothing"
+    );
+
+    // The same question has the same answer on WASI.
+    if !wasi_backed("CL-37") {
+        return;
+    }
+    let module = build();
+    let (_scratch, host) = serve_host("lexlean-wasi-projection-");
+    let on_wasi = copy(&example);
+    on_wasi.write("project.json", &two);
+    let request = serve_request(&labels(&on_wasi.root), &[PROJECTION], &params, "p");
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &request);
+    assert_eq!(exit, 0, "CL-37: serve on WASI exits 0: {stderr}");
+    assert_eq!(
+        serve_answer("CL-37", stdout.trim_end_matches('\n')),
+        answer,
+        "CL-37: the WASI instance gives the same answer"
+    );
+    eprintln!("CL-37: the projection facet is production project's document, natively and on WASI");
+}

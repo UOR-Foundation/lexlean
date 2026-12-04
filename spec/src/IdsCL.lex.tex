@@ -258,5 +258,12 @@ definition{
   body: (record Rows::IdRow {id := "CL-36", level := "build", suite := "cli-api", statement := "lexlean serve keeps nothing of a project between requests: over a planted run that begins with a line that is no request, breaks a module, sends such a line again, restores the module, adds and changes a file the compiler does not read, and adds a module, one kept process answers each request with exactly the bytes a process of its own gives, and requests that ask one question have one answer; the executable built for wasm32-wasip1 exports memory, _start, and __main_void, and one instance of it entered once for each request, first through _start and then through __main_void, with the request waiting on its stdin and the end of input after it, returns 0 from every call, a refusal among them, without calling proc_exit or trapping, and writes at each call the one answer a fresh instance and the native process give.", sections := "§8.3, §23.4"}),
   executable: true
 }
+definition{
+  name: cl37,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-37", level := "build", suite := "cli-api", statement := "lexlean serve answers application/vnd.lexlean.production-projection+json with the document lexlean production project prints for the production request named by params.request, byte for byte: the request file is a row of the answer's read map, so another request in it is another question and a stale label for it is a mismatch; a request the project cannot meet, such as an unknown root, is a refused facet stated as the projection's own command result; the facet without params.request, or params.request without the facet, is a line that is no request; and the WASI instance gives the same answer."}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}
