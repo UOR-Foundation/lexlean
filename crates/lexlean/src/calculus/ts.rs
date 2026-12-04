@@ -536,8 +536,16 @@ pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) ->
     // The whole-module memo: an unchanged program prints in one lookup.
     let mut hasher = crate::artifact::content_id::FramedHasher::new("lexlean-ts-module-v1");
     hasher.frame_kappa("language", language.kappa());
-    // `program_kappa` is the program's κ-label, computed once by the caller:
-    // serializing the program again would cost as much as printing it.
+    // Precondition: `program_kappa` is the program's own κ-label
+    // (`Kappa::of(program.to_file_bytes())`), computed once by the caller;
+    // serializing the program again here would cost as much as printing it.
+    // The memo trusts it, so test and debug builds check it.
+    if cfg!(any(test, debug_assertions)) {
+        let own = crate::artifact::content_id::Kappa::of(&program.to_file_bytes()).label();
+        if own != program_kappa {
+            return Err(format!("ts-std: the label {program_kappa} is not the program's own κ {own}"));
+        }
+    }
     hasher.frame("entry", entry.to_string().as_bytes());
     hasher.frame("name", name.as_bytes());
     hasher.frame("label", program_kappa.as_bytes());

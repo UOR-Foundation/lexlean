@@ -833,7 +833,7 @@ fn adts_in(ty: &Ty, out: &mut BTreeSet<u64>) {
             }
             adts_in(result, out);
         }
-        _ => {}
+        Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering | Ty::String | Ty::Bytes => {}
     }
 }
 
@@ -926,7 +926,7 @@ fn type_heap(ty: &Ty, adts: &[bool]) -> bool {
         Ty::Option { value } => type_heap(value, adts),
         Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => type_heap(a, adts) || type_heap(b, adts),
         Ty::Adt { index } => adts.get(*index as usize).copied().unwrap_or(true),
-        _ => false,
+        Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering => false,
     }
 }
 
@@ -941,7 +941,7 @@ fn type_heap_with(ty: &Ty, adts: &[bool], fns: &BTreeMap<String, bool>) -> bool 
         Ty::Option { value } => type_heap_with(value, adts, fns),
         Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => type_heap_with(a, adts, fns) || type_heap_with(b, adts, fns),
         Ty::Adt { index } => adts.get(*index as usize).copied().unwrap_or(true),
-        _ => false,
+        Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering => false,
     }
 }
 

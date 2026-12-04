@@ -578,7 +578,7 @@ impl<'a> Printer<'a> {
                 .t("n", parameters.len().to_string())
                 .l("params", parameters.iter().map(|parameter| self.ty(parameter)).collect::<Result<_, _>>()?)
                 .t("result", self.ty(result)?),
-            _ => Holes::default(),
+            Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering | Ty::String | Ty::Bytes => Holes::default(),
         };
         self.language.inline(&format!("type/{}", family(ty)), &holes)
     }
@@ -649,6 +649,23 @@ impl<'a> Printer<'a> {
                 Ok(out)
             }
             (Value::Pair { left, right }, Ty::Pair { left: l, right: r }) => two("lit/pair", self.literal(left, l)?, self.literal(right, r)?),
+            (Value::Adt { constructor, fields }, Ty::Adt { index }) => {
+                let types = self
+                    .program
+                    .adts
+                    .get(*index as usize)
+                    .and_then(|adt| adt.constructors.get(*constructor as usize))
+                    .map_or_else(|| fail(format!("no constructor {constructor} of ADT {index}")), Ok)?;
+                if types.len() != fields.len() {
+                    return fail(format!("constructor {constructor} of ADT {index} takes {} fields", types.len()));
+                }
+                let mut items = Vec::new();
+                for (at, (field, field_ty)) in fields.iter().zip(types).enumerate() {
+                    let value = self.literal(field, field_ty)?;
+                    items.push(self.language.inline("lit/adt/field", &typed()?.t("i", at.to_string()).t("value", value))?);
+                }
+                self.language.inline("lit/adt", &typed()?.t("tag", constructor.to_string()).l("fields", items))
+            }
             (other, ty) => fail(format!("no literal of {other:?} at {ty:?}")),
         }
     }
@@ -998,7 +1015,7 @@ impl<'a> Printer<'a> {
                 out.extend(self.adt(*index as usize, adt)?);
                 return Ok(());
             }
-            _ => {}
+            Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering | Ty::String | Ty::Bytes => {}
         }
         let key = format!("decl/{}", family(ty));
         if !lang.has(&key) {
@@ -1020,7 +1037,7 @@ impl<'a> Printer<'a> {
                 }
                 holes = holes.l("members", rendered);
             }
-            _ => {}
+            Ty::Adt { .. } | Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering | Ty::String | Ty::Bytes => {}
         }
         out.extend(render(lang.row(&key)?, &holes)?);
         Ok(())
@@ -1064,7 +1081,9 @@ impl<'a> Printer<'a> {
                 lang.inline("check/adt", &Holes::default().l("cases", cases))?
             }
             Ty::Fn { .. } => return fail("a function value at a root boundary"),
-            other => lang.inline(&format!("check/{}", family(other)), &Holes::default())?,
+            Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::String | Ty::Bytes | Ty::Ordering => {
+                lang.inline(&format!("check/{}", family(ty)), &Holes::default())?
+            }
         };
         bodies[index] = lang.inline("check/decl", &Holes::default().t("name", name.clone()).t("body", body))?;
         Ok(name)
