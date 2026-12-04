@@ -8,8 +8,9 @@
 //! answer could change), the walk of the source roots reports what it found
 //! through [`listed`], and the linker names each module it read through
 //! [`module`].
-//! While a [`record`] is open on a directory, they are noted against it;
-//! with none open they cost one atomic load.
+//! While a [`record`] is open on a directory, they are noted against it,
+//! for the reads made under the owner that opened it (that thread, and the
+//! compile thread it spawns); with none open they cost one atomic load.
 //!
 //! The record is of paths beneath the directory it is open on, `/`
 //! separated. A file outside that directory is not recorded (a workspace
@@ -25,7 +26,7 @@ use std::sync::Mutex;
 use crate::artifact::content_id::Kappa;
 
 /// What was read while a record was open.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct Observed {
     /// Each file read, with the κ-label of the bytes read.
     pub(crate) read: BTreeMap<String, Kappa>,
@@ -39,8 +40,32 @@ pub(crate) struct Observed {
 
 struct Open {
     id: usize,
+    /// The owner the record was opened under; only its reads are noted.
+    owner: usize,
     root: PathBuf,
     observed: Observed,
+}
+
+std::thread_local! {
+    /// Whose reads this thread makes: its own, unless it adopted the owner
+    /// of the thread that spawned it.
+    static OWNER: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The owner of this thread's reads.
+pub(crate) fn owner() -> usize {
+    OWNER.with(|owner| {
+        if owner.get() == 0 {
+            owner.set(NEXT.fetch_add(1, Ordering::SeqCst));
+        }
+        owner.get()
+    })
+}
+
+/// Make this thread's reads count as `owner`'s: a thread spawned to do part
+/// of another's work (the compile thread of a check) calls it first.
+pub(crate) fn adopt(owner: usize) {
+    OWNER.with(|cell| cell.set(owner));
 }
 
 /// How many records are open; zero is the fast path of every read.
@@ -73,6 +98,7 @@ pub(crate) fn record<T>(root: &Path, work: impl FnOnce() -> T) -> (T, Observed) 
     let id = NEXT.fetch_add(1, Ordering::SeqCst);
     records().push(Open {
         id,
+        owner: owner(),
         root: root.to_path_buf(),
         observed: Observed::default(),
     });
@@ -119,7 +145,11 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
 }
 
 fn note(path: &Path, what: impl Fn(&mut Observed, String)) {
-    for record in records().iter_mut() {
+    // A record notes the reads made under the owner that opened it: the
+    // thread of one `serve` request and the compile thread it spawns, never
+    // work on other threads (§23.4).
+    let owner = owner();
+    for record in records().iter_mut().filter(|record| record.owner == owner) {
         if let Some(name) = relative(&record.root, path) {
             what(&mut record.observed, name);
         }
@@ -181,6 +211,44 @@ pub(crate) fn listed(path: &Path) {
     if OPEN.load(Ordering::SeqCst) != 0 {
         note(path, |observed, name| {
             observed.listed.insert(name);
+        });
+    }
+}
+
+/// Whether every file `observed` read beneath `root` still holds the bytes
+/// of the label it was read with, and every path it looked for is still
+/// there or still absent. Nothing is recorded: the caller replays the
+/// record when it holds.
+pub(crate) fn still_holds(root: &Path, observed: &Observed) -> bool {
+    observed.read.iter().all(|(name, kappa)| {
+        std::fs::read(root.join(name)).is_ok_and(|bytes| Kappa::of(&bytes) == *kappa)
+    }) && observed
+        .probed
+        .iter()
+        .all(|(name, found)| std::fs::symlink_metadata(root.join(name)).is_ok() == *found)
+}
+
+/// Note in every open record what `observed` read beneath `root`, as if it
+/// had been read again: a kept result is reported with the reads it was
+/// computed from (§23.4). The module listing is not replayed: the caller
+/// walks the source roots again, which notes it afresh.
+pub(crate) fn replay(root: &Path, observed: &Observed) {
+    if OPEN.load(Ordering::SeqCst) == 0 {
+        return;
+    }
+    for (name, kappa) in &observed.read {
+        note(&root.join(name), |record, path| {
+            record.read.insert(path, *kappa);
+        });
+    }
+    for (name, found) in &observed.probed {
+        note(&root.join(name), |record, path| {
+            record.probed.insert(path, *found);
+        });
+    }
+    for (name, module) in &observed.modules {
+        note(&root.join(name), |record, path| {
+            record.modules.insert(path, module.clone());
         });
     }
 }
