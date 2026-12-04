@@ -930,6 +930,21 @@ fn type_heap(ty: &Ty, adts: &[bool]) -> bool {
     }
 }
 
+/// As [`type_heap`], with each function type's bit from `fns` (by type key):
+/// a function value holds heap storage exactly when a closure inhabiting its
+/// type captures some. An ADT's bit stays the conservative one of
+/// [`records`], which counts every function-typed field as heap.
+fn type_heap_with(ty: &Ty, adts: &[bool], fns: &BTreeMap<String, bool>) -> bool {
+    match ty {
+        Ty::Fn { .. } => fns.get(&type_key(ty)).copied().unwrap_or(false),
+        Ty::String | Ty::Bytes | Ty::List { .. } => true,
+        Ty::Option { value } => type_heap_with(value, adts, fns),
+        Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => type_heap_with(a, adts, fns) || type_heap_with(b, adts, fns),
+        Ty::Adt { index } => adts.get(*index as usize).copied().unwrap_or(true),
+        _ => false,
+    }
+}
+
 fn type_slots(ty: &Ty, adts: &[Adt], depth: usize) -> usize {
     if depth > 16 {
         return 1;
@@ -1057,6 +1072,37 @@ impl Liveness<'_> {
 fn annotate(program: &mut CoreProgram) {
     program.records = records(&program.adts);
     let adt_heap: Vec<bool> = program.records.iter().map(|record| record.heap).collect();
+    // A function type holds heap storage exactly when a closure inhabiting
+    // it captures some: its dispatcher's arm binders are those captures.
+    // The least fixed point, so a closure capturing a closure that holds heap
+    // storage holds heap storage too.
+    let mut fn_heap: BTreeMap<String, bool> = BTreeMap::new();
+    loop {
+        let mut changed = false;
+        for dispatcher in &program.functions[program.calculus..] {
+            let Some((_, closure_ty)) = dispatcher.parameters.first() else { continue };
+            let key = type_key(closure_ty);
+            if fn_heap.get(&key).copied().unwrap_or(false) {
+                continue;
+            }
+            let mut holds = false;
+            visit_stmts(&dispatcher.body, &mut |stmt| {
+                if let Stmt::Switch { arms, .. } = stmt {
+                    for arm in arms {
+                        holds |= arm.binders.iter().any(|(_, ty)| type_heap_with(ty, &adt_heap, &fn_heap));
+                    }
+                }
+            });
+            if holds {
+                fn_heap.insert(key, true);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let type_heap = |ty: &Ty, adts: &[bool]| type_heap_with(ty, adts, &fn_heap);
     for function in &mut program.functions {
         let mut types: HashMap<u64, Ty> = function.parameters.iter().cloned().collect();
         fn collect(block: &[Stmt], types: &mut HashMap<u64, Ty>) {
