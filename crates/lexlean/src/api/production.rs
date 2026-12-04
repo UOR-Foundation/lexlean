@@ -1174,6 +1174,11 @@ fn plan(
         .map_err(LexLeanError::from_diagnostic)?;
         let entry = lowered.entry();
         let program = lowered.program;
+        // The program's canonical bytes and κ-label, computed once per root:
+        // a large program (MNIST's is 4.7 MB of literals) costs as much to
+        // serialize as to print, so no later step serializes it again.
+        let program_bytes = program.to_file_bytes();
+        let program_kappa = Kappa::of(&program_bytes);
         if timing {
             eprintln!(
                 "timing root={} phase=lower us={} functions={}",
@@ -1226,7 +1231,6 @@ fn plan(
                         wanted.root, target.id
                     )));
                 }
-                let program_kappa = Kappa::of(&program.to_file_bytes());
                 let text = crate::calculus::ts::render(
                     &program,
                     entry,
@@ -1294,7 +1298,7 @@ fn plan(
         };
         planned.push(Planned {
             request: wanted.clone(),
-            program_bytes: program.to_file_bytes(),
+            program_bytes,
             entry,
             packages,
             evidence,
