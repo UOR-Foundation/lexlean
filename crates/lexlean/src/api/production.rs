@@ -383,6 +383,11 @@ pub fn targets() -> Result<Vec<TargetDescriptor>, LexLeanError> {
                 crate::calculus::ts::runtime_kappa(),
                 crate::calculus::ts::renderer_digest(),
             )
+        } else if target.id == crate::calculus::c::TARGET {
+            (
+                crate::calculus::c::runtime_kappa().map_err(internal)?,
+                crate::calculus::c::renderer_digest().map_err(internal)?,
+            )
         } else {
             let profile = Profile::named(&target.id)
                 .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
@@ -1246,6 +1251,22 @@ fn plan(
                     ]
                     .into_iter()
                     .collect(),
+                }
+            } else if target.id == crate::calculus::c::TARGET {
+                // `c-core` (uncertified slice): printed by the generic printer
+                // from the C language module. Like `ts-std`, `build` refuses it.
+                if with_evidence {
+                    return Err(target_error(format!(
+                        "root `{}`: `{}` is projected uncertified only; `production build` cannot certify it",
+                        wanted.root, target.id
+                    )));
+                }
+                let program_kappa = Kappa::of(&program.to_file_bytes());
+                let export = crate::calculus::c::export_name(&wanted.package.name, &wanted.root);
+                let text = crate::calculus::c::render(&program, entry, &export, &program_kappa.label())
+                    .map_err(refuse)?;
+                package::Package {
+                    files: std::iter::once((format!("src/{}.c", wanted.package.name), text.into_bytes())).collect(),
                 }
             } else {
                 package::package(&manifest).map_err(refuse)?
