@@ -2754,8 +2754,8 @@ pub(crate) fn serve_kept_check() {
 /// order `Ledger`, `Flows`, `Glyphs`, `Recognizer`, `Triage`, `Session`,
 /// `Policy`, `Pipeline`, `Main`: the example, the example again, the last
 /// module edited, the first edited, a module `Zeta` that `Main` imports
-/// added beside it, `Zeta` removed again, the configuration changed, `Main`
-/// refused while it links, and the first edited once more.
+/// added beside it, `Zeta` removed again, a limit of the configuration
+/// changed, `Main` refused while it links, and the first edited once more.
 fn prefix_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
     let read = |path: &str| {
         std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
@@ -2799,7 +2799,11 @@ fn prefix_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
             ledger(),
             (
                 "lexlean.toml".to_owned(),
-                format!("{}# prefix\n", read("lexlean.toml")),
+                read("lexlean.toml").replacen(
+                    "max_diagnostics = 256",
+                    "max_diagnostics = 255",
+                    1,
+                ),
             ),
         ],
         _ => vec![
