@@ -167,16 +167,40 @@ impl Language {
     /// As [`Language::decode`], or when the module is not embedded.
     pub fn embedded_ts() -> Result<&'static Self, String> {
         static TS: OnceLock<Result<Language, String>> = OnceLock::new();
-        TS.get_or_init(|| {
-            let path = "language/ts-1.2/TsLanguage.lex.tex";
-            let (_, bytes) = crate::embedded::FILES
-                .iter()
-                .find(|(found, _)| *found == path)
-                .map_or_else(|| fail(format!("`{path}` is not embedded")), Ok)?;
-            Language::decode(std::str::from_utf8(bytes).map_err(|_| format!("language module: `{path}` is not UTF-8"))?)
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+        TS.get_or_init(|| Self::embedded_at("language/ts-1.2/TsLanguage.lex.tex")).as_ref().map_err(Clone::clone)
+    }
+
+    /// The embedded `py-std` language module, decoded once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Language::decode`], or when the module is not embedded.
+    pub fn embedded_py() -> Result<&'static Self, String> {
+        static PY: OnceLock<Result<Language, String>> = OnceLock::new();
+        PY.get_or_init(|| Self::embedded_at("language/py-1.2/PyLanguage.lex.tex")).as_ref().map_err(Clone::clone)
+    }
+
+    fn embedded_at(path: &str) -> Result<Self, String> {
+        Language::decode(std::str::from_utf8(Self::embedded_source(path)?).map_err(|_| format!("language module: `{path}` is not UTF-8"))?)
+    }
+
+    /// The embedded bytes of the language module at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When the module is not embedded.
+    pub fn embedded_source(path: &str) -> Result<&'static [u8], String> {
+        crate::embedded::FILES
+            .iter()
+            .find(|(found, _)| *found == path)
+            .map(|(_, bytes)| *bytes)
+            .map_or_else(|| fail(format!("`{path}` is not embedded")), Ok)
+    }
+
+    /// The runtime the module carries, as its lines.
+    #[must_use]
+    pub fn runtime(&self) -> &[String] {
+        &self.runtime
     }
 
     fn row(&self, key: &str) -> Result<&[String], String> {

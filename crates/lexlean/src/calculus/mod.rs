@@ -21,6 +21,7 @@ pub mod library;
 pub mod realization;
 pub mod rust;
 pub mod rust_library;
+pub mod py;
 pub mod ts;
 pub mod sites;
 pub mod term;
