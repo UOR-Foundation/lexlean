@@ -229,6 +229,14 @@ definition{
 }
 
 definition{
+  name: cl29,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-29", level := "build", suite := "cli-api", statement := "lexlean production project --request renders the packages its request names and certifies nothing: in human mode its stdout is the canonical lexlean/production-projection/1 document, which states certified false, the project's source and semantic IDs, and each package file by its bundle-relative path with its length, its κ-label, and its text, and in JSON mode its command result lists those paths; each file is byte for byte the file production build publishes for the same request, with or without the request's evidence, which it does not read; it runs no Lean, takes no lock, and writes nothing; it refuses a request as production build does, with the exit code of the refusal's class; and the executable built for wasm32-wasip1 prints the same document.", sections := "§8.4, §23.4, §24.7"}),
+  executable: true
+}
+
+definition{
   name: cl30,
   parameters: [],
   result: Rows::IdRow,

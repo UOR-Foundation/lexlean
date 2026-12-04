@@ -1595,6 +1595,12 @@ suite = "cli-api"
 statement = "lexlean lean-modules prints, on each module of its document, the axiom-policy table verification's policy stage evaluates: every declaration that stage holds, in its order, with its policy kind, its axioms, and its rule (document, core, semantic, model with the generated declarations it governs, or runtime); a verification of the same project attests exactly those rows in that order, a core row only where the audit reports its name; and the executable built for wasm32-wasip1 prints the same table."
 
 [[id]]
+id = "CL-29"
+level = "build"
+suite = "cli-api"
+statement = "lexlean production project --request renders the packages its request names and certifies nothing: in human mode its stdout is the canonical lexlean/production-projection/1 document, which states certified false, the project's source and semantic IDs, and each package file by its bundle-relative path with its length, its κ-label, and its text, and in JSON mode its command result lists those paths; each file is byte for byte the file production build publishes for the same request, with or without the request's evidence, which it does not read; it runs no Lean, takes no lock, and writes nothing; it refuses a request as production build does, with the exit code of the refusal's class; and the executable built for wasm32-wasip1 prints the same document."
+
+[[id]]
 id = "CL-30"
 level = "build"
 suite = "cli-api"

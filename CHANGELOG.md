@@ -18,6 +18,15 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `lexlean production project --request <REQUEST>` and `lexlean::api::production::project` render
+  the packages a request names and certify nothing (`CL-29`, §24.7). The answer is the canonical
+  `lexlean/production-projection/1` document: `certified` false, the project's source and semantic
+  IDs, and each package file with its length, its κ-label and its text, byte for byte the file
+  `production build` publishes for the same request. No Lean runs, no evidence is read, no lock is
+  taken and nothing is written; a build without `production-data` answers it. `build` and `project`
+  share one function for everything up to the rendered packages. The runtime reader's decoder runs
+  on the caller's stack where a thread cannot be had, and a WASI build no longer sets a store
+  entry's time, so the module imports no `fd_filestat_set_times`.
 - `lexlean serve` and `lexlean::cli::serve` answer requests in one process, for a host that keeps
   the compiler loaded (`CL-30`, `CL-35`, `CL-36`, §23.4). A request is one line, a
   `lexlean/serve-request/1` object naming files by κ-label, the media types wanted, parameters and
