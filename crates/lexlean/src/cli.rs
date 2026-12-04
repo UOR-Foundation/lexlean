@@ -211,7 +211,7 @@ enum ProductionAction {
 }
 
 /// The command names, in the order of §23.4.
-const COMMAND_NAMES: [&str; 13] = [
+const COMMAND_NAMES: [&str; 14] = [
     "init",
     "lock",
     "check",
@@ -837,7 +837,10 @@ fn serve_refused(result: Result<(), LexLeanError>) -> Vec<u8> {
     let mut body: Vec<u8> = Vec::new();
     let mut unused: Vec<u8> = Vec::new();
     emit(
-        true,
+        Mode {
+            json: true,
+            explain: false,
+        },
         ColorMode::Never,
         "serve",
         &Outcome::default(),
