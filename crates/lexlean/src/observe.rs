@@ -127,7 +127,10 @@ fn note(path: &Path, what: impl Fn(&mut Observed, String)) {
     // answers each request on one thread, and a read made by another
     // thread is no part of that answer.
     let thread = std::thread::current().id();
-    for record in records().iter_mut().filter(|record| record.thread == thread) {
+    for record in records()
+        .iter_mut()
+        .filter(|record| record.thread == thread)
+    {
         if let Some(name) = relative(&record.root, path) {
             what(&mut record.observed, name);
         }
