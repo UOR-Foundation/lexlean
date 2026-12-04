@@ -528,9 +528,45 @@ impl Checks {
 ///
 /// A reason when the program cannot be rendered faithfully.
 pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
-    let core = super::imperative::lower(program)?;
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    type Memo = Mutex<HashMap<crate::artifact::content_id::Kappa, String>>;
+    static MODULES: OnceLock<Memo> = OnceLock::new();
     let language = super::language::Language::embedded_ts()?;
-    super::language::Printer::new(language, &core).module(program, entry, name, program_kappa)
+    // The whole-module memo: an unchanged program prints in one lookup.
+    let mut hasher = crate::artifact::content_id::FramedHasher::new("lexlean-ts-module-v1");
+    hasher.frame_kappa("language", language.kappa());
+    // `program_kappa` is the program's κ-label, computed once by the caller:
+    // serializing the program again would cost as much as printing it.
+    hasher.frame("entry", entry.to_string().as_bytes());
+    hasher.frame("name", name.as_bytes());
+    hasher.frame("label", program_kappa.as_bytes());
+    let key = hasher.finish();
+    let memo = MODULES.get_or_init(|| Mutex::new(HashMap::new()));
+    let timing = std::env::var_os("LEXLEAN_PROJECTION_TIMING").is_some();
+    if let Some(text) = memo.lock().ok().and_then(|held| held.get(&key).cloned()) {
+        if timing {
+            eprintln!("timing ts module memo=hit");
+        }
+        return Ok(text);
+    }
+    let started = std::time::Instant::now();
+    let core = super::imperative::lower(program)?;
+    let lowered = started.elapsed().as_micros();
+    let text = super::language::Printer::new(language, &core).module(program, entry, name, program_kappa)?;
+    if timing {
+        eprintln!(
+            "timing ts module memo=miss core_lower_us={lowered} print_us={}",
+            started.elapsed().as_micros() - lowered
+        );
+    }
+    if let Ok(mut held) = memo.lock() {
+        if held.len() >= 256 {
+            held.clear();
+        }
+        held.insert(key, text.clone());
+    }
+    Ok(text)
 }
 
 /// The hand-written printer the language module replaced, kept as the

@@ -1252,8 +1252,9 @@ fn plan(
             };
             if timing {
                 let bytes: usize = rendered.files.values().map(Vec::len).sum();
+                let (hits, misses) = crate::calculus::language::cache_counts();
                 eprintln!(
-                    "timing root={} phase=render target={} us={} bytes={}",
+                    "timing root={} phase=render target={} us={} bytes={} cache_hits={hits} cache_misses={misses}",
                     wanted.root,
                     target.id,
                     render_started.elapsed().as_micros(),

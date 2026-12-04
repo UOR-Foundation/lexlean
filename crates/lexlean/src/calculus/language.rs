@@ -13,10 +13,12 @@
 //! levels deeper, a line that is only `{=hole}` splices it at the same level,
 //! and `{{`, `}}` are literal braces.
 
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::artifact::canonical_json::Json;
+use crate::artifact::content_id::{FramedHasher, Kappa};
 use crate::surface::module;
 
 use super::imperative::{Arm, ArmShape, Atom, CoreProgram, Function, Rhs, Stmt};
@@ -27,6 +29,48 @@ use super::{IntKind, OrderingValue, Prim, Program, Shape, Ty, Value};
 pub struct Language {
     rows: BTreeMap<String, Vec<String>>,
     runtime: Vec<String>,
+    /// The κ-label of the module's source: the language κ of every cache key.
+    kappa: Kappa,
+}
+
+/// Where a projected file's text came from: the byte range `start..end`
+/// printed from core function `function` in language `language` (design note
+/// §6a, `printed_from`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct PrintedFrom {
+    pub function: Kappa,
+    pub language: Kappa,
+    pub start: usize,
+    pub end: usize,
+}
+
+type Lines = Arc<Vec<(usize, String)>>;
+
+/// The printed lines of core functions, by the κ of their derivation: kept
+/// for the life of the process, so a kept `serve` prints a function once.
+fn printed() -> &'static Mutex<HashMap<Kappa, Lines>> {
+    static PRINTED: OnceLock<Mutex<HashMap<Kappa, Lines>>> = OnceLock::new();
+    PRINTED.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+static HITS: AtomicU64 = AtomicU64::new(0);
+static MISSES: AtomicU64 = AtomicU64::new(0);
+
+/// The cache's hits and misses since the process started.
+#[must_use]
+pub fn cache_counts() -> (u64, u64) {
+    (HITS.load(AtomicOrdering::Relaxed), MISSES.load(AtomicOrdering::Relaxed))
+}
+
+/// The derivation key of a printed function: the language, the function's
+/// place (its printed name), and the core function itself, framed so no
+/// field can run into another. Nothing else a printed function reads.
+fn function_key(language: Kappa, index: usize, function: &Function) -> Kappa {
+    let mut hasher = FramedHasher::new("lexlean-core-print-v1");
+    hasher.frame_kappa("language", language);
+    hasher.frame("index", index.to_string().as_bytes());
+    hasher.frame("function", serde_json::to_string(function).unwrap_or_default().as_bytes());
+    hasher.finish()
 }
 
 fn fail<T>(reason: impl Into<String>) -> Result<T, String> {
@@ -156,7 +200,7 @@ impl Language {
                 return fail(format!("states the row `{key}` twice"));
             }
         }
-        Ok(Self { rows, runtime: runtime_parts.into_values().flatten().collect() })
+        Ok(Self { rows, runtime: runtime_parts.into_values().flatten().collect(), kappa: Kappa::of(source.as_bytes()) })
     }
 
     /// The embedded language module at `path` (under `language/`), decoded
@@ -166,17 +210,48 @@ impl Language {
     ///
     /// As [`Language::decode`], or when the module is not embedded.
     pub fn embedded_ts() -> Result<&'static Self, String> {
-        static TS: OnceLock<Result<Language, String>> = OnceLock::new();
-        TS.get_or_init(|| {
-            let path = "language/ts-1.2/TsLanguage.lex.tex";
-            let (_, bytes) = crate::embedded::FILES
-                .iter()
-                .find(|(found, _)| *found == path)
-                .map_or_else(|| fail(format!("`{path}` is not embedded")), Ok)?;
-            Language::decode(std::str::from_utf8(bytes).map_err(|_| format!("language module: `{path}` is not UTF-8"))?)
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+        Self::embedded("language/ts-1.2/TsLanguage.lex.tex")
+    }
+
+    /// The embedded language module at `path`, decoded once per process.
+    ///
+    /// # Errors
+    ///
+    /// As [`Language::decode`], or when nothing is embedded at `path`.
+    pub fn embedded(path: &str) -> Result<&'static Self, String> {
+        static DECODED: OnceLock<Mutex<HashMap<String, &'static Result<Language, String>>>> = OnceLock::new();
+        let table = DECODED.get_or_init(|| Mutex::new(HashMap::new()));
+        let mut held = table.lock().map_err(|_| "language module: the decoded table is poisoned".to_owned())?;
+        let entry = *held.entry(path.to_owned()).or_insert_with(|| {
+            let decoded = Self::embedded_source(path).and_then(Language::decode);
+            Box::leak(Box::new(decoded))
+        });
+        entry.as_ref().map_err(Clone::clone)
+    }
+
+    /// The embedded source text at `path`.
+    ///
+    /// # Errors
+    ///
+    /// When nothing is embedded at `path`, or it is not UTF-8.
+    pub fn embedded_source(path: &str) -> Result<&'static str, String> {
+        let (_, bytes) = crate::embedded::FILES
+            .iter()
+            .find(|(found, _)| *found == path)
+            .map_or_else(|| fail(format!("`{path}` is not embedded")), Ok)?;
+        std::str::from_utf8(bytes).map_err(|_| format!("language module: `{path}` is not UTF-8"))
+    }
+
+    /// The runtime's lines, as the module states them.
+    #[must_use]
+    pub fn runtime(&self) -> &[String] {
+        &self.runtime
+    }
+
+    /// The κ-label of the module's source.
+    #[must_use]
+    pub fn kappa(&self) -> Kappa {
+        self.kappa
     }
 
     fn row(&self, key: &str) -> Result<&[String], String> {
@@ -713,7 +788,23 @@ impl<'a> Printer<'a> {
     ///
     /// A reason when the language has no row for a construct the program uses.
     pub fn module(&mut self, program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
+        self.module_with_provenance(program, entry, name, program_kappa).map(|(text, _)| text)
+    }
+
+    /// The whole module, and where each printed function's text came from.
+    ///
+    /// # Errors
+    ///
+    /// As [`Printer::module`].
+    pub fn module_with_provenance(
+        &mut self,
+        program: &Program,
+        entry: u64,
+        name: &str,
+        program_kappa: &str,
+    ) -> Result<(String, Vec<PrintedFrom>), String> {
         let lang = self.language;
+        let mut spans: Vec<(Kappa, usize, usize)> = Vec::new();
         let mut lines: Vec<(usize, String)> = Vec::new();
         lines.extend(render(lang.row("module/header")?, &Holes::default().t("kappa", program_kappa))?);
         lines.extend(lang.runtime.iter().map(|line| (0, line.clone())));
@@ -730,7 +821,25 @@ impl<'a> Printer<'a> {
             lines.extend(render(lang.row("adt")?, &Holes::default().t("index", index.to_string()).l("cases", cases))?);
         }
         for (index, function) in self.program.functions.iter().enumerate() {
-            lines.extend(self.function(index, function)?);
+            let key = function_key(lang.kappa, index, function);
+            let cached = printed().lock().ok().and_then(|held| held.get(&key).cloned());
+            let printed_lines = if let Some(hit) = cached {
+                HITS.fetch_add(1, AtomicOrdering::Relaxed);
+                hit
+            } else {
+                MISSES.fetch_add(1, AtomicOrdering::Relaxed);
+                let fresh: Lines = Arc::new(self.function(index, function)?);
+                if let Ok(mut held) = printed().lock() {
+                    if held.len() >= 1 << 16 {
+                        held.clear();
+                    }
+                    held.insert(key, Arc::clone(&fresh));
+                }
+                fresh
+            };
+            let start = lines.len();
+            lines.extend(printed_lines.iter().cloned());
+            spans.push((key, start, lines.len()));
         }
         let root = program.functions.get(entry as usize).map_or_else(|| fail(format!("no function {entry}")), Ok)?;
         let mut names = BTreeMap::new();
@@ -757,7 +866,9 @@ impl<'a> Printer<'a> {
             .l("args", args);
         lines.extend(render(lang.row("export")?, &holes)?);
         let mut text = String::new();
+        let mut offsets = Vec::with_capacity(lines.len() + 1);
         for (depth, line) in lines {
+            offsets.push(text.len());
             if !line.is_empty() {
                 for _ in 0..depth {
                     text.push_str("  ");
@@ -766,7 +877,12 @@ impl<'a> Printer<'a> {
             text.push_str(&line);
             text.push('\n');
         }
-        Ok(text)
+        offsets.push(text.len());
+        let provenance = spans
+            .into_iter()
+            .map(|(function, first, end)| PrintedFrom { function, language: lang.kappa, start: offsets[first], end: offsets[end] })
+            .collect();
+        Ok((text, provenance))
     }
 }
 
@@ -799,5 +915,30 @@ mod tests {
         eprintln!("generic printer: {same} identical, {} differ", differ.len());
         assert!(differ.is_empty(), "{}", differ.join("\n"));
         assert!(same > 100, "too few fixtures rendered: {same}");
+    }
+
+    /// A second print of the same program is all cache hits and the same
+    /// bytes, and each `printed_from` range is exactly its function's text.
+    #[test]
+    fn printed_functions_are_cached_by_kappa_with_their_provenance() {
+        let language = Language::embedded_ts().expect("the ts-std language module");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let mut checked = 0;
+        for (name, fixture) in fixtures(&dir).expect("fixtures") {
+            let core = imperative::lower(&fixture.program).expect("lowers");
+            let Ok((first, spans)) = Printer::new(language, &core).module_with_provenance(&fixture.program, fixture.entry, "run", "k") else { continue };
+            let (second, again) = Printer::new(language, &core).module_with_provenance(&fixture.program, fixture.entry, "run", "k").expect("prints");
+            assert_eq!(first, second, "{name}: a cached print differs");
+            assert_eq!(spans, again, "{name}: provenance differs");
+            let held = super::printed().lock().expect("the cache");
+            assert!(spans.iter().all(|span| held.contains_key(&span.function)), "{name}: a printed function is not cached");
+            drop(held);
+            assert_eq!(spans.len(), core.functions.len(), "{name}: one span per function");
+            for span in &spans {
+                assert!(first[span.start..span.end].starts_with("function f"), "{name}: a span is not a function");
+            }
+            checked += 1;
+        }
+        assert!(checked > 100);
     }
 }
