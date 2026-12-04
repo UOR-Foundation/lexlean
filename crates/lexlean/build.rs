@@ -55,6 +55,10 @@ fn main() {
     println!("cargo:rerun-if-changed=src/wasi_stack.rs");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("wasi") {
         println!("cargo:rustc-link-arg-bins=-zstack-size={WASI_STACK_BYTES}");
+        // The entry a host calls once for each request of `serve` (§23.4):
+        // WASI's own name for `main`, exported by name so it cannot go
+        // missing without the link failing.
+        println!("cargo:rustc-link-arg-bins=--export=__main_void");
     }
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo sets this"));
 

@@ -882,15 +882,9 @@ pub(super) fn with_reader<T: Send>(
     read: impl FnOnce(&Reader<'_>) -> Result<T, String> + Send,
 ) -> Result<T, String> {
     let named = |reason: String| format!("runtime source {path}: {reason}");
-    std::thread::scope(|scope| {
-        std::thread::Builder::new()
-            .stack_size(DECODER_STACK)
-            .spawn_scoped(scope, || read_module(source, read))
-            .map_err(|error| named(error.to_string()))?
-            .join()
-            .map_err(|_| named("the decoder panicked".to_owned()))?
-    })
-    .map_err(named)
+    // A host with no threads (wasm32-wasip1) runs the decoder on the caller's
+    // stack, as `on_stack` does everywhere else.
+    crate::on_stack(DECODER_STACK, || read_module(source, read)).map_err(named)
 }
 
 fn read_module<T>(

@@ -127,7 +127,7 @@ pub fn discover(start: &Utf8Path) -> Result<Utf8PathBuf, LexLeanError> {
     let mut depth = 0usize;
     while let Some(directory) = current {
         let candidate = directory.join("lexlean.toml");
-        if let Ok(metadata) = std::fs::symlink_metadata(&candidate) {
+        if let Ok(metadata) = crate::observe::symlink_metadata(&candidate) {
             if metadata.file_type().is_symlink() {
                 // Named relative to the working directory, never absolutely
                 // (§20.6, §23.7).
@@ -199,7 +199,7 @@ impl Project {
         } else {
             config_path.to_string()
         };
-        let metadata = std::fs::symlink_metadata(config_path).map_err(|io_error| {
+        let metadata = crate::observe::symlink_metadata(config_path).map_err(|io_error| {
             LexLeanError::from_diagnostic(Diagnostic::new(
                 code!("LLC0101"),
                 format!("{shown}: {io_error}"),
@@ -233,7 +233,7 @@ impl Project {
         })?;
         let root = utf8_path(&root_std).map_err(LexLeanError::from_diagnostic)?;
         let config_name = config_path.file_name().unwrap_or("lexlean.toml").to_owned();
-        let config_bytes = std::fs::read(config_path).map_err(|io_error| {
+        let config_bytes = crate::observe::read(config_path).map_err(|io_error| {
             LexLeanError::from_diagnostic(Diagnostic::new(
                 code!("LLC0101"),
                 format!("{shown}: {io_error}"),
@@ -328,7 +328,7 @@ impl Project {
                 walked.push('/');
             }
             walked.push_str(segment);
-            match std::fs::symlink_metadata(&current) {
+            match crate::observe::symlink_metadata(&current) {
                 Ok(metadata) => {
                     if metadata.file_type().is_symlink() {
                         return Err(security(format!(
@@ -350,7 +350,7 @@ impl Project {
                 Err(io_error) => return Err(security(format!("`{walked}`: {io_error}"))),
             }
         }
-        let metadata = std::fs::symlink_metadata(&current)
+        let metadata = crate::observe::symlink_metadata(&current)
             .map_err(|io_error| security(format!("`{relative}`: {io_error}")))?;
         match expect {
             Expect::File if !metadata.is_file() => {
@@ -382,7 +382,7 @@ impl Project {
     ) -> Result<Utf8PathBuf, Diagnostic> {
         if crate::config::is_project_relative(relative) {
             let candidate = self.root.join(relative);
-            if std::fs::symlink_metadata(candidate.as_std_path())
+            if crate::observe::symlink_metadata(candidate.as_std_path())
                 .is_err_and(|io_error| io_error.kind() == std::io::ErrorKind::NotFound)
             {
                 return Err(missing());
@@ -455,7 +455,7 @@ impl Project {
             // A configured source root that does not exist is a broken
             // configuration, not an empty one (§10.1: source roots are
             // project-relative directories).
-            match std::fs::symlink_metadata(absolute_root.as_std_path()) {
+            match crate::observe::symlink_metadata(absolute_root.as_std_path()) {
                 Ok(metadata) if metadata.is_dir() => {}
                 Ok(_) => {
                     diagnostics.push(Diagnostic::new(
@@ -504,6 +504,7 @@ impl Project {
                 if !path.as_str().ends_with(".lex.tex") {
                     continue;
                 }
+                crate::observe::listed(path.as_std_path());
                 let relative = self.display(&path);
                 match file_identity(&path) {
                     Ok(handle) => {
