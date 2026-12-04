@@ -18,6 +18,27 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `lexlean fmt --stdout` and `lexlean build --stdout [--kind <KIND>]...` print what `fmt` and `build`
+  write and write nothing, for a host whose files are read-only (`CL-31`, `CL-32`, §23.4, #669).
+  `fmt --stdout` prints the canonical `lexlean/formatted-source/1` document: each module's canonical
+  text, its κ-label, and whether the file already holds it, proved to preserve linked IR as `fmt`
+  proves it, by checking the project with the text in place of the file instead of in a scratch copy.
+  `build --stdout` prints the canonical `lexlean/build-files/1` document: the output rows of the
+  build manifest, each with the text `build` publishes at that path, so a module's
+  `declarations/<Module>.json` and `maps/<Module>.map.json` are `--kind declarations --kind map`.
+  Neither takes the lock, so both run in the `wasm32-wasip1` build, where `fmt` and `build` are
+  refused.
+- The global option `--explain-diagnostics` adds `explanations` to a JSON command result: one member
+  for each distinct diagnostic code the result reports, holding the text `lexlean explain` prints
+  for it, so a caller that repairs a model from a `check` result needs no second call per code
+  (`CL-33`, §20.6, #665). Nothing else in the result changes, a result without the option is
+  byte for byte what it was, and human mode ignores the option.
+- `lexlean lexicon [--entry <ID>]... [--search <TEXT>]` reads and searches the project's lexicon
+  (`CL-34`, §23.4, #667). It prints the canonical `lexlean/lexicon-entries/1` document: the packages
+  the lock pins with their κ-labels, and each selected entry with its category, frame, signature,
+  and surface forms. The vocabulary is closed and a guessed form is refused, so a caller can now ask
+  what exists. No module is checked, no lock is taken and nothing is written, so it runs in the
+  `wasm32-wasip1` build.
 - `serve` answers the projection: `application/vnd.lexlean.production-projection+json`, whose body is
   byte for byte what `production project --request` prints for the request object held inline at
   `params.request` (`CL-37`, §23.4). The facets of one request now share one check of the project, so

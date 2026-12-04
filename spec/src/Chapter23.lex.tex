@@ -59,7 +59,7 @@ definition{
   body: constructor{
     arguments: [
       "text",
-      (cons "--project <path>                  default: lexlean.toml discovered upward" (cons "--diagnostic-format human|json    default: human" (cons "--color auto|always|never         default: auto; ignored for json" (cons "--version" (cons "--help" (nil String))))))
+      (cons "--project <path>                  default: lexlean.toml discovered upward" (cons "--diagnostic-format human|json    default: human" (cons "--color auto|always|never         default: auto; ignored for json" (cons "--explain-diagnostics            default: off; json only (§20.6)" (cons "--version" (cons "--help" (nil String)))))))
     ],
     constructor: DocRows::Item.fence,
     type_arguments: []
@@ -431,7 +431,10 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "lexlean build [--all | INPUT...]" (nil String))],
+    arguments: [
+      "text",
+      (cons "lexlean build [--stdout [--kind <KIND>]...] [--all | INPUT...]" (nil String))
+    ],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
@@ -444,7 +447,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Emits the fixed build layout at the build-ID path. It does not run Lean, does not invoke the PDF provider, and does not claim verification." (nil String))
+      (cons "Emits the fixed build layout at the build-ID path. It does not run Lean, does not invoke the PDF provider, and does not claim verification. With `--stdout` it renders the same build and publishes nothing: it takes no lock and writes nothing, so it runs where `build` is refused (§8.3). In human mode a project that checks then writes to stdout exactly one canonical JSON document and nothing else, `lexlean/build-files/1`, with the members `spec`; `source_id`, `semantic_id`, and `build_id`, each the value the build manifest of that build records; and `files`, the output rows of that manifest (§21.6) in the manifest's order, each with `kind`, `path`, `byte_length`, and `kappa` as the manifest states them and `text`, the bytes `build` writes at `path` under `build_id`. `--kind`, which may repeat, keeps the rows of the named kinds (`coverage`, `declarations`, `lean`, `lexicon-closure`, `map`, `production-eligibility`, `tex`) and changes no other member; any other kind, and `--kind` without `--stdout`, is `LLC0001`. In JSON mode it writes the command result `check` writes, with `command` set to `build` and `build_id` set, and names no artifact. A project `check` refuses exits and reports as `check` does and writes no document (`CL-32`)." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -505,7 +508,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "lexlean fmt [--check] [--all | INPUT...]" (nil String))],
+    arguments: ["text", (cons "lexlean fmt [--check | --stdout] [--all | INPUT...]" (nil String))],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
@@ -518,7 +521,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Parses and uniquely resolves source, rewrites canonical source, or exact-byte compares under `--check`." (nil String))
+      (cons "Parses and uniquely resolves source, rewrites canonical source, or exact-byte compares under `--check`. With `--stdout` it rewrites nothing: it takes no lock and writes nothing, so it runs where `fmt` is refused (§8.3). In human mode it then writes to stdout exactly one canonical JSON document and nothing else, `lexlean/formatted-source/1`, with the members `spec` and `modules`, the modules of the project in the selection in module order, each with `module`, its name; `path`, its project-relative source path; `text`, the bytes `fmt` writes at `path`; `kappa`, the κ-label of `text`; and `canonical`, whether the file already holds exactly `text`. The text is proved as `fmt` proves it (§23.5): the project is checked as its files are once normalized to NFC and LF, and again with every `text` in place of its file, and the two linked IRs must be equal. In JSON mode it writes one command result with `command` set to `fmt` and those modules. A project `fmt` refuses exits and reports as `fmt` does and writes no document; `--stdout` with `--check` is `LLC0001` (`CL-31`)." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -645,7 +648,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: [4, 1, "`serve`"],
+    arguments: [4, 1, "`lexicon`"],
     constructor: DocRows::Item.heading,
     type_arguments: []
   },
@@ -657,7 +660,7 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
-    arguments: ["text", (cons "lexlean serve" (nil String))],
+    arguments: ["text", (cons "lexlean lexicon [--entry <ID>]... [--search <TEXT>]" (nil String))],
     constructor: DocRows::Item.fence,
     type_arguments: []
   },
@@ -666,6 +669,44 @@ definition{
 
 definition{
   name: i0053,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "Prints entries of the project's lexicon: the packages the current lock pins, read as `check` reads them. It runs no part of the check pipeline on a module, takes no lock, and writes nothing. In human mode a project whose lock is current writes to stdout exactly one canonical JSON document and nothing else, `lexlean/lexicon-entries/1`, with the members `spec`; `packages`, every package of the lexicon in ID order, each with `id`, `version`, `manifest_kappa`, and `tree_kappa`, the values a lexicon closure records for it (§21.6); and `entries`, the selected entries in package order and then entry order. Each entry has `id`, its qualified ID `<package>::<entry>`; `package`, `version`, and `entry`; `category`, `frame`, and `surface_arity`; `signature`, its canonical signature, and `signature_kappa`, that signature's κ-label, when the category has one; `precedence` and `associativity` when the entry states them; and `forms`, its surface forms in the entry's order, each with `id`, `channel`, `surface`, `canonical_source`, and `features` (§13). With no option every entry is selected. `--entry`, which may repeat, selects the entries with those qualified IDs, and an ID the lexicon does not hold is `LLC0001`. `--search` selects the entries whose qualified ID, or the surface of one of whose forms, contains the text, compared by code point with no folding; with `--entry` an entry must satisfy both. In JSON mode it writes one command result with `command` set to `lexicon`. A project whose lock `check` refuses exits and reports as `check` does and writes no document (`CL-34`)." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0054,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [4, 1, "`serve`"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0055,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: ["text", (cons "lexlean serve" (nil String))],
+    constructor: DocRows::Item.fence,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0056,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -679,7 +720,7 @@ definition{
 }
 
 definition{
-  name: i0054,
+  name: i0057,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -691,7 +732,7 @@ definition{
 }
 
 definition{
-  name: i0055,
+  name: i0058,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -706,7 +747,7 @@ definition{
 }
 
 definition{
-  name: i0056,
+  name: i0059,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -720,7 +761,7 @@ definition{
 }
 
 definition{
-  name: i0057,
+  name: i0060,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -732,7 +773,7 @@ definition{
 }
 
 definition{
-  name: i0058,
+  name: i0061,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -744,7 +785,7 @@ definition{
 }
 
 definition{
-  name: i0059,
+  name: i0062,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -758,7 +799,7 @@ definition{
 }
 
 definition{
-  name: i0060,
+  name: i0063,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -772,7 +813,7 @@ definition{
 }
 
 definition{
-  name: i0061,
+  name: i0064,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -784,7 +825,7 @@ definition{
 }
 
 definition{
-  name: i0062,
+  name: i0065,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -798,7 +839,7 @@ definition{
 }
 
 definition{
-  name: i0063,
+  name: i0066,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -812,7 +853,7 @@ definition{
 }
 
 definition{
-  name: i0064,
+  name: i0067,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -824,7 +865,7 @@ definition{
 }
 
 definition{
-  name: i0065,
+  name: i0068,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -836,7 +877,7 @@ definition{
 }
 
 definition{
-  name: i0066,
+  name: i0069,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -850,7 +891,7 @@ definition{
 }
 
 definition{
-  name: i0067,
+  name: i0070,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -862,7 +903,7 @@ definition{
 }
 
 definition{
-  name: i0068,
+  name: i0071,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -876,7 +917,7 @@ definition{
 }
 
 definition{
-  name: i0069,
+  name: i0072,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
