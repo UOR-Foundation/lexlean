@@ -2491,7 +2491,12 @@ pub(crate) fn serve_projection() {
     let timed = serve_answer("CL-37", &serve_one(&project.root, &format!("{timed}\n")));
     let rows = timed["timing"].as_array().expect("the times");
     assert_eq!(rows.len(), 2, "CL-37: one time for each facet");
-    assert_eq!(rows[0]["checks"], 1, "CL-37: the first facet checks");
+    // The same question was asked before, so its check may be kept (CL-38):
+    // at most the first facet checks, and the second never does.
+    assert!(
+        rows[0]["checks"].as_u64() <= Some(1),
+        "CL-37: the first facet checks at most once"
+    );
     assert_eq!(rows[1]["checks"], 0, "CL-37: the second reuses that check");
     assert!(rows.iter().all(|row| row["ms"].as_u64().is_some()), "CL-37");
     assert_eq!(
@@ -2625,6 +2630,123 @@ pub(crate) fn serve_projection() {
         "CL-37: the WASI instance gives the same answer"
     );
     eprintln!("CL-37: the projection facet is production project's document, natively and on WASI");
+}
+
+/// The states of the production example a kept `serve` is asked about in
+/// CL-38, each as the files that differ from the example: the example, the
+/// example again, `Main` broken, a module that appears beneath the source
+/// root, and a configuration with a comment added.
+fn kept_check_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
+    let read = |path: &str| {
+        std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
+    };
+    match state {
+        0 | 1 => Vec::new(),
+        2 => vec![("src/Main.lex.tex".to_owned(), BROKEN.to_owned())],
+        3 => vec![(
+            "src/Appeared.lex.tex".to_owned(),
+            read("src/Kernel.lex.tex").replace("Kernel", "Appeared"),
+        )],
+        _ => vec![(
+            "lexlean.toml".to_owned(),
+            format!("{}# kept\n", read("lexlean.toml")),
+        )],
+    }
+}
+
+/// CL-38.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_kept_check() {
+    let example = support::repo_root().join("examples/production");
+    let states = 5;
+    let timed = |files: &std::collections::BTreeMap<String, String>| {
+        let mut line: serde_json::Value = serde_json::from_str(&serve_request(
+            files,
+            &[RESULT],
+            &serde_json::json!({}),
+            "k",
+        ))
+        .expect("a request");
+        line["timing"] = serde_json::json!(true);
+        format!("{line}\n")
+    };
+    let without_timing = |line: &str| {
+        let mut answer = serve_answer("CL-38", line);
+        let object = answer.as_object_mut().expect("an answer");
+        let timing = object.remove("timing");
+        (answer, timing)
+    };
+
+    // Each state asked of a process of its own: the answer every kept
+    // process must give.
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for state in 0..states {
+        let project = copy(&example);
+        for (path, text) in kept_check_state(&example, state) {
+            std::fs::write(project.root.join(&path).as_std_path(), text).expect("write");
+        }
+        let line = timed(&labels(&project.root));
+        fresh.push(without_timing(&serve_one(&project.root, &line)).0);
+        lines.push(line);
+    }
+
+    // One process kept across the states, the files changed between
+    // requests as the states differ.
+    let kept_project = copy(&example);
+    let root = kept_project.root.clone();
+    let restore = |root: &Utf8Path, path: &str| {
+        let original = example.join(path);
+        if original.as_std_path().exists() {
+            std::fs::copy(original.as_std_path(), root.join(path).as_std_path()).expect("restore");
+        } else {
+            std::fs::remove_file(root.join(path).as_std_path()).expect("remove");
+        }
+    };
+    let steps: Vec<(usize, Box<dyn FnOnce() + '_>)> = (1..states)
+        .map(|state| {
+            let root = root.clone();
+            let before = kept_check_state(&example, state - 1);
+            let now = kept_check_state(&example, state);
+            let step: Box<dyn FnOnce() + '_> = Box::new(move || {
+                for (path, _) in &before {
+                    restore(&root, path);
+                }
+                for (path, text) in &now {
+                    std::fs::write(root.join(path).as_std_path(), text).expect("write");
+                }
+            });
+            (state, step)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, lines, steps);
+    assert_eq!(exit, 0, "CL-38: the kept process ends with 0");
+    assert_eq!(kept.len(), states, "CL-38: one answer for each request");
+    let checks = |timing: &Option<serde_json::Value>| {
+        timing.as_ref().expect("times were asked for")[0]["checks"]
+            .as_u64()
+            .expect("a count")
+    };
+    for (state, line) in kept.iter().enumerate() {
+        let (answer, timing) = without_timing(line);
+        assert_eq!(
+            answer, fresh[state],
+            "CL-38: state {state}: a kept process answers as a process of its own does"
+        );
+        if state < 4 {
+            assert_eq!(
+                answer["elaborations"], 1,
+                "CL-38: state {state}: the answer counts the check it is computed from"
+            );
+        }
+        let made = checks(&timing);
+        match state {
+            1 => assert_eq!(made, 0, "CL-38: the repeated request makes no check"),
+            0 | 2 | 3 => assert_eq!(made, 1, "CL-38: state {state} is checked"),
+            _ => assert!(made <= 1, "CL-38: state {state}: at most one check"),
+        }
+    }
+    eprintln!("CL-38: a kept check is used again only while what it read holds");
 }
 
 /// The examples CL-31 and CL-32 run on: languages 1.0, 1.1, and 1.2, one
