@@ -4394,7 +4394,10 @@ fn obligations_body(line: &str) -> String {
     let answer = serve_answer("CL-45", line);
     let facets = answer["facets"].as_array().expect("the facets");
     assert_eq!(facets.len(), 1, "CL-45: one facet was asked for");
-    assert_eq!(facets[0]["media_type"], OBLIGATIONS, "CL-45: the media type");
+    assert_eq!(
+        facets[0]["media_type"], OBLIGATIONS,
+        "CL-45: the media type"
+    );
     assert_eq!(
         facets[0]["spec"], "lexlean/proof-obligations/1",
         "CL-45: the facet's spec"
@@ -4418,7 +4421,10 @@ fn obligation_rows(document: &str) -> std::collections::BTreeMap<String, Obligat
         );
     }
     let document: serde_json::Value = serde_json::from_str(document).expect("a document");
-    assert_eq!(document["spec"], "lexlean/proof-obligations/1", "CL-45: the spec");
+    assert_eq!(
+        document["spec"], "lexlean/proof-obligations/1",
+        "CL-45: the spec"
+    );
     let mut out = BTreeMap::new();
     let mut stated: Vec<(String, String)> = Vec::new();
     for module in document["modules"].as_array().expect("modules") {
@@ -4447,11 +4453,17 @@ fn obligation_rows(document: &str) -> std::collections::BTreeMap<String, Obligat
                 row["statement_id"].is_string() && row["proof"].is_string(),
                 "CL-45: {key}: a theorem, and only a theorem, has a statement ID and a proof kind"
             );
-            out.insert(key, (row["id"].as_str().expect("an ID").to_owned(), references));
+            out.insert(
+                key,
+                (row["id"].as_str().expect("an ID").to_owned(), references),
+            );
         }
     }
     for (target, id) in stated {
-        assert_eq!(out[&target].0, id, "CL-45: a reference states its target's ID");
+        assert_eq!(
+            out[&target].0, id,
+            "CL-45: a reference states its target's ID"
+        );
     }
     out
 }
@@ -4482,7 +4494,10 @@ fn obligations_reaching(
 /// edits that differ from the example and the declarations they change: the
 /// example, the example again, a theorem's statement, a definition another
 /// module's definitions and theorems reach, and the example once more.
-type ObligationState = (&'static [(&'static str, &'static str, &'static str)], &'static [&'static str]);
+type ObligationState = (
+    &'static [(&'static str, &'static str, &'static str)],
+    &'static [&'static str],
+);
 const OBLIGATION_STATES: [ObligationState; 5] = [
     (&[], &[]),
     (&[], &[]),
@@ -4556,7 +4571,8 @@ pub(crate) fn proof_obligations() {
                 &["build", "--stdout", "--kind", "declarations", "--all"],
             );
             assert_eq!(exit, 0, "CL-45: build --stdout exits 0: {stderr}");
-            let built: serde_json::Value = serde_json::from_str(&built).expect("the build document");
+            let built: serde_json::Value =
+                serde_json::from_str(&built).expect("the build document");
             let mut published = BTreeMap::new();
             for file in built["files"].as_array().expect("files") {
                 let file: serde_json::Value =
@@ -4574,7 +4590,10 @@ pub(crate) fn proof_obligations() {
                 .map(|(name, (id, _))| (name, id))
                 .collect();
             assert!(!stated.is_empty(), "CL-45: the example has obligations");
-            assert_eq!(stated, published, "CL-45: the IDs are those build publishes");
+            assert_eq!(
+                stated, published,
+                "CL-45: the IDs are those build publishes"
+            );
         }
         fresh.push(answer);
         lines.push(line);
@@ -4619,14 +4638,21 @@ pub(crate) fn proof_obligations() {
             "CL-45: state {state}: the IDs that moved are those of what was edited and of what reaches it"
         );
         match state {
-            0 => assert_eq!(unseen.len(), now.len(), "CL-45: a first save checks everything"),
+            0 => assert_eq!(
+                unseen.len(),
+                now.len(),
+                "CL-45: a first save checks everything"
+            ),
             2 => assert_eq!(
                 unseen,
                 BTreeSet::from(["Main/quadruple_three".to_owned()]),
                 "CL-45: a theorem edit checks that theorem again and nothing else"
             ),
             3 => {
-                assert_eq!(unseen, expected, "CL-45: a definition edit checks what reaches it");
+                assert_eq!(
+                    unseen, expected,
+                    "CL-45: a definition edit checks what reaches it"
+                );
                 for name in [
                     "Kernel/applyTwice",
                     "Main/quadruple",
@@ -4655,6 +4681,9 @@ pub(crate) fn proof_obligations() {
     let (exit, stdout, _) = native(&refused.root, &["obligations"]);
     assert_ne!(check_exit, 0, "CL-45: check refuses the broken module");
     assert_eq!(exit, check_exit, "CL-45: obligations exits as check does");
-    assert!(stdout.is_empty(), "CL-45: a refused project prints no document");
+    assert!(
+        stdout.is_empty(),
+        "CL-45: a refused project prints no document"
+    );
     eprintln!("CL-45: an edit gives new IDs to what it reaches and to nothing else");
 }
