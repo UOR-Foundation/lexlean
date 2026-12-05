@@ -1086,6 +1086,80 @@ fn serve_facets_body() -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// An answer `serve` keeps from one request to the next (§23.4): what it
+/// was computed over, and what it computed. It is used again for the same
+/// question only while every file it read holds the same label, every path
+/// it looked for is still there or still absent, and the source roots list
+/// the same modules, so a kept answer is the one a fresh process gives.
+struct KeptAnswer {
+    root: std::path::PathBuf,
+    /// The media types and `params`, canonical: the question but its reads.
+    asked: String,
+    observed: crate::observe::Observed,
+    bodies: Vec<Option<String>>,
+    refusal: Option<String>,
+    generated_bodies: Vec<Option<Vec<u8>>>,
+    generator_listing: Option<Vec<u8>>,
+    /// The media type of each generated facet, with the steps it ran.
+    generated_steps: Vec<(String, Option<u64>)>,
+    /// The checks the answer was computed from.
+    elaborations: u64,
+}
+
+/// How many answers `serve` keeps: the most recent ones.
+const KEPT_ANSWERS: usize = 2;
+
+std::thread_local! {
+    /// The answers kept across requests, the most recent last.
+    static KEPT_ANSWERS_HELD: std::cell::RefCell<Vec<KeptAnswer>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The kept answer to the question `asked` beneath `root`, while what it
+/// was computed over holds; its reads are noted again, and the source
+/// roots walked again, in the record open on `root`.
+fn serve_kept_answer(
+    root: &std::path::Path,
+    asked: &str,
+    request: &ServeRequest,
+    working_directory: &Utf8Path,
+) -> Option<KeptAnswer> {
+    let kept = KEPT_ANSWERS_HELD.with(|held| {
+        let mut held = held.borrow_mut();
+        let at = held
+            .iter()
+            .position(|kept| kept.root == root && kept.asked == asked)?;
+        Some(held.remove(at))
+    })?;
+    if !crate::observe::still_holds(root, &kept.observed) {
+        return None;
+    }
+    let config = match &request.project {
+        Some(project) => working_directory.join(project),
+        None => crate::project::discover(working_directory).ok()?,
+    };
+    let (walked, now) =
+        crate::observe::record(root, || crate::api::walk_source_roots(&config));
+    if !walked || now.listed != kept.observed.listed {
+        return None;
+    }
+    crate::observe::replay(root, &kept.observed);
+    crate::api::count_asked(kept.elaborations);
+    Some(kept)
+}
+
+/// Keep `answer`, the most recent beside the others.
+fn serve_keep_answer(answer: KeptAnswer) {
+    KEPT_ANSWERS_HELD.with(|held| {
+        let mut held = held.borrow_mut();
+        held.retain(|kept| !(kept.root == answer.root && kept.asked == answer.asked));
+        held.push(answer);
+        if held.len() > KEPT_ANSWERS {
+            held.remove(0);
+        }
+    });
+}
+
 /// Answer one request line of `serve` (§23.4).
 #[allow(clippy::too_many_lines)]
 fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
@@ -1110,7 +1184,43 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     let mut generated_bodies: Vec<Option<Vec<u8>>> = Vec::new();
     let mut generator_refusal: Option<String> = None;
     let mut generator_listing: Option<Vec<u8>> = None;
+    // The question but its reads: an answer kept for it is used again
+    // while what it read holds.
+    let asked = Json::object(vec![
+        (
+            "media_types",
+            Json::Arr(
+                request
+                    .facets
+                    .iter()
+                    .map(|at| Json::Str(FACETS[*at].media_type.to_owned()))
+                    .chain(request.generated.iter().cloned().map(Json::Str))
+                    .collect(),
+            ),
+        ),
+        ("params", request.params.clone()),
+    ])
+    .to_canonical_string();
+    let mut answer_kept = false;
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
+        if let Some(kept) = serve_kept_answer(&root, &asked, &request, working_directory) {
+            answer_kept = true;
+            let started = std::time::Instant::now();
+            timings.extend(request.facets.iter().map(|at| (*at, 0, 0, 0)));
+            generated_timings.extend(
+                kept.generated_steps
+                    .iter()
+                    .map(|(media_type, steps)| (media_type.clone(), 0, *steps)),
+            );
+            if let Some(first) = timings.first_mut() {
+                first.1 = started.elapsed().as_millis();
+            }
+            generated_bodies = kept.generated_bodies.clone();
+            generator_listing = kept.generator_listing.clone();
+            let answer = (kept.bodies.clone(), kept.refusal.clone());
+            serve_keep_answer(kept);
+            return answer;
+        }
         let mut bodies: Vec<Option<String>> = Vec::new();
         let mut result: Option<(i32, String)> = None;
         let mut projection_refusal: Option<String> = None;
@@ -1181,6 +1291,22 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         };
         (bodies, refusal)
     });
+    if !answer_kept {
+        serve_keep_answer(KeptAnswer {
+            root: root.clone(),
+            asked,
+            observed: observed.clone(),
+            bodies: bodies.clone(),
+            refusal: refusal.clone(),
+            generated_bodies: generated_bodies.clone(),
+            generator_listing: generator_listing.clone(),
+            generated_steps: generated_timings
+                .iter()
+                .map(|(media_type, _, steps)| (media_type.clone(), *steps))
+                .collect(),
+            elaborations: shared_checks.asked(),
+        });
+    }
 
     let mut fields = vec![
         ("spec", Json::Str(SERVE_ANSWER_SPEC.to_owned())),

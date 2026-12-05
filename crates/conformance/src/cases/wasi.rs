@@ -2772,6 +2772,78 @@ pub(crate) fn serve_kept_check() {
             _ => assert!(made <= 1, "CL-38: state {state}: at most one check"),
         }
     }
+
+    // The bodies of the diagnostics and the projection are kept with the
+    // check: a repeated question is answered from them with no check made,
+    // and every answer is the one a fresh process gives.
+    let params = serde_json::json!({
+        "request": serde_json::from_str::<serde_json::Value>(&projection_request(&[(
+            "Production.Main.sumAll",
+            "sum_all",
+            &["rust-std"],
+        )]))
+        .expect("a request")
+    });
+    let projected = |files: &std::collections::BTreeMap<String, String>| {
+        let mut line: serde_json::Value = serde_json::from_str(&serve_request(
+            files,
+            &[RESULT, PROJECTION],
+            &params,
+            "j",
+        ))
+        .expect("a request");
+        line["timing"] = serde_json::json!(true);
+        format!("{line}
+")
+    };
+    // The example, the example again, `Main` broken, and the example.
+    let broken = |state: usize| state == 2;
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for state in 0..4 {
+        let project = copy(&example);
+        if broken(state) {
+            std::fs::write(project.root.join("src/Main.lex.tex").as_std_path(), BROKEN)
+                .expect("write");
+        }
+        let line = projected(&labels(&project.root));
+        fresh.push(without_timing(&serve_one(&project.root, &line)).0);
+        lines.push(line);
+    }
+    let kept_project = copy(&example);
+    let main = kept_project.root.join("src/Main.lex.tex");
+    let original = example.join("src/Main.lex.tex");
+    let steps: Vec<(usize, Box<dyn FnOnce() + '_>)> = vec![
+        (
+            2,
+            Box::new(|| std::fs::write(main.as_std_path(), BROKEN).expect("write")),
+        ),
+        (
+            3,
+            Box::new(|| {
+                std::fs::copy(original.as_std_path(), main.as_std_path()).expect("restore");
+            }),
+        ),
+    ];
+    let (exit, kept) = serve_native(&kept_project.root, lines, steps);
+    assert_eq!(exit, 0, "CL-38: the kept process ends with 0");
+    for (state, line) in kept.iter().enumerate() {
+        let (answer, timing) = without_timing(line);
+        assert_eq!(
+            answer, fresh[state],
+            "CL-38: projection state {state}: a kept process answers as a process of its own does"
+        );
+        let made: u64 = timing
+            .expect("times were asked for")
+            .as_array()
+            .expect("a row for each facet")
+            .iter()
+            .map(|row| row["checks"].as_u64().expect("a count"))
+            .sum();
+        if state == 1 {
+            assert_eq!(made, 0, "CL-38: the repeated question is answered from kept bodies");
+        }
+    }
     eprintln!("CL-38: a kept check is used again only while what it read holds");
 }
 
