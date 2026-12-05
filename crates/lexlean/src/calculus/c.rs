@@ -1,6 +1,8 @@
-//! The `c-core` target (uncertified slice): C11 printed by the generic printer
-//! from the C language module `language/c-1.2/CLanguage.lex.tex`. This file
-//! holds no C: the rows and the runtime are the module's data.
+//! The C targets (uncertified): C11 printed by the generic printer from a C
+//! language module. `c-core` (`language/c-1.2/CLanguage.lex.tex`) holds no
+//! heap storage; `c-std` (`language/c-1.2/CStdLanguage.lex.tex`) holds heap
+//! values as reference-counted cells. This file holds no C: the rows and the
+//! runtimes are the modules' data.
 
 use crate::artifact::content_id::Kappa;
 
@@ -11,19 +13,39 @@ use super::{Program, Ty};
 /// The registry id of the target.
 pub const TARGET: &str = "c-core";
 
-/// The κ of the printed runtime: the module's runtime lines, each ended by a
+/// The registry id of the hosted target with reference-counted heap cells.
+pub const STD_TARGET: &str = "c-std";
+
+/// The embedded path of `c-std`'s language module.
+pub const STD_PATH: &str = "language/c-1.2/CStdLanguage.lex.tex";
+
+/// `c-std`'s language module, decoded once.
+///
+/// # Errors
+///
+/// When the module is not embedded or does not decode.
+pub fn std_language() -> Result<&'static Language, String> {
+    Language::embedded(STD_PATH)
+}
+
+/// The κ of a module's printed runtime: its runtime lines, each ended by a
 /// newline, exactly as every package carries them.
+fn runtime_of(language: &Language) -> Kappa {
+    let mut text = String::new();
+    for line in language.runtime() {
+        text.push_str(line);
+        text.push('\n');
+    }
+    Kappa::of(text.as_bytes())
+}
+
+/// The κ of `c-core`'s printed runtime.
 ///
 /// # Errors
 ///
 /// When the embedded module does not decode.
 pub fn runtime_kappa() -> Result<Kappa, String> {
-    let mut text = String::new();
-    for line in Language::embedded_c()?.runtime() {
-        text.push_str(line);
-        text.push('\n');
-    }
-    Ok(Kappa::of(text.as_bytes()))
+    Ok(runtime_of(Language::embedded_c()?))
 }
 
 /// The runtime's κ-label and the κ-label of the target's own source, this
@@ -35,6 +57,18 @@ pub fn runtime_kappa() -> Result<Kappa, String> {
 /// When the embedded module does not decode.
 pub fn descriptor_kappas() -> Result<(Kappa, Kappa), String> {
     Ok((runtime_kappa()?, Kappa::of(include_bytes!("c.rs"))))
+}
+
+/// As [`descriptor_kappas`], for `c-std`.
+///
+/// # Errors
+///
+/// When the embedded module does not decode.
+pub fn descriptor_kappas_std() -> Result<(Kappa, Kappa), String> {
+    Ok((
+        runtime_of(std_language()?),
+        Kappa::of(include_bytes!("c.rs")),
+    ))
 }
 
 /// The external name of a package's export. C has one global namespace, so
@@ -107,10 +141,53 @@ pub fn admit(core: &imperative::CoreProgram) -> Result<(), String> {
             "c-core realizes no heap storage, and this program holds or builds some".to_owned(),
         );
     }
-    if let Some(ty) = self_holding_closure(core) {
+    if let Some(ty) = self_holding_closure(core, false) {
         return Err(format!("c-core realizes no heap storage, and a closure of {ty:?} captures a value holding its own type"));
     }
     Ok(())
+}
+
+/// Refuses a core program `c-std` cannot hold: a closure that holds its own
+/// function type by value (a list holds it by pointer, which is fine).
+///
+/// # Errors
+///
+/// The reason.
+pub fn admit_std(core: &imperative::CoreProgram) -> Result<(), String> {
+    if let Some(ty) = self_holding_closure(core, true) {
+        return Err(format!(
+            "c-std holds closures by value, and a closure of {ty:?} captures a value holding its own type"
+        ));
+    }
+    Ok(())
+}
+
+/// The `c-std` translation unit of `entry`, exported as `name`, with a given
+/// module: the conformance case prints with planted copies of it.
+///
+/// # Errors
+///
+/// As [`admit_std`], or a construct the module has no row for.
+pub fn render_std_with(
+    language: &Language,
+    program: &Program,
+    entry: u64,
+    name: &str,
+    program_kappa: &str,
+) -> Result<String, String> {
+    let core = lower_std(program)?;
+    Printer::new(language, &core).module(program, entry, name, program_kappa)
+}
+
+/// The core program of `program`, refused when `c-std` cannot hold it.
+///
+/// # Errors
+///
+/// As [`admit_std`].
+pub fn lower_std(program: &Program) -> Result<imperative::CoreProgram, String> {
+    let core = imperative::lower(program)?;
+    admit_std(&core)?;
+    Ok(core)
 }
 
 /// The flags every printed package is held to: the C11 subset, warning-free.
@@ -127,14 +204,31 @@ pub const FLAGS: &str =
 ///
 /// As [`render`].
 pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String> {
+    admit(&request.lowered.core)?;
+    package_of(TARGET, Language::embedded_c()?, request)
+}
+
+/// The files of a `c-std` package, as [`package`] lays them out.
+///
+/// # Errors
+///
+/// As [`admit_std`], or a construct the module has no row for.
+pub fn package_std(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String> {
+    admit_std(&request.lowered.core)?;
+    package_of(STD_TARGET, std_language()?, request)
+}
+
+fn package_of(
+    target: &str,
+    language: &Language,
+    request: &PackageRequest<'_>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
     let (program, entry, label) = (request.program, request.entry, request.program_kappa);
     // The root is lowered once for every language target: read that lowering.
     let core = &request.lowered.core;
-    admit(core)?;
-    let language = Language::embedded_c()?;
     let name = export_name(request.name, request.export);
-    let (runtime, renderer) = language_target(TARGET)
-        .map_or_else(|| Err(format!("no language target `{TARGET}`")), Ok)?
+    let (runtime, renderer) = language_target(target)
+        .map_or_else(|| Err(format!("no language target `{target}`")), Ok)?
         .kappas()?;
     let mut printer = Printer::of(language, request.lowered);
     let (source, printed_from) = printer.module_with_provenance(program, entry, &name, label)?;
@@ -163,7 +257,7 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         "spec": "lexlean/c-provenance/1",
         "name": request.name,
         "version": request.version,
-        "target": TARGET,
+        "target": target,
         "certified": false,
         "program": label,
         "compiler_semantics": crate::compiler_semantics_id_for(crate::LANGUAGE_1_2).label(),
@@ -190,7 +284,7 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
 /// A function type some closure of which captures a value that holds that
 /// same type (directly, or through records, pairs, options, results or other
 /// closures): by value it would contain itself.
-fn self_holding_closure(core: &imperative::CoreProgram) -> Option<Ty> {
+fn self_holding_closure(core: &imperative::CoreProgram, lists_by_pointer: bool) -> Option<Ty> {
     use std::collections::{BTreeMap, BTreeSet};
     let key = |ty: &Ty| serde_json::to_string(ty).unwrap_or_default();
     // Each function type's captured types, from its dispatcher's closure arms.
@@ -230,6 +324,7 @@ fn self_holding_closure(core: &imperative::CoreProgram) -> Option<Ty> {
         core: &imperative::CoreProgram,
         captures: &BTreeMap<String, (Ty, Vec<Ty>)>,
         seen: &mut BTreeSet<String>,
+        lists: bool,
     ) -> bool {
         let here = serde_json::to_string(ty).unwrap_or_default();
         if here == target {
@@ -239,21 +334,22 @@ fn self_holding_closure(core: &imperative::CoreProgram) -> Option<Ty> {
             return false;
         }
         match ty {
-            Ty::Option { value } | Ty::List { element: value } => {
-                holds(value, target, core, captures, seen)
-            }
+            // In c-std a list is a pointer: holding one's own type through it is fine.
+            Ty::List { element } => lists && holds(element, target, core, captures, seen, lists),
+            Ty::Option { value } => holds(value, target, core, captures, seen, lists),
             Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
-                holds(a, target, core, captures, seen) || holds(b, target, core, captures, seen)
+                holds(a, target, core, captures, seen, lists)
+                    || holds(b, target, core, captures, seen, lists)
             }
             Ty::Adt { index } => core.adts.get(*index as usize).is_some_and(|adt| {
                 adt.constructors
                     .iter()
                     .flatten()
-                    .any(|field| holds(field, target, core, captures, seen))
+                    .any(|field| holds(field, target, core, captures, seen, lists))
             }),
             Ty::Fn { .. } => captures.get(&here).is_some_and(|(_, held)| {
                 held.iter()
-                    .any(|capture| holds(capture, target, core, captures, seen))
+                    .any(|capture| holds(capture, target, core, captures, seen, lists))
             }),
             Ty::Unit
             | Ty::Bool
@@ -268,7 +364,16 @@ fn self_holding_closure(core: &imperative::CoreProgram) -> Option<Ty> {
     captures.iter().find_map(|(target, (ty, held))| {
         let mut seen = BTreeSet::new();
         held.iter()
-            .any(|capture| holds(capture, target, core, &captures, &mut seen))
+            .any(|capture| {
+                holds(
+                    capture,
+                    target,
+                    core,
+                    &captures,
+                    &mut seen,
+                    !lists_by_pointer,
+                )
+            })
             .then(|| ty.clone())
     })
 }

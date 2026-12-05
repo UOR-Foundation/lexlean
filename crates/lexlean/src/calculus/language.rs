@@ -99,6 +99,13 @@ pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[
         descriptor_kappas: super::c::descriptor_kappas,
         package: super::c::package,
     },
+    LanguageTarget {
+        id: "c-std",
+        manifest_spec: "lexlean/c-package/1",
+        module: super::c::STD_PATH,
+        descriptor_kappas: super::c::descriptor_kappas_std,
+        package: super::c::package_std,
+    },
 ];
 
 impl LanguageTarget {

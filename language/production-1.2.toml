@@ -38,6 +38,13 @@ allocation = false
 natural_bits = 64
 integer_bits = 64
 
+[[target]]
+id = "c-std"
+statement = "C11 with the hosted C library, projected uncertified: heap allocation as reference-counted cells, 64-bit natural and integer representations, and no undefined behaviour."
+allocation = true
+natural_bits = 64
+integer_bits = 64
+
 [[effect]]
 id = "allocation"
 statement = "The realization allocates heap storage; allocation failure stops it with an explicit failure."
