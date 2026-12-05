@@ -2,10 +2,10 @@
 //! from the C language module `language/c-1.2/CLanguage.lex.tex`. This file
 //! holds no C: the rows and the runtime are the module's data.
 
-use crate::artifact::content_id::{FramedHasher, Kappa};
+use crate::artifact::content_id::Kappa;
 
 use super::imperative;
-use super::language::{embedded_bytes, Language, PackageRequest, Printer, C_PATH};
+use super::language::{language_target, Language, PackageRequest, Printer};
 use super::{Program, Ty};
 
 /// The registry id of the target.
@@ -26,27 +26,15 @@ pub fn runtime_kappa() -> Result<Kappa, String> {
     Ok(Kappa::of(text.as_bytes()))
 }
 
-/// The digest of what renders `c-core`: the generic printer, this file and
-/// the language module.
-///
-/// # Errors
-///
-/// When the module is not embedded.
-pub fn renderer_digest() -> Result<Kappa, String> {
-    let mut hasher = FramedHasher::new("lexlean-c-renderer-v0");
-    hasher.frame("language.rs", include_bytes!("language.rs"));
-    hasher.frame("c.rs", include_bytes!("c.rs"));
-    hasher.frame("CLanguage.lex.tex", embedded_bytes(C_PATH)?);
-    Ok(hasher.finish())
-}
-
-/// The descriptor's runtime and renderer κ-labels (the language-target row).
+/// The runtime's κ-label and the κ-label of the target's own source, this
+/// file (the language-target row). The table adds the generic printer, the
+/// lowering and the language module, and keeps the result for the process.
 ///
 /// # Errors
 ///
 /// When the embedded module does not decode.
 pub fn descriptor_kappas() -> Result<(Kappa, Kappa), String> {
-    Ok((runtime_kappa()?, renderer_digest()?))
+    Ok((runtime_kappa()?, Kappa::of(include_bytes!("c.rs"))))
 }
 
 /// The external name of a package's export. C has one global namespace, so
@@ -88,13 +76,23 @@ pub fn render_with(language: &Language, program: &Program, entry: u64, name: &st
 /// As [`render`].
 pub fn lower(program: &Program) -> Result<imperative::CoreProgram, String> {
     let core = imperative::lower(program)?;
+    admit(&core)?;
+    Ok(core)
+}
+
+/// Refuses a core program `c-core` cannot hold.
+///
+/// # Errors
+///
+/// As [`render`].
+pub fn admit(core: &imperative::CoreProgram) -> Result<(), String> {
     if core.functions.iter().any(|function| function.heap) || core.records.iter().any(|record| record.heap) {
         return Err("c-core realizes no heap storage, and this program holds or builds some".to_owned());
     }
-    if let Some(ty) = self_holding_closure(&core) {
+    if let Some(ty) = self_holding_closure(core) {
         return Err(format!("c-core realizes no heap storage, and a closure of {ty:?} captures a value holding its own type"));
     }
-    Ok(core)
+    Ok(())
 }
 
 /// The flags every printed package is held to: the C11 subset, warning-free.
@@ -111,10 +109,13 @@ pub const FLAGS: &str = "-std=c11 -pedantic -Wall -Wextra -Wconversion -Wsign-co
 /// As [`render`].
 pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let (program, entry, label) = (request.program, request.entry, request.program_kappa);
-    let core = lower(program)?;
+    // The root is lowered once for every language target: read that lowering.
+    let core = &request.lowered.core;
+    admit(core)?;
     let language = Language::embedded_c()?;
     let name = export_name(request.name, request.export);
-    let mut printer = Printer::new(language, &core);
+    let (runtime, renderer) = language_target(TARGET).map_or_else(|| Err(format!("no language target `{TARGET}`")), Ok)?.kappas()?;
+    let mut printer = Printer::of(language, request.lowered);
     let (source, printed_from) = printer.module_with_provenance(program, entry, &name, label)?;
     let header = printer.interface(program, entry, &name, label)?.map_or_else(|| Err("the C module has no `interface` row".to_owned()), Ok)?;
     let source_path = format!("src/{}.c", request.name);
@@ -132,8 +133,8 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         "program": label,
         "compiler_semantics": crate::compiler_semantics_id_for(crate::LANGUAGE_1_2).label(),
         "language": language.kappa().label(),
-        "runtime": runtime_kappa()?.label(),
-        "renderer": renderer_digest()?.label(),
+        "runtime": runtime.label(),
+        "renderer": renderer.label(),
         "export": name,
         "exports": [{"name": request.export, "function": entry, "symbol": name}],
         "recursive_functions": recursive,
@@ -142,9 +143,7 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         "files": files,
         "printed_from": printed_from,
     });
-    let provenance = crate::artifact::canonical_json::Json::parse(provenance.to_string().as_bytes())
-        .map_err(|error| format!("provenance: {error}"))?
-        .to_file_bytes();
+    let provenance = crate::artifact::canonical_ser::to_file_bytes(&provenance).map_err(|error| format!("provenance: {error}"))?;
     Ok(vec![(source_path, source.into_bytes()), (header_path, header.into_bytes()), ("provenance.json".to_owned(), provenance)])
 }
 

@@ -93,6 +93,7 @@ pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
 }, LanguageTarget {
     id: "c-core",
     manifest_spec: "lexlean/c-package/1",
+    module: C_PATH,
     descriptor_kappas: super::c::descriptor_kappas,
     package: super::c::package,
 }];
