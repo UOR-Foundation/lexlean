@@ -127,7 +127,8 @@ pub fn module_name(package: &str) -> String {
 /// As [`render`].
 pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let module = module_name(request.name);
-    let text = render(
+    // The root's one shared lowering: no language lowers it again.
+    let text = Printer::of(language()?, request.lowered).module(
         request.program,
         request.entry,
         request.export,
