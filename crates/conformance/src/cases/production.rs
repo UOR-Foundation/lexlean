@@ -598,9 +598,8 @@ pub fn run(id: &str) {
             assert_eq!((descriptor.natural_bits, descriptor.integer_bits), (64, 64), "PD-13: 64-bit representations");
             let project = P::copy_example("production");
             let main = project.read_raw(MAIN);
-            let no_allocation = "targets: [rust-core, rust-std, ts-std]";
-            assert_eq!(main.matches(no_allocation).count(), 4, "PD-13: four roots need no allocation");
-            project.write_raw(MAIN, &main.replace(no_allocation, "targets: [c-core, rust-core, rust-std, ts-std]"));
+            let declared = main.lines().filter(|line| line.contains("production: {") && line.contains("c-core")).count();
+            assert_eq!(declared, 4, "PD-13: the example declares c-core on its four roots that need no allocation");
             let report = main_report(&project);
             for name in ["checkedSum", "halvings", "quadruple", "shapeArea"] {
                 let realized = root(&report, name);
@@ -608,9 +607,10 @@ pub fn run(id: &str) {
             }
             let mutated = P::copy_example("production");
             let main = mutated.read_raw(MAIN);
-            let allocating = "effects: [allocation, overflow, recursion], targets: [rust-std, ts-std]";
-            assert!(main.contains(allocating), "PD-13: sumAll declares allocation");
-            mutated.write_raw(MAIN, &main.replacen(allocating, "effects: [allocation, overflow, recursion], targets: [c-core, rust-std, ts-std]", 1));
+            // Whatever other targets sumAll declares, c-core sorts first.
+            let allocating = "effects: [allocation, overflow, recursion], targets: [";
+            assert_eq!(main.matches(allocating).count(), 1, "PD-13: sumAll declares allocation");
+            mutated.write_raw(MAIN, &main.replacen(allocating, &format!("{allocating}c-core, "), 1));
             let error = mutated.check_fails_with("LLT4005");
             let text = error.to_string();
             assert!(
