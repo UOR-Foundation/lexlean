@@ -87,7 +87,7 @@
 \noindent Closure 1: binds \texttt{(current)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Bool}.\par
-\noindent Definition: \texttt{(Nat.beq (((LexLeanCollections.iterateUntil ((fun (current : Nat) => (if ((Nat.blt (1) (current)) \&\& (Nat.beq ((LexLeanRuntime.remainder (current) (2) (0) : Nat)) (0))) then Option.some ((LexLeanRuntime.quotient (current) (2) (0) : Nat)) else Option.none))) (64) (value) : (Prod (Nat) (Bool)))).1) (1))}.\par
+\noindent Definition: \texttt{(Nat.beq (((LexLeanCollections.iterateUntil ((fun (current : Nat) => (if ((Nat.blt (1) (current)) \&\& (Nat.beq ((LexLeanRuntime.remainder (current) (2) (0) : Nat)) (0))) then (Option.some ((LexLeanRuntime.quotient (current) (2) (0) : Nat)) : Option (Nat)) else (Option.none : Option (Nat))))) (64) (value) : (Prod (Nat) (Bool)))).1) (1))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{scalarWidth}}
 \noindent Kind: \texttt{definition}.\par
@@ -101,14 +101,14 @@
 \noindent Parameters: \texttt{(position : Nat) (stack : List (Frame))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Measure)}.\par
-\noindent Definition: \texttt{Option.some ((\{ position := position, ok := true, stack := stack \} : Measure))}.\par
+\noindent Definition: \texttt{(Option.some ((\{ position := position, ok := true, stack := stack \} : Measure)) : Option (Measure))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{refused}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Measure)}.\par
-\noindent Definition: \texttt{Option.some ((\{ position := position, ok := false, stack := ([] : List (Frame)) \} : Measure))}.\par
+\noindent Definition: \texttt{(Option.some ((\{ position := position, ok := false, stack := ([] : List (Frame)) \} : Measure)) : Option (Measure))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{element}}
 \noindent Kind: \texttt{definition}.\par
@@ -122,7 +122,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (state : Measure)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Measure)}.\par
-\noindent Definition: \texttt{(if (state).ok then (match (state).stack with | List.nil => Option.none | List.cons top rest => (if (Nat.beq ((top).remaining) (0)) then measured ((state).position) (rest) else element (subject) ((state).position) (top) (((\{ tag := (top).tag, remaining := (LexLeanRuntime.subtract ((top).remaining) (1) : Nat), depth := (top).depth \} : Frame) :: rest)))) else Option.none)}.\par
+\noindent Definition: \texttt{(if (state).ok then (match (state).stack with | List.nil => (Option.none : Option (Measure)) | List.cons top rest => (if (Nat.beq ((top).remaining) (0)) then measured ((state).position) (rest) else element (subject) ((state).position) (top) (((\{ tag := (top).tag, remaining := (LexLeanRuntime.subtract ((top).remaining) (1) : Nat), depth := (top).depth \} : Frame) :: rest)))) else (Option.none : Option (Measure)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{measure}}
 \noindent Kind: \texttt{definition}.\par
@@ -249,7 +249,7 @@
 \noindent Closure 1: binds \texttt{(state, tensor)}, captures \texttt{(alignment, start, subject)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(let alignment : Nat := (<U+00AB>section<U+00BB>).alignment; (let start : Nat := alignUp ((tensors).position) (alignment); (let emitted : Emit := (LexLeanCollections.listFold ((fun (state : Emit) (tensor : Tensor) => emitTensor (subject) (start) (alignment) (state) (tensor))) ((\{ ok := true, offset := 0, out := ByteArray.mk \#[] \} : Emit)) ((tensors).entries) : Emit); (if (emitted).ok then Option.some ((LexLeanRuntime.append (LexLeanStd.Text.sliceOr (subject) (0) (24)) ((LexLeanRuntime.append (writeLe (alignment) (8)) ((LexLeanRuntime.append (pairBytes ((<U+00AB>section<U+00BB>).entries)) ((emitted).out) : ByteArray)) : ByteArray)) : ByteArray)) else Option.none))))}.\par
+\noindent Definition: \texttt{(let alignment : Nat := (<U+00AB>section<U+00BB>).alignment; (let start : Nat := alignUp ((tensors).position) (alignment); (let emitted : Emit := (LexLeanCollections.listFold ((fun (state : Emit) (tensor : Tensor) => emitTensor (subject) (start) (alignment) (state) (tensor))) ((\{ ok := true, offset := 0, out := ByteArray.mk \#[] \} : Emit)) ((tensors).entries) : Emit); (if (emitted).ok then (Option.some ((LexLeanRuntime.append (LexLeanStd.Text.sliceOr (subject) (0) (24)) ((LexLeanRuntime.append (writeLe (alignment) (8)) ((LexLeanRuntime.append (pairBytes ((<U+00AB>section<U+00BB>).entries)) ((emitted).out) : ByteArray)) : ByteArray)) : ByteArray)) : Option (ByteArray)) else (Option.none : Option (ByteArray))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{canonicalGguf}}
 \noindent Kind: \texttt{definition}.\par
@@ -259,7 +259,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(let total : Nat := (LexLeanRuntime.length (subject) : Nat); (if ((Nat.ble (24) (total)) \&\& (LexLeanRuntime.equal (LexLeanStd.Text.sliceOr (subject) (0) (8)) (ByteArray.mk \#[71, 71, 85, 70, 3, 0, 0, 0]) : Bool)) then (let tensorCount : Nat := readLe (subject) (8) (8); (let pairCount : Nat := readLe (subject) (16) (8); (if ((Nat.ble (pairCount) (total)) \&\& (Nat.ble (tensorCount) (total))) then (let <U+00AB>section<U+00BB> : Section := (LexLeanCollections.iterate ((fun (state : Section) => sectionStep (subject) (state))) (pairCount) ((\{ position := 24, ok := true, alignment := 32, entries := ([] : List ((Prod (ByteArray) (ByteArray)))) \} : Section)) : Section); (if (<U+00AB>section<U+00BB>).ok then (let tensors : Tensors := (LexLeanCollections.iterate ((fun (state : Tensors) => tensorStep (subject) (state))) (tensorCount) ((\{ position := (<U+00AB>section<U+00BB>).position, ok := true, entries := ([] : List (Tensor)) \} : Tensors)) : Tensors); (if (tensors).ok then skeleton (subject) (<U+00AB>section<U+00BB>) (tensors) else Option.none)) else Option.none)) else Option.none))) else Option.none))}.\par
+\noindent Definition: \texttt{(let total : Nat := (LexLeanRuntime.length (subject) : Nat); (if ((Nat.ble (24) (total)) \&\& (LexLeanRuntime.equal (LexLeanStd.Text.sliceOr (subject) (0) (8)) (ByteArray.mk \#[71, 71, 85, 70, 3, 0, 0, 0]) : Bool)) then (let tensorCount : Nat := readLe (subject) (8) (8); (let pairCount : Nat := readLe (subject) (16) (8); (if ((Nat.ble (pairCount) (total)) \&\& (Nat.ble (tensorCount) (total))) then (let <U+00AB>section<U+00BB> : Section := (LexLeanCollections.iterate ((fun (state : Section) => sectionStep (subject) (state))) (pairCount) ((\{ position := 24, ok := true, alignment := 32, entries := ([] : List ((Prod (ByteArray) (ByteArray)))) \} : Section)) : Section); (if (<U+00AB>section<U+00BB>).ok then (let tensors : Tensors := (LexLeanCollections.iterate ((fun (state : Tensors) => tensorStep (subject) (state))) (tensorCount) ((\{ position := (<U+00AB>section<U+00BB>).position, ok := true, entries := ([] : List (Tensor)) \} : Tensors)) : Tensors); (if (tensors).ok then skeleton (subject) (<U+00AB>section<U+00BB>) (tensors) else (Option.none : Option (ByteArray)))) else (Option.none : Option (ByteArray)))) else (Option.none : Option (ByteArray))))) else (Option.none : Option (ByteArray))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{ggufLabel}}
 \noindent Kind: \texttt{definition}.\par
@@ -267,7 +267,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match canonicalGguf (subject) with | Option.some canonical => Option.some (LexLeanKappa.Label.kappaLabel (canonical)) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match canonicalGguf (subject) with | Option.some canonical => (Option.some (LexLeanKappa.Label.kappaLabel (canonical)) : Option (ByteArray)) | Option.none => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{ggufLabelOn}}
 \noindent Kind: \texttt{definition}.\par
@@ -275,6 +275,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match canonicalGguf (subject) with | Option.some canonical => LexLeanKappa.Axis.labelOn (axis) (canonical) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match canonicalGguf (subject) with | Option.some canonical => LexLeanKappa.Axis.labelOn (axis) (canonical) | Option.none => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}

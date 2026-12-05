@@ -73,7 +73,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (state : Varint)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Varint)}.\par
-\noindent Definition: \texttt{(if (state).done then Option.none else (let position : Nat := (state).position; (if ((Nat.ble ((LexLeanRuntime.length (subject) : Nat)) (position)) || (Nat.ble (70) ((state).shift))) then Option.some ((\{ position := position, value := 0, shift := 0, scale := 1, ok := false, done := true \} : Varint)) else (let byte : Nat := LexLeanKappa.Label.byteNat (subject) (position); (let low : Nat := (LexLeanRuntime.remainder (byte) (128) (0) : Nat); (let term : Nat := (if (Nat.beq ((state).shift) (63)) then (LexLeanRuntime.multiply ((LexLeanRuntime.remainder (low) (2) (0) : Nat)) ((state).scale) : Nat) else (LexLeanRuntime.multiply (low) ((state).scale) : Nat)); Option.some ((\{ position := (position + 1), value := ((state).value + term), shift := ((state).shift + 7), scale := (if (Nat.blt ((state).shift) (63)) then (LexLeanRuntime.multiply ((state).scale) (128) : Nat) else (state).scale), ok := true, done := (Nat.blt (byte) (128)) \} : Varint))))))))}.\par
+\noindent Definition: \texttt{(if (state).done then (Option.none : Option (Varint)) else (let position : Nat := (state).position; (if ((Nat.ble ((LexLeanRuntime.length (subject) : Nat)) (position)) || (Nat.ble (70) ((state).shift))) then (Option.some ((\{ position := position, value := 0, shift := 0, scale := 1, ok := false, done := true \} : Varint)) : Option (Varint)) else (let byte : Nat := LexLeanKappa.Label.byteNat (subject) (position); (let low : Nat := (LexLeanRuntime.remainder (byte) (128) (0) : Nat); (let term : Nat := (if (Nat.beq ((state).shift) (63)) then (LexLeanRuntime.multiply ((LexLeanRuntime.remainder (low) (2) (0) : Nat)) ((state).scale) : Nat) else (LexLeanRuntime.multiply (low) ((state).scale) : Nat)); (Option.some ((\{ position := (position + 1), value := ((state).value + term), shift := ((state).shift + 7), scale := (if (Nat.blt ((state).shift) (63)) then (LexLeanRuntime.multiply ((state).scale) (128) : Nat) else (state).scale), ok := true, done := (Nat.blt (byte) (128)) \} : Varint)) : Option (Varint))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{varint}}
 \noindent Kind: \texttt{definition}.\par
@@ -88,14 +88,14 @@
 \noindent Parameters: \texttt{(state : Scan)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Scan)}.\par
-\noindent Definition: \texttt{Option.some ((\{ position := (state).position, ok := false, done := true, fields := ([] : List (Field)) \} : Scan))}.\par
+\noindent Definition: \texttt{(Option.some ((\{ position := (state).position, ok := false, done := true, fields := ([] : List (Field)) \} : Scan)) : Option (Scan))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{pushField}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(state : Scan) (stop : Nat) (number : Nat) (wire : Nat) (value : Nat) (payload : ByteArray) (next : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Scan)}.\par
-\noindent Definition: \texttt{Option.some ((\{ position := next, ok := true, done := (Nat.beq (number) (stop)), fields := ((\{ number := number, wire := wire, value := value, payload := payload \} : Field) :: (state).fields) \} : Scan))}.\par
+\noindent Definition: \texttt{(Option.some ((\{ position := next, ok := true, done := (Nat.beq (number) (stop)), fields := ((\{ number := number, wire := wire, value := value, payload := payload \} : Field) :: (state).fields) \} : Scan)) : Option (Scan))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{fieldValue}}
 \noindent Kind: \texttt{definition}.\par
@@ -109,7 +109,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (stop : Nat) (state : Scan)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Scan)}.\par
-\noindent Definition: \texttt{(if ((state).done || (Nat.ble ((LexLeanRuntime.length (subject) : Nat)) ((state).position))) then Option.none else (let read : (Prod (Bool) ((Prod (Nat) (Nat)))) := varint (subject) ((state).position); (let tag : Nat := ((read).2).1; (let number : Nat := (LexLeanRuntime.quotient (tag) (8) (0) : Nat); (if ((read).1 \&\& (Nat.blt (0) (number))) then fieldValue (subject) (stop) (state) (number) ((LexLeanRuntime.remainder (tag) (8) (0) : Nat)) (((read).2).2) else failScan (state))))))}.\par
+\noindent Definition: \texttt{(if ((state).done || (Nat.ble ((LexLeanRuntime.length (subject) : Nat)) ((state).position))) then (Option.none : Option (Scan)) else (let read : (Prod (Bool) ((Prod (Nat) (Nat)))) := varint (subject) ((state).position); (let tag : Nat := ((read).2).1; (let number : Nat := (LexLeanRuntime.quotient (tag) (8) (0) : Nat); (if ((read).1 \&\& (Nat.blt (0) (number))) then fieldValue (subject) (stop) (state) (number) ((LexLeanRuntime.remainder (tag) (8) (0) : Nat)) (((read).2).2) else failScan (state))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{scan}}
 \noindent Kind: \texttt{definition}.\par
@@ -221,7 +221,7 @@
 \noindent Parameters: \texttt{(payload : ByteArray) (state : Decoded)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Decoded)}.\par
-\noindent Definition: \texttt{(if ((state).ok \&\& (Nat.blt ((state).position) ((LexLeanRuntime.length (payload) : Nat)))) then (let read : (Prod (Bool) ((Prod (Nat) (Nat)))) := varint (payload) ((state).position); (if (read).1 then Option.some ((\{ position := ((read).2).2, ok := true, values := (((read).2).1 :: (state).values) \} : Decoded)) else Option.some ((\{ position := 0, ok := false, values := ([] : List (Nat)) \} : Decoded)))) else Option.none)}.\par
+\noindent Definition: \texttt{(if ((state).ok \&\& (Nat.blt ((state).position) ((LexLeanRuntime.length (payload) : Nat)))) then (let read : (Prod (Bool) ((Prod (Nat) (Nat)))) := varint (payload) ((state).position); (if (read).1 then (Option.some ((\{ position := ((read).2).2, ok := true, values := (((read).2).1 :: (state).values) \} : Decoded)) : Option (Decoded)) else (Option.some ((\{ position := 0, ok := false, values := ([] : List (Nat)) \} : Decoded)) : Option (Decoded)))) else (Option.none : Option (Decoded)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{decodeAll}}
 \noindent Kind: \texttt{definition}.\par
@@ -327,7 +327,7 @@
 \noindent Parameters: \texttt{(state : Digesting)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Digesting)}.\par
-\noindent Definition: \texttt{(if (state).done then Option.none else (match (state).stack with | List.nil => Option.none | List.cons top rest => (match (top).fields with | List.nil => Option.some (absorb (rest) (LexLeanKappa.Gguf.digest ((top).acc))) | List.cons field later => (let acc : ByteArray := (LexLeanRuntime.append ((top).acc) (fieldHead (field)) : ByteArray); (let depth : Nat := (top).depth; (let payload : ByteArray := (field).payload; (let inner : (Prod (Bool) (List (Field))) := parsed (payload); (let nested : Bool := (((Nat.beq ((field).wire) (2)) \&\& (Nat.blt (depth) (32))) \&\& ((Nat.blt (0) ((LexLeanRuntime.length (payload) : Nat))) \&\& (inner).1)); (if nested then Option.some ((\{ stack := ((\{ fields := byNumber ((inner).2), acc := ByteArray.mk \#[], depth := (depth + 1) \} : Frame) :: ((\{ fields := later, acc := acc, depth := depth \} : Frame) :: rest)), result := ByteArray.mk \#[], done := false \} : Digesting)) else Option.some ((\{ stack := ((\{ fields := later, acc := (if (Nat.beq ((field).wire) (2)) then (LexLeanRuntime.append (acc) (LexLeanKappa.Gguf.digest (payload)) : ByteArray) else acc), depth := depth \} : Frame) :: rest), result := ByteArray.mk \#[], done := false \} : Digesting)))))))))))}.\par
+\noindent Definition: \texttt{(if (state).done then (Option.none : Option (Digesting)) else (match (state).stack with | List.nil => (Option.none : Option (Digesting)) | List.cons top rest => (match (top).fields with | List.nil => (Option.some (absorb (rest) (LexLeanKappa.Gguf.digest ((top).acc))) : Option (Digesting)) | List.cons field later => (let acc : ByteArray := (LexLeanRuntime.append ((top).acc) (fieldHead (field)) : ByteArray); (let depth : Nat := (top).depth; (let payload : ByteArray := (field).payload; (let inner : (Prod (Bool) (List (Field))) := parsed (payload); (let nested : Bool := (((Nat.beq ((field).wire) (2)) \&\& (Nat.blt (depth) (32))) \&\& ((Nat.blt (0) ((LexLeanRuntime.length (payload) : Nat))) \&\& (inner).1)); (if nested then (Option.some ((\{ stack := ((\{ fields := byNumber ((inner).2), acc := ByteArray.mk \#[], depth := (depth + 1) \} : Frame) :: ((\{ fields := later, acc := acc, depth := depth \} : Frame) :: rest)), result := ByteArray.mk \#[], done := false \} : Digesting)) : Option (Digesting)) else (Option.some ((\{ stack := ((\{ fields := later, acc := (if (Nat.beq ((field).wire) (2)) then (LexLeanRuntime.append (acc) (LexLeanKappa.Gguf.digest (payload)) : ByteArray) else acc), depth := depth \} : Frame) :: rest), result := ByteArray.mk \#[], done := false \} : Digesting)) : Option (Digesting)))))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{protoDigest}}
 \noindent Kind: \texttt{definition}.\par
@@ -501,7 +501,7 @@
 \noindent Closure 1: binds \texttt{(out, item)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Machine)}.\par
-\noindent Definition: \texttt{(if (state).ok then (match (state).tasks with | List.nil => Option.none | List.cons task rest => (if (task).graph then (let expanded : (Prod (Bool) (List (Task))) := graphTasks ((task).body) ((task).depth); (if (expanded).1 then Option.some ((\{ ok := true, out := (state).out, tasks := (LexLeanCollections.listFold ((fun (out : List (Task)) (item : Task) => (item :: out))) (rest) (reverseTasks ((expanded).2)) : List (Task)) \} : Machine)) else Option.some ((\{ ok := false, out := ByteArray.mk \#[], tasks := ([] : List (Task)) \} : Machine)))) else Option.some ((\{ ok := true, out := (LexLeanRuntime.append ((state).out) ((task).body) : ByteArray), tasks := rest \} : Machine)))) else Option.none)}.\par
+\noindent Definition: \texttt{(if (state).ok then (match (state).tasks with | List.nil => (Option.none : Option (Machine)) | List.cons task rest => (if (task).graph then (let expanded : (Prod (Bool) (List (Task))) := graphTasks ((task).body) ((task).depth); (if (expanded).1 then (Option.some ((\{ ok := true, out := (state).out, tasks := (LexLeanCollections.listFold ((fun (out : List (Task)) (item : Task) => (item :: out))) (rest) (reverseTasks ((expanded).2)) : List (Task)) \} : Machine)) : Option (Machine)) else (Option.some ((\{ ok := false, out := ByteArray.mk \#[], tasks := ([] : List (Task)) \} : Machine)) : Option (Machine)))) else (Option.some ((\{ ok := true, out := (LexLeanRuntime.append ((state).out) ((task).body) : ByteArray), tasks := rest \} : Machine)) : Option (Machine)))) else (Option.none : Option (Machine)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{graphBytes}}
 \noindent Kind: \texttt{definition}.\par
@@ -528,7 +528,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(let all : (Prod (Bool) (List (Field))) := parsed (subject); (let fields : List (Field) := (all).2; (let version : Field := firstIn (fields) (1); (let opsets : (Prod (Bool) (ByteArray)) := opsetBytes (fields); (let graph : ByteArray := bytesOf (firstIn (fields) (7)); (let emitted : (Prod (Bool) (ByteArray)) := graphBytes (graph); (let pairs : (Prod (Bool) (ByteArray)) := pairDigests (subject) (14); (if ((((all).1 \&\& hasVarint (version)) \&\& (((Nat.blt (0) ((version).value)) \&\& (Nat.ble ((version).value) (13))) \&\& (opsets).1)) \&\& (((Nat.blt (0) ((LexLeanRuntime.length (graph) : Nat))) \&\& (emitted).1) \&\& (pairs).1)) then Option.some ((LexLeanRuntime.append (LexLeanKappa.Gguf.writeLe ((version).value) (8)) ((LexLeanRuntime.append ((opsets).2) ((LexLeanRuntime.append ((emitted).2) ((LexLeanRuntime.append (LexLeanKappa.Gguf.digest (bytesOf (firstIn (fields) (2)))) ((LexLeanRuntime.append (LexLeanKappa.Gguf.digest (bytesOf (firstIn (fields) (3)))) ((LexLeanRuntime.append (LexLeanKappa.Gguf.digest (bytesOf (firstIn (fields) (4)))) ((LexLeanRuntime.append (LexLeanKappa.Gguf.writeLe (varintOf (firstIn (fields) (5))) (8)) ((pairs).2) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) else Option.none))))))))}.\par
+\noindent Definition: \texttt{(let all : (Prod (Bool) (List (Field))) := parsed (subject); (let fields : List (Field) := (all).2; (let version : Field := firstIn (fields) (1); (let opsets : (Prod (Bool) (ByteArray)) := opsetBytes (fields); (let graph : ByteArray := bytesOf (firstIn (fields) (7)); (let emitted : (Prod (Bool) (ByteArray)) := graphBytes (graph); (let pairs : (Prod (Bool) (ByteArray)) := pairDigests (subject) (14); (if ((((all).1 \&\& hasVarint (version)) \&\& (((Nat.blt (0) ((version).value)) \&\& (Nat.ble ((version).value) (13))) \&\& (opsets).1)) \&\& (((Nat.blt (0) ((LexLeanRuntime.length (graph) : Nat))) \&\& (emitted).1) \&\& (pairs).1)) then (Option.some ((LexLeanRuntime.append (LexLeanKappa.Gguf.writeLe ((version).value) (8)) ((LexLeanRuntime.append ((opsets).2) ((LexLeanRuntime.append ((emitted).2) ((LexLeanRuntime.append (LexLeanKappa.Gguf.digest (bytesOf (firstIn (fields) (2)))) ((LexLeanRuntime.append (LexLeanKappa.Gguf.digest (bytesOf (firstIn (fields) (3)))) ((LexLeanRuntime.append (LexLeanKappa.Gguf.digest (bytesOf (firstIn (fields) (4)))) ((LexLeanRuntime.append (LexLeanKappa.Gguf.writeLe (varintOf (firstIn (fields) (5))) (8)) ((pairs).2) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) : ByteArray)) : Option (ByteArray)) else (Option.none : Option (ByteArray))))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{onnxLabel}}
 \noindent Kind: \texttt{definition}.\par
@@ -536,7 +536,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match canonicalOnnx (subject) with | Option.some canonical => Option.some (LexLeanKappa.Label.kappaLabel (canonical)) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match canonicalOnnx (subject) with | Option.some canonical => (Option.some (LexLeanKappa.Label.kappaLabel (canonical)) : Option (ByteArray)) | Option.none => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{onnxLabelOn}}
 \noindent Kind: \texttt{definition}.\par
@@ -544,6 +544,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match canonicalOnnx (subject) with | Option.some canonical => LexLeanKappa.Axis.labelOn (axis) (canonical) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match canonicalOnnx (subject) with | Option.some canonical => LexLeanKappa.Axis.labelOn (axis) (canonical) | Option.none => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}
