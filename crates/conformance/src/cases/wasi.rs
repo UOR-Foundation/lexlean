@@ -4345,12 +4345,16 @@ pub(crate) fn serve_prefix_reuse() {
             1 | 6 => 0,
             // The last module in order changed: it alone links again.
             2 | 5 => 1,
+            // The first module changed after the last was restored: it, the
+            // module that imports it, and the last, which has production
+            // roots and reads every module before it (CL-49).
+            3 => 3,
             // A module added before the last: it and the last link.
             4 => 2,
             // `Main` links and is refused; on a refusal nothing is kept, so
             // the second facet links every module up to `Main` again.
             7 => 1 + modules,
-            // The first module changed, or nothing kept: every module links.
+            // Nothing kept: every module links.
             _ => modules,
         };
         assert_eq!(
@@ -4790,5 +4794,254 @@ pub(crate) fn serve_memory_budget() {
     eprintln!(
         "CL-48: a kept instance holds {} pages after its first answer and {last} after {saves} saves, of {KEPT_PAGES} allowed",
         pages[0]
+    );
+}
+
+/// The states of the models example a kept `serve` is asked about in CL-49,
+/// as the files that differ from the example: the example twice, the body
+/// of a definition `Flows` reads changed in `Ledger`, a definition added to
+/// `Ledger`, the body of a definition changed in `Glyphs`, a definition
+/// added to `Glyphs`, a definition `Policy` reads renamed in `Triage`, the
+/// body in `Ledger` again, and a definition added to `Session`.
+fn cutoff_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
+    let read = |path: &str| {
+        std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
+    };
+    let replaced = |path: &str, from: &str, to: &str| {
+        let text = read(path);
+        assert!(text.contains(from), "CL-49: `{path}` holds `{from}`");
+        (path.to_owned(), text.replacen(from, to, 1))
+    };
+    let added = |path: &str, name: &str| {
+        replaced(
+            path,
+            "\\end{semanticmodule}",
+            &format!(
+                "\ndefinition{{name: {name}, parameters: [s : Nat], result: Prop, body: (s <= 1)}}\n\\end{{semanticmodule}}"
+            ),
+        )
+    };
+    let ledger_body = || {
+        replaced(
+            "src/Ledger.lex.tex",
+            "body: (s <=? 100)",
+            "body: (s <=? 101)",
+        )
+    };
+    match state {
+        0 | 1 => Vec::new(),
+        2 | 7 => vec![ledger_body()],
+        3 => vec![added("src/Ledger.lex.tex", "LedgerProbe")],
+        4 => vec![replaced(
+            "src/Glyphs.lex.tex",
+            "| Glyph.g0 => 6",
+            "| Glyph.g0 => 7",
+        )],
+        5 => vec![added("src/Glyphs.lex.tex", "GlyphProbe")],
+        6 => vec![replaced(
+            "src/Triage.lex.tex",
+            "name: isRoutine,",
+            "name: isRoutineRenamed,",
+        )],
+        _ => vec![added("src/Session.lex.tex", "SessionProbe")],
+    }
+}
+
+/// The modules each state of CL-49 links again in one kept process, both
+/// facets together: every module once, none for the repeat, `Ledger` and
+/// `Main`, which has production roots and reads every module before it;
+/// `Ledger`, `Flows`, which imports it, and `Main`; `Ledger` and `Flows`
+/// for the definition that went, `Glyphs`, and `Main`; `Glyphs`, the two
+/// modules that import it, and `Main`; the modules up to `Policy`, which is
+/// refused, that changed, then every module up to it for the second facet,
+/// as a refused check keeps nothing; every module; and `Ledger`, `Session`,
+/// `Pipeline`, which imports it, and `Main`.
+const CUTOFF_LINKED: [u64; 9] = [9, 0, 2, 3, 4, 4, 11, 9, 4];
+
+/// CL-49.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_interface_cutoff() {
+    let example = support::repo_root().join("examples/models");
+    let states = CUTOFF_LINKED.len();
+    let timed = |files: &std::collections::BTreeMap<String, String>| {
+        let mut line: serde_json::Value = serde_json::from_str(&serve_request(
+            files,
+            &[RESULT, SNAPSHOT],
+            &serde_json::json!({}),
+            "c",
+        ))
+        .expect("a request");
+        line["timing"] = serde_json::json!(true);
+        format!("{line}\n")
+    };
+    let without_timing = |line: &str| {
+        let mut answer = serve_answer("CL-49", line);
+        let timing = answer
+            .as_object_mut()
+            .expect("an answer")
+            .remove("timing")
+            .expect("times were asked for");
+        (answer, timing)
+    };
+    let linked = |timing: &serde_json::Value| {
+        timing
+            .as_array()
+            .expect("a row for each facet")
+            .iter()
+            .map(|row| row["modules_checked"].as_u64().expect("a count"))
+            .sum::<u64>()
+    };
+
+    // Each state asked of a process of its own: the answer every kept
+    // process must give.
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for state in 0..states {
+        let project = copy(&example);
+        for (path, text) in cutoff_state(&example, state) {
+            std::fs::write(project.root.join(&path).as_std_path(), text).expect("write");
+        }
+        let line = timed(&labels(&project.root));
+        fresh.push(without_timing(&serve_one(&project.root, &line)).0);
+        lines.push(line);
+    }
+    let refused = |state: usize| state == 6;
+    for (state, answer) in fresh.iter().enumerate() {
+        let result: serde_json::Value =
+            serde_json::from_str(answer["facets"][0]["body"].as_str().expect("a body"))
+                .expect("a command result");
+        assert_eq!(
+            result["success"],
+            !refused(state),
+            "CL-49: state {state}: the check succeeds, or is refused for the name that went: {result}"
+        );
+    }
+    // The body of a definition is not in what a module that imports it
+    // links to: `Flows` is the same module over either body in `Ledger`.
+    let module = |answer: &serde_json::Value, name: &str| -> serde_json::Value {
+        let snapshot: serde_json::Value =
+            serde_json::from_str(answer["facets"][1]["body"].as_str().expect("a body"))
+                .expect("a semantic snapshot");
+        snapshot["modules"]
+            .as_array()
+            .expect("the modules")
+            .iter()
+            .find(|module| module["name"] == name)
+            .unwrap_or_else(|| panic!("CL-49: the snapshot holds `{name}`"))
+            .clone()
+    };
+    assert_ne!(
+        module(&fresh[0], "Ledger"),
+        module(&fresh[2], "Ledger"),
+        "CL-49: the body changed `Ledger`"
+    );
+    assert_eq!(
+        module(&fresh[0], "Flows"),
+        module(&fresh[2], "Flows"),
+        "CL-49: `Flows` is the same module over either body"
+    );
+
+    // The files of each state after the one before it: what the state
+    // before changed is restored, and what this one changes is written.
+    let edits = |state: usize| -> Vec<(String, String)> {
+        let mut edits: Vec<(String, String)> = cutoff_state(&example, state - 1)
+            .into_iter()
+            .map(|(path, _)| {
+                let original = std::fs::read_to_string(example.join(&path).as_std_path())
+                    .expect("an example file");
+                (path, original)
+            })
+            .collect();
+        edits.extend(cutoff_state(&example, state));
+        edits
+    };
+    let held = |state: usize, line: &str, host: &str| {
+        let (answer, timing) = without_timing(line);
+        assert_eq!(
+            answer, fresh[state],
+            "CL-49: state {state}: a kept {host} answers as a process of its own does"
+        );
+        assert_eq!(
+            linked(&timing),
+            CUTOFF_LINKED[state],
+            "CL-49: state {state}: the kept {host} links again only what the edit can have changed: {timing}"
+        );
+    };
+
+    // One process kept across the states.
+    let kept_project = copy(&example);
+    let root = kept_project.root.clone();
+    let steps: Vec<(usize, Box<dyn FnOnce() + '_>)> = (1..states)
+        .map(|state| {
+            let root = root.clone();
+            let edits = edits(state);
+            let step: Box<dyn FnOnce() + '_> = Box::new(move || {
+                for (path, text) in &edits {
+                    std::fs::write(root.join(path).as_std_path(), text).expect("write");
+                }
+            });
+            (state, step)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, lines.clone(), steps);
+    assert_eq!(exit, 0, "CL-49: the kept process ends with 0");
+    assert_eq!(kept.len(), states, "CL-49: one answer for each request");
+    for (state, line) in kept.iter().enumerate() {
+        held(state, line, "process");
+    }
+
+    // One kept WASI instance, entered once for each request.
+    if !wasi_backed("CL-49") {
+        return;
+    }
+    let wasm = build();
+    let (scratch, _host) = serve_host("lexlean-wasi-cutoff-");
+    let kept_host = Utf8PathBuf::from_path_buf(scratch.path().join("kept.mjs")).expect("utf8 path");
+    std::fs::write(kept_host.as_std_path(), KEPT_HOST).expect("write the kept host");
+    let steps_path =
+        Utf8PathBuf::from_path_buf(scratch.path().join("steps.json")).expect("utf8 path");
+    let run: Vec<serde_json::Value> = lines
+        .iter()
+        .enumerate()
+        .map(|(state, request)| {
+            let edits = if state == 0 { Vec::new() } else { edits(state) };
+            serde_json::json!({"edits": edits, "request": request})
+        })
+        .collect();
+    std::fs::write(
+        steps_path.as_std_path(),
+        serde_json::Value::from(run).to_string(),
+    )
+    .expect("write the steps");
+    let on_wasi = copy(&example);
+    let output = Command::new("node")
+        .args(["--no-warnings", "--no-turbo-fast-api-calls"])
+        .arg(kept_host.as_str())
+        .arg(wasm.as_str())
+        .arg(on_wasi.root.as_str())
+        .arg(scratch.path())
+        .arg(steps_path.as_str())
+        .output()
+        .expect("node runs");
+    assert!(
+        output.status.success(),
+        "CL-49: the kept instance runs: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
+    let calls = report["calls"].as_array().expect("the calls");
+    assert_eq!(calls.len(), states, "CL-49: one call for each request");
+    for (state, call) in calls.iter().enumerate() {
+        assert_eq!(
+            (&call["returned"], &call["exits"]),
+            (&serde_json::json!(0), &serde_json::json!(0)),
+            "CL-49: call {state} returns 0, and does not exit or trap"
+        );
+        let written = call["lines"].as_array().expect("the lines");
+        assert_eq!(written.len(), 1, "CL-49: call {state} writes one answer");
+        held(state, written[0].as_str().expect("a line"), "WASI instance");
+    }
+    eprintln!(
+        "CL-49: an edit links again the module it changes, the modules that import it when what they read of it changed, and the modules with production roots after it"
     );
 }

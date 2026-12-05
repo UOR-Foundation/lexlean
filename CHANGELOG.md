@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `serve` links again only what an edit can have changed: a module without production roots is
+  taken from the kept check while what it reads of the modules it imports is the same, so a body
+  edit does not link the modules that import its module again (`CL-49`, §23.4). Answers are
+  unchanged byte for byte.
 - A kept WASI instance of `serve` answering the check and the projection holds at most 192 MiB of
   linear memory and does not grow as saves repeat (`CL-48`, §23.4): the label of the embedded tree
   is taken without holding the rows read to their data form beside its message.
