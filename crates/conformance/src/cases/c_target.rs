@@ -172,16 +172,13 @@ fn sweep(language: &Language, fixtures: &[(String, Fixture)], dir: &Utf8Path, co
     out
 }
 
-/// The production example with `c-core` declared on its four roots that need
-/// no allocation, and the projection of those roots.
+/// The production example, which declares `c-core` on its four roots that
+/// need no allocation, and the projection of those roots.
 fn production_packages(dir: &Utf8Path) -> (P, Vec<(String, String)>) {
     let project = P::copy_example("production");
     let main = project.read_raw("src/Main.lex.tex");
-    let from = "targets: [rust-core, rust-std, ts-std]";
-    assert_eq!(main.matches(from).count(), 4, "CL-43: the example declares four no-allocation roots");
-    project.write_raw("src/Main.lex.tex", &main.replace(from, "targets: [c-core, rust-core, rust-std, ts-std]"));
-    let (exit, _, stderr) = project.cli(&["lock"]);
-    assert_eq!(exit, 0, "CL-43: the changed example locks: {stderr}");
+    let declared = main.lines().filter(|line| line.contains("production: {") && line.contains("c-core")).count();
+    assert_eq!(declared, 4, "CL-43: the example declares c-core on its four no-allocation roots");
     let (exit, targets, stderr) = project.cli(&["production", "targets"]);
     assert_eq!(exit, 0, "CL-43: production targets: {stderr}");
     let targets: serde_json::Value = serde_json::from_str(&targets).expect("the descriptor document");

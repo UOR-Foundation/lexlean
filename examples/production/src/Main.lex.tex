@@ -11,7 +11,7 @@ definition{
   body: (prim checked_add left right : (Option UInt32)),
   axioms: [Quot.sound, propext],
   executable: true,
-  production: {effects: [], targets: [rust-core, rust-std, ts-std]}
+  production: {effects: [], targets: [c-core, rust-core, rust-std, ts-std]}
 }
 
 definition{
@@ -20,7 +20,7 @@ definition{
   result: Nat,
   body: (Kernel::area (ctor Kernel::Shape.rectangle width height)),
   executable: true,
-  production: {effects: [overflow], targets: [rust-core, rust-std, ts-std]}
+  production: {effects: [overflow], targets: [c-core, rust-core, rust-std, ts-std]}
 }
 
 definition{
@@ -29,7 +29,7 @@ definition{
   result: Nat,
   body: (Kernel::applyTwice (fun (number : Nat) => (number + number)) value),
   executable: true,
-  production: {effects: [overflow], targets: [rust-core, rust-std, ts-std]}
+  production: {effects: [overflow], targets: [c-core, rust-core, rust-std, ts-std]}
 }
 
 definition{
@@ -39,7 +39,7 @@ definition{
   body: (Kernel::countdown number 0),
   axioms: [Quot.sound, propext],
   executable: true,
-  production: {effects: [overflow], targets: [rust-core, rust-std, ts-std]}
+  production: {effects: [overflow], targets: [c-core, rust-core, rust-std, ts-std]}
 }
 
 definition{
