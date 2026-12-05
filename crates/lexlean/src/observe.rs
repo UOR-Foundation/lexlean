@@ -95,6 +95,17 @@ impl Drop for Closing {
 /// Run `work` and return what it read beneath `root`.
 /// Records on different directories do not see each other's reads.
 pub(crate) fn record<T>(root: &Path, work: impl FnOnce() -> T) -> (T, Observed) {
+    let recording = open(root);
+    let result = work();
+    (result, recording.finish())
+}
+
+/// A record open on a directory until it is finished or dropped: what
+/// [`record`] keeps open around its work, for work that is not one call.
+pub(crate) struct Recording(Closing);
+
+/// Open a record on `root` under this thread's owner.
+pub(crate) fn open(root: &Path) -> Recording {
     let id = NEXT.fetch_add(1, Ordering::SeqCst);
     records().push(Open {
         id,
@@ -103,17 +114,21 @@ pub(crate) fn record<T>(root: &Path, work: impl FnOnce() -> T) -> (T, Observed) 
         observed: Observed::default(),
     });
     OPEN.fetch_add(1, Ordering::SeqCst);
-    let closing = Closing(id);
-    let result = work();
-    let observed = {
-        let mut open = records();
-        open.iter_mut()
+    Recording(Closing(id))
+}
+
+impl Recording {
+    /// Close the record and return what was read beneath its directory.
+    pub(crate) fn finish(self) -> Observed {
+        let id = (self.0).0;
+        let observed = records()
+            .iter_mut()
             .find(|record| record.id == id)
             .map(|record| std::mem::take(&mut record.observed))
-            .unwrap_or_default()
-    };
-    drop(closing);
-    (result, observed)
+            .unwrap_or_default();
+        drop(self);
+        observed
+    }
 }
 
 /// `path` as the record on `root` names it: its `/`-separated path beneath

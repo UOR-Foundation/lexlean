@@ -13,7 +13,7 @@ use crate::artifact::source_map::{ArtifactKind, MapArtifact, MapSource, SourceMa
 use crate::code;
 use crate::diagnostic::Diagnostic;
 use crate::error::LexLeanError;
-use crate::link::{check_project_over, CheckedProject};
+use crate::link::CheckedProject;
 use crate::lock::{compute_lock, parse_lock, read_current_lock, Lock};
 use crate::project::Project;
 pub use crate::project::Selection;
@@ -43,12 +43,15 @@ type SharedCheck = (CheckKey, std::rc::Rc<(CheckedProject, Lock)>);
 /// A check kept from one `serve` request to the next: what it was computed
 /// over, and the result. It is used again only while every file it read
 /// still holds the same label and every path it looked for is still there
-/// or still absent, so a kept check gives the answer a new one would.
+/// or still absent, so a kept check gives the answer a new one would. When
+/// it does not hold, the next check of the same project and selection
+/// resumes it after the longest unchanged prefix of its module order.
 struct KeptCheck {
     key: CheckKey,
     root: std::path::PathBuf,
     observed: crate::observe::Observed,
     checked: std::rc::Rc<(CheckedProject, Lock)>,
+    resume: crate::link::Resume,
 }
 
 /// How many checks `serve` keeps across requests: the most recent ones.
@@ -64,6 +67,9 @@ std::thread_local! {
     static CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many checks this thread's answers asked for, kept or made.
     static ASKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many modules this thread's checks inside `serve` linked rather
+    /// than resumed.
+    static LINKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// While the returned guard lives, [`Engine::checked_shared`] shares one
@@ -71,6 +77,7 @@ std::thread_local! {
 pub(crate) struct SharedChecks {
     start: u64,
     asked: u64,
+    linked: u64,
 }
 
 /// Open a scope in which checks are shared (`serve`, §23.4).
@@ -79,6 +86,7 @@ pub(crate) fn share_checks() -> SharedChecks {
     SharedChecks {
         start: CHECKS.with(std::cell::Cell::get),
         asked: ASKED.with(std::cell::Cell::get),
+        linked: LINKED.with(std::cell::Cell::get),
     }
 }
 
@@ -86,6 +94,12 @@ impl SharedChecks {
     /// The checks made since the scope opened.
     pub(crate) fn made(&self) -> u64 {
         CHECKS.with(std::cell::Cell::get) - self.start
+    }
+
+    /// The modules the checks made since the scope opened linked, rather
+    /// than resumed from a kept check.
+    pub(crate) fn linked(&self) -> u64 {
+        LINKED.with(std::cell::Cell::get) - self.linked
     }
 
     /// The checks the answer is computed from, whether kept or made: what
@@ -1271,10 +1285,27 @@ impl Engine {
         selection: &Selection,
         overlay: &BTreeMap<String, Vec<u8>>,
     ) -> Result<(CheckedProject, Lock), LexLeanError> {
+        self.checked_resuming(selection, overlay, None)
+    }
+
+    /// [`Self::checked_over`], resuming the check `resume` keeps (`serve`).
+    fn checked_resuming(
+        &self,
+        selection: &Selection,
+        overlay: &BTreeMap<String, Vec<u8>>,
+        resume: Option<&mut crate::link::Resume>,
+    ) -> Result<(CheckedProject, Lock), LexLeanError> {
         let (lock, packages) =
             read_current_lock(&self.project).map_err(LexLeanError::from_diagnostics)?;
         CHECKS.with(|checks| checks.set(checks.get() + 1));
-        let checked = check_project_over(&self.project, selection, &lock, packages, overlay)?;
+        let checked = crate::link::check_project_resuming(
+            &self.project,
+            selection,
+            &lock,
+            packages,
+            overlay,
+            resume,
+        )?;
         Ok((checked, lock))
     }
 
@@ -1610,17 +1641,24 @@ impl Engine {
             .unwrap_or_else(|| self.project.root.as_std_path())
             .to_path_buf();
         // A check kept from an earlier request, while what it read holds.
+        let mut stale: Option<KeptCheck> = None;
         let kept = KEPT.with(|kept| {
             let mut kept = kept.borrow_mut();
             let at = kept.iter().position(|entry| entry.key == key)?;
             let entry = kept.remove(at);
-            if !crate::observe::still_holds(&entry.root, &entry.observed) {
-                return None;
-            }
             // The source roots are walked again, which notes the listing
             // afresh; a module that appeared or went is another question.
-            let (walked, now) = crate::observe::record(&entry.root, || self.project.all_modules());
-            (walked.is_ok() && now.listed == entry.observed.listed).then_some(entry)
+            let holds = crate::observe::still_holds(&entry.root, &entry.observed) && {
+                let (walked, now) =
+                    crate::observe::record(&entry.root, || self.project.all_modules());
+                walked.is_ok() && now.listed == entry.observed.listed
+            };
+            if holds {
+                Some(entry)
+            } else {
+                stale = Some(entry);
+                None
+            }
         });
         let checked = if let Some(entry) = kept {
             crate::observe::replay(&entry.root, &entry.observed);
@@ -1628,7 +1666,26 @@ impl Engine {
             KEPT.with(|kept| kept.borrow_mut().push(entry));
             checked
         } else {
-            let (result, observed) = crate::observe::record(&root, || self.checked(selection));
+            // A kept check that no longer holds is resumed after the
+            // longest prefix of its module order that is unchanged; its
+            // modules are moved out of its project, which nothing else
+            // holds once the request that asked for it is answered.
+            let mut resume = match stale {
+                Some(entry) => {
+                    let mut resume = entry.resume;
+                    resume.modules = std::rc::Rc::try_unwrap(entry.checked)
+                        .map(|(checked, _lock)| checked.modules)
+                        .unwrap_or_default();
+                    resume
+                }
+                None => crate::link::Resume::new(root.clone()),
+            };
+            let (result, observed) = crate::observe::record(&root, || {
+                self.checked_resuming(selection, &BTreeMap::new(), Some(&mut resume))
+            });
+            LINKED.with(|linked| linked.set(linked.get() + resume.linked));
+            // On an error nothing is kept, so the next check links every
+            // module.
             let checked = std::rc::Rc::new(result?);
             KEPT.with(|kept| {
                 let mut kept = kept.borrow_mut();
@@ -1637,6 +1694,7 @@ impl Engine {
                     root,
                     observed,
                     checked: std::rc::Rc::clone(&checked),
+                    resume,
                 });
                 if kept.len() > KEPT_CHECKS {
                     kept.remove(0);

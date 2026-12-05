@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
+  order: an edit links again only the modules from the first one changed onward, their shared state
+  restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`
+  rows add `modules_checked`.
 - `lexlean fmt --stdout` and `lexlean build --stdout [--kind <KIND>]...` print what `fmt` and `build`
   write and write nothing, for a host whose files are read-only (`CL-31`, `CL-32`, §23.4, #669).
   `fmt --stdout` prints the canonical `lexlean/formatted-source/1` document: each module's canonical
