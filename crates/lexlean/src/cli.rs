@@ -706,6 +706,7 @@ struct ServeRequest {
 }
 
 /// Read one request line, or say what about it is not a request.
+#[allow(clippy::too_many_lines)]
 fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
     use crate::artifact::canonical_json::Json;
     let value = Json::parse(line).map_err(|error| format!("the line is not JSON ({error})"))?;
@@ -1151,7 +1152,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     let seeds: &[Vec<u8>] = request
         .generator
         .as_ref()
-        .map_or(&[], |(_, seeds)| seeds.as_slice());
+        .map_or(&[][..], |(_, seeds)| seeds.as_slice());
     let mut generated_timings: Vec<(String, String, u128, Option<u64>, bool)> = Vec::new();
     let mut generated_bodies: Vec<(String, String, Option<Vec<u8>>)> = Vec::new();
     let mut generator_refusal: Option<String> = None;
