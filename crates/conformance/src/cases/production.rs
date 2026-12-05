@@ -587,6 +587,8 @@ pub fn run(id: &str) {
         "PD-08" => super::bootstrap::stack_bounds(),
         // §17.13, §17.22: a request's effect is declared and checked.
         "PD-10" => host_effects(),
+        // §17.13, §17.24: the ts-std row and its descriptor.
+        "PD-11" => super::imperative_core::ts_std_registry(),
         "PD-01" => {
             let registry = registry().expect("the embedded production registry parses");
             // Every key the analysis can produce has exactly one row, and
@@ -873,10 +875,22 @@ pub fn run(id: &str) {
             // The same root, declared for a target without allocation, is
             // rejected before any backend runs.
             let mutated = P::copy_example("production");
-            mutated.edit(
+            // Add `rust-core` to the root's targets whatever other targets the
+            // example declares: insert it just before `rust-std`, which keeps
+            // the list ascending.
+            let main = mutated.read(MAIN);
+            let marker = r#""effects":["allocation","overflow","recursion"],"targets":["#;
+            let at = main
+                .find(marker)
+                .expect("PD-04: sumAll's production declaration")
+                + marker.len();
+            let rust_std = main[at..]
+                .find(r#""rust-std""#)
+                .expect("PD-04: sumAll targets rust-std")
+                + at;
+            mutated.write(
                 MAIN,
-                r#""effects":["allocation","overflow","recursion"],"targets":["rust-std"]"#,
-                r#""effects":["allocation","overflow","recursion"],"targets":["rust-core","rust-std"]"#,
+                &format!("{}\"rust-core\",{}", &main[..rust_std], &main[rust_std..]),
             );
             let error = mutated.check_fails_with("LLT4005");
             let text = error.to_string();

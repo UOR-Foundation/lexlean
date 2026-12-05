@@ -1945,7 +1945,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "- *targets*, each a machine profile with `allocation` (whether heap" (cons "  allocation exists) and the bit widths of the natural-number and" (cons "  mathematical-integer representations. Language 1.2 registers `rust-core`" (cons "  (no allocation, 64-bit widths) and `rust-std` (allocation, 64-bit widths);" (cons "- *effects*: `allocation` (heap storage whose exhaustion stops the" (cons "  realization with an explicit failure), `files` (the host's file system, read" (cons "  and changed through the requests of `LexLeanStd.Host`, §17.22), `overflow` (a" (cons "  `Nat` or `Int` value outside the target width stops the realization with an" (cons "  explicit failure, never wrapping or truncating), `process` (child processes," (cons "  started, waited for, and stopped through those requests), and `recursion` (a" (cons "  stack depth bounded only by the input; exhausting the stack aborts the" (cons "  process, and no failure is stated for it). `files` and `process` are kinds" (cons "  of authority, not confinements: `files` reaches every path, and a child has" (cons "  the authority of the process that started it, whatever else the root admits;" (cons "- *requests*: one row per constructor of `LexLeanStd.Host::Request`, naming the" (cons "  effect a closure that builds it realizes (`exit` names none);" (cons "- *constructs*: one row per semantic construct kind (`type.<kind>`," (cons "  `term.<kind>`, `primitive.<operation>`, `declaration.<kind>`, the" (cons "  refinements `declaration.inductive.recursive` and" (cons "  `declaration.definition.recursive`, and `constructor.nat_succ`) with its" (cons "  `disposition` (`runtime`, `formal-only`, or `erased`), whether it requires" (cons "  `allocation`, the representations (`nat`, `int`) for which its result may" (cons "  `overflow`, and whether it implies `recursion`. A construct requires" (cons "  allocation when its values live on the heap (strings, byte strings, lists," (cons "  maps, sets, a type that contains itself) or when it builds new heap" (cons "  storage; reading, comparing, measuring, or folding storage that already" (cons "  exists requires none, since the type of that storage already does. Each" (cons "  runtime row's `allocation` equals its realization's (§17.14)." (nil String)))))))))))))))))))))))))))))
+      (cons "- *targets*, each a machine profile with `allocation` (whether heap" (cons "  allocation exists) and the bit widths of the natural-number and" (cons "  mathematical-integer representations. Language 1.2 registers `rust-core`" (cons "  (no allocation, 64-bit widths), `rust-std` (allocation, 64-bit widths), and" (cons "  `ts-std` (allocation, 64-bit widths; a language target of §17.24, uncertified);" (cons "- *effects*: `allocation` (heap storage whose exhaustion stops the" (cons "  realization with an explicit failure), `files` (the host's file system, read" (cons "  and changed through the requests of `LexLeanStd.Host`, §17.22), `overflow` (a" (cons "  `Nat` or `Int` value outside the target width stops the realization with an" (cons "  explicit failure, never wrapping or truncating), `process` (child processes," (cons "  started, waited for, and stopped through those requests), and `recursion` (a" (cons "  stack depth bounded only by the input; exhausting the stack aborts the" (cons "  process, and no failure is stated for it). `files` and `process` are kinds" (cons "  of authority, not confinements: `files` reaches every path, and a child has" (cons "  the authority of the process that started it, whatever else the root admits;" (cons "- *requests*: one row per constructor of `LexLeanStd.Host::Request`, naming the" (cons "  effect a closure that builds it realizes (`exit` names none);" (cons "- *constructs*: one row per semantic construct kind (`type.<kind>`," (cons "  `term.<kind>`, `primitive.<operation>`, `declaration.<kind>`, the" (cons "  refinements `declaration.inductive.recursive` and" (cons "  `declaration.definition.recursive`, and `constructor.nat_succ`) with its" (cons "  `disposition` (`runtime`, `formal-only`, or `erased`), whether it requires" (cons "  `allocation`, the representations (`nat`, `int`) for which its result may" (cons "  `overflow`, and whether it implies `recursion`. A construct requires" (cons "  allocation when its values live on the heap (strings, byte strings, lists," (cons "  maps, sets, a type that contains itself) or when it builds new heap" (cons "  storage; reading, comparing, measuring, or folding storage that already" (cons "  exists requires none, since the type of that storage already does. Each" (cons "  runtime row's `allocation` equals its realization's (§17.14)." (nil String))))))))))))))))))))))))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -7699,6 +7699,60 @@ definition{
   body: constructor{
     arguments: [
       (cons "An `exact` policy compares the observed set, sorted by bytes and without repeats, with its" (cons "axioms as written: an `exact` policy written out of order or with a repeat permits nothing." (cons "None of the roots admits `recursion`. `Policy::of_stated` and the table a checked project" (cons "builds are not roots: the first is private to the crate, and the second reads a checked" (cons "project the bootstrap project has no sort for." (nil String))))))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0558,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [3, 1, "17.24 Imperative core and language modules"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0559,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "A language target (`ts-std`) is realized through one LexLean-defined form between the calculus (§17.14) and every language, the *imperative core* (`calculus::imperative`, and `CoreSyntax` and `CoreSemantics` in `compiler/`). It is the calculus after every decision that is not about one language: every operand is an atom (a local or a literal); a function type's closures are applied through one ordinary dispatcher function, a switch over the closure family; the failure typing of §17.16 is decided once and marks every `let` that can overflow; a function whose self calls are all tail calls is a loop whose `next` rebinds its parameters at once; and a conditional or match in value position is a statement whose branches give its value to a join. Its checker holds the lowering to that shape, and its reference interpreter, which reuses the calculus's primitives, observes on every fixture what the calculus observes (`IC-01`)." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0560,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "The core states what a language needs and no language recomputes: per ADT a record (field counts, flattened slots, a heap bit, and whether each field can hold its own ADT); per function a heap bit and the heap parameters nothing reads; per read whether it is the local's last; and the drop sets, the heap locals that die unread after a `let`, on entering a branch or an arm, and on a fallible `let`'s overflow exit. A function type holds heap storage exactly when a closure inhabiting it captures some (`IC-02`)." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0561,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "A language is a language-1.2 module under `language/` that states rows, each a key (a construct and a type family, or a primitive and its operand's family) and template lines with holes, and its runtime; the generic printer (`calculus::language`) instantiates rows and holds no text of any language. A language target is one row of `calculus::language::LANGUAGE_TARGETS`, through which `targets()` and `plan()` dispatch. The `ts-std` module prints, byte for byte, what the hand-written `ts-std` printer printed (`IC-03`). Each printed function is cached for the process under the κ-label of its language module, of the program's records and function-type heap bits, of its index, and of the core function, with the byte range it occupies (`IC-04`). A language target is uncertified: `production project` answers it and `production build` refuses it (`LLC0203`) until its certificate B (the core to the language) exists." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
