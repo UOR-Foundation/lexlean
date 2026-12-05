@@ -1739,6 +1739,29 @@ impl Engine {
         ))
     }
 
+    /// The proof obligations of a selection as `lexlean obligations` prints
+    /// them (prototype, proposed CL-45): the `check` pipeline alone, kept and
+    /// resumed as any check `serve` shares, with no rendering, no lock and no
+    /// publication. Returns the source ID, the semantic ID, the module names
+    /// and the document's canonical bytes.
+    pub(crate) fn obligations(
+        &self,
+        request: &CheckRequest,
+    ) -> Result<(Kappa, Kappa, BTreeSet<String>, Vec<u8>), LexLeanError> {
+        let shared = self.bound("obligations", self.checked_shared(&request.selection))?;
+        let (checked, _lock) = &*shared;
+        Ok((
+            checked.source_id,
+            checked.semantic_id,
+            checked.modules.keys().cloned().collect(),
+            crate::artifact::obligations::obligations_bytes(
+                checked,
+                &self.project.config.language,
+                crate::compiler_semantics_id_for(&self.project.config.language),
+            ),
+        ))
+    }
+
     /// The Lean modules of a selection as `lexlean lean-modules` prints them
     /// (§23.4): the `check` pipeline and [`render_build`], with no lock and
     /// no publication, so it runs where `build` is refused (§8.3). It is not
