@@ -2208,6 +2208,11 @@ pub struct SemanticFailure {
     pub code: crate::diagnostic::DiagnosticCode,
     /// The reason, naming the construct.
     pub reason: String,
+    /// The declaration the failure is about, by its index in source order,
+    /// when it arose while that declaration was checked: what a diagnostic
+    /// is placed on. `None` for a failure of the module as a whole, or of
+    /// several declarations together.
+    pub declaration: Option<usize>,
 }
 
 impl From<String> for SemanticFailure {
@@ -2215,6 +2220,7 @@ impl From<String> for SemanticFailure {
         Self {
             code: crate::code!("LLT4001"),
             reason,
+            declaration: None,
         }
     }
 }
@@ -9772,6 +9778,43 @@ impl SemanticModule {
         imported_modules: &BTreeMap<String, &Self>,
         artifacts: &model::ArtifactStore,
     ) -> Result<model::Elaboration, SemanticFailure> {
+        // The declaration being checked when a check fails, so the failure
+        // is placed on it (§20.1) and names it.
+        let checking = std::cell::Cell::new(None);
+        self.validate_checking(
+            language,
+            module_prefix,
+            imports,
+            imported_modules,
+            artifacts,
+            &checking,
+        )
+        .map_err(|mut failure| {
+            if failure.declaration.is_none() {
+                if let Some(index) = checking.get() {
+                    let declaration: &SemanticDeclaration = &self.declarations[index];
+                    failure.reason = format!(
+                        "{} `{}`: {}",
+                        declaration.kind(),
+                        declaration.name(),
+                        failure.reason
+                    );
+                    failure.declaration = Some(index);
+                }
+            }
+            failure
+        })
+    }
+
+    fn validate_checking(
+        &self,
+        language: &str,
+        module_prefix: &str,
+        imports: &[String],
+        imported_modules: &BTreeMap<String, &Self>,
+        artifacts: &model::ArtifactStore,
+        checking: &std::cell::Cell<Option<usize>>,
+    ) -> Result<model::Elaboration, SemanticFailure> {
         // §17.12: the discriminator is routed by the project language, never
         // inferred from the module, so one module cannot mean two things.
         let expected = semantic_module_spec(language)
@@ -10094,6 +10137,7 @@ impl SemanticModule {
         // no spliced Lean text (§17.12).
         let mut text_imports: Vec<String> = Vec::new();
         for (index, declaration) in self.declarations.iter().enumerate() {
+            checking.set(Some(index));
             let name = declaration.name();
             if let SemanticDeclaration::Inductive {
                 mutual: Some(label),
@@ -10409,6 +10453,8 @@ impl SemanticModule {
                 }
             }
         }
+        // What follows checks the declarations together.
+        checking.set(None);
         let mut elaboration = elaboration.finish(
             &self.declarations,
             env.models.locals(),
