@@ -1843,7 +1843,11 @@ impl<'a> Printer<'a> {
                 lines.extend(self.declarations()?);
                 lines.extend(self.prototypes()?);
             } else {
-                for (index, adt) in program.adts.iter().enumerate() {
+                // The core's own copy of the ADTs (`lower` copies them
+                // unchanged), so what is kept on a lowering is a function
+                // of that lowering alone, whatever program a caller passes.
+                let core = self.program;
+                for (index, adt) in core.adts.iter().enumerate() {
                     lines.extend(self.adt(index, adt)?);
                 }
             }
