@@ -69,6 +69,14 @@ definition{
 }
 
 definition{
+  name: cpython31115,
+  parameters: [],
+  result: Rows::AuthorityRow,
+  body: (record Rows::AuthorityRow {id := "CPYTHON-3-11-15", name := "CPython 3.11.15 interpreter", citation := "https://www.python.org/downloads/release/python-31115/", checksum := "none", checksumReason := (ctor Option.some [String] "The authority is an upstream interpreter release of the 3.11 series, the oldest series the `py-std` target admits; nothing from it is vendored. It is identified by its tag v3.11.15, source commit 2340a037f7450e70fccfe411e6531afb4d57a312, and the SHA-256 of the published source archive. conformance_cl_42 refuses an interpreter that is not CPython or is older than 3.11, and runs on the release the host provides, which may be later than this one."), vendored := (ctor Option.none [String]), statement := "CPython 3.11.15 executes a module of the closed Python subset the `py-std` language module prints with the semantics The Python Language Reference states for that release: `int` is exact and unbounded; `//` and `%` round toward negative infinity; `str` is a sequence of Unicode code points that `==` and `<` compare by code point, and `bytes` a sequence of bytes compared by value; a tuple is immutable; `is` compares identity and `...` denotes one object for the life of the process; a call past the recursion limit raises RecursionError and an allocation the host cannot satisfy raises MemoryError, neither being undefined behaviour; and under `from __future__ import annotations` no annotation is evaluated.", realizedBy := (cons "CL-42" (nil String)), issuer := "Python Software Foundation", canonicalIdentifier := "python/cpython", edition := "3.11.15", sourceRole := "normative", immutableUrl := "https://www.python.org/ftp/python/3.11.15/Python-3.11.15.tgz", revision := "2340a037f7450e70fccfe411e6531afb4d57a312", acquiredSha256 := "f4de1b10bd6c70cbb9fa1cd71fc5038b832747a74ee59d599c69ce4846defb50", signature := "not-published-or-not-relied-upon", mediaType := "application/gzip", license := "PSF-2.0", redistribution := "redistributable", retrievalDate := "2026-12-05", supersessionPolicy := "explicit-lock-update-only", subject := "CPython 3.11.15 interpreter: the semantics of the closed Python subset `py-std` prints"}),
+  executable: true
+}
+
+definition{
   name: nistFips1804,
   parameters: [],
   result: Rows::AuthorityRow,
