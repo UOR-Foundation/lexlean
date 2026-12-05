@@ -22,6 +22,32 @@ pub const RUNTIME: &str = include_str!("ts_runtime.ts");
 /// The target identifier of the production registry.
 pub const TARGET: &str = "ts-std";
 
+/// The schema of a `ts-std` package's `provenance.json`.
+pub const PROVENANCE_SPEC: &str = "lexlean/ts-provenance/1";
+
+/// What a `ts-std` package says of where it came from. The fields are in
+/// key order, so the canonical writer copies nothing into place.
+#[derive(serde::Serialize)]
+struct Provenance<'a> {
+    certified: bool,
+    compiler_semantics: String,
+    exports: [ProvenanceExport<'a>; 1],
+    files: BTreeMap<&'a str, String>,
+    name: &'a str,
+    program: &'a str,
+    renderer: String,
+    runtime: String,
+    spec: &'static str,
+    target: &'static str,
+    version: &'a str,
+}
+
+#[derive(serde::Serialize)]
+struct ProvenanceExport<'a> {
+    function: u64,
+    name: &'a str,
+}
+
 /// The digest of the renderer's sources, as a target descriptor records it.
 #[must_use]
 pub fn renderer_digest() -> crate::artifact::content_id::Kappa {
@@ -664,8 +690,14 @@ pub fn descriptor_kappas() -> Result<
     Ok((runtime_kappa(), renderer_digest()))
 }
 
-/// A `ts-std` package's files: npm's manifest (`package.json`, an ES module
-/// with no dependencies, private) and `src/index.ts`.
+/// A `ts-std` package's files, in path order: npm's manifest (`package.json`,
+/// an ES module with no dependencies, private), `provenance.json` and
+/// `src/index.ts`.
+///
+/// Nothing here is computed twice for a root or a process: the module is
+/// printed from the root's one shared lowering, the runtime's and renderer's
+/// κ-labels are the pair the language-target table keeps, and the provenance
+/// goes straight to canonical bytes.
 ///
 /// # Errors
 ///
@@ -684,9 +716,35 @@ pub fn package(
         "{{\"exports\":\"./src/index.ts\",\"name\":\"{}\",\"private\":true,\"type\":\"module\",\"version\":\"{}\"}}\n",
         request.name, request.version
     );
+    let (runtime, renderer) = super::language::language_target(TARGET)
+        .ok_or_else(|| format!("`{TARGET}` is not a language target"))?
+        .kappas()?;
+    let (npm, text) = (npm.into_bytes(), text.into_bytes());
+    let label = |bytes: &[u8]| crate::artifact::content_id::Kappa::of(bytes).label();
+    let provenance = crate::artifact::canonical_ser::to_file_bytes(&Provenance {
+        certified: false,
+        compiler_semantics: crate::compiler_semantics_id_for(crate::LANGUAGE_1_2).label(),
+        exports: [ProvenanceExport {
+            function: request.entry,
+            name: request.export,
+        }],
+        files: BTreeMap::from([
+            ("package.json", label(&npm)),
+            ("src/index.ts", label(&text)),
+        ]),
+        name: request.name,
+        program: request.program_kappa,
+        renderer: renderer.label(),
+        runtime: runtime.label(),
+        spec: PROVENANCE_SPEC,
+        target: TARGET,
+        version: request.version,
+    })
+    .map_err(|error| format!("provenance is not canonical JSON: {error}"))?;
     Ok(vec![
-        ("package.json".to_owned(), npm.into_bytes()),
-        ("src/index.ts".to_owned(), text.into_bytes()),
+        ("package.json".to_owned(), npm),
+        ("provenance.json".to_owned(), provenance),
+        ("src/index.ts".to_owned(), text),
     ])
 }
 
