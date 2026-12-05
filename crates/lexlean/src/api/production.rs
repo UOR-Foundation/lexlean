@@ -1161,21 +1161,29 @@ fn plan(
                 )));
             }
         }
-        let lowered = crate::production::lower::lower_root(
-            &linked,
-            &root.module,
-            &root.name,
-            root.report,
+        // The root lowered to the calculus program, with its canonical bytes
+        // and κ-label: kept by the thread, so a repeated request neither
+        // lowers it nor serializes it again (a large program, MNIST's 4.7 MB
+        // of literals, costs as much to serialize as to print).
+        let kept = crate::production::lower::kept_root(
+            checked.semantic_id,
+            &wanted.root,
             &limits,
-        )
-        .map_err(LexLeanError::from_diagnostic)?;
-        let entry = lowered.entry();
-        let program = lowered.program;
-        // The program's canonical bytes and κ-label, computed once per root:
-        // a large program (MNIST's is 4.7 MB of literals) costs as much to
-        // serialize as to print, so no later step serializes it again.
-        let program_bytes = program.to_file_bytes();
-        let program_kappa = Kappa::of(&program_bytes);
+            || {
+                crate::production::lower::lower_root(
+                    &linked,
+                    &root.module,
+                    &root.name,
+                    root.report,
+                    &limits,
+                )
+                .map_err(LexLeanError::from_diagnostic)
+            },
+        )?;
+        let entry = kept.lowered.entry();
+        let program = &kept.lowered.program;
+        let program_bytes = kept.program_bytes.clone();
+        let program_kappa = kept.program_kappa;
         let mut packages = Vec::new();
         // The program lowered to the core, once per root and only when a
         // language target asks: every language prints from this lowering.
@@ -2599,26 +2607,33 @@ fn run_inner(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, 
     // The lowered program is a function of the checked project, the root
     // and the limits, and what a run returns is a function of the program
     // and the arguments: a kept process keeps both (`generated`).
-    let kept = generated::program(checked.semantic_id, root, &project.config.limits, || {
-        let linked = crate::production::lower::linked_modules(checked);
-        let all_roots =
-            crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
-        let Some(found) = all_roots.iter().find(|row| row.report.root == root) else {
-            return Err(LexLeanError::from_diagnostic(Diagnostic::new(
-                code!("LLC0202"),
-                format!("`{root}` is not a production root of the project's entrypoint closure"),
-            )));
-        };
-        crate::production::lower::lower_root(
-            &linked,
-            &found.module,
-            &found.name,
-            found.report,
-            &project.config.limits,
-        )
-        .map_err(LexLeanError::from_diagnostic)
-    })?;
-    if let Some((bytes, steps)) = generated::ran(&kept.kappa, arguments) {
+    let kept = crate::production::lower::kept_root(
+        checked.semantic_id,
+        root,
+        &project.config.limits,
+        || {
+            let linked = crate::production::lower::linked_modules(checked);
+            let all_roots =
+                crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
+            let Some(found) = all_roots.iter().find(|row| row.report.root == root) else {
+                return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                    code!("LLC0202"),
+                    format!(
+                        "`{root}` is not a production root of the project's entrypoint closure"
+                    ),
+                )));
+            };
+            crate::production::lower::lower_root(
+                &linked,
+                &found.module,
+                &found.name,
+                found.report,
+                &project.config.limits,
+            )
+            .map_err(LexLeanError::from_diagnostic)
+        },
+    )?;
+    if let Some((bytes, steps)) = generated::ran(&kept.program_kappa, arguments) {
         return Ok(Run {
             source_id: checked.source_id,
             semantic_id: checked.semantic_id,
@@ -2645,7 +2660,7 @@ fn run_inner(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, 
         } => {
             let bytes =
                 bytes_of(&hex).ok_or_else(|| refused("the result is not hex".to_owned()))?;
-            generated::keep(&kept.kappa, arguments, &bytes, steps);
+            generated::keep(&kept.program_kappa, arguments, &bytes, steps);
             Ok(Run {
                 source_id: checked.source_id,
                 semantic_id: checked.semantic_id,
@@ -2757,5 +2772,80 @@ mod splice_tests {
             }
         }
         assert!(compared > 200, "too few manifests compared: {compared}");
+    }
+}
+
+#[cfg(test)]
+mod kept_root_tests {
+    use super::*;
+
+    fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
+        for entry in std::fs::read_dir(from).expect("a directory") {
+            let entry = entry.expect("an entry");
+            let target = to.join(entry.file_name());
+            if entry.file_type().expect("a type").is_dir() {
+                std::fs::create_dir_all(&target).expect("a directory");
+                copy_tree(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), &target).expect("a copy");
+            }
+        }
+    }
+
+    #[test]
+    fn a_second_plan_of_one_root_does_not_lower_it_again() {
+        let temp = tempfile::tempdir().expect("a temporary directory");
+        copy_tree(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/production"),
+            temp.path(),
+        );
+        let config = Utf8PathBuf::from_path_buf(temp.path().join("lexlean.toml")).expect("UTF-8");
+        let engine = Engine::load(&config).expect("the example loads");
+        let shared = engine
+            .checked_shared(&Selection::Entrypoints)
+            .expect("the example checks");
+        let (checked, _) = &*shared;
+        let roots = crate::production::lower::roots(checked).expect("roots");
+        let root = roots.first().expect("a production root");
+        let target = root
+            .report
+            .targets
+            .first()
+            .expect("a target")
+            .target
+            .clone();
+        let digest = targets()
+            .expect("the descriptors")
+            .into_iter()
+            .find(|descriptor| descriptor.id == target)
+            .expect("a registered target")
+            .digest;
+        let request = ProductionRequest {
+            spec: REQUEST_SPEC.to_owned(),
+            roots: vec![RootRequest {
+                root: root.report.root.clone(),
+                package: PackageName {
+                    name: "kept_root".to_owned(),
+                    version: "0.1.0".to_owned(),
+                },
+                targets: vec![TargetRef { id: target, digest }],
+            }],
+            expect: Expectation::default(),
+            evidence: Vec::new(),
+        };
+        crate::production::lower::forget_kept_roots();
+        let before = crate::production::lower::roots_lowered();
+        let first = plan(&engine, &request, false).expect("a plan");
+        let once = crate::production::lower::roots_lowered();
+        let second = plan(&engine, &request, false).expect("a plan");
+        let twice = crate::production::lower::roots_lowered();
+        assert_eq!(once - before, 1, "the first plan lowers the root");
+        assert_eq!(twice - once, 0, "the second plan lowers nothing");
+        assert_eq!(
+            first.planned[0].program_bytes, second.planned[0].program_bytes,
+            "and plans the same program"
+        );
+        assert!(crate::production::lower::kept_roots_weight() > 0);
+        crate::production::lower::forget_kept_roots();
     }
 }
