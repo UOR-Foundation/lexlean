@@ -72,7 +72,11 @@ pub struct LanguageTarget {
     /// The `spec` of the language's `lexlean-package.json` (Rust keeps
     /// `lexlean/rust-package/2`).
     pub manifest_spec: &'static str,
-    /// The runtime's and the renderer's κ-labels, as the descriptor records them.
+    /// The embedded path of the language module the target prints from.
+    pub module: &'static str,
+    /// The runtime's κ-label and the κ-label of the target's own sources.
+    /// The descriptor records the first as it is and the second inside the
+    /// renderer digest [`LanguageTarget::kappas`] gives.
     pub descriptor_kappas: fn() -> Result<(Kappa, Kappa), String>,
     /// The package's files, by path relative to the package directory
     /// (LexLean's manifest, `lexlean-package.json`, is added by the caller).
@@ -83,25 +87,38 @@ pub struct LanguageTarget {
 pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
     id: "ts-std",
     manifest_spec: "lexlean/ts-package/1",
+    module: TS_PATH,
     descriptor_kappas: super::ts::descriptor_kappas,
     package: super::ts::package,
 }];
 
 impl LanguageTarget {
-    /// The runtime's and the renderer's κ-labels, computed once per process:
-    /// both are functions of the embedded language module and renderer
+    /// The runtime's and the renderer's κ-labels, as the descriptor records
+    /// them, computed once per process: both are functions of embedded
     /// sources alone, so no package or descriptor request hashes them again.
+    ///
+    /// The renderer digest is the same recipe for every language and covers
+    /// everything that decides a module's text: the generic printer, the
+    /// lowering to the core, the target's own sources and its language
+    /// module. An edit to any of them moves it; an edit elsewhere does not.
     ///
     /// # Errors
     ///
-    /// As the target's `descriptor_kappas`; a failure is not kept.
+    /// As the target's `descriptor_kappas`, and when its language module is
+    /// not embedded; a failure is not kept.
     pub fn kappas(&self) -> Result<(Kappa, Kappa), String> {
         static KEPT: OnceLock<Mutex<HashMap<&'static str, (Kappa, Kappa)>>> = OnceLock::new();
         let kept = KEPT.get_or_init(|| Mutex::new(HashMap::new()));
         if let Some(hit) = kept.lock().ok().and_then(|held| held.get(self.id).copied()) {
             return Ok(hit);
         }
-        let fresh = (self.descriptor_kappas)()?;
+        let (runtime, own) = (self.descriptor_kappas)()?;
+        let mut hasher = FramedHasher::new("lexlean-language-renderer-v1");
+        hasher.frame("language.rs", include_bytes!("language.rs"));
+        hasher.frame("imperative.rs", include_bytes!("imperative.rs"));
+        hasher.frame_kappa("target", own);
+        hasher.frame_kappa("module", Kappa::of(embedded_bytes(self.module)?));
+        let fresh = (runtime, hasher.finish());
         if let Ok(mut held) = kept.lock() {
             held.insert(self.id, fresh);
         }
