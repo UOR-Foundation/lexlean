@@ -1101,15 +1101,23 @@ struct KeptAnswer {
     /// The media types and `params`, canonical: the question but its reads.
     asked: String,
     observed: crate::observe::Observed,
-    bodies: Vec<Option<String>>,
+    bodies: std::rc::Rc<Vec<Option<String>>>,
     refusal: Option<String>,
-    generated_bodies: Vec<Option<Vec<u8>>>,
+    generated_bodies: std::rc::Rc<Vec<Option<Vec<u8>>>>,
     generator_listing: Option<Vec<u8>>,
     /// The media type of each generated facet, with the steps it ran.
     generated_steps: Vec<(String, Option<u64>)>,
     /// The checks the answer was computed from.
     elaborations: u64,
+    /// The members `facets` and `refused` as an answer without a mismatch
+    /// writes them, once one has been written: a function of the bodies, so
+    /// a kept answer is written again without labelling its bodies again.
+    written: Option<WrittenFacets>,
 }
+
+/// The canonical JSON of the member `facets` of an answer, and of its
+/// member `refused` when it has one.
+type WrittenFacets = (std::rc::Rc<str>, Option<std::rc::Rc<str>>);
 
 /// How many answers `serve` keeps: the most recent ones.
 const KEPT_ANSWERS: usize = 2;
@@ -1186,7 +1194,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     let shared_checks = crate::api::share_checks();
     let mut timings: Vec<(usize, u128, u64, u64)> = Vec::new();
     let mut generated_timings: Vec<(String, u128, Option<u64>)> = Vec::new();
-    let mut generated_bodies: Vec<Option<Vec<u8>>> = Vec::new();
+    let mut generated_bodies: std::rc::Rc<Vec<Option<Vec<u8>>>> = std::rc::Rc::default();
     let mut generator_refusal: Option<String> = None;
     let mut generator_listing: Option<Vec<u8>> = None;
     // The question but its reads: an answer kept for it is used again
@@ -1211,10 +1219,12 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     // is what the answer states, and names nothing above `root`.
     let wide = root.ancestors().last().unwrap_or(&root).to_path_buf();
     let everything = crate::observe::open(&wide);
+    let mut written: Option<WrittenFacets> = None;
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
+        let started = std::time::Instant::now();
         if let Some(kept) = serve_kept_answer(&root, &asked, &request, working_directory) {
             answer_kept = true;
-            let started = std::time::Instant::now();
+            written.clone_from(&kept.written);
             timings.extend(request.facets.iter().map(|at| (*at, 0, 0, 0)));
             generated_timings.extend(
                 kept.generated_steps
@@ -1224,12 +1234,13 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
             if let Some(first) = timings.first_mut() {
                 first.1 = started.elapsed().as_millis();
             }
-            generated_bodies = kept.generated_bodies.clone();
-            generator_listing = kept.generator_listing.clone();
-            let answer = (kept.bodies.clone(), kept.refusal.clone());
+            generated_bodies = std::rc::Rc::clone(&kept.generated_bodies);
+            generator_listing.clone_from(&kept.generator_listing);
+            let answer = (std::rc::Rc::clone(&kept.bodies), kept.refusal.clone());
             serve_keep_answer(kept);
             return answer;
         }
+        let mut generated: Vec<Option<Vec<u8>>> = Vec::new();
         let mut bodies: Vec<Option<String>> = Vec::new();
         let mut result: Option<(i32, String)> = None;
         let mut projection_refusal: Option<String> = None;
@@ -1273,8 +1284,9 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                     .into_owned(),
                 );
             }
-            generated_bodies.push((exit_code == 0).then_some(stdout));
+            generated.push((exit_code == 0).then_some(stdout));
         }
+        generated_bodies = std::rc::Rc::new(generated);
         // The generator's own list: the router given the empty media type.
         if request.facets.is_empty() && request.generated.is_empty() && request.generator.is_some()
         {
@@ -1298,24 +1310,25 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         } else {
             None
         };
-        (bodies, refusal)
+        (std::rc::Rc::new(bodies), refusal)
     });
     let everything = everything.finish();
     if !answer_kept {
         serve_keep_answer(KeptAnswer {
             root: root.clone(),
             wide,
-            asked,
+            asked: asked.clone(),
             observed: everything,
-            bodies: bodies.clone(),
+            bodies: std::rc::Rc::clone(&bodies),
             refusal: refusal.clone(),
-            generated_bodies: generated_bodies.clone(),
+            generated_bodies: std::rc::Rc::clone(&generated_bodies),
             generator_listing: generator_listing.clone(),
             generated_steps: generated_timings
                 .iter()
                 .map(|(media_type, _, steps)| (media_type.clone(), *steps))
                 .collect(),
             elaborations: shared_checks.asked(),
+            written: None,
         });
     }
 
@@ -1453,58 +1466,77 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         Json::Str(Kappa::of(question.to_canonical_string().as_bytes()).label()),
     ));
 
-    let mut facets: Vec<Json> = Vec::new();
-    if request.facets.is_empty() && request.generated.is_empty() {
-        let mut row = vec![
-            ("media_type", Json::Str(SERVE_FACETS_MEDIA_TYPE.to_owned())),
-            ("spec", Json::Str(SERVE_FACETS_SPEC.to_owned())),
-        ];
-        row.extend(serve_labelled(&serve_facets_body()));
-        facets.push(Json::object(row));
-        if let Some(listing) = &generator_listing {
-            let mut row = vec![
-                (
-                    "media_type",
-                    Json::Str(GENERATOR_FACETS_MEDIA_TYPE.to_owned()),
-                ),
-                ("spec", Json::Str(GENERATOR_FACETS_SPEC.to_owned())),
-            ];
-            row.extend(serve_generated_labelled(listing));
-            facets.push(Json::object(row));
-        }
-    }
-    for (at, body) in request.facets.iter().zip(&bodies) {
-        let mut row = vec![("media_type", Json::Str(FACETS[*at].media_type.to_owned()))];
-        match body {
-            Some(body) => {
-                // The body states its own `spec`; the facet repeats it.
-                let stated = serde_json::from_str::<serde_json::Value>(body)
-                    .ok()
-                    .and_then(|value| value["spec"].as_str().map(str::to_owned))
-                    .unwrap_or_else(|| FACETS[*at].specs[0].to_owned());
-                row.push(("spec", Json::Str(stated)));
-                row.extend(serve_labelled(body));
+    // The facets and the refusal are written once for an answer and kept
+    // with it: they are a function of its bodies.
+    let (facets, refused) = match written {
+        Some(written) => written,
+        None => {
+            let mut facets: Vec<Json> = Vec::new();
+            if request.facets.is_empty() && request.generated.is_empty() {
+                let mut row = vec![
+                    ("media_type", Json::Str(SERVE_FACETS_MEDIA_TYPE.to_owned())),
+                    ("spec", Json::Str(SERVE_FACETS_SPEC.to_owned())),
+                ];
+                row.extend(serve_labelled(&serve_facets_body()));
+                facets.push(Json::object(row));
+                if let Some(listing) = &generator_listing {
+                    let mut row = vec![
+                        (
+                            "media_type",
+                            Json::Str(GENERATOR_FACETS_MEDIA_TYPE.to_owned()),
+                        ),
+                        ("spec", Json::Str(GENERATOR_FACETS_SPEC.to_owned())),
+                    ];
+                    row.extend(serve_generated_labelled(listing));
+                    facets.push(Json::object(row));
+                }
             }
-            None => row.push(("refused", Json::Bool(true))),
+            for (at, body) in request.facets.iter().zip(bodies.iter()) {
+                let mut row = vec![("media_type", Json::Str(FACETS[*at].media_type.to_owned()))];
+                match body {
+                    Some(body) => {
+                        // The body states its own `spec`; the facet repeats it.
+                        let stated = serde_json::from_str::<serde_json::Value>(body)
+                            .ok()
+                            .and_then(|value| value["spec"].as_str().map(str::to_owned))
+                            .unwrap_or_else(|| FACETS[*at].specs[0].to_owned());
+                        row.push(("spec", Json::Str(stated)));
+                        row.extend(serve_labelled(body));
+                    }
+                    None => row.push(("refused", Json::Bool(true))),
+                }
+                facets.push(Json::object(row));
+            }
+            for (media_type, body) in request.generated.iter().zip(generated_bodies.iter()) {
+                let mut row = vec![
+                    ("media_type", Json::Str(media_type.clone())),
+                    ("spec", Json::Str(GENERATED_SPEC.to_owned())),
+                ];
+                match body {
+                    Some(body) => row.extend(serve_generated_labelled(body)),
+                    None => row.push(("refused", Json::Bool(true))),
+                }
+                facets.push(Json::object(row));
+            }
+            let facets: std::rc::Rc<str> = Json::Arr(facets).to_canonical_string().into();
+            let refused: Option<std::rc::Rc<str>> = refusal.as_ref().map(|refusal| {
+                Json::object(serve_labelled(refusal))
+                    .to_canonical_string()
+                    .into()
+            });
+            KEPT_ANSWERS_HELD.with(|held| {
+                if let Some(kept) = held
+                    .borrow_mut()
+                    .iter_mut()
+                    .find(|kept| kept.root == root && kept.asked == asked)
+                {
+                    kept.written = Some((std::rc::Rc::clone(&facets), refused.clone()));
+                }
+            });
+            (facets, refused)
         }
-        facets.push(Json::object(row));
-    }
-    for (media_type, body) in request.generated.iter().zip(&generated_bodies) {
-        let mut row = vec![
-            ("media_type", Json::Str(media_type.clone())),
-            ("spec", Json::Str(GENERATED_SPEC.to_owned())),
-        ];
-        match body {
-            Some(body) => row.extend(serve_generated_labelled(body)),
-            None => row.push(("refused", Json::Bool(true))),
-        }
-        facets.push(Json::object(row));
-    }
-    fields.push(("facets", Json::Arr(facets)));
+    };
     fields.push(("mismatches", Json::Arr(Vec::new())));
-    if let Some(refusal) = &refusal {
-        fields.push(("refused", Json::object(serve_labelled(refusal))));
-    }
     let modules: Vec<Json> = {
         let mut rows: Vec<(&String, &String)> = observed
             .modules
@@ -1526,7 +1558,37 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
             .collect()
     };
     fields.push(("modules", Json::Arr(modules)));
-    Json::object(fields).to_file_bytes()
+    // The answer is the canonical object of its members, in the byte order
+    // of their names, the facets and the refusal as they were written.
+    let mut members: std::collections::BTreeMap<&str, std::borrow::Cow<'_, str>> = fields
+        .iter()
+        .map(|(name, value)| (*name, std::borrow::Cow::Owned(value.to_canonical_string())))
+        .collect();
+    let facets: &str = &facets;
+    members.insert("facets", std::borrow::Cow::Borrowed(facets));
+    if let Some(refused) = &refused {
+        let refused: &str = refused;
+        members.insert("refused", std::borrow::Cow::Borrowed(refused));
+    }
+    let mut line = String::with_capacity(
+        members
+            .values()
+            .map(|value| value.len() + 24)
+            .sum::<usize>()
+            + 3,
+    );
+    line.push('{');
+    for (index, (name, value)) in members.iter().enumerate() {
+        if index > 0 {
+            line.push(',');
+        }
+        line.push('"');
+        line.push_str(name);
+        line.push_str("\":");
+        line.push_str(value);
+    }
+    line.push_str("}\n");
+    line.into_bytes()
 }
 
 /// `lexlean serve` (§23.4): answer the requests of `requests`, one per line,
