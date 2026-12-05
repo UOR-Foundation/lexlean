@@ -34,10 +34,12 @@ def main():
         imports = [l.split()[-1] for l in text.splitlines() if l.startswith(("import ", "public import "))]
         same = prev is not None and prev[1].get(name) == m["kappa"] and not any(i in dirty for i in imports)
         if same:
-            for ext in ("", ".server", ".private"):
-                p = os.path.join(prev[0], "build", rel + ".olean" + ext)
+            # Every part Lean wrote for the module: the .olean, its .server and .private
+            # companions, and the .ir file an importer needs to load it (Lean 4.32).
+            for ext in (".olean", ".olean.server", ".olean.private", ".ir"):
+                p = os.path.join(prev[0], "build", rel + ext)
                 if os.path.exists(p):
-                    shutil.copy2(p, olean + ext)
+                    shutil.copy2(p, os.path.join(build, rel + ext))
             print(json.dumps({"module": name, "kappa": m["kappa"], "reused": True}), flush=True)
             continue
         dirty.add(name)

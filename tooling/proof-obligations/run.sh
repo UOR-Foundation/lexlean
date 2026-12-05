@@ -13,6 +13,7 @@
 # Heavy steps (elaboration, the kernel replays, verify) each run alone under ~/lexlean-heavy.lock,
 # capped at 6 GB. The four kernel replays are one step: together they take seconds.
 set -u
+[ -f ~/.cargo/env ] && . ~/.cargo/env
 NAME=$1 PROJ=$2 MOD=$3 EDIT_FILE=$4 THM_SRC=$5 THM=$6
 HERE=$(cd "$(dirname "$0")" && pwd)
 LEXLEAN=${LEXLEAN:-$HOME/targets-proofs/release/lexlean}
@@ -21,7 +22,7 @@ TC=$HOME/.elan/toolchains/leanprover--lean4---v4.32.2
 export PATH=$TC/bin:$PATH
 W=$HOME/proofs-work/run-$NAME
 guard() { local f; f=$(df -m --output=avail /mnt/c | tail -1 | tr -d ' '); [ "$f" -ge 4000 ] || { echo "DISK GUARD: $f MB free, stopping"; exit 9; }; }
-heavy() { guard; flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 "$@"; }
+heavy() { guard; flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=${MEM:-6G} -p MemorySwapMax=0 "$@"; }
 # Wall time is measured inside the lock (the wait for it is not counted).
 timed() { local label=$1; shift; heavy /usr/bin/time -f "$label peak_kb=%M wall_s=%e rc=%x" "$@"; }
 # A light step (a LexLean check-sized command, about a second): capped, not queued on the lock.
@@ -59,6 +60,7 @@ grep '"reused": false' elab-new.log; tail -2 elab-new.log
 echo "== kernel replays, one locked step: leanchecker on the module; delta; planted; no edit"
 cat > replays.sh <<EOF
 set -u
+[ -f ~/.cargo/env ] && . ~/.cargo/env
 export LEAN_PATH=$W/new/build
 echo "-- leanchecker $MOD (verify's replay stage, whole module)"
 /usr/bin/time -f "leanchecker-module peak_kb=%M wall_s=%e rc=%x" leanchecker "$MOD"

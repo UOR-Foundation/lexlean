@@ -6,9 +6,10 @@
 # Syncs the prototype's files from the Windows worktree into ~/proofs-work/src (WSL git cannot read a
 # Windows worktree), then runs `cargo CARGO_ARGS` there with 3 jobs, no incremental state and no debug
 # info, capped at 6 GB. The step starts only if 6,000 MB of disk are free when it gets the lock, and
-# stops below 4,000 MB. The target directory is CARGO_TARGET_DIR, or ~/lex-serve674/target. Writes ~/proofs-work/NAME.log and, when
+# stops below 4,000 MB. The target directory is CARGO_TARGET_DIR, or ~/targets-proofs. Writes ~/proofs-work/NAME.log and, when
 # cargo exits 0, ~/proofs-work/NAME.done; a step whose marker exists is not run again.
 set -u
+[ -f ~/.cargo/env ] && . ~/.cargo/env
 NAME=$1; shift
 W=$HOME/proofs-work
 T=/mnt/c/Users/pavel/Desktop/HOLOGRAM/LexLean-proofs
@@ -21,8 +22,8 @@ for f in crates/lexlean/src/artifact/obligations.rs crates/lexlean/src/artifact/
 done
 cd "$W/src"
 export CARGO_BUILD_JOBS=${JOBS:-3} MEM=${MEM:-6G} CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_RELEASE_DEBUG=0
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/lex-serve674/target}
-( while sleep 30; do guard >/dev/null || { pkill -f "lex-serve674/target"; exit 9; }; done ) &
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/targets-proofs}
+( while sleep 30; do guard >/dev/null || { pkill -f "targets-proofs"; exit 9; }; done ) &
 G=$!
 flock ~/lexlean-heavy.lock bash -c 'f=$(df -m --output=avail /mnt/c | tail -1 | tr -d " "); [ "$f" -ge 6000 ] || { echo "DISK HOLD: $f MB free at the lock, not started"; exit 9; }
   name=$1; shift

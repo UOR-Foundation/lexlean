@@ -36,7 +36,14 @@ def load(path, prefix):
 
 
 def owner(constant, names):
-    """The declaration a kernel constant belongs to: the longest declared name it extends."""
+    """The declaration a kernel constant belongs to: the longest declared name it extends. A private auxiliary
+    constant is named `_private.<Module>.<n>.<Name>...` (Lean's private-name mangling); its owner is read from <Name>."""
+    if constant.startswith("_private."):
+        parts = constant.split(".")
+        for at in range(1, len(parts)):
+            if parts[at].isdigit():
+                constant = ".".join(parts[at + 1:])
+                break
     parts = constant.split(".")
     for end in range(len(parts), 0, -1):
         candidate = ".".join(parts[:end])
