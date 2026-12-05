@@ -1667,6 +1667,18 @@ suite = "cli-api"
 statement = "lexlean serve keeps the check of a project and selection from one request to the next and uses it again only while every file it read holds the same κ-label, every path it looked for is still there or still absent, the source roots list the same modules and the loaded project is the same: a repeated request is answered with no check made and with the bytes a fresh process gives, its timing showing checks 0; an edited module, a module that appears beneath a source root, and a changed configuration are each checked again and answered as a fresh process answers; and elaborations counts the checks the answer is computed from, kept or made, so no answer depends on what was asked before."
 
 [[id]]
+id = "CL-39"
+level = "build"
+suite = "cli-api"
+statement = "lexlean production run runs a production root on Bytes arguments, each given as hex or as @path for the bytes of a file, with the reference interpreter and writes the bytes it returns, and a definition that is no production root is refused as LLC0202; lexlean serve answers every media type it does not offer itself with the generator named at params.generator, a production root of a media type and a seed, run on the hex seed at params.seed: the facet's spec is lexlean/generated/1, its body is byte for byte what production run writes, as body when it is UTF-8 and as body_hex otherwise, and kappa is the κ-label of those bytes; the seed is part of the question; a media type the router lacks is answered with what the router returns for it; with no media types the router's own list, its answer for the empty media type, follows the list of serve's facets as text/vnd.lexlean.generator-facets; times carry the interpreter's steps and are no part of the question; a generator that is no production root is a refused facet stated as production run's command result; and a generated media type without params.generator, a generator without a seed, and a seed that is not hex are lines that are no request; and on WASI production run writes the same bytes and the serve instance gives the same answers and steps."
+
+[[id]]
+id = "CL-40"
+level = "build"
+suite = "cli-api"
+statement = "lexlean serve resumes a kept check that no longer holds after the longest prefix of its module order whose steps are unchanged, a step being keyed by the language, configuration, lock, lexicon closure, model artifacts, limits and selection and, chained over every step before it, by its module's name, normalized source, import keys and glossary uses: an edit to the last module in order links one module again, an edit to the first links every module, a module added or removed and a changed configuration link what a fresh check would, a refused check keeps nothing, and every answer is byte for byte the one a fresh process gives, the reuse showing only as modules_checked in timing."
+
+[[id]]
 id = "SE-01"
 level = "build"
 suite = "security"
