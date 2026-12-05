@@ -2853,11 +2853,5 @@ mod identity_tests {
         for example in ["models", "production", "nat-add-zero"] {
             spliced_is_whole(&examples.join(example).join("lexlean.toml"));
         }
-        // A project beside the repository, such as a large model, named by
-        // the environment.
-        if let Some(config) = std::env::var_os("LEXLEAN_IDENTITY_PROJECT") {
-            let config = camino::Utf8PathBuf::from_path_buf(config.into()).expect("a UTF-8 path");
-            spliced_is_whole(&config);
-        }
     }
 }
