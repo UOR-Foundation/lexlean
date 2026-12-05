@@ -53,6 +53,14 @@ definition{
 }
 
 definition{
+  name: authCpython31115,
+  parameters: [],
+  result: Rows::LedgerClaim,
+  body: (record Rows::LedgerClaim {id := "AUTH-CPYTHON-3-11-15", level := "some-true", statement := "CPython 3.11.15 executes a module of the closed Python subset the `py-std` language module prints with the semantics The Python Language Reference states for that release: `int` is exact and unbounded; `//` and `%` round toward negative infinity; `str` is a sequence of Unicode code points that `==` and `<` compare by code point, and `bytes` a sequence of bytes compared by value; a tuple is immutable; `is` compares identity and `...` denotes one object for the life of the process; a call past the recursion limit raises RecursionError and an allocation the host cannot satisfy raises MemoryError, neither being undefined behaviour; and under `from __future__ import annotations` no annotation is evaluated.", authority := "CPYTHON-3-11-15"}),
+  executable: true
+}
+
+definition{
   name: authPrintAxioms4322,
   parameters: [],
   result: Rows::LedgerClaim,
