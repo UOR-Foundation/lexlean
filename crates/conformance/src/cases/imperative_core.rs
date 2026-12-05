@@ -279,12 +279,12 @@ pub fn ts_std_registry() {
     assert_eq!(
         ts_std.runtime,
         ts::runtime_kappa(),
-        "PD-11: the runtime's Îº-label"
+        "PD-11: the runtime's κ-label"
     );
     assert_eq!(
         ts_std.renderer,
         ts::renderer_digest(),
-        "PD-11: the renderer's Îº-label"
+        "PD-11: the renderer's κ-label"
     );
     let project = P::copy_example("production");
     project.write_raw("request.json", &request(&targets, &["ts-std"]));
