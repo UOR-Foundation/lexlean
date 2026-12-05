@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::artifact::content_id::{self, Kappa};
+use crate::artifact::declaration_id::{DeclarationRow, ModuleDeclarations};
 use crate::code;
 use crate::diagnostic::Diagnostic;
 use crate::elaborate::definitions::elab_definition;
@@ -403,6 +404,21 @@ pub(crate) struct Resume {
 }
 
 impl Resume {
+    /// The declaration row (§21.9) of `name` in `module`, as the kept check
+    /// computed it: `None` for a module that is no language-1.2 semantic
+    /// module, or holds no such declaration.
+    pub(crate) fn declaration(&self, module: &str, name: &str) -> Option<&DeclarationRow> {
+        self.declarations(module)?
+            .iter()
+            .find(|row| row.name == name)
+    }
+
+    /// The declaration rows (§21.9) of `module` in source order, as the kept
+    /// check computed them: `None` for a module it does not hold.
+    pub(crate) fn declarations(&self, module: &str) -> Option<&[DeclarationRow]> {
+        Some(self.steps.get(module)?.declarations.rows())
+    }
+
     /// Nothing kept yet: a check that links every module, recording the
     /// reads of each beneath `root`.
     pub(crate) fn new(root: std::path::PathBuf) -> Self {
@@ -445,6 +461,10 @@ struct Step {
     /// The module's canonical linked-IR JSON, the fragment of the linked
     /// project's that the semantic ID hashes (§21.4).
     linked_ir: std::sync::Arc<str>,
+    /// The module's declaration IDs (§21.9), when it is a semantic module of
+    /// a language-1.2 project: its prepared texts and its rows, what `build`
+    /// publishes for it with each declaration's signature label.
+    declarations: ModuleDeclarations,
 }
 
 /// The key of what a module that imports the module of `document` reads of
@@ -461,6 +481,104 @@ fn interface_key(rows: &[DeclInfo], document: &DocumentModule) -> Kappa {
         None => hasher.frame("no-semantic", b""),
     }
     hasher.finish()
+}
+
+/// Bring the declaration IDs (§21.9) of `modules` up to date, a module at a
+/// time in `order`, an order in which every module comes after the modules
+/// it imports. Each entry is a module, whether it is the one its
+/// [`ModuleDeclarations`] were computed from, and those. A module that is no
+/// semantic module has none. `build` and a kept `serve` both compute the IDs
+/// here, so what `serve` keeps is what `build` publishes.
+fn update_declarations<'a>(
+    language: &str,
+    modules: &BTreeMap<String, CheckedModule>,
+    order: impl Iterator<Item = (&'a str, bool, &'a mut ModuleDeclarations)>,
+) {
+    let semantics = crate::compiler_semantics_id_for(language);
+    let mut declared: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut ids: BTreeMap<(String, String), Kappa> = BTreeMap::new();
+    for (module, same_module, declarations) in order {
+        let Some(semantic) = modules
+            .get(module)
+            .and_then(|checked| checked.document.semantic.as_ref())
+        else {
+            *declarations = ModuleDeclarations::default();
+            continue;
+        };
+        declarations.update(
+            semantics,
+            language,
+            module,
+            semantic,
+            same_module,
+            &|key: &(String, String)| declared.contains(key),
+            &ids,
+        );
+        for row in declarations.rows() {
+            ids.insert((module.to_owned(), row.name.clone()), row.id);
+        }
+        declared.extend(
+            semantic
+                .declarations
+                .iter()
+                .map(|declaration| (module.to_owned(), declaration.name().to_owned())),
+        );
+    }
+}
+
+/// The declaration IDs (§21.9) of every semantic module of a checked
+/// project, by module, each module's rows in source order: what `build`
+/// publishes, computed as a kept `serve` computes them.
+pub(crate) fn declaration_rows(
+    language: &str,
+    modules: &BTreeMap<String, CheckedModule>,
+) -> BTreeMap<String, Vec<DeclarationRow>> {
+    // An order in which every module comes after the modules it imports.
+    let mut order: Vec<&str> = Vec::new();
+    let mut placed: BTreeSet<&str> = BTreeSet::new();
+    for root in modules.keys() {
+        let mut work: Vec<(&str, usize)> = vec![(root.as_str(), 0)];
+        while let Some((module, next)) = work.pop() {
+            if placed.contains(module) {
+                continue;
+            }
+            let imports = modules
+                .get(module)
+                .map_or(&[][..], |checked| checked.document.imports.as_slice());
+            match imports.iter().skip(next).position(|import| {
+                !placed.contains(import.as_str()) && modules.contains_key(import)
+            }) {
+                Some(at) => {
+                    work.push((module, next + at + 1));
+                    work.push((imports[next + at].as_str(), 0));
+                }
+                None => {
+                    placed.insert(module);
+                    order.push(module);
+                }
+            }
+        }
+    }
+    let mut computed: Vec<ModuleDeclarations> = vec![ModuleDeclarations::default(); order.len()];
+    update_declarations(
+        language,
+        modules,
+        order
+            .iter()
+            .copied()
+            .zip(computed.iter_mut())
+            .map(|(module, declarations)| (module, false, declarations)),
+    );
+    order
+        .into_iter()
+        .zip(computed)
+        .filter(|(module, _)| {
+            modules
+                .get(*module)
+                .is_some_and(|checked| checked.document.semantic.is_some())
+        })
+        .map(|(module, declarations)| (module.to_owned(), declarations.rows().to_vec()))
+        .collect()
 }
 
 /// The key every step of a check is keyed over: what each module's linking
@@ -916,6 +1034,8 @@ fn check_project_inline(
         .collect();
     // Whether every module so far is the kept check's, in the kept order.
     let mut untouched = true;
+    // The modules taken from the kept check, not linked.
+    let mut taken: BTreeSet<String> = BTreeSet::new();
     // The modules an importer reads of what it read in the kept check: the
     // resumed ones, and those linked again to the same interface.
     let mut unchanged: BTreeSet<&str> = BTreeSet::new();
@@ -974,6 +1094,7 @@ fn check_project_inline(
                 visible_union.extend(module.visible.iter().cloned());
                 modules.insert(module_name.clone(), module);
                 unchanged.insert(module_name.as_str());
+                taken.insert(module_name.clone());
                 steps.insert(module_name.clone(), step);
                 untouched = untouched && in_place;
                 continue;
@@ -1605,11 +1726,39 @@ fn check_project_inline(
                     report_bytes: report_bytes.saturating_sub(report_before),
                     interface,
                     linked_ir: fragment,
+                    declarations: ModuleDeclarations::default(),
                 },
             );
         }
     }
     if let Some(kept) = resume {
+        // The declaration IDs of the project (§21.9), as `build` computes
+        // them; a module that was not linked uses its kept texts and rows
+        // again while they hold, so only labelling is done again otherwise,
+        // never linking.
+        if project.config.language == crate::LANGUAGE_1_2 {
+            let mut held: Vec<(&str, bool, ModuleDeclarations)> = order
+                .iter()
+                .map(|name| {
+                    let declarations = steps
+                        .get_mut(name)
+                        .map(|step| std::mem::take(&mut step.declarations))
+                        .unwrap_or_default();
+                    (name.as_str(), taken.contains(name), declarations)
+                })
+                .collect();
+            update_declarations(
+                &project.config.language,
+                &modules,
+                held.iter_mut()
+                    .map(|(name, same, declarations)| (*name, *same, declarations)),
+            );
+            for (name, _, declarations) in held {
+                if let Some(step) = steps.get_mut(name) {
+                    step.declarations = declarations;
+                }
+            }
+        }
         kept.steps = steps;
         kept.order.clone_from(&order);
     }
@@ -2806,6 +2955,83 @@ pub fn signature_term_of(
         .ok_or_else(|| "entry has no signature".to_owned())?;
     lse_to_term(signature, shared, alloc, &BTreeMap::new(), None)
         .map_err(|failure| failure.to_string())
+}
+
+#[cfg(test)]
+mod declaration_tests {
+    use super::*;
+
+    /// The declaration rows a kept check holds, computed a module at a time,
+    /// are the rows `build` computes over every module at once (§21.9), when
+    /// every module links and again when every module is taken from the
+    /// kept check.
+    #[test]
+    fn kept_declaration_rows_are_the_builds() {
+        let examples = camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        for example in ["models", "production"] {
+            let config = examples.join(example).join("lexlean.toml");
+            let project = Project::load(&config).expect("the project loads");
+            let mut resume = Resume::new(std::path::PathBuf::from("/"));
+            for pass in 0..2 {
+                let (lock, packages) =
+                    crate::lock::read_current_lock(&project).expect("the lock is current");
+                let checked = check_project_resuming(
+                    &project,
+                    &Selection::Entrypoints,
+                    &lock,
+                    packages,
+                    &BTreeMap::new(),
+                    Some(&mut resume),
+                )
+                .expect("the project checks");
+                assert_eq!(
+                    resume.linked == 0,
+                    pass == 1,
+                    "{example}: the second check links no module"
+                );
+                let semantic: Vec<(&str, &SemanticModule)> = checked
+                    .modules
+                    .iter()
+                    .filter_map(|(name, module)| {
+                        module
+                            .document
+                            .semantic
+                            .as_ref()
+                            .map(|semantic| (name.as_str(), semantic))
+                    })
+                    .collect();
+                assert!(!semantic.is_empty(), "{example}: semantic modules");
+                let whole = crate::artifact::declaration_id::declaration_ids(
+                    crate::compiler_semantics_id_for(&project.config.language),
+                    &project.config.language,
+                    &semantic,
+                );
+                assert_eq!(
+                    declaration_rows(&project.config.language, &checked.modules),
+                    whole,
+                    "{example}: build's rows are the definition's"
+                );
+                for (module, rows) in &whole {
+                    assert!(!rows.is_empty(), "{example}: `{module}` declares");
+                    assert_eq!(
+                        resume.declarations(module),
+                        Some(rows.as_slice()),
+                        "{example}, pass {pass}: the kept rows of `{module}`"
+                    );
+                    for row in rows {
+                        assert_eq!(
+                            resume.declaration(module, &row.name),
+                            Some(row),
+                            "{example}, pass {pass}: the kept row of `{module}::{}`",
+                            row.name
+                        );
+                    }
+                }
+                // The kept check's modules are handed back for the next one.
+                resume.modules = checked.modules;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
