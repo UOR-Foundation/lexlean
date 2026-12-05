@@ -120,6 +120,8 @@ pub fn language_target(id: &str) -> Option<&'static LanguageTarget> {
 pub struct Language {
     rows: BTreeMap<String, Vec<String>>,
     runtime: Vec<String>,
+    /// The runtime as a module carries it, printed once when the module is decoded.
+    runtime_text: String,
     /// The κ-label of the module's source: the language κ of every cache key.
     kappa: Kappa,
 }
@@ -135,16 +137,32 @@ pub struct PrintedFrom {
     pub end: usize,
 }
 
-type Lines = Arc<Vec<(usize, String)>>;
+/// A printed piece of a module, as its text: spliced into every module that
+/// holds it, never printed twice.
+type Fragment = Arc<str>;
+
+/// The text of printed lines: each at its depth, two spaces a level, and an
+/// empty line bare.
+fn push_lines(lines: &[(usize, String)], out: &mut String) {
+    for (depth, line) in lines {
+        if !line.is_empty() {
+            for _ in 0..*depth {
+                out.push_str("  ");
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+}
 
 /// A function's printed result type, its printed parameters, and the lines a
 /// looped body starts with.
 type Signature = (String, Vec<String>, Vec<(usize, String)>);
 
-/// The printed lines of core functions, by the κ of their derivation: kept
+/// The printed text of core functions, by the κ of their derivation: kept
 /// for the life of the process, so a kept `serve` prints a function once.
-fn printed() -> &'static Mutex<HashMap<Kappa, Lines>> {
-    static PRINTED: OnceLock<Mutex<HashMap<Kappa, Lines>>> = OnceLock::new();
+fn printed() -> &'static Mutex<HashMap<Kappa, Fragment>> {
+    static PRINTED: OnceLock<Mutex<HashMap<Kappa, Fragment>>> = OnceLock::new();
     PRINTED.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -207,6 +225,8 @@ pub struct Lowered {
     pub core: CoreProgram,
     context: OnceLock<Kappa>,
     keys: Mutex<HashMap<Kappa, Arc<Vec<Kappa>>>>,
+    /// The declarations a module of this program opens with, per language.
+    declared: Mutex<HashMap<Kappa, Fragment>>,
 }
 
 impl Lowered {
@@ -220,7 +240,22 @@ impl Lowered {
             core: super::imperative::lower(program)?,
             context: OnceLock::new(),
             keys: Mutex::new(HashMap::new()),
+            declared: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// The declarations already printed for `language`, if any.
+    fn declared(&self, language: Kappa) -> Option<Fragment> {
+        self.declared
+            .lock()
+            .ok()
+            .and_then(|held| held.get(&language).cloned())
+    }
+
+    fn keep_declared(&self, language: Kappa, text: &Fragment) {
+        if let Ok(mut held) = self.declared.lock() {
+            held.insert(language, Arc::clone(text));
+        }
     }
 
     fn context(&self) -> Kappa {
@@ -435,9 +470,19 @@ impl Language {
                 return fail(format!("states the row `{key}` twice"));
             }
         }
+        let runtime: Vec<String> = runtime_parts.into_values().flatten().collect();
+        // The runtime as every module of the language carries it: its lines,
+        // then one empty line.
+        let mut runtime_text = String::new();
+        for line in &runtime {
+            runtime_text.push_str(line);
+            runtime_text.push('\n');
+        }
+        runtime_text.push('\n');
         Ok(Self {
             rows,
-            runtime: runtime_parts.into_values().flatten().collect(),
+            runtime,
+            runtime_text,
             kappa: Kappa::of(source.as_bytes()),
         })
     }
@@ -1766,28 +1811,51 @@ impl<'a> Printer<'a> {
         program_kappa: &str,
     ) -> Result<(String, Vec<PrintedFrom>), String> {
         let lang = self.language;
-        let mut spans: Vec<(Kappa, usize, usize)> = Vec::new();
+        let mut spans: Vec<PrintedFrom> = Vec::new();
         // Every function's key holds the print context; a shared lowering
         // has both already.
         let context = self
             .lowered
             .map_or_else(|| print_context(self.program), Lowered::context);
         let keys = self.lowered.map(|lowered| lowered.keys(lang.kappa));
-        let mut lines: Vec<(usize, String)> = Vec::new();
-        lines.extend(render(
-            lang.row("module/header")?,
-            &Holes::default().t("kappa", program_kappa),
-        )?);
-        lines.extend(lang.runtime.iter().map(|line| (0, line.clone())));
-        lines.push((0, String::new()));
-        if lang.declares() {
-            lines.extend(self.declarations()?);
-            lines.extend(self.prototypes()?);
+        // The module is spliced from fragments of text: the header, the
+        // runtime (one fragment per language), the declarations (one per
+        // language and lowering), each function (one per derivation key),
+        // then the export. Only the header and the export are printed anew
+        // for an unchanged program.
+        let mut text = String::new();
+        push_lines(
+            &render(
+                lang.row("module/header")?,
+                &Holes::default().t("kappa", program_kappa),
+            )?,
+            &mut text,
+        );
+        text.push_str(&lang.runtime_text);
+        let kept = self
+            .lowered
+            .and_then(|lowered| lowered.declared(lang.kappa));
+        let declared = if let Some(hit) = kept {
+            hit
         } else {
-            for (index, adt) in program.adts.iter().enumerate() {
-                lines.extend(self.adt(index, adt)?);
+            let mut lines = Vec::new();
+            if lang.declares() {
+                lines.extend(self.declarations()?);
+                lines.extend(self.prototypes()?);
+            } else {
+                for (index, adt) in program.adts.iter().enumerate() {
+                    lines.extend(self.adt(index, adt)?);
+                }
             }
-        }
+            let mut fresh = String::new();
+            push_lines(&lines, &mut fresh);
+            let fresh: Fragment = Arc::from(fresh);
+            if let Some(lowered) = self.lowered {
+                lowered.keep_declared(lang.kappa, &fresh);
+            }
+            fresh
+        };
+        text.push_str(&declared);
         for (index, function) in self.program.functions.iter().enumerate() {
             let key = keys
                 .as_ref()
@@ -1797,12 +1865,14 @@ impl<'a> Printer<'a> {
                 .lock()
                 .ok()
                 .and_then(|held| held.get(&key).cloned());
-            let printed_lines = if let Some(hit) = cached {
+            let fragment = if let Some(hit) = cached {
                 HITS.fetch_add(1, AtomicOrdering::Relaxed);
                 hit
             } else {
                 MISSES.fetch_add(1, AtomicOrdering::Relaxed);
-                let fresh: Lines = Arc::new(self.function(index, function)?);
+                let mut fresh = String::new();
+                push_lines(&self.function(index, function)?, &mut fresh);
+                let fresh: Fragment = Arc::from(fresh);
                 if let Ok(mut held) = printed().lock() {
                     if held.len() >= 1 << 16 {
                         held.clear();
@@ -1811,9 +1881,14 @@ impl<'a> Printer<'a> {
                 }
                 fresh
             };
-            let start = lines.len();
-            lines.extend(printed_lines.iter().cloned());
-            spans.push((key, start, lines.len()));
+            let start = text.len();
+            text.push_str(&fragment);
+            spans.push(PrintedFrom {
+                function: key,
+                language: lang.kappa,
+                start,
+                end: text.len(),
+            });
         }
         let root = program
             .functions
@@ -1835,7 +1910,10 @@ impl<'a> Printer<'a> {
             params.push(lang.inline("export/param", &holes)?);
             args.push(lang.inline("export/arg", &holes)?);
         }
-        lines.extend(bodies.into_iter().map(|body| (0, body)));
+        for body in bodies {
+            text.push_str(&body);
+            text.push('\n');
+        }
         let fallible = self
             .program
             .functions
@@ -1853,30 +1931,8 @@ impl<'a> Printer<'a> {
             .b("guards", guards)
             .t("entry", entry.to_string())
             .l("args", args);
-        lines.extend(render(lang.row("export")?, &holes)?);
-        let mut text = String::new();
-        let mut offsets = Vec::with_capacity(lines.len() + 1);
-        for (depth, line) in lines {
-            offsets.push(text.len());
-            if !line.is_empty() {
-                for _ in 0..depth {
-                    text.push_str("  ");
-                }
-            }
-            text.push_str(&line);
-            text.push('\n');
-        }
-        offsets.push(text.len());
-        let provenance = spans
-            .into_iter()
-            .map(|(function, first, end)| PrintedFrom {
-                function,
-                language: lang.kappa,
-                start: offsets[first],
-                end: offsets[end],
-            })
-            .collect();
-        Ok((text, provenance))
+        push_lines(&render(lang.row("export")?, &holes)?, &mut text);
+        Ok((text, spans))
     }
 }
 
