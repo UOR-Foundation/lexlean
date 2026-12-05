@@ -1391,6 +1391,11 @@ fn conformance_cl_47() {
 }
 
 #[test]
+fn conformance_cl_48() {
+    repo_conformance::cases::run("CL-48");
+}
+
+#[test]
 fn conformance_se_01() {
     repo_conformance::cases::run("SE-01");
 }
