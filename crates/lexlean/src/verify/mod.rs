@@ -1040,11 +1040,12 @@ pub fn run_part(
                 .map_err(fail)?;
             certified.push(CertifiedRoot {
                 root: root.report.root.clone(),
-                targets: root
-                    .report
-                    .targets
+                // The targets the root is certified on: each has certificate
+                // B and E above. A language target (§17.24) has neither, and
+                // the record does not name it.
+                targets: renderings
                     .iter()
-                    .map(|row| row.target.clone())
+                    .map(|rendering| rendering.target.clone())
                     .collect(),
                 certificate: generated,
                 program,
