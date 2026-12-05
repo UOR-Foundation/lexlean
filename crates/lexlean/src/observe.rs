@@ -36,6 +36,9 @@ pub(crate) struct Observed {
     pub(crate) modules: BTreeMap<String, String>,
     /// Every module path found beneath the source roots.
     pub(crate) listed: BTreeSet<String>,
+    /// Whether the source roots were walked: an answer refused before its
+    /// project's modules were looked for does not depend on them.
+    pub(crate) walked: bool,
 }
 
 struct Open {
@@ -227,6 +230,14 @@ pub(crate) fn listed(path: &Path) {
         note(path, |observed, name| {
             observed.listed.insert(name);
         });
+    }
+}
+
+/// The source roots of the project at `root` are being walked: noted in
+/// every open record that `root` is beneath, whatever the walk finds.
+pub(crate) fn walking(root: &Path) {
+    if OPEN.load(Ordering::SeqCst) != 0 {
+        note(root, |observed, _| observed.walked = true);
     }
 }
 
