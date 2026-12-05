@@ -209,6 +209,7 @@ fn is_v1_2_file(path: &str) -> bool {
         || path.starts_with("language/preservation-1.2/")
         || path.starts_with("language/runtime-1.2/")
         || path.starts_with("language/text-1.2/")
+        || path.starts_with("language/ts-1.2/")
         || path == "schemas/compiler-input.schema.json"
         || path == "schemas/gnaf-certificate-fixture.schema.json"
         || path == "schemas/gnaf-certificate.schema.json"
@@ -344,7 +345,7 @@ fn embedded_digest(keep: impl Fn(&str) -> bool) -> Kappa {
 /// consistently with itself, so agreement on verdicts could not reveal it.
 /// The 1.0 and 1.1 IDs need no constant: no file they cover is left out.
 pub const LANGUAGE_1_2_SEMANTICS_ID: &str =
-    "blake3:8b37b7e7bbe32b69f79c750b1585df40bee422950edb61b3ad3df4af9a94a2d5";
+    "blake3:36746a813f5a33507be2f13de4389113a7920de9096dca90d6701a01d88d8c66";
 
 /// The compiler-semantics ID for one selected language. Language 1.0 excludes
 /// all files introduced solely for 1.1 and 1.2, and Language 1.1 excludes
