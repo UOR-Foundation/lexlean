@@ -100,8 +100,6 @@ pub use ir::semantic::{
     SemanticTermination as SnapshotTermination, SemanticType as SnapshotType,
 };
 
-use artifact::content_id::tree_kappa;
-
 /// The standard library's certified BLAKE3 κ-label package (SPEC.md §17.22,
 /// §21.1): the committed copy of the production export of
 /// `LexLeanStd.Blake3.blake3Label`, which `SL-06` holds byte for byte to the
@@ -333,7 +331,13 @@ fn embedded_digest(keep: impl Fn(&str) -> bool) -> Kappa {
         .iter()
         .map(|(path, bytes)| (*path, bytes.as_ref()))
         .collect();
-    tree_kappa(&files)
+    // The label reads its message whole, so the rows read to their data
+    // form, tens of megabytes of them, are dropped before it is taken: a
+    // kept WASI instance never gives back what it once held (§8.3).
+    let message = artifact::content_id::tree_message(&files);
+    drop(files);
+    drop(rows);
+    Kappa::of(&message)
 }
 
 /// The language-1.2 compiler-semantics ID of the full embedded tree, checked

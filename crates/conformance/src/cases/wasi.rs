@@ -4386,26 +4386,39 @@ pub(crate) fn serve_prefix_reuse() {
     eprintln!("CL-40: an edit links again only the modules from the first one changed onward");
 }
 
-/// The requests a kept `serve` is asked in CL-47, in order: the files
-/// written before each, and whether it asks for the projection beside the
-/// check, with whether its answer is one kept before.
-fn kept_answer_steps(example: &Utf8Path) -> Vec<(Vec<(String, String)>, bool, bool)> {
+/// One request a kept `serve` is asked in CL-47.
+struct KeptAnswerStep {
+    /// The files written before it is asked.
+    edits: Vec<(String, String)>,
+    /// Whether it asks for the projection beside the check.
+    projected: bool,
+    /// Whether its answer is one kept before.
+    kept: bool,
+}
+
+/// The requests a kept `serve` is asked in CL-47, in order.
+fn kept_answer_steps(example: &Utf8Path) -> Vec<KeptAnswerStep> {
     let read = |path: &str| {
         std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
     };
+    let step = |edits: Vec<(String, String)>, projected: bool, kept: bool| KeptAnswerStep {
+        edits,
+        projected,
+        kept,
+    };
     let main = "src/Main.lex.tex".to_owned();
     vec![
-        (Vec::new(), true, false),
-        (Vec::new(), true, true),
+        step(Vec::new(), true, false),
+        step(Vec::new(), true, true),
         // A refusal is an answer, and is kept as one.
-        (vec![(main.clone(), BROKEN.to_owned())], true, false),
-        (Vec::new(), true, true),
-        (vec![(main.clone(), read("src/Main.lex.tex"))], true, false),
+        step(vec![(main.clone(), BROKEN.to_owned())], true, false),
+        step(Vec::new(), true, true),
+        step(vec![(main, read("src/Main.lex.tex"))], true, false),
         // Another question, and the first one again: both are kept.
-        (Vec::new(), false, false),
-        (Vec::new(), true, true),
+        step(Vec::new(), false, false),
+        step(Vec::new(), true, true),
         // A module appears beneath the source roots.
-        (
+        step(
             vec![(
                 "src/Appeared.lex.tex".to_owned(),
                 read("src/Kernel.lex.tex").replace("Kernel", "Appeared"),
@@ -4413,8 +4426,9 @@ fn kept_answer_steps(example: &Utf8Path) -> Vec<(Vec<(String, String)>, bool, bo
             true,
             false,
         ),
-        (Vec::new(), true, true),
-        (
+        step(Vec::new(), true, true),
+        // The configuration changes.
+        step(
             vec![(
                 "lexlean.toml".to_owned(),
                 format!("{}# kept\n", read("lexlean.toml")),
@@ -4422,7 +4436,7 @@ fn kept_answer_steps(example: &Utf8Path) -> Vec<(Vec<(String, String)>, bool, bo
             true,
             false,
         ),
-        (Vec::new(), true, true),
+        step(Vec::new(), true, true),
     ]
 }
 
@@ -4479,10 +4493,10 @@ pub(crate) fn serve_kept_answers() {
     let mut fresh = Vec::new();
     for at in 0..steps.len() {
         let project = copy(&example);
-        for (edits, _, _) in &steps[..=at] {
-            write(&project.root, edits);
+        for step in &steps[..=at] {
+            write(&project.root, &step.edits);
         }
-        let line = timed(&labels(&project.root), steps[at].1);
+        let line = timed(&labels(&project.root), steps[at].projected);
         let (answer, timing) = without_timing(&serve_one(&project.root, &line));
         assert!(
             kept_rows(&timing).iter().all(|kept| !kept),
@@ -4500,15 +4514,19 @@ pub(crate) fn serve_kept_answers() {
     let edits: Vec<(usize, Box<dyn FnOnce() + '_>)> = steps
         .iter()
         .enumerate()
-        .map(|(at, (edits, _, _))| {
+        .map(|(at, step)| {
             let root = root.clone();
-            let step: Box<dyn FnOnce() + '_> = Box::new(move || write(&root, edits));
-            (at, step)
+            let edit: Box<dyn FnOnce() + '_> = Box::new(move || write(&root, &step.edits));
+            (at, edit)
         })
         .collect();
     let (exit, kept) = serve_native(&kept_project.root, lines.clone(), edits);
     assert_eq!(exit, 0, "CL-47: the kept process ends with 0");
-    assert_eq!(kept.len(), steps.len(), "CL-47: one answer for each request");
+    assert_eq!(
+        kept.len(),
+        steps.len(),
+        "CL-47: one answer for each request"
+    );
     let held = |at: usize, line: &str, host: &str| {
         let (answer, timing) = without_timing(line);
         assert_eq!(
@@ -4517,17 +4535,20 @@ pub(crate) fn serve_kept_answers() {
         );
         let rows = kept_rows(&timing);
         assert!(
-            rows.iter().all(|kept| *kept == steps[at].2),
+            rows.iter().all(|kept| *kept == steps[at].kept),
             "CL-47: request {at}: the {host} answers from kept bodies exactly when the question and what it read are those of an answer it kept: {timing}"
         );
-        if steps[at].2 {
+        if steps[at].kept {
             let checks: u64 = timing
                 .as_array()
                 .expect("rows")
                 .iter()
                 .map(|row| row["checks"].as_u64().expect("a count"))
                 .sum();
-            assert_eq!(checks, 0, "CL-47: request {at}: a kept answer makes no check");
+            assert_eq!(
+                checks, 0,
+                "CL-47: request {at}: a kept answer makes no check"
+            );
         }
     };
     for (at, line) in kept.iter().enumerate() {
@@ -4587,7 +4608,7 @@ pub(crate) fn serve_kept_answers() {
     let run: Vec<serde_json::Value> = steps
         .iter()
         .zip(&lines)
-        .map(|((edits, _, _), request)| serde_json::json!({"edits": edits, "request": request}))
+        .map(|(step, request)| serde_json::json!({"edits": step.edits, "request": request}))
         .collect();
     std::fs::write(
         steps_path.as_std_path(),
@@ -4623,8 +4644,8 @@ pub(crate) fn serve_kept_answers() {
         held(at, written[0].as_str().expect("a line"), "WASI instance");
     }
     let fresh_project = copy(&example);
-    for (at, ((edits, _, _), request)) in steps.iter().zip(&lines).enumerate() {
-        write(&fresh_project.root, edits);
+    for (at, (step, request)) in steps.iter().zip(&lines).enumerate() {
+        write(&fresh_project.root, &step.edits);
         let (exit, stdout, stderr) = serve_wasi(&module, &host, &fresh_project.root, request);
         assert_eq!(
             exit, 0,
