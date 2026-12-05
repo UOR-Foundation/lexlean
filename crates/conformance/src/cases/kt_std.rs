@@ -283,7 +283,11 @@ pub(crate) fn registry() {
     );
     assert_eq!(
         descriptor.renderer,
-        kt::renderer_digest().expect("the digest"),
+        lexlean::calculus::language::language_target(kt::TARGET)
+            .expect("the kt-std row")
+            .kappas()
+            .expect("the digests")
+            .1,
         "PD-15: the renderer"
     );
     assert_ne!(

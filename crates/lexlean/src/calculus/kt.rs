@@ -13,7 +13,7 @@
 //! list are closed class families with a tag, and a record is a tag with
 //! its fields.
 
-use crate::artifact::content_id::{FramedHasher, Kappa};
+use crate::artifact::content_id::Kappa;
 
 use super::language::{Language, PackageRequest, Printer};
 use super::{Program, Ty, Value};
@@ -38,23 +38,6 @@ fn language() -> Result<&'static Language, String> {
     Language::embedded(LANGUAGE_PATH)
 }
 
-/// The digest of the renderer: the generic printer, this file and the
-/// language module.
-///
-/// # Errors
-///
-/// When the language module is not embedded.
-pub fn renderer_digest() -> Result<Kappa, String> {
-    let mut hasher = FramedHasher::new("lexlean-kt-renderer-v0");
-    hasher.frame("language.rs", include_bytes!("language.rs"));
-    hasher.frame("kt.rs", include_bytes!("kt.rs"));
-    hasher.frame(
-        LANGUAGE_PATH,
-        Language::embedded_source(LANGUAGE_PATH)?.as_bytes(),
-    );
-    Ok(hasher.finish())
-}
-
 /// The runtime every `kt-std` file carries, as one text.
 ///
 /// # Errors
@@ -75,13 +58,15 @@ pub fn runtime_kappa() -> Result<Kappa, String> {
     Ok(Kappa::of(runtime_text()?.as_bytes()))
 }
 
-/// The runtime and renderer the target descriptor states.
+/// The runtime's κ-label and the κ-label of this file, which the shared
+/// renderer digest ([`super::language::LanguageTarget::kappas`]) frames
+/// beside the generic printer, the lowering and the language module.
 ///
 /// # Errors
 ///
 /// When the language module does not decode.
 pub fn descriptor_kappas() -> Result<(Kappa, Kappa), String> {
-    Ok((runtime_kappa()?, renderer_digest()?))
+    Ok((runtime_kappa()?, Kappa::of(include_bytes!("kt.rs"))))
 }
 
 /// The `kt-std` file of `program`, exporting `entry` as `name`, in the
@@ -146,13 +131,13 @@ pub fn module_name(package: &str) -> String {
 /// As [`render`].
 pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let module = module_name(request.name);
-    let text = render(
-        request.program,
-        request.entry,
-        request.export,
-        request.program_kappa,
-        &module,
-    )?;
+    // Printed from the root's one lowering, shared by every language target.
+    let text = Printer::of(language()?, request.lowered)
+        .with_package(&module)
+        .module(request.program, request.entry, request.export, request.program_kappa)?;
+    let (runtime, renderer) = super::language::language_target(TARGET)
+        .map_or_else(|| Err(format!("{TARGET} is not a language target")), Ok)?
+        .kappas()?;
     let mut files = vec![(format!("{SOURCE_SET}/{module}.kt"), text.into_bytes())];
     let hashes: serde_json::Map<String, serde_json::Value> = files
         .iter()
@@ -166,8 +151,8 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         "module": module,
         "program": request.program_kappa,
         "compiler_semantics": crate::compiler_semantics_id_for(crate::LANGUAGE_1_2).label(),
-        "runtime": runtime_kappa()?.label(),
-        "renderer": renderer_digest()?.label(),
+        "runtime": runtime.label(),
+        "renderer": renderer.label(),
         "language_version": LANGUAGE_VERSION,
         "overflow": "a fallible export returns an absent value if and only if a result leaves its 64 bits",
         "stack": "the stack of the calling thread, which is never changed here; exhausting it stops the call with the platform's stack overflow error, the recursion effect's abort",
@@ -175,10 +160,8 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         "exports": [{"name": request.export, "function": request.entry}],
         "files": hashes,
     });
-    let provenance =
-        crate::artifact::canonical_json::Json::parse(provenance.to_string().as_bytes())
-            .map_err(|error| format!("provenance is not canonical JSON: {error}"))?
-            .to_file_bytes();
+    let provenance = crate::artifact::canonical_ser::to_file_bytes(&provenance)
+        .map_err(|error| format!("provenance is not canonical JSON: {error}"))?;
     files.push(("provenance.json".to_owned(), provenance));
     files.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(files)
@@ -188,7 +171,7 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
 mod tests {
     use super::{module_name, package, render};
     use crate::calculus::fixtures;
-    use crate::calculus::language::PackageRequest;
+    use crate::calculus::language::{Lowered, PackageRequest};
     use crate::calculus::{Expr, Function, Program, Ty, Value};
 
     /// Every fixture the TypeScript module renders, the Kotlin module
@@ -225,9 +208,11 @@ mod tests {
             .into_iter()
             .find(|(_, fixture)| render(&fixture.program, fixture.entry, "run", "k", "p").is_ok())
             .expect("a renderable fixture");
+        let lowered = Lowered::of(&fixture.program).expect("lowers");
         let request = PackageRequest {
             program: &fixture.program,
             program_kappa: "k",
+            lowered: &lowered,
             entry: fixture.entry,
             export: "run",
             name: "Shape-Area",

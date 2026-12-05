@@ -93,6 +93,7 @@ pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
 }, LanguageTarget {
     id: "kt-std",
     manifest_spec: "lexlean/kt-package/1",
+    module: super::kt::LANGUAGE_PATH,
     descriptor_kappas: super::kt::descriptor_kappas,
     package: super::kt::package,
 }];
