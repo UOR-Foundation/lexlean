@@ -19,11 +19,11 @@ and Unreleased holds what has landed since.
 ## Unreleased
 
 - A kept WASI instance of `serve` answering the check and the projection holds at most 192 MiB of
-  linear memory and does not grow as saves repeat (`CL-48`, §23.4): the label of the embedded tree
+  linear memory and does not grow as saves repeat (`CL-49`, §23.4): the label of the embedded tree
   is taken without holding the rows read to their data form beside its message.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
-  (`CL-47`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
+  (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
 - `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
   order: an edit links again only the modules from the first one changed onward, their shared state
   restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`
