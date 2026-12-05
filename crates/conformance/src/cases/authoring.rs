@@ -1204,9 +1204,10 @@ fn identity_is_form_independent() {
 /// source: the fixture modules of the `compiler` project, from the committed
 /// fixtures, requests, and certificates, and the extraction adapter's module,
 /// from the registry the pinned Lean answers. No other source is emitted.
-const GENERATED_RECORDS: [&str; 5] = [
+const GENERATED_RECORDS: [&str; 6] = [
     "compiler/src/TargetFixtures.lex.tex",
     "compiler/src/ReasoningFixtures.lex.tex",
+    "compiler/src/CoreFixtures.lex.tex",
     "compiler/src/GnafFixtures.lex.tex",
     "compiler/src/GnafCertificates.lex.tex",
     "language/lcnf-1.2/tooling/src/Extract.lex.tex",

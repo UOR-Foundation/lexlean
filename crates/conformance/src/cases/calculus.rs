@@ -1087,12 +1087,41 @@ pub fn run(id: &str) {
             assert!(cases
                 .iter()
                 .any(|case| case.fixture.expected == Outcome::Exhausted));
+            // The same fixtures lowered to the imperative core: a theorem that
+            // the core's evaluation observes the stated outcome for each but
+            // the excluded ones.
+            let core = support::module_json(&fixtures::core::module(&cases));
+            let core_names: BTreeSet<&str> = core["declarations"]
+                .as_array()
+                .expect("core fixture declarations")
+                .iter()
+                .filter_map(|declaration| declaration["name"].as_str())
+                .collect();
+            let mut core_theorems = 0;
+            for case in &cases {
+                if fixtures::fixture_module(&case.fixture.name) != fixtures::TARGET_FIXTURES {
+                    continue;
+                }
+                let id = fixtures::identifier(&case.fixture.name);
+                assert!(core_names.contains(format!("{id}Run").as_str()), "core {id}Run");
+                let excluded = fixtures::core::EXCLUDED
+                    .iter()
+                    .any(|(name, _)| *name == case.fixture.name);
+                assert_eq!(
+                    core_names.contains(format!("{id}Outcome").as_str()),
+                    !excluded,
+                    "core {id}Outcome: a theorem exactly where none is excluded"
+                );
+                core_theorems += usize::from(!excluded);
+            }
+            assert!(core_theorems > 90, "core fixture theorems: {core_theorems}");
             fixtures::check(repo_root().as_std_path(), false)
                 .expect("the committed fixtures equal their generator");
             if let Some(verified) = support::lean_backed("TC-03").then(support::verified_compiler) {
                 assert!(
                     verified.outcome.units.contains_key("TargetFixtures")
-                        && verified.outcome.units.contains_key("ReasoningFixtures"),
+                        && verified.outcome.units.contains_key("ReasoningFixtures")
+                        && verified.outcome.units.contains_key(fixtures::core::FIXTURES),
                     "the fixture modules are verified"
                 );
                 let planted = planted_verification();
