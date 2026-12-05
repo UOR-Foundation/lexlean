@@ -71,7 +71,10 @@ fn obligation(
     let declaration = &semantic.declarations[index];
     let mut fields = vec![
         ("name", Json::Str(row.name.clone())),
-        ("lean_name", Json::Str(format!("{lean_module}.{}", row.name))),
+        (
+            "lean_name",
+            Json::Str(format!("{lean_module}.{}", row.name)),
+        ),
         ("kind", Json::Str(row.kind.to_owned())),
         ("id", Json::Str(row.id.label())),
     ];

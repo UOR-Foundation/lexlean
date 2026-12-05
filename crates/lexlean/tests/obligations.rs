@@ -366,7 +366,11 @@ fn obligations_are_keyed_by_declaration_id_and_only_the_delta_is_new() {
             ),
             3 => {
                 assert_eq!(unseen, expected, "a definition edit checks what reaches it");
-                for name in ["Kernel/applyTwice", "Main/quadruple", "Main/quadruple_three"] {
+                for name in [
+                    "Kernel/applyTwice",
+                    "Main/quadruple",
+                    "Main/quadruple_three",
+                ] {
                     assert!(unseen.contains(name), "{name} reaches the edit");
                 }
                 assert!(

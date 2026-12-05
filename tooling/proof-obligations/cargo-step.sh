@@ -20,13 +20,13 @@ for f in crates/lexlean/src/artifact/obligations.rs crates/lexlean/src/artifact/
   cp "$T/$f" "$W/src/$f"
 done
 cd "$W/src"
-export CARGO_BUILD_JOBS=3 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_RELEASE_DEBUG=0
+export CARGO_BUILD_JOBS=${JOBS:-3} MEM=${MEM:-6G} CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_RELEASE_DEBUG=0
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/lex-serve674/target}
 ( while sleep 30; do guard >/dev/null || { pkill -f "lex-serve674/target"; exit 9; }; done ) &
 G=$!
 flock ~/lexlean-heavy.lock bash -c 'f=$(df -m --output=avail /mnt/c | tail -1 | tr -d " "); [ "$f" -ge 6000 ] || { echo "DISK HOLD: $f MB free at the lock, not started"; exit 9; }
   name=$1; shift
-  exec systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 /usr/bin/time -f "$name peak_kb=%M wall_s=%e rc=%x" cargo "$@"' step "$NAME" "$@" > "$W/$NAME.log" 2>&1
+  exec systemd-run --user --scope -q -p MemoryMax=$MEM -p MemorySwapMax=0 /usr/bin/time -f "$name peak_kb=%M wall_s=%e rc=%x" cargo "$@"' step "$NAME" "$@" > "$W/$NAME.log" 2>&1
 rc=$?
 kill $G 2>/dev/null
 [ $rc -eq 0 ] && touch "$W/$NAME.done"
