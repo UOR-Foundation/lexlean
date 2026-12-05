@@ -368,24 +368,33 @@ struct ModuleSource {
     path: String,
 }
 
-/// What `serve` keeps of a check to resume the next check of the same
-/// project and selection after the longest prefix of its module order that
-/// is unchanged (§23.4). The modules of a check are linked in order, each
-/// over the state every earlier one left (the local identities, the
-/// declaration table, the visible packages, the IR nodes and report bytes
-/// counted, what the model artifacts have charged), so a module's result is
-/// known exactly only while every module before it is. Each step of the
-/// order is named by a key chained over the keys before it and the base
-/// every module depends on; a step whose key, and every key before it, is
-/// the one the kept check gave is not linked again: its module and the
-/// state after it are taken from the kept check.
+/// What `serve` keeps of a check so that the next check of the same project
+/// and selection links again only what an edit can have changed (§23.4).
+/// The modules of a check are linked in order, each over what the earlier
+/// ones left: the declarations and the semantic interfaces of the modules it
+/// imports, the next local identity, and the counts the limits bound (the
+/// IR nodes, the report bytes, what the model artifacts have charged). A
+/// module with production roots also reads every module before it. So a
+/// module's result is the kept check's while
+///
+/// - what it reads of its own is unchanged (its key, [`resume_step`]);
+/// - each module it imports is the kept check's, or was linked again to the
+///   same interface ([`interface_key`]), and they come in the same order;
+/// - the next local identity before it is what it was;
+/// - it has no production root, or every module before it is the kept
+///   check's, in the kept order;
+/// - the counts it added still fit the limits beside today's counts, as
+///   they do exactly when linking it again would not refuse them.
+///
+/// Such a module is not linked again: it and what it added to the shared
+/// state are taken from the kept check.
 pub(crate) struct Resume {
     /// The directory the reads of `serve` are recorded beneath.
     root: std::path::PathBuf,
-    /// The steps of the kept check, in module order.
-    steps: Vec<Step>,
-    /// The declaration table after the kept check's last step.
-    decls: DeclTable,
+    /// The module order of the kept check.
+    order: Vec<String>,
+    /// The steps of the kept check, by module.
+    steps: BTreeMap<String, Step>,
     /// The checked modules of the kept check, when its project was handed
     /// back; a step is resumed only from a module held here.
     pub(crate) modules: BTreeMap<String, CheckedModule>,
@@ -399,42 +408,63 @@ impl Resume {
     pub(crate) fn new(root: std::path::PathBuf) -> Self {
         Self {
             root,
-            steps: Vec::new(),
-            decls: DeclTable::default(),
+            order: Vec::new(),
+            steps: BTreeMap::new(),
             modules: BTreeMap::new(),
             linked: 0,
         }
     }
 }
 
-/// One linked module of a kept check and the shared state after it.
+/// One linked module of a kept check: what it read and what it added to the
+/// state the modules of a check share.
 struct Step {
-    /// The chained key of the step.
+    /// The key of what linking the module reads of its own.
     key: Kappa,
     /// What linking the module read; nothing today, as every file of a check
     /// is read before the first module links, but a step is resumed only
     /// while what it read holds, and its reads are noted again.
     observed: crate::observe::Observed,
-    /// The next local identity.
-    next_local: u64,
-    /// The rows of the global declaration table.
-    decl_rows: usize,
-    /// The linked IR nodes counted.
-    ir_node_count: u64,
-    /// The eligibility report bytes counted.
+    /// The next local identity before the module linked.
+    local_before: u64,
+    /// The next local identity after it.
+    local_after: u64,
+    /// The rows it added to the global declaration table.
+    rows: Vec<DeclInfo>,
+    /// Its linked IR nodes.
+    ir_nodes: u64,
+    /// The IR nodes its declarations charged before they were elaborated or
+    /// decoded, which the nodes before it bound together with them.
+    charged_nodes: u64,
+    /// The source bytes its artifact declarations charged.
+    charged_bytes: u64,
+    /// The bytes of its eligibility report.
     report_bytes: u64,
-    /// The IR nodes the model artifacts have charged.
-    artifact_nodes: u64,
-    /// The source bytes the model artifacts have charged beyond the total
-    /// counted when they began, once a module began charging them.
-    artifact_bytes: Option<u64>,
+    /// The key of what a module that imports it reads of it.
+    interface: Kappa,
     /// The module's canonical linked-IR JSON, the fragment of the linked
     /// project's that the semantic ID hashes (§21.4).
     linked_ir: std::sync::Arc<str>,
 }
 
-/// The key every step of a check chains from: what each module's linking
-/// reads besides the modules before it (§23.4).
+/// The key of what a module that imports the module of `document` reads of
+/// it when it links: its Lean name, the rows it added to the declaration
+/// table, and what its semantic module shows an importer
+/// (`SemanticModule::import_interface`). A module with production roots reads
+/// more, every module before it whole, and is not resumed by this key.
+fn interface_key(rows: &[DeclInfo], document: &DocumentModule) -> Kappa {
+    let mut hasher = content_id::FramedHasher::new("lexlean-check-interface-v1");
+    hasher.frame("lean-module", document.lean_module.as_bytes());
+    hasher.frame("declarations", format!("{rows:?}").as_bytes());
+    match &document.semantic {
+        Some(semantic) => hasher.frame("semantic", semantic.import_interface().as_bytes()),
+        None => hasher.frame("no-semantic", b""),
+    }
+    hasher.finish()
+}
+
+/// The key every step of a check is keyed over: what each module's linking
+/// reads besides its own source and the modules before it (§23.4).
 fn resume_base(
     project: &Project,
     canonical_lock: &[u8],
@@ -458,11 +488,11 @@ fn resume_base(
     hasher.finish()
 }
 
-/// The key of the step that links `load` as `module_name` after the step
-/// keyed `before`.
-fn resume_step(before: Kappa, module_name: &str, load: &ModuleLoad) -> Kappa {
-    let mut hasher = content_id::FramedHasher::new("lexlean-check-prefix-step-v1");
-    hasher.frame_kappa("before", before);
+/// The key of what linking `load` as `module_name` reads of its own, over
+/// the key `base` of what every module's linking reads.
+fn resume_step(base: Kappa, module_name: &str, load: &ModuleLoad) -> Kappa {
+    let mut hasher = content_id::FramedHasher::new("lexlean-check-step-v2");
+    hasher.frame_kappa("base", base);
     hasher.frame("module", module_name.as_bytes());
     hasher.frame("path", load.path.as_bytes());
     hasher.frame_kappa("source", Kappa::of(load.normalized.as_bytes()));
@@ -837,77 +867,133 @@ fn check_project_inline(
     // `max_total_source_bytes`: the bound is on the project, not on a module.
     let mut report_bytes: u64 = 0;
 
-    // `serve` resumes a kept check after the longest prefix of the order
-    // whose steps are unchanged (§23.4): their modules and the state after
-    // them are the kept check's, and the modules after them link as in any
-    // check. Every file was read above, as in any check.
-    let keys: Vec<Kappa> = if resume.is_some() {
-        let mut before = resume_base(project, &canonical_lock, &closure, selection);
+    // `serve` links again only what an edit can have changed (§23.4): a
+    // module whose step of the kept check still holds is taken from it, with
+    // what it added to the shared state, and every other module links as in
+    // any check. Every file was read above, as in any check.
+    let resuming = resume.is_some();
+    let keys: Vec<Kappa> = if resuming {
+        let base = resume_base(project, &canonical_lock, &closure, selection);
         order
             .iter()
-            .map(|name| {
-                before = resume_step(before, name, &loaded[name]);
-                before
-            })
+            .map(|name| resume_step(base, name, &loaded[name]))
             .collect()
     } else {
         Vec::new()
     };
-    let mut steps: Vec<Step> = Vec::new();
+    let mut steps: BTreeMap<String, Step> = BTreeMap::new();
     // Each module's canonical linked-IR JSON by module name: the linked
     // project's is spliced from them, so a resumed module is not written
     // again (§21.4).
     let mut linked_ir: BTreeMap<String, std::sync::Arc<str>> = BTreeMap::new();
-    let mut artifacts_began = false;
-    if let Some(kept) = resume.as_deref_mut() {
-        kept.linked = 0;
-        let kept_steps = std::mem::take(&mut kept.steps);
-        let kept_decls = std::mem::take(&mut kept.decls);
-        let mut kept_modules = std::mem::take(&mut kept.modules);
-        for ((step, key), name) in kept_steps.into_iter().zip(&keys).zip(&order) {
-            // The artifacts charge the source bytes of every module loaded,
-            // later ones included, before their own: a step is resumed only
-            // where the bytes it charged still fit beside today's total, as
-            // they do exactly when linking it again would not refuse them.
-            let fits = step.key == *key
-                && kept_modules.contains_key(name)
-                && step.artifact_bytes.is_none_or(|bytes| {
-                    total_bytes.saturating_add(bytes) <= limits.max_total_source_bytes
-                })
-                && crate::observe::still_holds(&kept.root, &step.observed);
-            if !fits {
-                break;
-            }
-            steps.push(step);
+    // The kept check, taken out of `resume` while this one links.
+    let (kept_root, kept_order, mut kept_steps, mut kept_modules) = match resume.as_deref_mut() {
+        Some(kept) => {
+            kept.linked = 0;
+            (
+                kept.root.clone(),
+                std::mem::take(&mut kept.order),
+                std::mem::take(&mut kept.steps),
+                std::mem::take(&mut kept.modules),
+            )
         }
-        if let Some(last) = steps.last() {
-            alloc = LocalAlloc::resumed(last.next_local);
-            decls = kept_decls;
-            decls.rows.truncate(last.decl_rows);
-            ir_node_count = last.ir_node_count;
-            report_bytes = last.report_bytes;
-            artifacts_began = last.artifact_bytes.is_some();
-            artifacts.resume(
-                last.artifact_nodes,
-                last.artifact_bytes
-                    .map_or(0, |bytes| total_bytes.saturating_add(bytes)),
-            );
-        }
-        for (step, name) in steps.iter().zip(&order) {
-            crate::observe::replay(&kept.root, &step.observed);
-            linked_ir.insert(name.clone(), std::sync::Arc::clone(&step.linked_ir));
-            if let Some(module) = kept_modules.remove(name) {
+        None => (
+            std::path::PathBuf::new(),
+            Vec::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        ),
+    };
+    let kept_place: BTreeMap<&str, usize> = kept_order
+        .iter()
+        .enumerate()
+        .map(|(place, name)| (name.as_str(), place))
+        .collect();
+    let place: BTreeMap<&str, usize> = order
+        .iter()
+        .enumerate()
+        .map(|(place, name)| (name.as_str(), place))
+        .collect();
+    // Whether every module so far is the kept check's, in the kept order.
+    let mut untouched = true;
+    // The modules an importer reads of what it read in the kept check: the
+    // resumed ones, and those linked again to the same interface.
+    let mut unchanged: BTreeSet<&str> = BTreeSet::new();
+    // The source bytes the artifact declarations of the modules so far have
+    // charged: with the total counted before linking, what the store holds.
+    let mut artifact_extra: u64 = 0;
+    for (index, module_name) in order.iter().enumerate() {
+        let load = &loaded[module_name];
+        let in_place = kept_order.get(index) == Some(module_name);
+        let holds = kept_steps.get(module_name).is_some_and(|step| {
+            // The imports as the kept check ordered them: the rows a module
+            // sees of them come in that order.
+            let ordered = |places: &BTreeMap<&str, usize>| {
+                let mut imports: Vec<&str> = load
+                    .import_keys
+                    .iter()
+                    .map(|(_, key)| key.as_str())
+                    .collect();
+                imports.sort_by_key(|key| places.get(key).copied());
+                imports
+            };
+            step.key == keys[index]
+                && step.local_before == alloc.next()
+                && load
+                    .import_keys
+                    .iter()
+                    .all(|(_, key)| unchanged.contains(key.as_str()))
+                && ordered(&place) == ordered(&kept_place)
+                && kept_modules
+                    .get(module_name)
+                    .is_some_and(|module| module.production.is_none() || (untouched && in_place))
+                && ir_node_count.saturating_add(step.ir_nodes) <= limits.max_ir_nodes
+                && ir_node_count.saturating_add(step.charged_nodes) <= limits.max_ir_nodes
+                && (step.charged_bytes == 0
+                    || total_bytes
+                        .saturating_add(artifact_extra)
+                        .saturating_add(step.charged_bytes)
+                        <= limits.max_total_source_bytes)
+                && (step.report_bytes == 0
+                    || report_bytes.saturating_add(step.report_bytes)
+                        <= limits.max_total_source_bytes)
+                && crate::observe::still_holds(&kept_root, &step.observed)
+        });
+        if holds {
+            if let (Some(step), Some(module)) = (
+                kept_steps.remove(module_name),
+                kept_modules.remove(module_name),
+            ) {
+                crate::observe::replay(&kept_root, &step.observed);
+                alloc = LocalAlloc::resumed(step.local_after);
+                decls.rows.extend_from_slice(&step.rows);
+                ir_node_count = ir_node_count.saturating_add(step.ir_nodes);
+                report_bytes = report_bytes.saturating_add(step.report_bytes);
+                artifact_extra = artifact_extra.saturating_add(step.charged_bytes);
+                linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&step.linked_ir));
                 visible_union.extend(module.visible.iter().cloned());
-                modules.insert(name.clone(), module);
+                modules.insert(module_name.clone(), module);
+                unchanged.insert(module_name.as_str());
+                steps.insert(module_name.clone(), step);
+                untouched = untouched && in_place;
+                continue;
             }
         }
-    }
-    for (index, module_name) in order.iter().enumerate().skip(steps.len()) {
+        untouched = false;
         let recording = resume.as_deref_mut().map(|kept| {
             kept.linked += 1;
             crate::observe::open(&kept.root)
         });
-        let load = &loaded[module_name];
+        // What the module adds to the shared state is kept with its step.
+        let local_before = alloc.next();
+        let rows_before = decls.rows.len();
+        let ir_before = ir_node_count;
+        let report_before = report_bytes;
+        if resuming {
+            // The store as the modules before this one left it, resumed
+            // ones included.
+            artifacts.resume(ir_before, total_bytes.saturating_add(artifact_extra));
+        }
         // Language 1.2: a module is a namespace of the project, which Lean
         // searches before the root from every module of it, so one named
         // like a namespace the generated code writes qualified would capture
@@ -1161,7 +1247,6 @@ fn check_project_inline(
             // Artifact declarations are charged before they decode, against
             // the nodes every earlier module linked (§17.12 rule 2).
             artifacts.begin_module(ir_node_count, total_bytes);
-            artifacts_began = true;
             // The notation and the data nest as deeply as the compile thread's
             // stack hosts `max_scope_depth` (§25.5), and no deeper.
             let max_depth = project
@@ -1479,6 +1564,7 @@ fn check_project_inline(
 
         let fragment: std::sync::Arc<str> = document.to_json().to_canonical_string().into();
         linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&fragment));
+        let interface = resuming.then(|| interface_key(&decls.rows[rows_before..], &document));
         modules.insert(
             module_name.clone(),
             CheckedModule {
@@ -1492,25 +1578,40 @@ fn check_project_inline(
                 production,
             },
         );
-        if let Some(recording) = recording {
-            let (artifact_nodes, artifact_source) = artifacts.charged();
-            steps.push(Step {
-                key: keys[index],
-                observed: recording.finish(),
-                next_local: alloc.next(),
-                decl_rows: decls.rows.len(),
-                ir_node_count,
-                report_bytes,
-                artifact_nodes,
-                artifact_bytes: artifacts_began
-                    .then(|| artifact_source.saturating_sub(total_bytes)),
-                linked_ir: fragment,
-            });
+        if let (Some(recording), Some(interface)) = (recording, interface) {
+            let (charged_nodes, charged_source) = artifacts.charged();
+            let charged_bytes =
+                charged_source.saturating_sub(total_bytes.saturating_add(artifact_extra));
+            artifact_extra = artifact_extra.saturating_add(charged_bytes);
+            // Linked again to the interface it had: its importers read of it
+            // what they read in the kept check.
+            if kept_steps
+                .get(module_name)
+                .is_some_and(|step| step.interface == interface)
+            {
+                unchanged.insert(module_name.as_str());
+            }
+            steps.insert(
+                module_name.clone(),
+                Step {
+                    key: keys[index],
+                    observed: recording.finish(),
+                    local_before,
+                    local_after: alloc.next(),
+                    rows: decls.rows[rows_before..].to_vec(),
+                    ir_nodes: ir_node_count.saturating_sub(ir_before),
+                    charged_nodes: charged_nodes.saturating_sub(ir_before),
+                    charged_bytes,
+                    report_bytes: report_bytes.saturating_sub(report_before),
+                    interface,
+                    linked_ir: fragment,
+                },
+            );
         }
     }
     if let Some(kept) = resume {
         kept.steps = steps;
-        kept.decls = decls;
+        kept.order.clone_from(&order);
     }
 
     // Content identity (§21.3, §21.4).
