@@ -20,7 +20,7 @@ and Unreleased holds what has landed since.
 
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
-  (`CL-47`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
+  (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
 - `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
   order: an edit links again only the modules from the first one changed onward, their shared state
   restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`
