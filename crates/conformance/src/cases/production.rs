@@ -643,6 +643,52 @@ pub fn run(id: &str) {
             );
             mutated.assert_no_backend_output_with("LLT4005");
         }
+        // §17.13: the C target with reference-counted heap cells.
+        "PD-14" => {
+            let descriptors = lexlean::api::production::targets().expect("the descriptors");
+            let find = |id: &str| {
+                descriptors
+                    .iter()
+                    .find(|target| target.id == id)
+                    .unwrap_or_else(|| panic!("PD-14: the registry holds {id}"))
+            };
+            let descriptor = find("c-std");
+            assert!(descriptor.allocation, "PD-14: c-std allocates");
+            assert_eq!(
+                (descriptor.natural_bits, descriptor.integer_bits),
+                (64, 64),
+                "PD-14: 64-bit representations"
+            );
+            let (runtime, renderer) = lexlean::calculus::c::descriptor_kappas_std()
+                .expect("PD-14: the c-std module decodes");
+            assert_eq!(
+                (&descriptor.runtime, &descriptor.renderer),
+                (&runtime, &renderer),
+                "PD-14: the descriptor states the module's runtime and renderer"
+            );
+            assert_ne!(
+                descriptor.runtime,
+                find("c-core").runtime,
+                "PD-14: c-std's runtime is not c-core's"
+            );
+            let project = P::copy_example("production");
+            let report = main_report(&project);
+            for name in [
+                "checkedSum",
+                "halvings",
+                "headOr",
+                "quadruple",
+                "shapeArea",
+                "sumAll",
+            ] {
+                let realized = root(&report, name);
+                assert_eq!(
+                    effects(realized, "c-std"),
+                    effects(realized, "rust-std"),
+                    "PD-14: {name} realizes on c-std what it realizes on rust-std"
+                );
+            }
+        }
         "PD-01" => {
             let registry = registry().expect("the embedded production registry parses");
             // Every key the analysis can produce has exactly one row, and

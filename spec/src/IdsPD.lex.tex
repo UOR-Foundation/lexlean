@@ -91,5 +91,13 @@ definition{
   body: (record Rows::IdRow {id := "PD-13", level := "build", suite := "production", statement := "The registry holds the target c-core, ISO C11 using only the freestanding headers stdint.h and stdbool.h, with no heap allocation and 64-bit natural and integer representations: the target-descriptor document lists it, a root that declares c-core and needs no allocation realizes on it the effects it realizes on rust-core, and a root whose closure needs heap allocation fails with LLT4005 when it declares c-core.", sections := "§17.13"}),
   executable: true
 }
+
+definition{
+  name: pd14,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "PD-14", level := "build", suite := "production", statement := "The registry holds the target c-std, ISO C11 with the hosted C library, with heap allocation and 64-bit natural and integer representations: the target-descriptor document lists it with the runtime its language module language/c-1.2/CStdLanguage.lex.tex carries, which is not c-core's, and a root that declares c-std realizes on it the effects it realizes on rust-std.", sections := "§17.13"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

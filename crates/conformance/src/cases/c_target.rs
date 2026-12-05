@@ -576,3 +576,322 @@ int main(void) {\n\
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// c-std (CL-46): the same sweep with heap values, under ASan, LeakSanitizer
+// and UBSan; the harness releases what it owns, so a reference-count mistake
+// in the printed program is a leak or a use after free.
+// ---------------------------------------------------------------------------
+
+/// The C name of `ty`, as the module's type rows spell it (harness only).
+fn cname(ty: &Ty) -> String {
+    match ty {
+        Ty::Unit => "ll_unit".to_owned(),
+        Ty::Bool => "bool".to_owned(),
+        Ty::Ordering => "ll_ord".to_owned(),
+        Ty::Nat => "uint64_t".to_owned(),
+        Ty::Int => "int64_t".to_owned(),
+        Ty::Fixed { width } => {
+            let name = width.name();
+            format!(
+                "{}int{}_t",
+                if name.starts_with('u') { "u" } else { "" },
+                &name[1..]
+            )
+        }
+        Ty::String => "ll_str".to_owned(),
+        Ty::Bytes => "ll_bytes".to_owned(),
+        Ty::Option { value } => format!("ll_o_{}", cname(value)),
+        Ty::Result { ok, error } => format!("ll_e_{}_{}", cname(ok), cname(error)),
+        Ty::Pair { left, right } => format!("ll_p_{}_{}", cname(left), cname(right)),
+        Ty::List { element } => format!("ll_l_{}", cname(element)),
+        Ty::Adt { index } => format!("A{index}"),
+        Ty::Fn { parameters, result } => format!(
+            "ll_f{}_{}_{}",
+            parameters.len(),
+            parameters.iter().map(cname).collect::<Vec<_>>().join("_"),
+            cname(result)
+        ),
+    }
+}
+
+/// Emits (once) a C function `eq_<name>(a, b)` comparing two borrowed values
+/// of `ty` structurally; `None` for a type with no observable equality.
+fn eq_fn(
+    ty: &Ty,
+    adts: &[Adt],
+    defs: &mut Vec<String>,
+    done: &mut std::collections::BTreeSet<String>,
+) -> Option<String> {
+    let name = format!("eq_{}", cname(ty));
+    if done.contains(&name) {
+        return Some(name);
+    }
+    let t = cname(ty);
+    let body = match ty {
+        Ty::Unit => "(void)a; (void)b; return true;".to_owned(),
+        Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::Ordering => "return a == b;".to_owned(),
+        Ty::String | Ty::Bytes => "return a->len == b->len && (a->len == 0 || memcmp(a->data, b->data, (size_t)a->len) == 0);".to_owned(),
+        Ty::Option { value } => {
+            let inner = eq_fn(value, adts, defs, done)?;
+            format!("return a.some == b.some && (!a.some || {inner}(a.value, b.value));")
+        }
+        Ty::Result { ok, error } => {
+            let o = eq_fn(ok, adts, defs, done)?;
+            let e = eq_fn(error, adts, defs, done)?;
+            format!("return a.is_error == b.is_error && (a.is_error ? {e}(a.error, b.error) : {o}(a.ok, b.ok));")
+        }
+        Ty::Pair { left, right } => {
+            let l = eq_fn(left, adts, defs, done)?;
+            let r = eq_fn(right, adts, defs, done)?;
+            format!("return {l}(a.fst, b.fst) && {r}(a.snd, b.snd);")
+        }
+        Ty::List { element } => {
+            let e = eq_fn(element, adts, defs, done)?;
+            format!("for (; a != NULL && b != NULL; a = a->tail, b = b->tail) if (!{e}(a->head, b->head)) return false; return a == b;")
+        }
+        Ty::Adt { index } => {
+            let adt = adts.get(usize::try_from(*index).ok()?)?;
+            let mut cases = String::new();
+            for (tag, fields) in adt.constructors.iter().enumerate() {
+                let mut all = String::from("true");
+                for (at, field) in fields.iter().enumerate() {
+                    let f = eq_fn(field, adts, defs, done)?;
+                    all = format!("{all} && {f}(a.u.c{tag}.f{at}, b.u.c{tag}.f{at})");
+                }
+                cases.push_str(&format!(" case {tag}: return {all};"));
+            }
+            format!("if (a.tag != b.tag) return false; switch (a.tag) {{{cases} default: return false; }}")
+        }
+        Ty::Fn { .. } => return None,
+    };
+    done.insert(name.clone());
+    defs.push(format!("static bool {name}({t} a, {t} b) {{ {body} }}"));
+    Some(name)
+}
+
+/// The c-std harness: arguments built and released by the caller (the export
+/// borrows them), the expected value compared structurally and released, and
+/// the owned result released.
+fn harness_std(language: &Language, fixture: &Fixture) -> Option<String> {
+    let core = c::lower_std(&fixture.program).ok()?;
+    let printer = Printer::new(language, &core);
+    let entry = usize::try_from(fixture.entry).ok()?;
+    let root = fixture.program.functions.get(entry)?;
+    let fallible = core.functions.get(entry)?.fallible;
+    let adts = &fixture.program.adts;
+    let mut defs = Vec::new();
+    let mut done = std::collections::BTreeSet::new();
+    let mut lines = Vec::new();
+    let mut args = Vec::new();
+    for (at, (value, ty)) in fixture.arguments.iter().zip(&root.types).enumerate() {
+        lines.push(format!(
+            "  {} a{at} = {};",
+            cname(ty),
+            printer.literal_text(value, ty).ok()?
+        ));
+        args.push(format!("a{at}"));
+    }
+    lines.push(format!("  const run_result r = run({});", args.join(", ")));
+    let result = cname(&root.result);
+    let (check, release) = match &fixture.expected {
+        Outcome::Value { value, .. } => {
+            let eq = eq_fn(&root.result, adts, &mut defs, &mut done)?;
+            lines.push(format!(
+                "  {result} e = {};",
+                printer.literal_text(value, &root.result).ok()?
+            ));
+            let got = if fallible { "r.value.value" } else { "r.value" };
+            let check = if fallible {
+                format!("!r.value.overflow && {eq}({got}, e)")
+            } else {
+                format!("{eq}({got}, e)")
+            };
+            let release = if fallible {
+                format!("  ll_release_{result}(e);\n  if (!r.refused && !r.value.overflow) ll_release_{result}(r.value.value);\n")
+            } else {
+                format!(
+                    "  ll_release_{result}(e);\n  if (!r.refused) ll_release_{result}(r.value);\n"
+                )
+            };
+            (check, release)
+        }
+        Outcome::Overflow { .. } if fallible => ("r.value.overflow".to_owned(), String::new()),
+        Outcome::Overflow { .. } | Outcome::Stuck | Outcome::Exhausted => return None,
+    };
+    let mut main = String::from("#include <stdio.h>\n#include <string.h>\n");
+    for def in &defs {
+        main.push_str(def);
+        main.push('\n');
+    }
+    main.push_str("int main(void) {\n");
+    for line in &lines {
+        main.push_str(line);
+        main.push('\n');
+    }
+    main.push_str(&format!("  const bool ok = !r.refused && ({check});\n"));
+    main.push_str(&release);
+    for (at, ty) in root.types.iter().enumerate() {
+        main.push_str(&format!("  ll_release_{}(a{at});\n", cname(ty)));
+    }
+    main.push_str("  puts(ok ? \"pass\" : \"FAIL\");\n  return ok ? 0 : 1;\n}\n");
+    Some(main)
+}
+
+/// Compiles and runs every fixture `c-std` prints under ASan, LeakSanitizer
+/// and UBSan; returns the sweep.
+fn sweep_std(
+    language: &Language,
+    fixtures: &[(String, Fixture)],
+    dir: &Utf8Path,
+    compilers: &[&str],
+    levels: &[&str],
+) -> Sweep {
+    let mut out = Sweep::default();
+    for (name, fixture) in fixtures {
+        let text = match c::render_std_with(
+            language,
+            &fixture.program,
+            fixture.entry,
+            "run",
+            "blake3:case",
+        ) {
+            Ok(text) => text,
+            Err(reason) => {
+                out.refused.push((name.clone(), reason));
+                continue;
+            }
+        };
+        out.printed += 1;
+        let main = harness_std(language, fixture);
+        let source = dir.join(format!("{name}.c"));
+        std::fs::write(
+            &source,
+            format!("{text}{}", main.clone().unwrap_or_default()),
+        )
+        .expect("write the fixture's C");
+        let binary = dir.join(name);
+        'builds: for cc in compilers {
+            for level in levels {
+                let mut command = Command::new(cc);
+                command
+                    .args(flags())
+                    .arg(level)
+                    .args(["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]);
+                if main.is_none() {
+                    command.arg("-c");
+                }
+                let output = command
+                    .arg(source.as_str())
+                    .arg("-o")
+                    .arg(binary.as_str())
+                    .output()
+                    .expect("the compiler runs");
+                if !output.status.success() {
+                    let error = String::from_utf8_lossy(&output.stderr)
+                        .lines()
+                        .take(6)
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    out.failed.push(format!("{name}: {cc} {level}: {error}"));
+                    break 'builds;
+                }
+                if main.is_some() {
+                    let ran = Command::new(binary.as_str())
+                        .env("ASAN_OPTIONS", "detect_leaks=1")
+                        .output()
+                        .expect("a compiled program runs");
+                    let said = format!(
+                        "{}{}",
+                        String::from_utf8_lossy(&ran.stdout),
+                        String::from_utf8_lossy(&ran.stderr)
+                    );
+                    if said.trim() != "pass" {
+                        out.failed.push(format!(
+                            "{name}: {cc} {level}: {}",
+                            said.lines().take(4).collect::<Vec<_>>().join(" | ")
+                        ));
+                        break 'builds;
+                    }
+                }
+            }
+        }
+        if main.is_some() {
+            out.run += 1;
+        }
+    }
+    out
+}
+
+/// CL-46.
+pub(crate) fn c_std_projection() {
+    if !c_backed("CL-46") {
+        return;
+    }
+    let temp = tempfile::Builder::new()
+        .prefix("lexlean-c-std-")
+        .tempdir()
+        .expect("tempdir");
+    let dir = Utf8PathBuf::from_path_buf(temp.path().to_path_buf()).expect("utf8 tempdir");
+    let all: Vec<(String, Fixture)> =
+        fixtures(support::repo_root().join("compiler/fixtures").as_std_path())
+            .expect("the fixtures")
+            .into_iter()
+            .collect();
+    let language = c::std_language().expect("the c-std module");
+    let swept = sweep_std(language, &all, &dir, &COMPILERS, &LEVELS);
+    assert!(
+        swept.failed.is_empty(),
+        "CL-46: printed fixtures fail:\n{}",
+        swept.failed.join("\n")
+    );
+    for (name, reason) in &swept.refused {
+        assert!(
+            reason.contains("holds itself") || reason.contains("holding its own type"),
+            "CL-46: {name} is refused for a reason c-std must cover: {reason}"
+        );
+    }
+    eprintln!(
+        "CL-46: {} fixtures printed, {} run against the interpreter under ASan, LeakSanitizer and UBSan, {} refused: {:?}",
+        swept.printed,
+        swept.run,
+        swept.refused.len(),
+        swept.refused.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>()
+    );
+    // Planted ownership defects: a release dropped leaks, a retain dropped frees early.
+    let source = std::str::from_utf8(
+        lexlean::calculus::language::embedded_bytes(c::STD_PATH).expect("embedded"),
+    )
+    .map_err(|e| e.to_string())
+    .expect("the c-std module source");
+    for (plant, from, to) in [
+        (
+            "a release dropped",
+            "\"ll_release_{type}(v{name});\"",
+            "\"(void)v{name};\"",
+        ),
+        (
+            "a retain dropped",
+            "\"ll_retain_{type}(v{name})\"",
+            "\"v{name}\"",
+        ),
+    ] {
+        assert!(
+            source.contains(from),
+            "CL-46: plant `{plant}`: the module holds no {from:?}"
+        );
+        let planted =
+            Language::decode(&source.replacen(from, to, 1)).expect("a planted module decodes");
+        let at = dir.join(plant.replace(' ', "-"));
+        std::fs::create_dir_all(&at).expect("a plant directory");
+        let caught = sweep_std(&planted, &all, &at, &["clang"], &["-O0"]);
+        assert!(
+            !caught.failed.is_empty(),
+            "CL-46: the planted defect `{plant}` is not caught"
+        );
+        eprintln!(
+            "CL-46: planted `{plant}`: {} fixtures fail",
+            caught.failed.len()
+        );
+    }
+}

@@ -76,3 +76,9 @@ Feature: production
     Given the production example with c-core declared on its four roots that need no allocation, and a copy that declares it on sumAll
     When the descriptor document is printed and each copy is checked
     Then c-core is listed without allocation at 64 bits, the four roots realize on c-core the effects they realize on rust-core, and the copy fails with LLT4005 because sumAll requires heap allocation
+
+  @PD-14 @build
+  Scenario: The registry holds the target c-std, ISO C11 with the hosted C library, with heap allocation and 64-bit natural and integer representations: the target-descriptor document lists it with the runtime its language module language/c-1.2/CStdLanguage.lex.tex carries, which is not c-core's, and a root that declares c-std realizes on it the effects it realizes on rust-std.
+    Given the production example with c-std declared on its six roots
+    When the descriptor document is printed and the example is checked
+    Then c-std is listed with allocation at 64 bits and its own runtime, and the six roots realize on c-std the effects they realize on rust-std

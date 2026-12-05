@@ -339,5 +339,13 @@ definition{
   body: (record Rows::IdRow {id := "CL-43", level := "build", suite := "cli-api", statement := "lexlean production project answers c-core: the package of a root eligible without allocation is src/<package>.c, include/<package>.h, provenance.json and lexlean-package.json, printed by the generic printer from the C language module language/c-1.2/CLanguage.lex.tex, and the compiler holds no C of its own; every compiler fixture whose core holds and builds no heap storage is printed and every other is refused; every printed translation unit compiles under gcc and clang at -O0 and -O2 with -std=c11 -pedantic -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Werror, compiled freestanding needs no symbol from outside it, and runs clean under the undefined-behaviour sanitizer with the interpreter's outcome wherever that outcome can be stated; a planted dropped overflow test, nat_mul for nat_add, unguarded signed multiply, shift without its width guard, narrow multiply without widening, and swapped arms each make some fixture fail; the production example's four roots that need no allocation project to the same bytes twice, their headers and sources build a caller that meets quadruple 3 = 12 and the width edges, and production build refuses c-core.", sections := "§24.7"}),
   executable: true
 }
+
+definition{
+  name: cl46,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-46", level := "build", suite := "cli-api", statement := "lexlean production project answers c-std: the package of a root is src/<package>.c, include/<package>.h, provenance.json and lexlean-package.json, printed by the generic printer from the C language module language/c-1.2/CStdLanguage.lex.tex, whose heap values are reference-counted cells that a last read moves and any other read retains; every compiler fixture is printed except one whose record or closure holds its own type by value; every printed translation unit compiles under gcc and clang at -O0 and -O2 with c-core's flags and runs under the address, leak and undefined-behaviour sanitizers with the interpreter's outcome wherever that outcome can be stated, its caller building and releasing the arguments the export borrows and releasing the result it owns; and a planted dropped release and a planted dropped retain each make some fixture fail.", sections := "§24.7"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}
