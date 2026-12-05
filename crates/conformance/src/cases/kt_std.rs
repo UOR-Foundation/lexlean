@@ -157,6 +157,9 @@ fn canon(value: &Value, out: &mut String) {
             canon(right, out);
             out.push(')');
         }
+        // A closure has no printed form a caller can compare: such an
+        // outcome is not observable, as for the other language targets.
+        Value::Closure { .. } => out.push_str("closure"),
         Value::Adt {
             constructor,
             fields,
@@ -369,7 +372,7 @@ fn differential() {
             Outcome::Value { value, .. } => {
                 let mut text = String::new();
                 canon(value, &mut text);
-                Some(text)
+                (!text.contains("closure")).then_some(text)
             }
             Outcome::Overflow { .. } => Some("overflow".to_owned()),
             Outcome::Stuck | Outcome::Exhausted => None,
