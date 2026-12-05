@@ -925,6 +925,42 @@ pub struct Printer<'a> {
     fallible: bool,
     result: String,
     parameter_types: Vec<Ty>,
+    /// The type of every local of the function being printed (P10): its
+    /// parameters, lets, binders and joins.
+    locals: BTreeMap<u64, Ty>,
+}
+
+/// Every local a block binds, with its type.
+fn block_locals(block: &[Stmt], out: &mut BTreeMap<u64, Ty>) {
+    for stmt in block {
+        match stmt {
+            Stmt::Let { name, ty, .. } => {
+                out.insert(*name, ty.clone());
+            }
+            Stmt::Cond {
+                then_block,
+                else_block,
+                join,
+                ..
+            } => {
+                if let Some((name, ty)) = join {
+                    out.insert(*name, ty.clone());
+                }
+                block_locals(then_block, out);
+                block_locals(else_block, out);
+            }
+            Stmt::Switch { arms, join, .. } => {
+                if let Some((name, ty)) = join {
+                    out.insert(*name, ty.clone());
+                }
+                for arm in arms {
+                    out.extend(arm.binders.iter().cloned());
+                    block_locals(&arm.body, out);
+                }
+            }
+            Stmt::Next { .. } | Stmt::Ret { .. } | Stmt::Give { .. } | Stmt::Unreachable => {}
+        }
+    }
 }
 
 impl<'a> Printer<'a> {
@@ -938,6 +974,7 @@ impl<'a> Printer<'a> {
             fallible: false,
             result: String::new(),
             parameter_types: Vec::new(),
+            locals: BTreeMap::new(),
         }
     }
 
@@ -949,6 +986,45 @@ impl<'a> Printer<'a> {
             lowered: Some(lowered),
             ..Self::new(language, &lowered.core)
         }
+    }
+
+    /// Whether field `at` of constructor `constructor` of ADT `index` reaches
+    /// the ADT, as the core's records say (P10f).
+    fn indirect(&self, index: u64, constructor: u64, at: usize) -> bool {
+        self.program
+            .records
+            .get(index as usize)
+            .and_then(|record| record.indirect.get(constructor as usize))
+            .and_then(|fields| fields.get(at))
+            .copied()
+            .unwrap_or(false)
+    }
+
+    /// The heap type of a local, when the core says it holds heap storage.
+    fn heap_local(&self, name: u64) -> Option<&Ty> {
+        self.locals.get(&name).filter(|ty| self.program.heap(ty))
+    }
+
+    /// `drop` rows (P10b) for the heap locals the core says die here.
+    fn drops(&self, names: &[u64]) -> Result<Vec<(usize, String)>, String> {
+        let lang = self.language;
+        let mut out = Vec::new();
+        if !lang.has("drop") {
+            return Ok(out);
+        }
+        for name in names {
+            let ty = self
+                .locals
+                .get(name)
+                .map_or_else(|| fail(format!("drop of an unknown local {name}")), Ok)?;
+            out.extend(render(
+                lang.row("drop")?,
+                &Holes::default()
+                    .t("name", name.to_string())
+                    .t("type", self.ty(ty)?),
+            )?);
+        }
+        Ok(out)
     }
 
     fn ty(&self, ty: &Ty) -> Result<String, String> {
@@ -1045,17 +1121,29 @@ impl<'a> Printer<'a> {
                 | Value::I64 { value },
                 Ty::Fixed { width },
             ) => self.digits(&format!("lit/{}", width_name(*width)), value),
-            (Value::String { value }, Ty::String) => self.language.inline(
-                "lit/string",
-                &Holes::default().t("escaped", self.escaped(value)?),
-            ),
+            (Value::String { value }, Ty::String) => {
+                // P10i: the UTF-8 bytes too, for a language that builds text from bytes.
+                let hex: String = value.bytes().map(|byte| format!("{byte:02x}")).collect();
+                self.language.inline(
+                    "lit/string",
+                    &Holes::default()
+                        .t("escaped", self.escaped(value)?)
+                        .t("hex", hex),
+                )
+            }
             (Value::Bytes { hex }, Ty::Bytes) => {
+                let digits: String = hex.bytes().map(|byte| format!("{byte:02x}")).collect();
                 let quoted = self.language.inline(
                     "lit/string",
-                    &Holes::default().t("escaped", self.escaped(hex)?),
+                    &Holes::default()
+                        .t("escaped", self.escaped(hex)?)
+                        .t("hex", digits),
                 )?;
-                self.language
-                    .inline("lit/bytes", &Holes::default().t("hex", quoted))
+                // P10i: the raw hex digits too, for a language that builds bytes from them.
+                self.language.inline(
+                    "lit/bytes",
+                    &Holes::default().t("hex", quoted).t("raw", hex.clone()),
+                )
             }
             (Value::Ordering { value }, Ty::Ordering) => self.language.inline(
                 match value {
@@ -1133,13 +1221,53 @@ impl<'a> Printer<'a> {
         self.literal(value, ty)
     }
 
+    /// An atom in an owning position (P10a): a heap local's last read moves it
+    /// (`var/move`), any other read of it retains it (`var/retain`); every
+    /// other atom prints as [`Self::borrowed`] does.
     fn atom(&self, atom: &Atom) -> Result<String, String> {
+        let lang = self.language;
+        if let Atom::Var { name, last } = atom {
+            if let Some(ty) = self.heap_local(*name) {
+                let holes = Holes::default()
+                    .t("name", name.to_string())
+                    .t("type", self.ty(ty)?);
+                let key = if *last { "var/move" } else { "var/retain" };
+                if lang.has(key) {
+                    return lang.inline(key, &holes);
+                }
+            }
+        }
+        self.borrowed(atom)
+    }
+
+    /// An atom read without taking ownership: a scrutinee, or the operand of
+    /// a component read.
+    fn borrowed(&self, atom: &Atom) -> Result<String, String> {
         match atom {
             Atom::Var { name, .. } => self
                 .language
                 .inline("var", &Holes::default().t("name", name.to_string())),
             Atom::Lit { ty, value } => self.literal(value, ty),
         }
+    }
+
+    /// A component read (`rhs/first`, `rhs/second`, `rhs/field`): the operand
+    /// borrowed, and the `/move` row (P10d) when the core marks it a heap
+    /// local's last read, so a language that counts references can release
+    /// the rest of the aggregate. `otype` is the operand's printed type.
+    fn component(&self, key: &str, value: &Atom, holes: Holes) -> Result<String, String> {
+        let lang = self.language;
+        let mut holes = holes.t("a0", self.borrowed(value)?);
+        if let Atom::Var { name, last } = value {
+            if let Some(ty) = self.heap_local(*name) {
+                holes = holes.t("otype", self.ty(ty)?);
+                let moved = format!("{key}/move");
+                if *last && lang.has(&moved) {
+                    return lang.inline(&moved, &holes);
+                }
+            }
+        }
+        lang.inline(key, &holes)
     }
 
     fn atoms(&self, atoms: &[Atom]) -> Result<Vec<String>, String> {
@@ -1172,28 +1300,89 @@ impl<'a> Printer<'a> {
                     .t("function", function.to_string())
                     .l("captures", self.atoms(captures)?),
             ),
-            Rhs::First { value } => self.language.inline("rhs/first", &a(&[self.atom(value)?])),
-            Rhs::Second { value } => self.language.inline("rhs/second", &a(&[self.atom(value)?])),
-            Rhs::Field { value, index } => self.language.inline(
-                "rhs/field",
-                &a(&[self.atom(value)?]).t("index", index.to_string()),
-            ),
+            Rhs::First { value } => self.component("rhs/first", value, a(&[])),
+            Rhs::Second { value } => self.component("rhs/second", value, a(&[])),
+            Rhs::Field { value, index } => {
+                // P10f: a field of constructor 0 that reaches its record is held indirectly.
+                let adt = match value {
+                    Atom::Var { name, .. } => self.locals.get(name).and_then(|ty| match ty {
+                        Ty::Adt { index } => Some(*index),
+                        Ty::Unit
+                        | Ty::Bool
+                        | Ty::Nat
+                        | Ty::Int
+                        | Ty::Fixed { .. }
+                        | Ty::String
+                        | Ty::Bytes
+                        | Ty::Ordering
+                        | Ty::Option { .. }
+                        | Ty::Result { .. }
+                        | Ty::List { .. }
+                        | Ty::Pair { .. }
+                        | Ty::Fn { .. } => None,
+                    }),
+                    Atom::Lit { .. } => None,
+                };
+                let boxed = adt.is_some_and(|adt| self.indirect(adt, 0, *index as usize))
+                    && self.language.has("rhs/field/indirect");
+                self.component(
+                    if boxed {
+                        "rhs/field/indirect"
+                    } else {
+                        "rhs/field"
+                    },
+                    value,
+                    a(&[]).t("index", index.to_string()),
+                )
+            }
             Rhs::Make {
-                shape, operands, ..
+                ty: made,
+                shape,
+                operands,
             } => {
                 let values = self.atoms(operands)?;
                 let mut holes = a(&values);
                 if let Shape::Adt { constructor } = shape {
+                    let index = match made {
+                        Ty::Adt { index } => Some(*index),
+                        Ty::Unit
+                        | Ty::Bool
+                        | Ty::Nat
+                        | Ty::Int
+                        | Ty::Fixed { .. }
+                        | Ty::String
+                        | Ty::Bytes
+                        | Ty::Ordering
+                        | Ty::Option { .. }
+                        | Ty::Result { .. }
+                        | Ty::List { .. }
+                        | Ty::Pair { .. }
+                        | Ty::Fn { .. } => None,
+                    };
                     let fields = values
                         .iter()
                         .enumerate()
                         .map(|(at, value)| {
-                            self.language.inline(
-                                "make/adt/field",
-                                &Holes::default()
-                                    .t("i", at.to_string())
-                                    .t("value", value.clone()),
-                            )
+                            let boxed =
+                                index.is_some_and(|index| self.indirect(index, *constructor, at));
+                            let key = if boxed && self.language.has("make/adt/field/indirect") {
+                                "make/adt/field/indirect"
+                            } else {
+                                "make/adt/field"
+                            };
+                            let field_ty = self
+                                .program
+                                .adts
+                                .get(index.unwrap_or(u64::MAX) as usize)
+                                .and_then(|adt| adt.constructors.get(*constructor as usize))
+                                .and_then(|fields| fields.get(at));
+                            let mut field = Holes::default()
+                                .t("i", at.to_string())
+                                .t("value", value.clone());
+                            if let Some(field_ty) = field_ty {
+                                field = field.t("ftype", self.ty(field_ty)?);
+                            }
+                            self.language.inline(key, &field)
                         })
                         .collect::<Result<Vec<_>, _>>()?;
                     holes = holes.t("tag", constructor.to_string()).l("fields", fields);
@@ -1215,6 +1404,12 @@ impl<'a> Printer<'a> {
                 };
                 let mut holes =
                     a(&values).t("k", self.language.inline(&kind_key, &Holes::default())?);
+                // P10j: the operands' printed types, for rows that name them.
+                for (at, hole) in ["t0", "t1", "t2"].into_iter().enumerate() {
+                    if let Some(operand) = types.get(at) {
+                        holes = holes.t(hole, self.ty(operand)?);
+                    }
+                }
                 let target_family = match operation {
                     Prim::Convert { target } => {
                         holes = holes.t(
@@ -1277,33 +1472,41 @@ impl<'a> Printer<'a> {
                 ty,
                 rhs,
                 fallible,
-                ..
+                drops,
+                overflow_drops,
             } => {
                 let holes = self
                     .exit()
                     .t("name", name.to_string())
                     .t("type", self.ty(ty)?)
                     .t("rhs", self.rhs(rhs, ty)?);
-                if *fallible {
-                    render(
-                        lang.row("let/fallible")?,
-                        &holes.t("ftype", self.fallible_ty(ty)?),
-                    )
+                let mut out = if *fallible {
+                    let holes = holes
+                        .t("ftype", self.fallible_ty(ty)?)
+                        .b("overflow_drops", self.drops(overflow_drops)?);
+                    render(lang.row("let/fallible")?, &holes)?
                 } else {
-                    render(lang.row("let")?, &holes)
-                }
+                    render(lang.row("let")?, &holes)?
+                };
+                out.extend(self.drops(drops)?);
+                Ok(out)
             }
             Stmt::Cond {
                 condition,
                 then_block,
                 else_block,
                 join,
-                ..
+                then_drops,
+                else_drops,
             } => {
+                let mut then_lines = self.drops(then_drops)?;
+                then_lines.extend(self.block(then_block, parameters)?);
+                let mut else_lines = self.drops(else_drops)?;
+                else_lines.extend(self.block(else_block, parameters)?);
                 let mut holes = Holes::default()
                     .t("cond", self.atom(condition)?)
-                    .b("then", self.block(then_block, parameters)?)
-                    .b("else", self.block(else_block, parameters)?);
+                    .b("then", then_lines)
+                    .b("else", else_lines);
                 let key = if let Some((name, ty)) = join {
                     holes = holes.t("join", name.to_string()).t("jtype", self.ty(ty)?);
                     "cond/join"
@@ -1314,14 +1517,52 @@ impl<'a> Printer<'a> {
             }
             Stmt::Switch {
                 scrutinee,
+                ty,
                 arms,
                 join,
-                ..
             } => {
-                let m = self.atom(scrutinee)?;
+                let m = self.borrowed(scrutinee)?;
+                // P10c: a moved heap scrutinee is consumed after its arm's binds.
+                let consume = match scrutinee {
+                    Atom::Var { name, last: true } if lang.has("arm/consume") => {
+                        self.heap_local(*name).map(|_| ty)
+                    }
+                    Atom::Var { .. } | Atom::Lit { .. } => None,
+                };
+                let consume = match consume {
+                    Some(ty) => render(
+                        lang.row("arm/consume")?,
+                        &Holes::default().t("m", m.as_str()).t("type", self.ty(ty)?),
+                    )?,
+                    None => Vec::new(),
+                };
+                let adt = match ty {
+                    Ty::Adt { index } => Some(*index),
+                    Ty::Unit
+                    | Ty::Bool
+                    | Ty::Nat
+                    | Ty::Int
+                    | Ty::Fixed { .. }
+                    | Ty::String
+                    | Ty::Bytes
+                    | Ty::Ordering
+                    | Ty::Option { .. }
+                    | Ty::Result { .. }
+                    | Ty::List { .. }
+                    | Ty::Pair { .. }
+                    | Ty::Fn { .. } => None,
+                };
                 let mut lines = Vec::new();
                 for (position, arm) in arms.iter().enumerate() {
-                    lines.extend(self.arm(&m, position, arms.len(), arm, parameters)?);
+                    lines.extend(self.arm(
+                        &m,
+                        position,
+                        arms.len(),
+                        arm,
+                        parameters,
+                        &consume,
+                        adt,
+                    )?);
                 }
                 let mut holes = Holes::default().b("arms", lines);
                 let key = if let Some((name, ty)) = join {
@@ -1373,6 +1614,7 @@ impl<'a> Printer<'a> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn arm(
         &mut self,
         m: &str,
@@ -1380,6 +1622,8 @@ impl<'a> Printer<'a> {
         count: usize,
         arm: &Arm,
         parameters: &[u64],
+        consume: &[(usize, String)],
+        adt: Option<u64>,
     ) -> Result<Vec<(usize, String)>, String> {
         let lang = self.language;
         let (shape_key, holes) = match arm.shape {
@@ -1407,21 +1651,41 @@ impl<'a> Printer<'a> {
                     read_holes = read_holes.t(key, value.clone());
                 }
             }
-            let read = lang.inline_lines(
-                lang.row_or(&[
-                    &format!("read/{shape_key}/{at}"),
-                    &format!("read/{shape_key}"),
-                ])?,
-                &read_holes,
-            )?;
+            // P10f: a record's field that reaches the record is held indirectly.
+            let indirect = match (adt, arm.shape) {
+                (
+                    Some(index),
+                    ArmShape::Value {
+                        shape: Shape::Adt { constructor },
+                    },
+                ) => self.indirect(index, constructor, at),
+                (Some(_) | None, ArmShape::Value { .. } | ArmShape::Closure { .. }) => false,
+            };
+            let mut keys = vec![
+                format!("read/{shape_key}/{at}"),
+                format!("read/{shape_key}"),
+            ];
+            if indirect && lang.has(&format!("read/{shape_key}/indirect")) {
+                keys.insert(0, format!("read/{shape_key}/indirect"));
+            }
+            let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+            let read = lang.inline_lines(lang.row_or(&keys)?, &read_holes)?;
+            // P10e: binding a heap field retains it (the scrutinee keeps its own).
+            let bind = if self.program.heap(ty) && lang.has("bind/heap") {
+                "bind/heap"
+            } else {
+                "bind"
+            };
             binds.extend(render(
-                lang.row("bind")?,
+                lang.row(bind)?,
                 &Holes::default()
                     .t("name", name.to_string())
                     .t("type", self.ty(ty)?)
                     .t("read", read),
             )?);
         }
+        binds.extend(consume.iter().cloned());
+        binds.extend(self.drops(&arm.drops)?);
         let body = self.block(&arm.body, parameters)?;
         let key = match (position, position + 1 == count) {
             (0, true) => "arm/only",
@@ -1484,8 +1748,11 @@ impl<'a> Printer<'a> {
             .iter()
             .map(|(_, ty)| ty.clone())
             .collect();
+        self.locals = function.parameters.iter().cloned().collect();
+        block_locals(&function.body, &mut self.locals);
         let names: Vec<u64> = function.parameters.iter().map(|(name, _)| *name).collect();
-        let body = self.block(&function.body, &names)?;
+        let mut body = self.drops(&function.entry_drops)?;
+        body.extend(self.block(&function.body, &names)?);
         let holes = Holes::default()
             .t("index", index.to_string())
             .l("params", params)
@@ -1525,9 +1792,16 @@ impl<'a> Printer<'a> {
         for (tag, fields) in adt.constructors.iter().enumerate() {
             let mut items = Vec::new();
             for (at, field) in fields.iter().enumerate() {
+                let boxed =
+                    self.indirect(index as u64, tag as u64, at) && lang.has("adt/field/indirect");
+                let key = if boxed {
+                    "adt/field/indirect"
+                } else {
+                    "adt/field"
+                };
                 items.push(
                     lang.inline(
-                        "adt/field",
+                        key,
                         &Holes::default()
                             .t("i", at.to_string())
                             .t("type", self.ty(field)?),
@@ -1543,12 +1817,78 @@ impl<'a> Printer<'a> {
                 )?,
             );
         }
-        render(
-            lang.row("adt")?,
-            &Holes::default()
-                .t("index", index.to_string())
-                .l("cases", cases),
-        )
+        // P10e: a heap record states how it is retained and released.
+        let heap = self.program.heap(&Ty::Adt {
+            index: index as u64,
+        });
+        let key = if heap && lang.has("adt/heap") {
+            "adt/heap"
+        } else {
+            "adt"
+        };
+        let mut holes = Holes::default()
+            .t("index", index.to_string())
+            .l("cases", cases);
+        // P10g: per-constructor and per-field lists, for a language that
+        // retains, releases and takes a record's fields (indirect ones apart).
+        for (list, case_row, field_row) in [
+            ("retains", "adt/retain", "adt/field/retain"),
+            ("releases", "adt/release", "adt/field/release"),
+            ("valids", "adt/valid", "adt/field/valid"),
+        ] {
+            if !lang.has(case_row) {
+                continue;
+            }
+            let mut items = Vec::new();
+            for (tag, fields) in adt.constructors.iter().enumerate() {
+                let mut each = Vec::new();
+                for (at, field) in fields.iter().enumerate() {
+                    let indirect = format!("{field_row}/indirect");
+                    let row = if self.indirect(index as u64, tag as u64, at) && lang.has(&indirect)
+                    {
+                        indirect
+                    } else {
+                        field_row.to_owned()
+                    };
+                    each.push(
+                        lang.inline(
+                            &row,
+                            &Holes::default()
+                                .t("tag", tag.to_string())
+                                .t("i", at.to_string())
+                                .t("type", self.ty(field)?),
+                        )?,
+                    );
+                }
+                items.push(lang.inline(
+                    case_row,
+                    &Holes::default().t("tag", tag.to_string()).l("fields", each),
+                )?);
+            }
+            holes = holes.l(list, items);
+        }
+        if lang.has("adt/field/take") {
+            let mut takes = Vec::new();
+            for (tag, fields) in adt.constructors.iter().enumerate() {
+                for (at, field) in fields.iter().enumerate() {
+                    let row = if self.indirect(index as u64, tag as u64, at)
+                        && lang.has("adt/field/take/indirect")
+                    {
+                        "adt/field/take/indirect"
+                    } else {
+                        "adt/field/take"
+                    };
+                    let field_holes = Holes::default()
+                        .t("tag", tag.to_string())
+                        .t("i", at.to_string())
+                        .t("type", self.ty(field)?)
+                        .t("index", index.to_string());
+                    takes.push(lang.inline(row, &field_holes)?);
+                }
+            }
+            holes = holes.l("takes", takes);
+        }
+        render(lang.row(key)?, &holes)
     }
 
     /// Every type the program names, declared once each in dependency order:
@@ -1679,7 +2019,13 @@ impl<'a> Printer<'a> {
             | Ty::String
             | Ty::Bytes => {}
         }
-        let key = format!("decl/{}", family(ty));
+        // P10e: a heap type's declaration also states its retain and release.
+        let heap_key = format!("decl/{}/heap", family(ty));
+        let key = if self.program.heap(ty) && lang.has(&heap_key) {
+            heap_key
+        } else {
+            format!("decl/{}", family(ty))
+        };
         if !lang.has(&key) {
             return Ok(());
         }
@@ -1720,6 +2066,45 @@ impl<'a> Printer<'a> {
                     );
                 }
                 holes = holes.l("members", rendered);
+                // P10g: per-member lists, for a language that retains and
+                // releases a closure's captures.
+                for (list, member_row, capture_row) in [
+                    ("retains", "decl/fn/retain", "decl/fn/capture/retain"),
+                    ("releases", "decl/fn/release", "decl/fn/capture/release"),
+                ] {
+                    if !lang.has(member_row) {
+                        continue;
+                    }
+                    let mut items = Vec::new();
+                    for (function, captures) in members
+                        .get(&type_key(ty))
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
+                    {
+                        let captures = captures
+                            .iter()
+                            .enumerate()
+                            .map(|(at, capture)| {
+                                lang.inline(
+                                    capture_row,
+                                    &Holes::default()
+                                        .t("i", at.to_string())
+                                        .t("type", self.ty(capture)?)
+                                        .t("function", function.to_string()),
+                                )
+                            })
+                            .collect::<Result<Vec<_>, _>>()?;
+                        items.push(
+                            lang.inline(
+                                member_row,
+                                &Holes::default()
+                                    .t("function", function.to_string())
+                                    .l("captures", captures),
+                            )?,
+                        );
+                    }
+                    holes = holes.l(list, items);
+                }
             }
             Ty::Adt { .. }
             | Ty::Unit
@@ -1769,7 +2154,7 @@ impl<'a> Printer<'a> {
                 let c0 = self.check_of(value, program, names, bodies)?;
                 lang.inline(
                     &format!("check/{}", family(ty)),
-                    &Holes::default().t("c0", c0),
+                    &Holes::default().t("c0", c0).t("type", self.ty(ty)?),
                 )?
             }
             Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
@@ -1819,9 +2204,13 @@ impl<'a> Printer<'a> {
                 lang.inline(&format!("check/{}", family(ty)), &Holes::default())?
             }
         };
+        // P10h: the checked type, for a language whose checks are typed functions.
         bodies[index] = lang.inline(
             "check/decl",
-            &Holes::default().t("name", name.clone()).t("body", body),
+            &Holes::default()
+                .t("name", name.clone())
+                .t("body", body)
+                .t("type", self.ty(ty)?),
         )?;
         Ok(name)
     }
@@ -1957,7 +2346,14 @@ impl<'a> Printer<'a> {
                 .t("type", self.ty(ty)?);
             guards.extend(render(lang.row("export/guard")?, &holes)?);
             params.push(lang.inline("export/param", &holes)?);
-            args.push(lang.inline("export/arg", &holes)?);
+            // P10e: an export borrows its arguments, so a heap one is retained
+            // into the entry, which owns its parameters.
+            let arg = if self.program.heap(ty) && lang.has("export/arg/heap") {
+                "export/arg/heap"
+            } else {
+                "export/arg"
+            };
+            args.push(lang.inline(arg, &holes)?);
         }
         for body in bodies {
             text.push_str(&body);
