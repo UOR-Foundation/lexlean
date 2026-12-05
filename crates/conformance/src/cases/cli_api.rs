@@ -1285,9 +1285,16 @@ pub(crate) fn run(id: &str) {
         // §17.24, §24.7: the ts-std projection and the manifests.
         "CL-41" => super::imperative_core::ts_std_projection(),
         "CL-30" => super::wasi::serve(),
+        "CL-31" => super::wasi::fmt_stdout(),
+        "CL-32" => super::wasi::build_stdout(),
+        "CL-33" => super::wasi::explain_diagnostics(),
+        "CL-34" => super::wasi::lexicon(),
         "CL-35" => super::wasi::serve_labels(),
         "CL-36" => super::wasi::serve_history(),
         "CL-37" => super::wasi::serve_projection(),
+        "CL-38" => super::wasi::serve_kept_check(),
+        "CL-39" => super::wasi::serve_generated(),
+        "CL-40" => super::wasi::serve_prefix_reuse(),
         other => panic!("no cli-api case is wired for {other}"),
     }
 }

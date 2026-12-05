@@ -225,6 +225,22 @@ fn linked_json(modules: &BTreeMap<String, CheckedModule>) -> crate::artifact::ca
     ])
 }
 
+/// The canonical linked-IR JSON of a project (§21.4) as the parts it is
+/// spliced from: each module's canonical JSON, in module name order, between
+/// the text the object around them is written with. Joined, the parts are
+/// byte for byte `linked_json(modules).to_canonical_string()`.
+fn linked_json_parts<'a>(fragments: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut parts = vec!["{\"modules\":["];
+    for (index, fragment) in fragments.enumerate() {
+        if index > 0 {
+            parts.push(",");
+        }
+        parts.push(fragment);
+    }
+    parts.push("],\"spec\":\"lexlean/linked-ir/1\"}");
+    parts
+}
+
 fn err(diagnostics: Vec<Diagnostic>) -> LexLeanError {
     LexLeanError::from_diagnostics(diagnostics)
 }
@@ -352,25 +368,177 @@ struct ModuleSource {
     path: String,
 }
 
-/// Run the complete check pipeline for a selection on a dedicated thread
-/// whose stack is sized from the configured `max_scope_depth` with checked
-/// arithmetic (§25.5, `Limits::compile_stack_plan`). Every recursion is
-/// bounded by `max_scope_depth`, and a configured depth larger than the
-/// stack can host is enforced at the depth the stack does host, so deep
-/// input is `LLS8002` and never a stack overflow.
-#[cfg(not(target_os = "wasi"))]
+/// What `serve` keeps of a check to resume the next check of the same
+/// project and selection after the longest prefix of its module order that
+/// is unchanged (§23.4). The modules of a check are linked in order, each
+/// over the state every earlier one left (the local identities, the
+/// declaration table, the visible packages, the IR nodes and report bytes
+/// counted, what the model artifacts have charged), so a module's result is
+/// known exactly only while every module before it is. Each step of the
+/// order is named by a key chained over the keys before it and the base
+/// every module depends on; a step whose key, and every key before it, is
+/// the one the kept check gave is not linked again: its module and the
+/// state after it are taken from the kept check.
+pub(crate) struct Resume {
+    /// The directory the reads of `serve` are recorded beneath.
+    root: std::path::PathBuf,
+    /// The steps of the kept check, in module order.
+    steps: Vec<Step>,
+    /// The declaration table after the kept check's last step.
+    decls: DeclTable,
+    /// The checked modules of the kept check, when its project was handed
+    /// back; a step is resumed only from a module held here.
+    pub(crate) modules: BTreeMap<String, CheckedModule>,
+    /// How many modules the last check linked rather than resumed.
+    pub(crate) linked: u64,
+}
+
+impl Resume {
+    /// Nothing kept yet: a check that links every module, recording the
+    /// reads of each beneath `root`.
+    pub(crate) fn new(root: std::path::PathBuf) -> Self {
+        Self {
+            root,
+            steps: Vec::new(),
+            decls: DeclTable::default(),
+            modules: BTreeMap::new(),
+            linked: 0,
+        }
+    }
+}
+
+/// One linked module of a kept check and the shared state after it.
+struct Step {
+    /// The chained key of the step.
+    key: Kappa,
+    /// What linking the module read; nothing today, as every file of a check
+    /// is read before the first module links, but a step is resumed only
+    /// while what it read holds, and its reads are noted again.
+    observed: crate::observe::Observed,
+    /// The next local identity.
+    next_local: u64,
+    /// The rows of the global declaration table.
+    decl_rows: usize,
+    /// The linked IR nodes counted.
+    ir_node_count: u64,
+    /// The eligibility report bytes counted.
+    report_bytes: u64,
+    /// The IR nodes the model artifacts have charged.
+    artifact_nodes: u64,
+    /// The source bytes the model artifacts have charged beyond the total
+    /// counted when they began, once a module began charging them.
+    artifact_bytes: Option<u64>,
+    /// The module's canonical linked-IR JSON, the fragment of the linked
+    /// project's that the semantic ID hashes (§21.4).
+    linked_ir: std::sync::Arc<str>,
+}
+
+/// The key every step of a check chains from: what each module's linking
+/// reads besides the modules before it (§23.4).
+fn resume_base(
+    project: &Project,
+    canonical_lock: &[u8],
+    closure: &Closure,
+    selection: &Selection,
+) -> Kappa {
+    let mut hasher = content_id::FramedHasher::new("lexlean-check-prefix-base-v1");
+    hasher.frame("compiler", crate::COMPILER_VERSION.as_bytes());
+    hasher.frame("language", project.config.language.as_bytes());
+    // The loaded project: its configuration (the limits and every model
+    // artifact's digest among it), its bytes, its root, and its workspace.
+    hasher.frame("project", format!("{project:?}").as_bytes());
+    hasher.frame("lock", canonical_lock);
+    for package in &closure.packages {
+        hasher.frame("package", package.id.as_bytes());
+        hasher.frame("version", package.version.as_bytes());
+        hasher.frame_kappa("manifest", package.manifest_kappa);
+        hasher.frame_kappa("tree", package.tree_kappa);
+    }
+    hasher.frame("selection", format!("{selection:?}").as_bytes());
+    hasher.finish()
+}
+
+/// The key of the step that links `load` as `module_name` after the step
+/// keyed `before`.
+fn resume_step(before: Kappa, module_name: &str, load: &ModuleLoad) -> Kappa {
+    let mut hasher = content_id::FramedHasher::new("lexlean-check-prefix-step-v1");
+    hasher.frame_kappa("before", before);
+    hasher.frame("module", module_name.as_bytes());
+    hasher.frame("path", load.path.as_bytes());
+    hasher.frame_kappa("source", Kappa::of(load.normalized.as_bytes()));
+    hasher.frame("package", load.package.as_deref().unwrap_or("").as_bytes());
+    hasher.frame(
+        "package-present",
+        if load.package.is_some() { b"1" } else { b"0" },
+    );
+    hasher.frame("relative-name", load.relative_name.as_bytes());
+    hasher.frame("prefix", load.prefix.as_bytes());
+    for (written, key) in &load.import_keys {
+        hasher.frame("import", written.as_bytes());
+        hasher.frame("import-key", key.as_bytes());
+    }
+    for used in &load.ast.uses {
+        hasher.frame("glossary", used.text.as_bytes());
+    }
+    hasher.finish()
+}
+
+/// Run the complete check pipeline for a selection. Off WASI it runs on a
+/// dedicated thread whose stack is sized from the configured
+/// `max_scope_depth` with checked arithmetic (§25.5,
+/// `Limits::compile_stack_plan`). Every recursion is bounded by
+/// `max_scope_depth`, and a configured depth larger than the stack can host
+/// is enforced at the depth the stack does host, so deep input is `LLS8002`
+/// and never a stack overflow. WASI has no threads: there it runs on the
+/// caller's stack, and the executable is linked with the stack the plan is
+/// sized on (`config::WASI_STACK_BYTES`), so the depth it hosts is enforced
+/// as on any other host and deeper input is `LLS8002` (§8.3, §25.5).
 pub fn check_project(
     project: &Project,
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
 ) -> Result<CheckedProject, LexLeanError> {
+    check_project_over(project, selection, lock, packages, &BTreeMap::new())
+}
+
+/// [`check_project`] with the bytes of some of the project's own modules
+/// given by the caller in place of their files: `overlay` maps a
+/// project-relative module path to the bytes to check. The file must still
+/// exist and be confined; nothing else about the project is replaced. The
+/// formatter proves its canonical text this way without writing it (§23.5).
+pub(crate) fn check_project_over(
+    project: &Project,
+    selection: &Selection,
+    lock: &Lock,
+    packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
+) -> Result<CheckedProject, LexLeanError> {
+    check_project_resuming(project, selection, lock, packages, overlay, None)
+}
+
+/// [`check_project_over`], resuming the check `resume` keeps when there is
+/// one and keeping this one in it (`serve`, §23.4), on the compile thread.
+/// An overlaid module is keyed by the bytes it is checked from. On an error
+/// what it keeps is not a check's and must be discarded.
+#[cfg(not(target_os = "wasi"))]
+pub(crate) fn check_project_resuming(
+    project: &Project,
+    selection: &Selection,
+    lock: &Lock,
+    packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
+    resume: Option<&mut Resume>,
+) -> Result<CheckedProject, LexLeanError> {
+    // The compile thread's reads are the caller's (`observe`, §23.4).
+    let owner = crate::observe::owner();
     std::thread::scope(|scope| {
         let handle = std::thread::Builder::new()
             .name("lexlean-compile".to_owned())
             .stack_size(project.config.limits.compile_stack_plan().stack_bytes)
-            .spawn_scoped(scope, || {
-                check_project_inline(project, selection, lock, packages)
+            .spawn_scoped(scope, move || {
+                crate::observe::adopt(owner);
+                check_project_inline(project, selection, lock, packages, overlay, resume)
             });
         match handle {
             Ok(joined) => match joined.join() {
@@ -388,18 +556,19 @@ pub fn check_project(
     })
 }
 
-/// Run the complete check pipeline for a selection on the caller's stack:
-/// WASI has no threads. The executable is linked with the stack the plan is
-/// sized on there (`config::WASI_STACK_BYTES`), so the depth it hosts is
-/// enforced as on any other host and deeper input is `LLS8002` (§8.3, §25.5).
+/// [`check_project_over`], resuming the check `resume` keeps when there is
+/// one and keeping this one in it (`serve`, §23.4), on the caller's stack:
+/// WASI has no threads. On an error what it keeps must be discarded.
 #[cfg(target_os = "wasi")]
-pub fn check_project(
+pub(crate) fn check_project_resuming(
     project: &Project,
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
+    resume: Option<&mut Resume>,
 ) -> Result<CheckedProject, LexLeanError> {
-    check_project_inline(project, selection, lock, packages)
+    check_project_inline(project, selection, lock, packages, overlay, resume)
 }
 
 /// Read every configured model artifact (§10.1): a confined regular file of
@@ -465,6 +634,8 @@ fn check_project_inline(
     selection: &Selection,
     lock: &Lock,
     packages: Vec<LexiconPackage>,
+    overlay: &BTreeMap<String, Vec<u8>>,
+    mut resume: Option<&mut Resume>,
 ) -> Result<CheckedProject, LexLeanError> {
     let limits = project.config.limits.within_compile_stack();
     let registry =
@@ -555,12 +726,15 @@ fn check_project_inline(
                         Diagnostic::new(code!("LLC0002"), format!("`{relative}` does not exist"))
                     })
                     .map_err(|diagnostic| err(vec![diagnostic]))?;
-                let bytes = crate::observe::read(absolute.as_std_path()).map_err(|io_error| {
-                    err(vec![Diagnostic::new(
-                        code!("LLS8001"),
-                        format!("{relative}: {io_error}"),
-                    )])
-                })?;
+                let bytes = match overlay.get(&relative) {
+                    Some(given) => given.clone(),
+                    None => crate::observe::read(absolute.as_std_path()).map_err(|io_error| {
+                        err(vec![Diagnostic::new(
+                            code!("LLS8001"),
+                            format!("{relative}: {io_error}"),
+                        )])
+                    })?,
+                };
                 crate::observe::module(&module_name, absolute.as_std_path());
                 (relative, bytes)
             }
@@ -662,7 +836,77 @@ fn check_project_inline(
     // The eligibility reports of all the modules count together toward
     // `max_total_source_bytes`: the bound is on the project, not on a module.
     let mut report_bytes: u64 = 0;
-    for module_name in &order {
+
+    // `serve` resumes a kept check after the longest prefix of the order
+    // whose steps are unchanged (§23.4): their modules and the state after
+    // them are the kept check's, and the modules after them link as in any
+    // check. Every file was read above, as in any check.
+    let keys: Vec<Kappa> = if resume.is_some() {
+        let mut before = resume_base(project, &canonical_lock, &closure, selection);
+        order
+            .iter()
+            .map(|name| {
+                before = resume_step(before, name, &loaded[name]);
+                before
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut steps: Vec<Step> = Vec::new();
+    // Each module's canonical linked-IR JSON by module name: the linked
+    // project's is spliced from them, so a resumed module is not written
+    // again (§21.4).
+    let mut linked_ir: BTreeMap<String, std::sync::Arc<str>> = BTreeMap::new();
+    let mut artifacts_began = false;
+    if let Some(kept) = resume.as_deref_mut() {
+        kept.linked = 0;
+        let kept_steps = std::mem::take(&mut kept.steps);
+        let kept_decls = std::mem::take(&mut kept.decls);
+        let mut kept_modules = std::mem::take(&mut kept.modules);
+        for ((step, key), name) in kept_steps.into_iter().zip(&keys).zip(&order) {
+            // The artifacts charge the source bytes of every module loaded,
+            // later ones included, before their own: a step is resumed only
+            // where the bytes it charged still fit beside today's total, as
+            // they do exactly when linking it again would not refuse them.
+            let fits = step.key == *key
+                && kept_modules.contains_key(name)
+                && step.artifact_bytes.is_none_or(|bytes| {
+                    total_bytes.saturating_add(bytes) <= limits.max_total_source_bytes
+                })
+                && crate::observe::still_holds(&kept.root, &step.observed);
+            if !fits {
+                break;
+            }
+            steps.push(step);
+        }
+        if let Some(last) = steps.last() {
+            alloc = LocalAlloc::resumed(last.next_local);
+            decls = kept_decls;
+            decls.rows.truncate(last.decl_rows);
+            ir_node_count = last.ir_node_count;
+            report_bytes = last.report_bytes;
+            artifacts_began = last.artifact_bytes.is_some();
+            artifacts.resume(
+                last.artifact_nodes,
+                last.artifact_bytes
+                    .map_or(0, |bytes| total_bytes.saturating_add(bytes)),
+            );
+        }
+        for (step, name) in steps.iter().zip(&order) {
+            crate::observe::replay(&kept.root, &step.observed);
+            linked_ir.insert(name.clone(), std::sync::Arc::clone(&step.linked_ir));
+            if let Some(module) = kept_modules.remove(name) {
+                visible_union.extend(module.visible.iter().cloned());
+                modules.insert(name.clone(), module);
+            }
+        }
+    }
+    for (index, module_name) in order.iter().enumerate().skip(steps.len()) {
+        let recording = resume.as_deref_mut().map(|kept| {
+            kept.linked += 1;
+            crate::observe::open(&kept.root)
+        });
         let load = &loaded[module_name];
         // Language 1.2: a module is a namespace of the project, which Lean
         // searches before the root from every module of it, so one named
@@ -917,6 +1161,7 @@ fn check_project_inline(
             // Artifact declarations are charged before they decode, against
             // the nodes every earlier module linked (§17.12 rule 2).
             artifacts.begin_module(ir_node_count, total_bytes);
+            artifacts_began = true;
             // The notation and the data nest as deeply as the compile thread's
             // stack hosts `max_scope_depth` (§25.5), and no deeper.
             let max_depth = project
@@ -1232,6 +1477,8 @@ fn check_project_inline(
             return Err(err(vec![Diagnostic::new(code!("LLL1005"), reason)]));
         }
 
+        let fragment: std::sync::Arc<str> = document.to_json().to_canonical_string().into();
+        linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&fragment));
         modules.insert(
             module_name.clone(),
             CheckedModule {
@@ -1245,6 +1492,25 @@ fn check_project_inline(
                 production,
             },
         );
+        if let Some(recording) = recording {
+            let (artifact_nodes, artifact_source) = artifacts.charged();
+            steps.push(Step {
+                key: keys[index],
+                observed: recording.finish(),
+                next_local: alloc.next(),
+                decl_rows: decls.rows.len(),
+                ir_node_count,
+                report_bytes,
+                artifact_nodes,
+                artifact_bytes: artifacts_began
+                    .then(|| artifact_source.saturating_sub(total_bytes)),
+                linked_ir: fragment,
+            });
+        }
+    }
+    if let Some(kept) = resume {
+        kept.steps = steps;
+        kept.decls = decls;
     }
 
     // Content identity (§21.3, §21.4).
@@ -1261,14 +1527,15 @@ fn check_project_inline(
         &canonical_lock,
         &sources,
     );
-    let linked_ir_json = linked_json(&modules).to_canonical_string();
+    // The lexicon closure's JSON is written whole: it costs a fraction of a
+    // millisecond.
     let closure_json = closure
         .closure_json("", &visible_union)
         .to_canonical_string();
-    let semantic_id = content_id::semantic_id_for(
+    let semantic_id = content_id::semantic_id_for_parts(
         crate::compiler_semantics_id_for(&project.config.language),
         &project.config.language,
-        &linked_ir_json,
+        &linked_json_parts(linked_ir.values().map(AsRef::as_ref)),
         &closure_json,
     );
 
@@ -2438,4 +2705,52 @@ pub fn signature_term_of(
         .ok_or_else(|| "entry has no signature".to_owned())?;
     lse_to_term(signature, shared, alloc, &BTreeMap::new(), None)
         .map_err(|failure| failure.to_string())
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::*;
+
+    /// The project at `config`, checked fresh: its linked-IR JSON spliced
+    /// from each module's fragment is byte for byte the JSON written whole,
+    /// and the semantic ID hashed from the parts is the check's.
+    fn spliced_is_whole(config: &camino::Utf8Path) {
+        let project = Project::load(config).expect("the project loads");
+        let (lock, packages) =
+            crate::lock::read_current_lock(&project).expect("the lock is current");
+        let checked = check_project(&project, &Selection::Entrypoints, &lock, packages)
+            .expect("the project checks");
+        let whole = linked_json(&checked.modules).to_canonical_string();
+        let fragments: Vec<String> = checked
+            .modules
+            .values()
+            .map(|module| module.document.to_json().to_canonical_string())
+            .collect();
+        let parts = linked_json_parts(fragments.iter().map(String::as_str));
+        assert_eq!(parts.concat(), whole, "{config}: the spliced linked IR");
+        let closure_json = checked
+            .closure
+            .closure_json("", &checked.visible_union)
+            .to_canonical_string();
+        let semantics = crate::compiler_semantics_id_for(&project.config.language);
+        let language = &project.config.language;
+        assert_eq!(
+            content_id::semantic_id_for(semantics, language, &whole, &closure_json),
+            checked.semantic_id,
+            "{config}: the semantic ID of the whole"
+        );
+        assert_eq!(
+            content_id::semantic_id_for_parts(semantics, language, &parts, &closure_json),
+            checked.semantic_id,
+            "{config}: the semantic ID of the parts"
+        );
+    }
+
+    #[test]
+    fn spliced_linked_ir_is_the_whole() {
+        let examples = camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        for example in ["models", "production", "nat-add-zero"] {
+            spliced_is_whole(&examples.join(example).join("lexlean.toml"));
+        }
+    }
 }
