@@ -700,6 +700,9 @@ pub struct Printer<'a> {
     fallible: bool,
     result: String,
     parameter_types: Vec<Ty>,
+    /// The package the module joins, for a language whose header names one
+    /// (K1): the `{package}` hole of `module/header`.
+    package: Option<String>,
 }
 
 impl<'a> Printer<'a> {
@@ -712,7 +715,18 @@ impl<'a> Printer<'a> {
             fallible: false,
             result: String::new(),
             parameter_types: Vec::new(),
+            package: None,
         }
+    }
+
+    /// States the package the module joins (K1). Only `module/header` reads
+    /// it, as `{package}`: the header is printed afresh for every module, so
+    /// no cached function's text depends on the package. A header that names
+    /// `{package}` fails to print when no package is stated.
+    #[must_use]
+    pub fn with_package(mut self, package: impl Into<String>) -> Self {
+        self.package = Some(package.into());
+        self
     }
 
     fn ty(&self, ty: &Ty) -> Result<String, String> {
@@ -760,6 +774,12 @@ impl<'a> Printer<'a> {
         for character in text.chars() {
             match character {
                 '"' => out.push_str(&self.language.inline("escape/quote", &Holes::default())?),
+                // K2: a language whose string literals read `$` (a template)
+                // states how a literal `$` is spelled; without the row `$`
+                // prints as itself, as every other printable character.
+                '$' if self.language.has("escape/dollar") => {
+                    out.push_str(&self.language.inline("escape/dollar", &Holes::default())?)
+                }
                 '\\' => out.push_str(
                     &self
                         .language
@@ -1642,10 +1662,11 @@ impl<'a> Printer<'a> {
             hasher.finish()
         };
         let mut lines: Vec<(usize, String)> = Vec::new();
-        lines.extend(render(
-            lang.row("module/header")?,
-            &Holes::default().t("kappa", program_kappa),
-        )?);
+        let mut header = Holes::default().t("kappa", program_kappa);
+        if let Some(package) = &self.package {
+            header = header.t("package", package.clone());
+        }
+        lines.extend(render(lang.row("module/header")?, &header)?);
         lines.extend(lang.runtime.iter().map(|line| (0, line.clone())));
         lines.push((0, String::new()));
         if lang.declares() {
@@ -1749,6 +1770,99 @@ impl<'a> Printer<'a> {
 mod tests {
     use super::{Language, Printer};
     use crate::calculus::{fixtures, imperative, ts};
+
+    /// The TypeScript module with `rows` added or replaced, under a κ of its
+    /// own, so that nothing it prints is served from ts-std's cache entries.
+    fn ts_with(label: &str, rows: &[(&str, &[&str])]) -> Language {
+        let ts = Language::embedded_ts().expect("the ts-std language module");
+        let mut all = ts.rows.clone();
+        for (key, lines) in rows {
+            all.insert(
+                (*key).to_owned(),
+                lines.iter().map(|line| (*line).to_owned()).collect(),
+            );
+        }
+        let mut hasher = super::FramedHasher::new("lexlean-test-language");
+        hasher.frame("label", label.as_bytes());
+        Language {
+            rows: all,
+            runtime: ts.runtime.clone(),
+            kappa: hasher.finish(),
+        }
+    }
+
+    /// K1: the header's `{package}` is the package the target states, a
+    /// header that names it does not print without one, and a language whose
+    /// header does not name it prints the same with and without a package.
+    #[test]
+    fn the_header_names_the_package_the_target_states() {
+        let ts = Language::embedded_ts().expect("the ts-std language module");
+        let mut header = vec!["package {package}"];
+        header.extend(ts.rows["module/header"].iter().map(String::as_str));
+        let packaged = ts_with("k1", &[("module/header", &header)]);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let mut printed = 0;
+        for (name, fixture) in fixtures(&dir).expect("fixtures") {
+            let core = imperative::lower(&fixture.program).expect("lowers");
+            let Ok(plain) = Printer::new(ts, &core).module(
+                &fixture.program,
+                fixture.entry,
+                "run",
+                "blake3:test",
+            ) else {
+                continue;
+            };
+            let stated = Printer::new(ts, &core)
+                .with_package("org.example")
+                .module(&fixture.program, fixture.entry, "run", "blake3:test")
+                .expect("prints");
+            assert_eq!(
+                plain, stated,
+                "{name}: a package moved a header that names none"
+            );
+            let with = Printer::new(&packaged, &core)
+                .with_package("org.example")
+                .module(&fixture.program, fixture.entry, "run", "blake3:test")
+                .expect("prints");
+            assert_eq!(with, format!("package org.example\n{plain}"), "{name}");
+            let without = Printer::new(&packaged, &core).module(
+                &fixture.program,
+                fixture.entry,
+                "run",
+                "blake3:test",
+            );
+            assert!(
+                without.is_err_and(|error| error.contains("package")),
+                "{name}: a header that names a package printed without one"
+            );
+            printed += 1;
+        }
+        assert!(printed > 100, "too few fixtures printed: {printed}");
+    }
+
+    /// K2: `$` in a string literal goes through `escape/dollar` when the
+    /// language has the row, and prints as itself when it has none.
+    #[test]
+    fn a_dollar_is_escaped_only_by_a_language_that_says_how() {
+        let ts = Language::embedded_ts().expect("the ts-std language module");
+        let dollar = ts_with("k2", &[("escape/dollar", &["\\$"])]);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let (_, fixture) = fixtures(&dir)
+            .expect("fixtures")
+            .into_iter()
+            .next()
+            .expect("a fixture");
+        let core = imperative::lower(&fixture.program).expect("lowers");
+        let text = "a$b ${c} $";
+        assert_eq!(
+            Printer::new(ts, &core).escaped(text).expect("escapes"),
+            text
+        );
+        assert_eq!(
+            Printer::new(&dollar, &core).escaped(text).expect("escapes"),
+            "a\\$b \\${c} \\$"
+        );
+    }
 
     /// The table-driven printer over the TypeScript module reproduces the
     /// hand-written ts-std printer byte for byte on every fixture.
