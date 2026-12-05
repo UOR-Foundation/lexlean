@@ -172,8 +172,9 @@ pub(crate) fn registry() {
         "PD-12: py-std admits what rust-std admits"
     );
 
-    // The descriptor states the runtime the language module carries and a
-    // renderer digest over the printer, the target's module and the module.
+    // The descriptor states the runtime the language module carries and the
+    // shared layer's renderer digest: one recipe for every language (the
+    // printer, the lowering, the target's own sources and its language module).
     let descriptors = lexlean::api::production::targets().expect("the descriptors");
     let descriptor = descriptors
         .iter()
@@ -189,7 +190,11 @@ pub(crate) fn registry() {
     );
     assert_eq!(
         descriptor.renderer,
-        py::renderer_digest().expect("the digest"),
+        lexlean::calculus::language::language_target("py-std")
+            .expect("PD-12: py-std is a language target")
+            .kappas()
+            .expect("PD-12: the descriptor's digests")
+            .1,
         "PD-12: the renderer"
     );
     assert_ne!(

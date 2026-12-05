@@ -15,7 +15,7 @@
 
 use crate::artifact::content_id::{FramedHasher, Kappa};
 
-use super::language::{Language, PackageRequest, Printer};
+use super::language::{language_target, Language, PackageRequest, Printer};
 use super::Program;
 
 /// The target identifier of the production registry.
@@ -96,6 +96,36 @@ pub fn render(
     Printer::new(language()?, &core).module(program, entry, name, program_kappa)
 }
 
+/// What a `py-std` package states about its recursion depth.
+const STACK: &str = "CPython's recursion limit of the host process (1000 frames by default); the package never changes it, and exhausting it raises RecursionError, the recursion effect's abort";
+
+/// A package's `provenance.json` (`lexlean/py-provenance/1`), written by the
+/// canonical writer, which puts its members in key order.
+#[derive(serde::Serialize)]
+struct Provenance<'a> {
+    spec: &'a str,
+    name: &'a str,
+    version: &'a str,
+    target: &'a str,
+    module: &'a str,
+    program: &'a str,
+    compiler_semantics: String,
+    runtime: String,
+    renderer: String,
+    requires_python: &'a str,
+    stack: &'a str,
+    certified: bool,
+    exports: [Export<'a>; 1],
+    files: std::collections::BTreeMap<String, String>,
+}
+
+/// One export of a package: its name and the core function it calls.
+#[derive(serde::Serialize)]
+struct Export<'a> {
+    name: &'a str,
+    function: u64,
+}
+
 /// The import name of a package: its name with every character that is not
 /// an ASCII letter, digit or underscore replaced by `_`, prefixed by `_`
 /// when it would start with a digit.
@@ -127,12 +157,19 @@ pub fn module_name(package: &str) -> String {
 /// As [`render`].
 pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, String> {
     let module = module_name(request.name);
-    let text = render(
+    // The root was lowered once for every target (`request.lowered`); print
+    // from that, never lower again here.
+    let text = Printer::of(language()?, request.lowered).module(
         request.program,
         request.entry,
         request.export,
         request.program_kappa,
     )?;
+    // The runtime and renderer κ, computed once per process by the shared
+    // layer: the same values the target descriptor states.
+    let (runtime, renderer) = language_target(TARGET)
+        .ok_or_else(|| format!("`{TARGET}` has no row in the language-target table"))?
+        .kappas()?;
     let pyproject = format!(
         "[project]\nname = \"{}\"\nversion = \"{}\"\nrequires-python = \"{REQUIRES_PYTHON}\"\ndependencies = []\n",
         request.name, request.version
@@ -142,30 +179,31 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         (format!("src/{module}/__init__.py"), text.into_bytes()),
         (format!("src/{module}/py.typed"), Vec::new()),
     ];
-    let hashes: serde_json::Map<String, serde_json::Value> = files
+    let files_kappa: std::collections::BTreeMap<String, String> = files
         .iter()
-        .map(|(path, bytes)| (path.clone(), Kappa::of(bytes).label().into()))
+        .map(|(path, bytes)| (path.clone(), Kappa::of(bytes).label()))
         .collect();
-    let provenance = serde_json::json!({
-        "spec": PROVENANCE_SPEC,
-        "name": request.name,
-        "version": request.version,
-        "target": TARGET,
-        "module": module,
-        "program": request.program_kappa,
-        "compiler_semantics": crate::compiler_semantics_id_for(crate::LANGUAGE_1_2).label(),
-        "runtime": runtime_kappa()?.label(),
-        "renderer": renderer_digest()?.label(),
-        "requires_python": REQUIRES_PYTHON,
-        "stack": "CPython's recursion limit of the host process (1000 frames by default); the package never changes it, and exhausting it raises RecursionError, the recursion effect's abort",
-        "certified": false,
-        "exports": [{"name": request.export, "function": request.entry}],
-        "files": hashes,
-    });
-    let provenance =
-        crate::artifact::canonical_json::Json::parse(provenance.to_string().as_bytes())
-            .map_err(|error| format!("provenance is not canonical JSON: {error}"))?
-            .to_file_bytes();
+    let provenance = Provenance {
+        spec: PROVENANCE_SPEC,
+        name: request.name,
+        version: request.version,
+        target: TARGET,
+        module: &module,
+        program: request.program_kappa,
+        compiler_semantics: crate::compiler_semantics_id_for(crate::LANGUAGE_1_2).label(),
+        runtime: runtime.label(),
+        renderer: renderer.label(),
+        requires_python: REQUIRES_PYTHON,
+        stack: STACK,
+        certified: false,
+        exports: [Export {
+            name: request.export,
+            function: request.entry,
+        }],
+        files: files_kappa,
+    };
+    let provenance = crate::artifact::canonical_ser::to_file_bytes(&provenance)
+        .map_err(|error| format!("provenance is not canonical JSON: {error}"))?;
     files.push(("provenance.json".to_owned(), provenance));
     files.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(files)
