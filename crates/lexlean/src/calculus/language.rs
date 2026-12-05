@@ -289,7 +289,9 @@ impl Lowered {
 }
 
 /// How many lowered programs a process keeps: a kept `serve` projects the
-/// roots of one project, and a large program's core is megabytes.
+/// roots of one project, and a large program's core is megabytes. Past this
+/// the one used longest ago is dropped, so an edit's old lowering leaves as
+/// new ones arrive and a project with more roots still keeps the latest.
 const LOWERED_KEPT: usize = 8;
 
 /// `program` lowered once per process, by the κ-label of its canonical file
@@ -301,21 +303,23 @@ const LOWERED_KEPT: usize = 8;
 ///
 /// As [`Lowered::of`].
 pub fn lowered(program_kappa: Kappa, program: &Program) -> Result<Arc<Lowered>, String> {
-    static KEPT: OnceLock<Mutex<HashMap<Kappa, Arc<Lowered>>>> = OnceLock::new();
-    let kept = KEPT.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(hit) = kept
-        .lock()
-        .ok()
-        .and_then(|held| held.get(&program_kappa).cloned())
-    {
-        return Ok(hit);
+    // In order of last use, the latest last.
+    static KEPT: OnceLock<Mutex<Vec<(Kappa, Arc<Lowered>)>>> = OnceLock::new();
+    let kept = KEPT.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut held) = kept.lock() {
+        if let Some(at) = held.iter().position(|(kappa, _)| *kappa == program_kappa) {
+            let hit = held.remove(at);
+            let lowered = Arc::clone(&hit.1);
+            held.push(hit);
+            return Ok(lowered);
+        }
     }
     let fresh = Arc::new(Lowered::of(program)?);
     if let Ok(mut held) = kept.lock() {
         if held.len() >= LOWERED_KEPT {
-            held.clear();
+            held.remove(0);
         }
-        held.insert(program_kappa, Arc::clone(&fresh));
+        held.push((program_kappa, Arc::clone(&fresh)));
     }
     Ok(fresh)
 }
@@ -1989,8 +1993,6 @@ mod tests {
         assert!(same > 100, "too few fixtures rendered: {same}");
     }
 
-    /// A second print of the same program is all cache hits and the same
-    /// bytes, and each `printed_from` range is exactly its function's text.
     /// A print over a shared lowering is the print over its core, byte for
     /// byte and span for span, and the lowering is kept by the program's κ.
     #[test]
@@ -2037,6 +2039,8 @@ mod tests {
         assert!(checked > 100);
     }
 
+    /// A second print of the same program is all cache hits and the same
+    /// bytes, and each `printed_from` range is exactly its function's text.
     #[test]
     fn printed_functions_are_cached_by_kappa_with_their_provenance() {
         let language = Language::embedded_ts().expect("the ts-std language module");
