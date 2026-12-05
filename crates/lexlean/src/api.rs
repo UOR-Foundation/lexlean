@@ -616,22 +616,7 @@ fn render_build_inline(
     // §21.9: every declaration of a language-1.2 semantic module is named by
     // its content and the IDs of the project declarations it references.
     let declaration_rows = if project.config.language == "1.2" {
-        let semantic: Vec<(&str, &crate::ir::semantic::SemanticModule)> = checked
-            .modules
-            .iter()
-            .filter_map(|(name, module)| {
-                module
-                    .document
-                    .semantic
-                    .as_ref()
-                    .map(|semantic| (name.as_str(), semantic))
-            })
-            .collect();
-        crate::artifact::declaration_id::declaration_ids(
-            crate::compiler_semantics_id_for(&project.config.language),
-            &project.config.language,
-            &semantic,
-        )
+        crate::link::declaration_rows(&project.config.language, &checked.modules)
     } else {
         BTreeMap::new()
     };
@@ -1609,6 +1594,26 @@ impl Engine {
             Kappa::of(format!("{:?}", self.project).as_bytes()),
             selection.clone(),
         )
+    }
+
+    /// The declaration rows (§21.9) of `module` in source order, from the
+    /// check of this project and `selection` that `serve` keeps; `None` as
+    /// for [`Self::kept_declaration`].
+    #[allow(dead_code)]
+    pub(crate) fn kept_declarations(
+        &self,
+        selection: &Selection,
+        module: &str,
+    ) -> Option<Vec<crate::artifact::declaration_id::DeclarationRow>> {
+        let key = self.check_key(selection);
+        KEPT.with(|kept| {
+            kept.borrow()
+                .iter()
+                .find(|entry| entry.key == key)?
+                .resume
+                .declarations(module)
+                .map(<[_]>::to_vec)
+        })
     }
 
     /// The declaration row (§21.9) of `name` in `module`, from the check of
