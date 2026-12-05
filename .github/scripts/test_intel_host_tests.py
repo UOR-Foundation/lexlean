@@ -222,6 +222,17 @@ class Fixture:
 
 class FactoryTests(unittest.TestCase):
     def setUp(self):
+        # native_identity refuses compiler and loader overrides in the
+        # environment, so a developer's exported CARGO_TARGET_DIR (or any
+        # other) would fail the end-to-end cases: each test starts from an
+        # environment without them, and the cases that test the refusal set
+        # their own.
+        environ = patch.dict(os.environ)
+        environ.start()
+        self.addCleanup(environ.stop)
+        for name in [name for name in os.environ if name.startswith(("RUSTFLAGS", "RUSTDOCFLAGS", "CARGO_ENCODED_", "CARGO_PROFILE_", "CARGO_BUILD_", "CARGO_TARGET_", "RUST_TEST_", "DYLD_"))
+                     or name in {"RUSTC", "RUSTDOC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_TARGET", "CARGO_TARGET_DIR", "RUST_TEST_THREADS"}]:
+            del os.environ[name]
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)

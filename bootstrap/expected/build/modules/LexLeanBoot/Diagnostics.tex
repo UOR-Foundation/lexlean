@@ -143,7 +143,7 @@
 \noindent Parameters: \texttt{(state : (Prod (Nat) ((Prod (Nat) (ByteArray)))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) ((Prod (Nat) (ByteArray)))))}.\par
-\noindent Definition: \texttt{(if (Nat.beq ((state).1) (0)) then Option.none else Option.some (((LexLeanRuntime.subtract ((state).1) (1) : Nat), ((LexLeanRuntime.quotient (((state).2).1) (256) (0) : Nat), cat (byteText ((LexLeanRuntime.remainder (((state).2).1) (256) (0) : Nat))) (((state).2).2)))))}.\par
+\noindent Definition: \texttt{(if (Nat.beq ((state).1) (0)) then (Option.none : Option ((Prod (Nat) ((Prod (Nat) (ByteArray)))))) else (Option.some (((LexLeanRuntime.subtract ((state).1) (1) : Nat), ((LexLeanRuntime.quotient (((state).2).1) (256) (0) : Nat), cat (byteText ((LexLeanRuntime.remainder (((state).2).1) (256) (0) : Nat))) (((state).2).2)))) : Option ((Prod (Nat) ((Prod (Nat) (ByteArray)))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{bigEndian}}
 \noindent Kind: \texttt{definition}.\par
@@ -158,7 +158,7 @@
 \noindent Parameters: \texttt{(path : ByteArray) (n : Nat) (state : (Prod (Nat) (ByteArray)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (ByteArray)))}.\par
-\noindent Definition: \texttt{(let position : Nat := (state).1; (if (Nat.blt (position) (n)) then (match LexLeanStd.Text.byteAt (path) (position) with | Option.some byte => (if (LexLeanRuntime.equal (byte) ((0 : UInt8)) : Bool) then Option.some (((position + 1), cat ((state).2) (ByteArray.mk \#[0, 1]))) else Option.some (((position + 1), cat ((state).2) (byteText ((toNat (byte) : Nat)))))) | Option.none => Option.none) else Option.none))}.\par
+\noindent Definition: \texttt{(let position : Nat := (state).1; (if (Nat.blt (position) (n)) then (match LexLeanStd.Text.byteAt (path) (position) with | Option.some byte => (if (LexLeanRuntime.equal (byte) ((0 : UInt8)) : Bool) then (Option.some (((position + 1), cat ((state).2) (ByteArray.mk \#[0, 1]))) : Option ((Prod (Nat) (ByteArray)))) else (Option.some (((position + 1), cat ((state).2) (byteText ((toNat (byte) : Nat))))) : Option ((Prod (Nat) (ByteArray))))) | Option.none => (Option.none : Option ((Prod (Nat) (ByteArray))))) else (Option.none : Option ((Prod (Nat) (ByteArray))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{orderedPath}}
 \noindent Kind: \texttt{definition}.\par
@@ -220,7 +220,7 @@
 \noindent Parameters: \texttt{(state : (Prod (Nat) ((Prod (List (Diagnostic)) (List (Diagnostic))))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) ((Prod (List (Diagnostic)) (List (Diagnostic))))))}.\par
-\noindent Definition: \texttt{(if (Nat.beq ((state).1) (0)) then Option.none else (match ((state).2).1 with | List.nil => Option.none | List.cons head rest => Option.some (((LexLeanRuntime.subtract ((state).1) (1) : Nat), (rest, (head :: ((state).2).2))))))}.\par
+\noindent Definition: \texttt{(if (Nat.beq ((state).1) (0)) then (Option.none : Option ((Prod (Nat) ((Prod (List (Diagnostic)) (List (Diagnostic))))))) else (match ((state).2).1 with | List.nil => (Option.none : Option ((Prod (Nat) ((Prod (List (Diagnostic)) (List (Diagnostic))))))) | List.cons head rest => (Option.some (((LexLeanRuntime.subtract ((state).1) (1) : Nat), (rest, (head :: ((state).2).2)))) : Option ((Prod (Nat) ((Prod (List (Diagnostic)) (List (Diagnostic)))))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{firstOf}}
 \noindent Kind: \texttt{definition}.\par
@@ -235,7 +235,7 @@
 \noindent Parameters: \texttt{(phase : ByteArray) (limit : Nat) (observed : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Diagnostic}.\par
-\noindent Definition: \texttt{(\{ code := lit ("LLS8002"), message := cat (cat (cat (cat (cat (cat (cat (cat (lit ("max\_diagnostics exceeded in phase ")) (phase)) (lit (": configured "))) (num (limit))) (lit (", observed "))) (num (observed))) (lit ("; the first "))) (num (limit))) (lit (" diagnostics are reported")), primary := Option.none, labels := ([] : List (Label)), notes := ([] : List (Note)), help := ([] : List (ByteArray)), causes := ([] : List (ByteArray)) \} : Diagnostic)}.\par
+\noindent Definition: \texttt{(\{ code := lit ("LLS8002"), message := cat (cat (cat (cat (cat (cat (cat (cat (lit ("max\_diagnostics exceeded in phase ")) (phase)) (lit (": configured "))) (num (limit))) (lit (", observed "))) (num (observed))) (lit ("; the first "))) (num (limit))) (lit (" diagnostics are reported")), primary := (Option.none : Option (Span)), labels := ([] : List (Label)), notes := ([] : List (Note)), help := ([] : List (ByteArray)), causes := ([] : List (ByteArray)) \} : Diagnostic)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{reportDiagnostics}}
 \noindent Kind: \texttt{definition}.\par

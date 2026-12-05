@@ -209,6 +209,9 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_ci_read_trace.py'
           python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cut_land.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_documentation_inventory.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_release_provenance.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_provenance_probe.py'
       # The recorder's kernel path needs root (fanotify). Advisory like the
       # recording itself (#603 phase 1): it informs, it never gates.
       - name: Test the read recorder against the kernel
@@ -1901,7 +1904,11 @@ jobs:
   # the R2 vocabulary, and the rest of the honesty leg) beside this job, and
   # here the cases outside honesty that read them, RP-03 (the §7 tree and the
   # names Git tracks), RP-11 (README.md's capability claims) and RP-12 (the
-  # crate package, whose `readme` is README.md). The case list is exact and
+  # crate package, whose `readme` is README.md), after the check that the
+  # documentation inventory (`.github/documentation-inventory.tsv`), which
+  # the classifier reads as the baseline commits it, classes every tracked
+  # path that looks like documentation and that nothing outside the route
+  # reads a documentation path. The case list is exact and
   # its count is checked, so a filter that matched nothing could not pass. It
   # needs only the plan, beside honesty rather than after it: it is three
   # cases, not an expensive root, and the route's verdict waits for the
@@ -1916,6 +1923,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Every tracked path that looks like documentation is classed, and no
+      # reader outside the route's audits reads a documentation path: the
+      # inventory a later classification reads as its baseline's is true.
+      - name: Check the documentation inventory
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 .github/scripts/check_documentation_inventory.py HEAD
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
       - name: Run the documentation cases outside honesty

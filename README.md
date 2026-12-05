@@ -51,6 +51,107 @@ evidence for the tagged commit. A binary alone can `init`, `lock`, `fmt`,
 `check`, and `build`; `verify` additionally needs the pinned toolchain
 installed through [elan](https://github.com/leanprover/elan).
 
+### Verifying a release
+
+A release tag attests its assembly (`RP-21`, SPEC.md §30.3). After the gate evidence and the
+release criterion are read, and before the crate upload and the GitHub Release,
+`release.yml` signs a SLSA provenance attestation through GitHub's OIDC
+identity for that run. The attestation covers every file attached to the
+GitHub Release, each binary inside `lexlean-<version>-binaries.tar.gz`, and
+the container image's multi-architecture digest. The release notes print these commands with the
+release's own values. Take the source commit from the repository, not from the
+downloaded assets:
+
+```bash
+set -euo pipefail
+repo=UOR-Foundation/lexlean
+tag=v<version>
+source_commit="$(git ls-remote "https://github.com/$repo" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)"
+[ -n "$source_commit" ]
+verify() {
+  gh attestation verify "$1" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+    --deny-self-hosted-runners
+}
+verify "lexlean-${tag#v}-binaries.tar.gz"   # and each other downloaded asset
+tar -xzf "lexlean-${tag#v}-binaries.tar.gz"
+for binary in bin/*/lexlean bin/*/lexlean.exe; do verify "$binary"; done
+verify "oci://ghcr.io/uor-foundation/lexlean@<digest from the release notes>"
+```
+
+A tampered asset has a digest no attestation names. An attestation from
+another repository, workflow, tag, or commit does not match the policy above,
+so `gh attestation verify` refuses both. To get the reason for a refusal, run
+[`.github/scripts/release_provenance.py`](.github/scripts/release_provenance.py)
+on the bundle that `gh attestation download` saves. It names the digest,
+repository, workflow, ref, commit, or runner that differs:
+
+```bash
+gh attestation download "$asset" --repo "$repo"   # writes sha256:<digest>.jsonl
+python3 release_provenance.py check "sha256:$(sha256sum "$asset" | cut -d' ' -f1).jsonl" \
+  --file "$asset" --repo "$repo" --workflow .github/workflows/release.yml \
+  --ref "refs/tags/$tag" --commit "$source_commit"
+```
+
+It reads the statement only, so run it after `gh attestation verify`, which
+checks the signature. The crate on crates.io has the same bytes as `lexlean.crate`, so
+the same command verifies it. The per-architecture image tags are covered
+through the index digest, not attested on their own.
+
+#### Verify the exact assembly invocation
+
+The commands above verify source origin, not a particular execution of the
+release workflow. For exact invocation custody, independently confirm the
+release's Actions run and attempt against the pinned tag, commit, workflow
+and successful publication in the repository's Actions history. The release
+notes identify the claimed invocation; they do not independently establish
+it. In a checkout at the already pinned source commit, use the verifier from
+that commit. Set `asset` to a downloaded file, and `run_id` and `run_attempt`
+to the independently confirmed values (positive decimal integers).
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "$asset" --repo "$repo" \
+  --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified --file "$asset" \
+    --repo "$repo" --workflow .github/workflows/release.yml \
+    --ref "refs/tags/$tag" --commit "$source_commit" \
+    --run "$run_id" --attempt "$run_attempt"
+```
+
+For the container index, set `image_digest` to its independently pinned
+`sha256:…` digest, not a mutable image tag, and verify the same invocation:
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$source_commit"
+gh attestation verify "oci://ghcr.io/uor-foundation/lexlean@$image_digest" \
+  --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" \
+  --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+  --deny-self-hosted-runners --format json |
+  python3 .github/scripts/release_provenance.py check-verified \
+    --sha256 "${image_digest#sha256:}" --repo "$repo" \
+    --workflow .github/workflows/release.yml --ref "refs/tags/$tag" \
+    --commit "$source_commit" --run "$run_id" --attempt "$run_attempt"
+```
+
+Both commands require the signing certificate and its own verified
+statement to name the expected invocation. Do not run `check-verified`
+against downloaded or independently supplied JSON; it trusts the output
+of successful cryptographic verification, not arbitrary text. Repeat the
+file command for every asset and extracted binary.
+
+What this establishes is narrow. It is provenance of the release assembly on
+a GitHub-hosted runner. It is not a signature from each native builder. The
+binaries have no Authenticode signature and no Apple Developer ID signature or
+notarization: platform code signing is not supported and not tracked. Nor does
+it say that any Lean proof is valid; only `lexlean verify` and its kernel
+replay decide that.
+
 From source, with the prerequisites below:
 
 ```text
@@ -149,19 +250,19 @@ Releases live on release lines (SPEC.md §9.4): `release/vX.Y` is the branch of 
 
 | Capability | IDs | Level |
 | --- | --- | --- |
-| Exact repository identity, layout, generated documents, release gate reading its criterion from the specification, total classification of every closed enum by every consumer, the devcontainer pinned to the toolchains, a check-only build without the production data, and the browser prover's runtime `.olean` files, driver, and WASI executable, labelled by BLAKE3 κ, on every release | `RP-01`..`RP-20` | `build` |
+| Exact repository identity, layout, generated documents, release gate reading its criterion from the specification, total classification of every closed enum by every consumer, the devcontainer pinned to the toolchains, a check-only build without the production data, and the browser prover's runtime `.olean` files, driver, and WASI executable, labelled by BLAKE3 κ, on every release, and release-assembly provenance of every published asset, verified before publication | `RP-01`..`RP-21` | `build` |
 | Closed project configuration, canonical lock file, and offline dependency policy | `CF-01`..`CF-18` | `build` |
 | Total lexical closure: every accepted atom is covered by exactly one declared origin | `LX-01`..`LX-14` | `build` |
 | Versioned lexicon packages with closed schemas, denotations, and renderer tokens | `GL-01`..`GL-18` | `build` |
 | Fixed structural, mathematical, and proposition grammar with closed ambiguity handling | `GR-01`..`GR-16` | `build` |
-| Typed closed IR with canonical serialization, native core modules (and the second schema of them that lossless migration of the proof library needs), portable language-1.1 application data and operations, versioned language-1.2 semantic modules, products, first-class functions, and widening conversions, ordered collections and graphs, semantic snapshots, alpha identities, recursion evidence, a split on a document term or a Boolean in a proof, bitwise and shift primitives over `Nat`, content identities, and declaration and statement IDs | `SM-01`..`SM-44` | `build` |
+| Typed closed IR with canonical serialization, native core modules (and the second schema of them that lossless migration of the proof library needs), portable language-1.1 application data and operations, versioned language-1.2 semantic modules, products, first-class functions, and widening conversions, ordered collections and graphs, semantic snapshots, alpha identities, recursion evidence, a split on a document term or a Boolean in a proof, bitwise and shift primitives over `Nat`, exact and checked conversions of a `Nat`, content identities, and declaration and statement IDs | `SM-01`..`SM-45` | `build` |
 | Document and generic semantic declarations with exact self-application, type checking, structural recursion, recursive and mutual language-1.2 data, generic and executable higher-order definitions, mutual and well-founded recursion with semantic evidence, explicit state threading, and acyclicity rules | `DF-01`..`DF-19` | `build` |
 | The structured proof language with pinned Lean lowerings, including closed linear arithmetic, integer order, the fold laws, the runtime bounds, decision regions, long first-match chains, and natural-number arithmetic laws | `PF-01`, `PF-02`, `PF-03`, `PF-04`, `PF-05`, `PF-06`, `PF-07`, `PF-08`, `PF-09`, `PF-10`, `PF-11`, `PF-12`, `PF-13`, `PF-14`, `PF-15`, `PF-16`, `PF-17`, `PF-18`, `PF-19`, `PF-20`, `PF-21`, `PF-22`, `PF-23`, `PF-24`, `PF-26`, `PF-27`, `PF-28` | `build` |
 | Prose-free deterministic generated Lean with complete token traceability | `LN-01`..`LN-12` | `build` |
 | Canonical LaTeX regeneration and the optional hash-checked PDF provider | `TX-01`..`TX-12` | `build` |
 | Canonical diagnostics, source maps, coverage, manifests, and reproducible builds | `AR-01`..`AR-16` | `build` |
 | Sixteen-stage verification with leanchecker replay and exact axiom audit | `VR-01`..`VR-23` | `build` |
-| The exact CLI contract, the stable seven-method Rust `Engine` API, the host-driven end of the children the library started, the `production` subcommands, the `migrate` command, `check` on `wasm32-wasip1`, and `serve`, which answers requests named by κ-label in one kept process or one kept WASI instance | `CL-01`..`CL-37` | `build` |
+| The exact CLI contract, the stable seven-method Rust `Engine` API, the host-driven end of the children the library started, the `production` subcommands, the `migrate` command, `check` on `wasm32-wasip1`, `fmt --stdout` and `build --stdout`, which print what `fmt` and `build` write and write nothing, `--explain-diagnostics`, which puts each reported code's `explain` entry in the JSON result, `lexicon`, which reads and searches the project's lexicon, and `serve`, which answers requests named by κ-label in one kept process or one kept WASI instance | `CL-01`..`CL-38` | `build` |
 | Filesystem confinement, no shell, no hidden network, closed failure model | `SE-01`..`SE-12` | `build` |
 | Language-1.2 production eligibility: closed targets, effects, and construct dispositions; runtime closures; target-dependent, fail-closed root analysis; deterministic eligibility reports; an exhaustiveness audit; measured stack bounds for every recursive root a harness runs; the effect each host request realizes | `PD-01`, `PD-02`, `PD-03`, `PD-04`, `PD-05`, `PD-06`, `PD-07`, `PD-08`, `PD-10` | `build` |
 | Named-root extraction through Lean's compiler front end: an adapter that is a closed tooling module over a registry derived from the pinned Lean and probed on every extraction, checked against a handwritten oracle; a closed, canonical, root-independent compiler input; fail-closed rejection; and an exact closure cross-check against production eligibility | `NE-01`..`NE-06` | `build` |
@@ -175,7 +276,7 @@ Releases live on release lines (SPEC.md §9.4): `release/vX.Y` is the branch of 
 | The production export contract: a stable, versioned `lexlean::api::production` façade and its CLI through which a consumer compiles production roots to certified Rust packages; closed requests refused before Lean on every root, target, pin, evidence, path, and package defect; results binding every output to the source, semantic, compiler-semantics, target, compiler-input, preservation, and certificate identities with unforgeable certification; deterministic, confined, offline bundles; source-free replay; versioned schemas; each output's effects and what `recursion` asks of the host | `PX-01`..`PX-13` | `build` |
 | Language-1.2 reasoning machines: logics, guarded inference rules, verifiers, and forward, search, and generate-and-verify reasoners elaborated to ordinary declarations, with exact obligations, fixed-template theorems over the axiom-free reasoning runtime, a closed runtime boundary, resource ledgers, and their production and calculus realization, with GNAF requests over the clinical rule base's forward-chaining plans | `RS-01`..`RS-14` | `build` |
 | Language-1.2 compiler-tooling modules: a closed, typed program over a registry of the external Lean interface (types with exact constructors and index requirements, calls with exact signatures), with flat index-exhaustive matching, licensed partial and mutual recursion, complete recursive traversal, command registration, invocation and evaluation as semantic data, both backends from one linked value, and no member that holds Lean text | `TL-01`..`TL-11` | `build` |
-| The language-1.2 authoring notation: a readable `.lex.tex` text for a semantic module, in bijection with its canonical JSON, whose every position and variant is read from the schema, with readable forms for types and terms and a generic form for every other value, formatted canonically by `fmt` failing closed, the only form in which a language-1.2 source of the product is written (the data form is refused under language 1.2, and `lexlean::sdk` is the explicit conversion), the same for the compiler-tooling modules in the generic notation, with no compiler-semantics ID that depends on which form an embedded module is written in, with no product source owned by a generator but five named records, read and written by programs only through the authoring API (`lexlean::sdk`), and, for a native core module, a readable program over the shared table of kernel terms whose numbering is the order of its text | `AU-01`..`AU-14` | `build` |
+| The language-1.2 authoring notation: a readable `.lex.tex` text for a semantic module, in bijection with its canonical JSON, whose every position and variant is read from the schema, with readable forms for types and terms and a generic form for every other value, formatted canonically by `fmt` failing closed, the only form in which a language-1.2 source of the product is written (the data form is refused under language 1.2, and `lexlean::sdk` is the explicit conversion), the same for the compiler-tooling modules in the generic notation, with no compiler-semantics ID that depends on which form an embedded module is written in, with no product source owned by a generator but five named records, read and written by programs only through the authoring API (`lexlean::sdk`), for a native core module, a readable program over the shared table of kernel terms whose numbering is the order of its text, and for every string one canonical spelling that is NFC and free of forbidden scalars, which `fmt` and `migrate` never change the value of | `AU-01`..`AU-15` | `build` |
 | The runtime of generated Lean as native modules: the portable, collection, model, and reasoning runtimes of language 1.2 are LexLean source that every generated module imports, migrated losslessly and audited against their exact axioms, the released runtime text of languages 1.0 and 1.1 is frozen data equal to their released output, and no other Lean runtime text remains in the compiler but the decoder of core module 2 | `RT-01`..`RT-04` | `build` |
 | The standard library: language-1.2 source beside the compiler whose members are certified production roots, each validated against its oracle by a seeded differential of its evaluator and rustc realizations; bytes and text over `Bytes`, an output buffer of a given capacity written in order; decimal and hexadecimal; the byte order and stable sorts over it; canonical JSON reading and writing; maps and sets over byte keys, and a balanced ordered map whose operations are logarithmic; SHA-256 against FIPS 180-4, the NIST CAVP vectors, and the `sha2` crate, and that SHA-256 as the compiler's own digest, linked from the committed export with no `sha2` in the shipped crate; and the `std-models` and `std-reasoning` source packages, generic over types, whose laws are kernel-checked theorems and whose application is the `helpdesk` example; the `LexLeanStd.Host` source interface, checked by an independently authored consumer | `SL-01`..`SL-15` | `build` |
 | κ-addressing: the κ-label (sha256 axis) and the JSON canonical form of uor-addr written as the `kappa` source package beside the standard library, outside `language/` and `schemas/` so that no language identity moves, with the D3 data handle (a kind and the label of its canonical form) in its wire form; held to uor-addr as an oracle by its twelve committed JSON fixtures, the label form of its committed GGUF and ONNX labels, and a seeded differential of the evaluator and rustc realizations; the five hash axes of uor-addr (sha256, blake3, sha3-256, keccak256, sha512) and the five categorical compositions of uor-addr (G2, F4, E6, E7, E8) on each of them are also held to the oracle by a seeded differential; the GGUF v3 and ONNX canonical forms are written in the package too, so every committed GGUF and ONNX fixture of uor-addr yields its committed κ-label, and both are held to the oracle by a seeded differential | `KA-01`..`KA-08` | `build` |
@@ -200,9 +301,10 @@ Range rows abbreviate consecutive registered IDs; every individual ID in each ra
 
 - `check` and `build` never claim verification (`VR-18`); only `verify` runs Lean, and its attestation records toolchain hashes, process records, and observed axiom sets (`VR-01`..`VR-14`).
 - Facts about external tools (Lean 4.32.2, Lake, leanchecker, `#print axioms` output shapes) are level `some-true` rows in [`model/ledger.toml`](model/ledger.toml): reproduced from cited authorities, not established here.
+- A successful `verify` establishes the stated Lean theorem under its observed axiom policy and pinned toolchain, not the correctness of behavior outside that theorem's model. `leanchecker` replays with the same kernel; it is not an independent proof checker. Production preservation certificates apply to the declared machine model; the printer, export wrappers, and `rustc` are outside that model and are checked by differential evidence, not by the preservation theorem.
 - The acceptance gate is `just vv` (SPEC.md §9.2); a release is refused until the complete §30 criterion holds (`RP-12`).
 
-All 556 registered conformance IDs are implemented. `just vv` runs the complete normative acceptance gate (SPEC.md §9.2). `just release` runs `vv` and the §30 criterion; it is refused until 1.0.0.
+All 564 registered conformance IDs are implemented. `just vv` runs the complete normative acceptance gate (SPEC.md §9.2). `just release` runs `vv` and the §30 criterion; it is refused until 1.0.0.
 
 - Generated Lean declares `public theorem` / `@[expose] public def` and `public import` where SPEC.md §18.1/§29.3 print bare `theorem` and `import`: under the Lean 4.32.2 module system a non-`public` declaration is module-private (the §18.9 axiom-audit module could not name it), and a non-`public` import may not contribute constants to a public declaration's signature, and a definition body is hidden from importing modules unless exposed (a theorem in another module could not unfold or eliminate a document definition). The committed oracles carry `public`.
 - The §21.5 `modules/<full-module-path>` artifact naming is realized as slash-separated directories (`modules/LexLeanExample/Main.lean`).
