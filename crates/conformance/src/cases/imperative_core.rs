@@ -376,6 +376,53 @@ pub fn ts_std_projection() {
             module.contains("export function run("),
             "CL-41: {package}: the export"
         );
+        // The provenance: canonical, of this target's descriptor, and naming
+        // each other file by the κ-label of the bytes written.
+        let written = text(&format!("{ts_dir}/provenance.json")).expect("CL-41: the provenance");
+        let provenance: serde_json::Value = serde_json::from_str(&written).expect("JSON");
+        let canonical = lexlean::artifact::canonical_json::Json::parse(written.as_bytes())
+            .expect("CL-41: canonical JSON")
+            .to_file_bytes();
+        assert_eq!(
+            written.as_bytes(),
+            canonical.as_slice(),
+            "CL-41: {package}: the provenance is not canonical"
+        );
+        let descriptor = targets
+            .iter()
+            .find(|target| target.id == "ts-std")
+            .expect("CL-41: the ts-std descriptor");
+        assert_eq!(
+            (
+                provenance["spec"].as_str(),
+                provenance["target"].as_str(),
+                provenance["certified"].as_bool(),
+                provenance["runtime"].as_str(),
+                provenance["renderer"].as_str(),
+            ),
+            (
+                Some("lexlean/ts-provenance/1"),
+                Some("ts-std"),
+                Some(false),
+                Some(descriptor.runtime.label().as_str()),
+                Some(descriptor.renderer.label().as_str()),
+            ),
+            "CL-41: {package}: the provenance's target"
+        );
+        let stated = provenance["files"].as_object().expect("CL-41: files");
+        assert_eq!(stated.len(), 2, "CL-41: {package}: the provenance's files");
+        for path in ["package.json", "src/index.ts"] {
+            let bytes = text(&format!("{ts_dir}/{path}")).expect("CL-41: a stated file");
+            assert_eq!(
+                stated[path].as_str(),
+                Some(
+                    lexlean::artifact::content_id::Kappa::of(bytes.as_bytes())
+                        .label()
+                        .as_str()
+                ),
+                "CL-41: {package}: {path} is not the file its provenance names"
+            );
+        }
         let rust_dir = format!("packages/rust-std/{package}");
         assert!(
             text(&format!("{rust_dir}/lexlean-package.json")).is_none(),
