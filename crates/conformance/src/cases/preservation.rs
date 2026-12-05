@@ -11,6 +11,16 @@ use serde_json::Value as Json;
 use crate::preservation::{self, Mutation, Report};
 use crate::support::{self, repo_root, P};
 
+/// The rows of a root's targets it is certified on: those with a Rust
+/// profile, which certificates B and E are about. A language target (SPEC.md
+/// §17.24) is projected uncertified and has neither.
+fn certified(
+    rows: &[lexlean::production::TargetRow],
+) -> impl Iterator<Item = &lexlean::production::TargetRow> {
+    rows.iter()
+        .filter(|row| lexlean::calculus::rust::Profile::named(&row.target).is_some())
+}
+
 /// The projects whose every production root is certified: the example that
 /// declares production roots, the coverage example, the models example, and
 /// the reasoning example (whose roots run reasoners, elaborated to ordinary
@@ -3516,7 +3526,7 @@ pub fn run(id: &str) {
                     let module = format!("LexLeanPreserve.C{hex}.R{index}");
                     let fallible = lexlean::calculus::rust::fallible_functions(&lowered.program)
                         .expect("the fallible functions")[lowered.entry() as usize];
-                    for row in &root.report.targets {
+                    for row in certified(&root.report.targets) {
                         let module_b =
                             lexlean::production::rust_cert::module_for(&module, &row.target)
                                 .expect("a Rust target");
@@ -4351,7 +4361,7 @@ pub fn run(id: &str) {
                         lower_root(&linked, &root.module, &root.name, root.report, &limits)
                             .expect("the root lowers");
                     let module = format!("LexLeanPreserve.C{hex}.R{index}");
-                    for row in &root.report.targets {
+                    for row in certified(&root.report.targets) {
                         let profile = lexlean::calculus::rust::Profile::named(&row.target)
                             .expect("a Rust profile");
                         let krate = lexlean::calculus::rust::lower(&lowered.program, profile)
@@ -5456,7 +5466,7 @@ pub fn run(id: &str) {
                     let lowered =
                         lower_root(&modules, &root.module, &root.name, root.report, &limits)
                             .unwrap_or_else(|diagnostic| panic!("lowering failed: {diagnostic:?}"));
-                    for row in &root.report.targets {
+                    for row in certified(&root.report.targets) {
                         let profile = lexlean::calculus::rust::Profile::named(&row.target)
                             .expect("a Rust profile");
                         let krate = lexlean::calculus::rust::lower(&lowered.program, profile)

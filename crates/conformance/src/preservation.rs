@@ -93,8 +93,8 @@ pub fn certificates(project: &P) -> Vec<Certified> {
                 .report
                 .targets
                 .iter()
-                .map(|row| {
-                    let profile = Profile::named(&row.target).expect("a Rust profile");
+                .filter_map(|row| Profile::named(&row.target).map(|profile| (row, profile)))
+                .map(|(row, profile)| {
                     let krate = lower(&lowered.program, profile).unwrap_or_else(|reason| {
                         panic!(
                             "{} has no {} rendering: {reason}",
