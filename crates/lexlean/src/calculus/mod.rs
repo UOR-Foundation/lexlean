@@ -17,6 +17,7 @@ pub mod c;
 pub mod check;
 pub mod imperative;
 pub mod interp;
+pub mod kt;
 pub mod language;
 pub mod library;
 pub mod py;

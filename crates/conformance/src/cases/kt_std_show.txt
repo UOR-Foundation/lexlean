@@ -1,0 +1,52 @@
+private fun show(x: Any?): String {
+    if (x == null) return "overflow"
+    if (x is Unit) return "unit"
+    if (x is Boolean) return x.toString()
+    if (x is ULong) return "ULong:" + x
+    if (x is Long) return "Long:" + x
+    if (x is UByte) return "UByte:" + x
+    if (x is UShort) return "UShort:" + x
+    if (x is UInt) return "UInt:" + x
+    if (x is Byte) return "Byte:" + x
+    if (x is Short) return "Short:" + x
+    if (x is Int) return "Int:" + x
+    if (x is String) {
+        val out = StringBuilder("s:")
+        var i = 0
+        while (i < x.length) {
+            val c = x[i].code
+            if (c in 0xD800..0xDBFF && i + 1 < x.length) {
+                out.append((0x10000 + ((c - 0xD800) shl 10) + (x[i + 1].code - 0xDC00)).toString(16))
+                i += 2
+            } else {
+                out.append(c.toString(16))
+                i += 1
+            }
+            out.append('.')
+        }
+        return out.toString()
+    }
+    if (x is ByteArray) {
+        val out = StringBuilder("b:")
+        for (b in x) out.append(((b.toInt() and 255) + 256).toString(16).substring(1))
+        return out.toString()
+    }
+    if (x is Opt<*>) return if (x.tag == 0) "none" else "some(" + show(x.value) + ")"
+    if (x is Res<*, *>) return if (x.tag == 0) "ok(" + show(x.ok) + ")" else "err(" + show(x.err) + ")"
+    if (x is L<*>) {
+        val out = StringBuilder("[")
+        var y: L<*> = x
+        while (y.tag == 1) {
+            out.append(show(y.head)).append(',')
+            y = y.tail
+        }
+        return out.append(']').toString()
+    }
+    if (x is Pair<*, *>) return "(" + show(x.first) + "," + show(x.second) + ")"
+    if (x is Rec) {
+        val out = StringBuilder("rec" + x.tag + "(")
+        for (field in x.f) out.append(show(field)).append(',')
+        return out.append(')').toString()
+    }
+    return "unknown"
+}

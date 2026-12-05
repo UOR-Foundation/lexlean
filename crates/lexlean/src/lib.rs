@@ -210,6 +210,7 @@ fn is_v1_2_file(path: &str) -> bool {
         || path.starts_with("language/preservation-1.2/")
         || path.starts_with("language/runtime-1.2/")
         || path.starts_with("language/text-1.2/")
+        || path.starts_with("language/kt-1.2/")
         || path.starts_with("language/ts-1.2/")
         || path.starts_with("language/py-1.2/")
         || path == "schemas/compiler-input.schema.json"
