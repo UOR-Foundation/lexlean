@@ -16,7 +16,7 @@
 use crate::artifact::content_id::{FramedHasher, Kappa};
 
 use super::language::{Language, PackageRequest, Printer};
-use super::Program;
+use super::{Program, Ty, Value};
 
 /// The target identifier of the production registry.
 pub const TARGET: &str = "kt-std";
@@ -104,6 +104,17 @@ pub fn render(
         .module(program, entry, name, program_kappa)
 }
 
+/// A value of `program` as the language writes it, for a harness that calls
+/// an export.
+///
+/// # Errors
+///
+/// When the language has no literal of the value at the type.
+pub fn literal(program: &Program, value: &Value, ty: &Ty) -> Result<String, String> {
+    let core = super::imperative::lower(program)?;
+    Printer::new(language()?, &core).literal_text(value, ty)
+}
+
 /// The package a file joins, which is also its file name: the package's name with every character that is not an
 /// ASCII letter, digit or underscore replaced by `_`, prefixed by `_` when
 /// it would start with a digit.
@@ -158,8 +169,8 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         "runtime": runtime_kappa()?.label(),
         "renderer": renderer_digest()?.label(),
         "language_version": LANGUAGE_VERSION,
-        "overflow": "a fallible export returns an absent value exactly when a result leaves its 64 bits",
-        "stack": "the stack of the calling thread; the package never changes it, and exhausting it stops the call with the platform's stack overflow error, the recursion effect's abort",
+        "overflow": "a fallible export returns an absent value if and only if a result leaves its 64 bits",
+        "stack": "the stack of the calling thread, which is never changed here; exhausting it stops the call with the platform's stack overflow error, the recursion effect's abort",
         "certified": false,
         "exports": [{"name": request.export, "function": request.entry}],
         "files": hashes,
