@@ -1282,6 +1282,8 @@ pub(crate) fn run(id: &str) {
         "CL-27" => super::wasi::lean_modules(),
         "CL-28" => super::wasi::lean_module_policies(),
         "CL-29" => super::wasi::production_project(),
+        // §17.24, §24.7: the ts-std projection and the manifests.
+        "CL-41" => super::imperative_core::ts_std_projection(),
         "CL-30" => super::wasi::serve(),
         "CL-35" => super::wasi::serve_labels(),
         "CL-36" => super::wasi::serve_history(),

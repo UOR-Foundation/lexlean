@@ -237,3 +237,9 @@ Feature: cli-api
     Given the production example, production requests for two of its roots and for one, and the lexlean executable built for wasm32-wasip1 run by Node's node:wasi
     When serve is asked for the projection facet alone, beside the diagnostics, with times, for another request, after a module appears, for an unknown root, and without its parameter
     Then the body is production project's stdout in path order, both facets share one check, times change no label, each new request or module is a new question, an unknown root is refused as LLC0202, a malformed request is LLC0001, nothing is written, and WASI answers alike
+
+  @CL-41 @build
+  Scenario: lexlean production project answers a request naming `ts-std` with each package's `lexlean-package.json` (LexLean's manifest), npm's `package.json` (an ES module, private, with no dependencies), and `src/index.ts`, one ECMAScript module of the erasable TypeScript subset printed from the imperative core, while a Rust package keeps `package.json` as LexLean's manifest; and every package manifest is the canonical manifest byte for byte whether it is written whole or with its program's canonical bytes spliced in.
+    Given the production example, whose roots declare `ts-std`
+    When lexlean production project answers a request naming `rust-std` and `ts-std`
+    Then each `ts-std` package holds its three files, each Rust package keeps its layout, and every manifest equals its canonical bytes
