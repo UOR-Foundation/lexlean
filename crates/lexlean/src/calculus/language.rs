@@ -585,6 +585,15 @@ impl Language {
         self.rows.contains_key(key)
     }
 
+    /// The lines of the row `key` as the module states them, holes unfilled,
+    /// or `None` when the module has no such row (K3): for a target that
+    /// keeps a list of its own in the module, such as the words its language
+    /// reserves, and reads it as data.
+    #[must_use]
+    pub fn row_lines(&self, key: &str) -> Option<&[String]> {
+        self.rows.get(key).map(Vec::as_slice)
+    }
+
     /// Whether the language declares types before use (any `decl/` row).
     fn declares(&self) -> bool {
         self.rows.keys().any(|key| key.starts_with("decl/"))
@@ -2062,6 +2071,23 @@ mod tests {
             printed += 1;
         }
         assert!(printed > 100, "too few fixtures printed: {printed}");
+    }
+
+    /// K3: a row's lines are readable as data, and a missing row is `None`.
+    #[test]
+    fn a_row_is_readable_as_data() {
+        let words = ts_with("k3", &[("reserved/hard", &["class", "fun", "{not a hole"])]);
+        assert_eq!(
+            words.row_lines("reserved/hard"),
+            Some(
+                &[
+                    "class".to_owned(),
+                    "fun".to_owned(),
+                    "{not a hole".to_owned()
+                ][..]
+            )
+        );
+        assert_eq!(words.row_lines("reserved/soft"), None);
     }
 
     /// K2: `$` in a string literal goes through `escape/dollar` when the
