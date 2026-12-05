@@ -1091,8 +1091,13 @@ fn serve_facets_body() -> String {
 /// question only while every file it read holds the same label, every path
 /// it looked for is still there or still absent, and the source roots list
 /// the same modules, so a kept answer is the one a fresh process gives.
+/// What it read is recorded from the filesystem root, as a kept check's
+/// reads are: an answer also reads beyond the directory `serve` runs in (a
+/// project found above it, a workspace's source packages, §10.5).
 struct KeptAnswer {
     root: std::path::PathBuf,
+    /// The filesystem root `observed` names its paths beneath.
+    wide: std::path::PathBuf,
     /// The media types and `params`, canonical: the question but its reads.
     asked: String,
     observed: crate::observe::Observed,
@@ -1131,7 +1136,7 @@ fn serve_kept_answer(
             .position(|kept| kept.root == root && kept.asked == asked)?;
         Some(held.remove(at))
     })?;
-    if !crate::observe::still_holds(root, &kept.observed) {
+    if !crate::observe::still_holds(&kept.wide, &kept.observed) {
         return None;
     }
     let config = match &request.project {
@@ -1139,11 +1144,11 @@ fn serve_kept_answer(
         None => crate::project::discover(working_directory).ok()?,
     };
     let (walked, now) =
-        crate::observe::record(root, || crate::api::walk_source_roots(&config));
+        crate::observe::record(&kept.wide, || crate::api::walk_source_roots(&config));
     if !walked || now.listed != kept.observed.listed {
         return None;
     }
-    crate::observe::replay(root, &kept.observed);
+    crate::observe::replay(&kept.wide, &kept.observed);
     crate::api::count_asked(kept.elaborations);
     Some(kept)
 }
@@ -1202,6 +1207,10 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
     ])
     .to_canonical_string();
     let mut answer_kept = false;
+    // What the answer reads anywhere, for keeping it: the record on `root`
+    // is what the answer states, and names nothing above `root`.
+    let wide = root.ancestors().last().unwrap_or(&root).to_path_buf();
+    let everything = crate::observe::open(&wide);
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
         if let Some(kept) = serve_kept_answer(&root, &asked, &request, working_directory) {
             answer_kept = true;
@@ -1291,11 +1300,13 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         };
         (bodies, refusal)
     });
+    let everything = everything.finish();
     if !answer_kept {
         serve_keep_answer(KeptAnswer {
             root: root.clone(),
+            wide,
             asked,
-            observed: observed.clone(),
+            observed: everything,
             bodies: bodies.clone(),
             refusal: refusal.clone(),
             generated_bodies: generated_bodies.clone(),
@@ -1336,12 +1347,14 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                         "modules_checked",
                         Json::Int(i64::try_from(*linked).unwrap_or(i64::MAX)),
                     ),
+                    ("kept", Json::Bool(answer_kept)),
                 ])
             })
             .chain(generated_timings.iter().map(|(media_type, millis, steps)| {
                 let mut row = vec![
                     ("media_type", Json::Str(media_type.clone())),
                     ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
+                    ("kept", Json::Bool(answer_kept)),
                 ];
                 if let Some(steps) = steps {
                     row.push((
