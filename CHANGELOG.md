@@ -24,6 +24,9 @@ workspace carried at those versions without a tag.
   step now has an `id`, the `deliver` job maps its `head`, and `on.workflow_call.outputs`
   declares it. `test_cut_land.py` traces every output a workflow reads from a called local
   workflow to the step that writes it and refuses a missing link.
+
+## 0.4.6
+
 - A core module 2 row's `eqn_info` is checked against the row it belongs to, not only for
   range (#552): its group names the row, its type is the row's type (compared as a term, up to a
   `let` the constant writes as a `have`), and its universe parameters are the row's, as the pinned
