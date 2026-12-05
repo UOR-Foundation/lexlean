@@ -4663,3 +4663,132 @@ pub(crate) fn serve_kept_answers() {
         calls[steps.len() - 1]["pages"]
     );
 }
+
+/// The linear memory a kept WASI instance of `serve` may hold while it
+/// answers the check and the projection of a project (§8.3): 192 MiB, in
+/// pages of 64 KiB.
+const KEPT_PAGES: u64 = 192 * 16;
+
+/// CL-48.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_memory_budget() {
+    if !wasi_backed("CL-48") {
+        return;
+    }
+    let example = support::repo_root().join("examples/production");
+    let params = serde_json::json!({
+        "request": serde_json::from_str::<serde_json::Value>(&projection_request(&[(
+            "Production.Main.sumAll",
+            "sum_all",
+            &["rust-std"],
+        )]))
+        .expect("a request")
+    });
+    // A save: `Main` with one more definition, a different one each time,
+    // and then the same files asked about again.
+    let saves = 8;
+    let main = std::fs::read_to_string(example.join("src/Main.lex.tex").as_std_path())
+        .expect("an example file");
+    assert!(
+        main.contains("\\end{semanticmodule}"),
+        "CL-48: `Main` is a semantic module"
+    );
+    let saved = |save: usize| {
+        main.replacen(
+            "\\end{semanticmodule}",
+            &format!(
+                "\ndefinition{{name: BudgetProbe{save}, parameters: [s : Nat], result: Prop, body: (s <= {save})}}\n\\end{{semanticmodule}}"
+            ),
+            1,
+        )
+    };
+    // The requests: the example twice, then each save twice. Each is also
+    // asked of a process of its own, natively.
+    let mut steps: Vec<serde_json::Value> = Vec::new();
+    let mut fresh: Vec<String> = Vec::new();
+    for at in 0..=saves {
+        let project = copy(&example);
+        let edits = if at == 0 {
+            Vec::new()
+        } else {
+            let text = saved(at);
+            std::fs::write(project.root.join("src/Main.lex.tex").as_std_path(), &text)
+                .expect("write");
+            vec![("src/Main.lex.tex".to_owned(), text)]
+        };
+        let line = serve_request(&labels(&project.root), &[RESULT, PROJECTION], &params, "m");
+        let answer = serve_one(&project.root, &line);
+        let stated = serve_answer("CL-48", &answer);
+        assert_eq!(
+            stated["facets"].as_array().map(Vec::len),
+            Some(2),
+            "CL-48: request {at}: the check and the projection are answered: {stated}"
+        );
+        for edits in [edits, Vec::new()] {
+            steps.push(serde_json::json!({"edits": edits, "request": line}));
+            fresh.push(answer.clone());
+        }
+    }
+
+    let module = build();
+    let (scratch, _host) = serve_host("lexlean-wasi-budget-");
+    let kept_host = Utf8PathBuf::from_path_buf(scratch.path().join("kept.mjs")).expect("utf8 path");
+    std::fs::write(kept_host.as_std_path(), KEPT_HOST).expect("write the kept host");
+    let steps_path =
+        Utf8PathBuf::from_path_buf(scratch.path().join("steps.json")).expect("utf8 path");
+    std::fs::write(
+        steps_path.as_std_path(),
+        serde_json::Value::from(steps).to_string(),
+    )
+    .expect("write the steps");
+    let on_wasi = copy(&example);
+    let output = Command::new("node")
+        .args(["--no-warnings", "--no-turbo-fast-api-calls"])
+        .arg(kept_host.as_str())
+        .arg(module.as_str())
+        .arg(on_wasi.root.as_str())
+        .arg(scratch.path())
+        .arg(steps_path.as_str())
+        .output()
+        .expect("node runs");
+    assert!(
+        output.status.success(),
+        "CL-48: the kept instance runs: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
+    let calls = report["calls"].as_array().expect("the calls");
+    assert_eq!(calls.len(), fresh.len(), "CL-48: one call for each request");
+    let mut pages: Vec<u64> = Vec::new();
+    for (at, (call, expected)) in calls.iter().zip(&fresh).enumerate() {
+        assert_eq!(
+            (&call["returned"], &call["exits"]),
+            (&serde_json::json!(0), &serde_json::json!(0)),
+            "CL-48: call {at} returns 0, and does not exit or trap"
+        );
+        assert_eq!(
+            call["lines"],
+            serde_json::json!([expected]),
+            "CL-48: call {at} of the kept instance writes the one answer a fresh process gives"
+        );
+        let held = call["pages"].as_u64().expect("a count of pages");
+        assert!(
+            held <= KEPT_PAGES,
+            "CL-48: after call {at} the kept instance holds {held} pages of linear memory, more than the {KEPT_PAGES} of 192 MiB"
+        );
+        pages.push(held);
+    }
+    // What the instance holds after the first save and its repeat is what
+    // it holds after the last: nothing a save allocates outlives the answers
+    // and checks `serve` keeps, which are the most recent few.
+    let settled = pages[3];
+    let last = pages[pages.len() - 1];
+    assert_eq!(
+        last, settled,
+        "CL-48: the kept instance holds after its last save the pages it held after its first: {pages:?}"
+    );
+    eprintln!(
+        "CL-48: a kept instance holds {} pages after its first answer and {last} after {saves} saves, of {KEPT_PAGES} allowed",
+        pages[0]
+    );
+}
