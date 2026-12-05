@@ -2553,6 +2553,8 @@ mod tests {
     }
 }
 
+pub mod generated;
+
 /// The fuel a run of a production root is given: steps of the reference
 /// interpreter (§17.14).
 pub const RUN_FUEL: u64 = 1 << 34;
@@ -2594,23 +2596,37 @@ fn run_inner(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, 
     let project = &engine.project;
     let shared = engine.checked_shared(&Selection::Entrypoints)?;
     let (checked, _lock) = &*shared;
-    let linked = crate::production::lower::linked_modules(checked);
-    let all_roots =
-        crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
-    let Some(found) = all_roots.iter().find(|row| row.report.root == root) else {
-        return Err(LexLeanError::from_diagnostic(Diagnostic::new(
-            code!("LLC0202"),
-            format!("`{root}` is not a production root of the project's entrypoint closure"),
-        )));
-    };
-    let lowered = crate::production::lower::lower_root(
-        &linked,
-        &found.module,
-        &found.name,
-        found.report,
-        &project.config.limits,
-    )
-    .map_err(LexLeanError::from_diagnostic)?;
+    // The lowered program is a function of the checked project, the root
+    // and the limits, and what a run returns is a function of the program
+    // and the arguments: a kept process keeps both (`generated`).
+    let kept = generated::program(checked.semantic_id, root, &project.config.limits, || {
+        let linked = crate::production::lower::linked_modules(checked);
+        let all_roots =
+            crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
+        let Some(found) = all_roots.iter().find(|row| row.report.root == root) else {
+            return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                code!("LLC0202"),
+                format!("`{root}` is not a production root of the project's entrypoint closure"),
+            )));
+        };
+        crate::production::lower::lower_root(
+            &linked,
+            &found.module,
+            &found.name,
+            found.report,
+            &project.config.limits,
+        )
+        .map_err(LexLeanError::from_diagnostic)
+    })?;
+    if let Some((bytes, steps)) = generated::ran(&kept.kappa, arguments) {
+        return Ok(Run {
+            source_id: checked.source_id,
+            semantic_id: checked.semantic_id,
+            bytes,
+            steps,
+        });
+    }
+    let lowered = &kept.lowered;
     let values: Vec<Value> = arguments
         .iter()
         .map(|bytes| Value::Bytes { hex: hex_of(bytes) })
@@ -2621,16 +2637,22 @@ fn run_inner(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, 
             format!("root `{root}`: {what}"),
         ))
     };
+    generated::interpreted();
     match run_deep(&lowered.program, lowered.entry(), &values) {
         Outcome::Value {
             value: Value::Bytes { hex },
             steps,
-        } => Ok(Run {
-            source_id: checked.source_id,
-            semantic_id: checked.semantic_id,
-            bytes: bytes_of(&hex).ok_or_else(|| refused("the result is not hex".to_owned()))?,
-            steps,
-        }),
+        } => {
+            let bytes =
+                bytes_of(&hex).ok_or_else(|| refused("the result is not hex".to_owned()))?;
+            generated::keep(&kept.kappa, arguments, &bytes, steps);
+            Ok(Run {
+                source_id: checked.source_id,
+                semantic_id: checked.semantic_id,
+                bytes,
+                steps,
+            })
+        }
         Outcome::Value { .. } => Err(refused("the result is not `Bytes`".to_owned())),
         Outcome::Overflow { steps } => Err(refused(format!("overflow after {steps} steps"))),
         Outcome::Stuck => Err(refused(
