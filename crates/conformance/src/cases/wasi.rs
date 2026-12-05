@@ -4673,6 +4673,72 @@ pub(crate) fn proof_obligations() {
         judged.extend(now.into_values().map(|(id, _)| id));
     }
 
+    // On WASI: one kept instance, entered once for each state, gives every
+    // answer a fresh native process gives.
+    if wasi_backed("CL-45") {
+        let module = build();
+        let (scratch, _host) = serve_host("lexlean-wasi-obligations-");
+        let kept_host =
+            Utf8PathBuf::from_path_buf(scratch.path().join("kept.mjs")).expect("utf8 path");
+        std::fs::write(kept_host.as_std_path(), KEPT_HOST).expect("write the kept host");
+        let steps_path =
+            Utf8PathBuf::from_path_buf(scratch.path().join("steps.json")).expect("utf8 path");
+        let wasi_project = copy(&example);
+        let steps: Vec<serde_json::Value> = (0..OBLIGATION_STATES.len())
+            .map(|state| {
+                let staged = copy(&example);
+                obligation_state(&example, &staged.root, state);
+                let edits: Vec<[String; 2]> = ["src/Main.lex.tex", "src/Kernel.lex.tex"]
+                    .iter()
+                    .map(|file| {
+                        [
+                            (*file).to_owned(),
+                            std::fs::read_to_string(staged.root.join(file).as_std_path())
+                                .expect("a staged file"),
+                        ]
+                    })
+                    .collect();
+                // The question names the files as the state has them.
+                let request = serve_request(&labels(&staged.root), &[OBLIGATIONS], &params, "o");
+                serde_json::json!({"edits": edits, "request": request})
+            })
+            .collect();
+        std::fs::write(
+            steps_path.as_std_path(),
+            serde_json::Value::from(steps).to_string(),
+        )
+        .expect("write the steps");
+        let output = Command::new("node")
+            .args(["--no-warnings", "--no-turbo-fast-api-calls"])
+            .arg(kept_host.as_str())
+            .arg(module.as_str())
+            .arg(wasi_project.root.as_str())
+            .arg(scratch.path())
+            .arg(steps_path.as_str())
+            .output()
+            .expect("node runs");
+        assert!(
+            output.status.success(),
+            "CL-45: the kept instance runs: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
+        let calls = report["calls"].as_array().expect("the calls");
+        assert_eq!(
+            calls.len(),
+            OBLIGATION_STATES.len(),
+            "CL-45: one call for each state"
+        );
+        for (state, (call, expected)) in calls.iter().zip(&fresh).enumerate() {
+            assert_eq!(call["returned"], 0, "CL-45: call {state} returns 0");
+            assert_eq!(
+                call["lines"],
+                serde_json::json!([expected]),
+                "CL-45: state {state}: the kept WASI instance answers as a fresh native process does"
+            );
+        }
+    }
+
     // A refused project is answered as `check` answers it, with no document.
     let refused = copy(&example);
     std::fs::write(refused.root.join("src/Main.lex.tex").as_std_path(), BROKEN)
