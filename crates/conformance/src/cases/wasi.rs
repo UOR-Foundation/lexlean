@@ -1,6 +1,6 @@
 //! The `cli-api` suite, `check` on WASI: CL-25 (SPEC.md §8.3), the
 //! commands that print one document on either host: CL-26 to CL-29, and
-//! `serve`: CL-30, CL-35, CL-36, CL-37, CL-39.
+//! `serve`: CL-30, CL-35, CL-36, CL-37, CL-39, CL-51, CL-52.
 //!
 //! The executable is built for `wasm32-wasip1` from this tree and run by
 //! Node's `node:wasi`, a WASI host over the real file system, so a project
@@ -4384,4 +4384,577 @@ pub(crate) fn serve_prefix_reuse() {
         }
     }
     eprintln!("CL-40: an edit links again only the modules from the first one changed onward");
+}
+
+/// One request answered natively by a `serve` on a thread of its own, where
+/// nothing an earlier request left is kept: the answer of a fresh process.
+fn serve_fresh(root: &Utf8Path, line: &str) -> String {
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| serve_one(root, line))
+            .join()
+            .expect("a serve of its own")
+    })
+}
+
+/// `production run` of the generator root, natively.
+fn generator_run(id: &str, root: &Utf8Path, media_type: &str, seed: &[u8]) -> Vec<u8> {
+    let media_type = hex_of(media_type.as_bytes());
+    let seed = hex_of(seed);
+    let ran = native_bytes(
+        root,
+        &[
+            "production",
+            "run",
+            "--root",
+            GENERATOR_ROOT,
+            "--argument",
+            &media_type,
+            "--argument",
+            &seed,
+        ],
+    );
+    assert_eq!(ran.0, 0, "{id}: production run: {:?}", ran.2);
+    ran.1
+}
+
+/// A request line with times asked for.
+fn timed_request(
+    files: &std::collections::BTreeMap<String, String>,
+    media_types: &[&str],
+    params: &serde_json::Value,
+    id: &str,
+) -> String {
+    let mut line: serde_json::Value =
+        serde_json::from_str(&serve_request(files, media_types, params, id)).expect("a request");
+    line["timing"] = serde_json::json!(true);
+    format!("{line}\n")
+}
+
+/// An answer line as its answer without `timing`, and the `timing` rows.
+fn apart_from_timing(id: &str, line: &str) -> (serde_json::Value, Vec<serde_json::Value>) {
+    let mut answer = serve_answer(id, line);
+    let timing = answer
+        .as_object_mut()
+        .expect("an answer")
+        .remove("timing")
+        .and_then(|rows| rows.as_array().cloned())
+        .unwrap_or_default();
+    (answer, timing)
+}
+
+/// CL-51.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_generated_batch() {
+    use lexlean::api::production::generated;
+    use lexlean::artifact::content_id::Kappa;
+    let project = generator_project();
+    let files = labels(&project.root);
+    let svg = "image/svg+xml";
+    let binary = "application/octet-stream";
+    let seeds: [&[u8]; 2] = [b"abc", b"abd"];
+    let media_types = [svg, binary];
+    let batch = serde_json::json!({
+        "generator": GENERATOR_ROOT,
+        "seeds": [hex_of(seeds[0]), hex_of(seeds[1])],
+    });
+    let line = serve_request(&files, &media_types, &batch, "b");
+
+    // One facet for each seed and media type, seed by seed, each naming its
+    // seed and holding what `production run` writes for it; the batch is
+    // answered from one lowering of the router.
+    generated::forget();
+    let before = generated::counts();
+    let raw = serve_one(&project.root, &line);
+    let after = generated::counts();
+    assert_eq!(
+        after.lowered - before.lowered,
+        1,
+        "CL-51: the seeds of one request share one lowering of the router"
+    );
+    assert_eq!(
+        after.interpreted - before.interpreted,
+        4,
+        "CL-51: one run for each seed and media type"
+    );
+    let answer = serve_answer("CL-51", &raw);
+    assert_eq!(
+        answer["elaborations"], 1,
+        "CL-51: the seeds of one request share one check"
+    );
+    let facets = answer["facets"].as_array().expect("the facets");
+    assert_eq!(
+        facets.len(),
+        4,
+        "CL-51: one facet for each seed and media type"
+    );
+    let mut at = 0;
+    for seed in seeds {
+        for media_type in media_types {
+            let facet = &facets[at];
+            at += 1;
+            assert_eq!(
+                facet["seed"],
+                hex_of(seed),
+                "CL-51: seed by seed, in the array's order"
+            );
+            assert_eq!(
+                facet["media_type"], media_type,
+                "CL-51: within a seed, in the order of media_types"
+            );
+            assert_eq!(facet["spec"], "lexlean/generated/1", "CL-51: the spec");
+            let bytes = generated_bytes(facet);
+            assert_eq!(
+                bytes,
+                generator_run("CL-51", &project.root, media_type, seed),
+                "CL-51: the body is the stdout of production run for that seed"
+            );
+            assert_eq!(
+                facet["kappa"],
+                Kappa::of(&bytes).label(),
+                "CL-51: kappa is the κ-label of the bytes"
+            );
+        }
+    }
+    assert!(answer.get("refused").is_none(), "CL-51: nothing is refused");
+
+    // A request with `params.seed` names no seed, and its facets are those
+    // of the batch for that seed.
+    for (index, seed) in seeds.iter().enumerate() {
+        let single = serve_answer(
+            "CL-51",
+            &serve_fresh(
+                &project.root,
+                &serve_request(
+                    &files,
+                    &media_types,
+                    &serde_json::json!({"generator": GENERATOR_ROOT, "seed": hex_of(seed)}),
+                    "s",
+                ),
+            ),
+        );
+        let rows = single["facets"].as_array().expect("the facets");
+        assert_eq!(rows.len(), 2, "CL-51: one facet for each media type");
+        for (row, of_batch) in rows.iter().zip(&facets[index * 2..]) {
+            assert!(
+                row.get("seed").is_none(),
+                "CL-51: a request with params.seed has no seed member"
+            );
+            let mut of_batch = of_batch.clone();
+            of_batch.as_object_mut().expect("a facet").remove("seed");
+            assert_eq!(
+                *row, of_batch,
+                "CL-51: the batch holds the facets of each seed asked alone"
+            );
+        }
+        assert_ne!(
+            single["request"], answer["request"],
+            "CL-51: the seeds are part of the question"
+        );
+    }
+
+    // A kept process, asked twice, and a fresh process give the same line.
+    let (exit, kept) = serve_native(&project.root, vec![line.clone(), line.clone()], Vec::new());
+    assert_eq!(exit, 0, "CL-51: the kept process ends with 0");
+    assert_eq!(
+        kept,
+        [raw.clone(), raw.clone()],
+        "CL-51: a kept process answers the batch alike each time"
+    );
+    assert_eq!(
+        serve_fresh(&project.root, &line),
+        raw,
+        "CL-51: as a fresh process answers it"
+    );
+
+    // The order of the seeds is the order of the facets, and another order
+    // is another question.
+    let turned = serde_json::json!({
+        "generator": GENERATOR_ROOT,
+        "seeds": [hex_of(seeds[1]), hex_of(seeds[0])],
+    });
+    let turned = serve_answer(
+        "CL-51",
+        &serve_one(
+            &project.root,
+            &serve_request(&files, &media_types, &turned, "b"),
+        ),
+    );
+    assert_eq!(
+        turned["facets"][0], facets[2],
+        "CL-51: the facets follow the seeds"
+    );
+    assert_eq!(turned["facets"][3], facets[1], "CL-51");
+    assert_ne!(
+        turned["request"], answer["request"],
+        "CL-51: the order of the seeds is part of the question"
+    );
+
+    // Times name their seed and carry the steps, and are no part of the
+    // question.
+    let timed_line = timed_request(&files, &media_types, &batch, "b");
+    let (timed, rows) = apart_from_timing("CL-51", &serve_fresh(&project.root, &timed_line));
+    assert_eq!(timed, answer, "CL-51: times are no part of the answer");
+    assert_eq!(rows.len(), 4, "CL-51: one time for each generated facet");
+    for (row, facet) in rows.iter().zip(facets) {
+        assert_eq!(row["seed"], facet["seed"], "CL-51: a time names its seed");
+        assert_eq!(row["media_type"], facet["media_type"], "CL-51");
+        assert!(
+            row["steps"].as_u64().is_some_and(|steps| steps > 0),
+            "CL-51: with its steps"
+        );
+    }
+
+    // With no media types the router's own list follows once for each seed.
+    let list_line = serve_request(&files, &[], &batch, "l");
+    let listed = serve_answer("CL-51", &serve_one(&project.root, &list_line));
+    let lists = listed["facets"].as_array().expect("the facets");
+    assert_eq!(
+        lists.len(),
+        3,
+        "CL-51: the list of facets and one list of the router for each seed"
+    );
+    assert!(lists[0].get("seed").is_none(), "CL-51: serve's own list");
+    for (list, seed) in lists[1..].iter().zip(seeds) {
+        assert_eq!(list["seed"], hex_of(seed), "CL-51: a list names its seed");
+        assert_eq!(list["spec"], "lexlean/generator-facets/1", "CL-51");
+        assert_eq!(
+            generated_bytes(list),
+            b"application/octet-stream\nimage/svg+xml\n",
+            "CL-51: the router's list"
+        );
+    }
+
+    // A definition that is no root refuses every facet, and the refusal is
+    // stated once.
+    let refused_line = serve_request(
+        &files,
+        &[svg],
+        &serde_json::json!({
+            "generator": "Gen.Gen.Router.svg",
+            "seeds": [hex_of(seeds[0]), hex_of(seeds[1])],
+        }),
+        "r",
+    );
+    let refused = serve_answer("CL-51", &serve_one(&project.root, &refused_line));
+    let rows = refused["facets"].as_array().expect("the facets");
+    assert_eq!(rows.len(), 2, "CL-51: one facet for each seed");
+    for (row, seed) in rows.iter().zip(seeds) {
+        assert_eq!(row["refused"], true, "CL-51: the facet is refused");
+        assert_eq!(row["seed"], hex_of(seed), "CL-51: and names its seed");
+    }
+    assert!(
+        refused["refused"]["body"]
+            .as_str()
+            .is_some_and(|body| body.contains("LLC0202")),
+        "CL-51: the refusal is production run's: {refused}"
+    );
+
+    // Lines that are no request.
+    for (params, why) in [
+        (
+            serde_json::json!({"generator": GENERATOR_ROOT, "seed": "616263", "seeds": ["616264"]}),
+            "seed and seeds together",
+        ),
+        (
+            serde_json::json!({"generator": GENERATOR_ROOT, "seeds": []}),
+            "no seed",
+        ),
+        (
+            serde_json::json!({"generator": GENERATOR_ROOT, "seeds": ["616263", "616263"]}),
+            "a seed named twice",
+        ),
+        (
+            serde_json::json!({"generator": GENERATOR_ROOT, "seeds": ["616263", "zz"]}),
+            "a seed that is not hex",
+        ),
+        (
+            serde_json::json!({"generator": GENERATOR_ROOT, "seeds": ["616263", 7]}),
+            "a seed that is not a string",
+        ),
+        (
+            serde_json::json!({"generator": GENERATOR_ROOT, "seeds": "616263"}),
+            "seeds that are not an array",
+        ),
+        (
+            serde_json::json!({"seeds": ["616263"]}),
+            "seeds without a generator",
+        ),
+    ] {
+        let line = serve_answer(
+            "CL-51",
+            &serve_one(&project.root, &serve_request(&files, &[svg], &params, "x")),
+        );
+        assert!(line.get("request").is_none(), "CL-51: {why}: no question");
+        assert!(
+            line["refused"]["body"]
+                .as_str()
+                .is_some_and(|body| body.contains("LLC0001")),
+            "CL-51: {why}: refused as LLC0001"
+        );
+    }
+
+    // The same lines on WASI, from one kept instance and from fresh ones.
+    if !wasi_backed("CL-51") {
+        return;
+    }
+    let module = build();
+    let (_scratch, host) = serve_host("lexlean-wasi-batch-");
+    let on_wasi = generator_project();
+    assert_eq!(labels(&on_wasi.root), files, "CL-51: the same project");
+    let input = [
+        line.clone(),
+        list_line.clone(),
+        refused_line.clone(),
+        line.clone(),
+    ]
+    .concat();
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &input);
+    assert_eq!(exit, 0, "CL-51: serve on WASI exits 0: {stderr}");
+    let answers: Vec<serde_json::Value> = stdout
+        .lines()
+        .map(|line| serve_answer("CL-51", line))
+        .collect();
+    assert_eq!(
+        answers,
+        [answer.clone(), listed, refused, answer.clone()],
+        "CL-51: a kept WASI instance answers as the native process does"
+    );
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &line);
+    assert_eq!(exit, 0, "CL-51: a fresh WASI instance exits 0: {stderr}");
+    assert_eq!(
+        stdout.trim_end_matches('\n'),
+        raw,
+        "CL-51: a fresh WASI instance writes the native line"
+    );
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &timed_line);
+    assert_eq!(exit, 0, "CL-51: serve on WASI exits 0: {stderr}");
+    let (_, wasi_rows) = apart_from_timing("CL-51", stdout.trim_end_matches('\n'));
+    let steps = |rows: &[serde_json::Value]| -> Vec<Option<u64>> {
+        rows.iter().map(|row| row["steps"].as_u64()).collect()
+    };
+    assert_eq!(
+        steps(&wasi_rows),
+        steps(&rows_of_batch(&project.root, &timed_line)),
+        "CL-51: a run charges the same steps on both hosts"
+    );
+    eprintln!("CL-51: two seeds and two media types are four facets from one lowering");
+}
+
+/// The `timing` rows a fresh native process gives for a line.
+fn rows_of_batch(root: &Utf8Path, line: &str) -> Vec<serde_json::Value> {
+    apart_from_timing("CL-51", &serve_fresh(root, line)).1
+}
+
+/// CL-52.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_generated_kept() {
+    use lexlean::api::production::generated;
+    assert_eq!(
+        (generated::KEPT_PROGRAMS, generated::KEPT_RUN_BYTES),
+        (2, 16 << 20),
+        "CL-52: the bounds SPEC.md §23.4 states"
+    );
+    let svg = "image/svg+xml";
+    let binary = "application/octet-stream";
+    let module_path = "src/Gen/Router.lex.tex";
+    // A definition outside the router's program, and an edit inside it.
+    let outside = GENERATOR_MODULE.replace(
+        "definition{\n  name: facet,",
+        "definition{\n  name: unused,\n  parameters: [],\n  result: Bytes,\n  body: 0x00,\n  executable: true\n}\n\ndefinition{\n  name: facet,",
+    );
+    let edited = GENERATOR_MODULE.replace("0x3c7376673e seed", "0x3c7376672f3e seed");
+    assert!(
+        outside != GENERATOR_MODULE && edited != GENERATOR_MODULE,
+        "CL-52: the edits apply"
+    );
+    let router = serde_json::json!({"generator": GENERATOR_ROOT, "seed": "616263"});
+    let no_root = serde_json::json!({"generator": "Gen.Gen.Router.svg", "seed": "616263"});
+    // Each state: the module, the parameters, whether both runs are kept,
+    // and what the request lowers and interprets in the kept process.
+    let states: [(&str, &serde_json::Value, bool, (u64, u64), &str); 7] = [
+        (
+            GENERATOR_MODULE,
+            &router,
+            false,
+            (1, 2),
+            "the first request runs each media type",
+        ),
+        (GENERATOR_MODULE, &router, true, (0, 0), "a repeat is kept"),
+        (
+            &outside,
+            &router,
+            true,
+            (1, 0),
+            "an edit outside the program lowers again and interprets nothing",
+        ),
+        (
+            &edited,
+            &router,
+            false,
+            (1, 2),
+            "an edited program is run again",
+        ),
+        (
+            GENERATOR_MODULE,
+            &router,
+            true,
+            (1, 0),
+            "a restored program is kept",
+        ),
+        (
+            GENERATOR_MODULE,
+            &no_root,
+            false,
+            (0, 0),
+            "a refusal is not kept",
+        ),
+        (
+            GENERATOR_MODULE,
+            &no_root,
+            false,
+            (0, 0),
+            "nor kept the second time",
+        ),
+    ];
+
+    // Each state asked of a process of its own.
+    let fresh_project = generator_project();
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for (module, params, ..) in &states {
+        fresh_project.write(module_path, module);
+        let line = timed_request(&labels(&fresh_project.root), &[svg, binary], params, "k");
+        fresh.push(apart_from_timing(
+            "CL-52",
+            &serve_fresh(&fresh_project.root, &line),
+        ));
+        lines.push(line);
+    }
+
+    // One process kept across the states.
+    let kept_project = generator_project();
+    let counted = std::cell::RefCell::new(Vec::new());
+    generated::forget();
+    let steps: Vec<(usize, Box<dyn FnOnce() + '_>)> = states
+        .iter()
+        .enumerate()
+        .map(|(state, (module, ..))| {
+            let kept_project = &kept_project;
+            let counted = &counted;
+            let step: Box<dyn FnOnce() + '_> = Box::new(move || {
+                kept_project.write(module_path, module);
+                counted.borrow_mut().push(generated::counts());
+            });
+            (state, step)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, lines.clone(), steps);
+    assert_eq!(exit, 0, "CL-52: the kept process ends with 0");
+    assert_eq!(
+        kept.len(),
+        states.len(),
+        "CL-52: one answer for each request"
+    );
+    counted.borrow_mut().push(generated::counts());
+    let counted = counted.into_inner();
+    let steps_of = |rows: &[serde_json::Value]| -> Vec<Option<u64>> {
+        rows.iter().map(|row| row["steps"].as_u64()).collect()
+    };
+    for (state, (line, (_, _, is_kept, (lowered, interpreted), why))) in
+        kept.iter().zip(&states).enumerate()
+    {
+        let (answer, rows) = apart_from_timing("CL-52", line);
+        assert_eq!(
+            answer, fresh[state].0,
+            "CL-52: state {state}: {why}: a kept process answers as a process of its own does"
+        );
+        assert_eq!(
+            steps_of(&rows),
+            steps_of(&fresh[state].1),
+            "CL-52: state {state}: {why}: a kept run states the steps of the run"
+        );
+        assert_eq!(rows.len(), 2, "CL-52: state {state}: a time for each facet");
+        for (row, of_fresh) in rows.iter().zip(&fresh[state].1) {
+            assert_eq!(
+                row.get("kept"),
+                is_kept.then_some(&serde_json::json!(true)),
+                "CL-52: state {state}: {why}"
+            );
+            assert!(
+                of_fresh.get("kept").is_none(),
+                "CL-52: state {state}: a process of its own keeps nothing"
+            );
+        }
+        assert_eq!(
+            (
+                counted[state + 1].lowered - counted[state].lowered,
+                counted[state + 1].interpreted - counted[state].interpreted,
+            ),
+            (*lowered, *interpreted),
+            "CL-52: state {state}: {why}: lowered and interpreted"
+        );
+    }
+    assert_eq!(
+        fresh[5].0["facets"][0]["refused"], true,
+        "CL-52: a definition that is no root is refused"
+    );
+    assert_ne!(
+        fresh[3].0["facets"][0], fresh[0].0["facets"][0],
+        "CL-52: the edited program gives other bytes"
+    );
+    assert_eq!(
+        fresh[2].0["facets"], fresh[0].0["facets"],
+        "CL-52: the edit outside the program leaves the bytes as they were"
+    );
+    assert_ne!(
+        fresh[2].0["request"], fresh[0].0["request"],
+        "CL-52: though it is another question"
+    );
+
+    // One kept WASI instance, and a fresh one for each request.
+    if !wasi_backed("CL-52") {
+        return;
+    }
+    let module = build();
+    let (_scratch, host) = serve_host("lexlean-wasi-kept-runs-");
+    let on_wasi = generator_project();
+    let input = [lines[0].clone(), lines[1].clone(), lines[5].clone()].concat();
+    let (exit, stdout, stderr) = serve_wasi(&module, &host, &on_wasi.root, &input);
+    assert_eq!(exit, 0, "CL-52: serve on WASI exits 0: {stderr}");
+    let answers: Vec<_> = stdout
+        .lines()
+        .map(|line| apart_from_timing("CL-52", line))
+        .collect();
+    assert_eq!(answers.len(), 3, "CL-52: one answer for each request");
+    for (at, state) in [0usize, 1, 5].into_iter().enumerate() {
+        assert_eq!(
+            answers[at].0, fresh[state].0,
+            "CL-52: state {state}: the kept WASI instance answers as the native process does"
+        );
+        assert_eq!(
+            steps_of(&answers[at].1),
+            steps_of(&fresh[state].1),
+            "CL-52: state {state}: with the same steps"
+        );
+        for row in &answers[at].1 {
+            assert_eq!(
+                row.get("kept"),
+                states[state].2.then_some(&serde_json::json!(true)),
+                "CL-52: state {state}: kept on WASI as natively"
+            );
+        }
+        let (exit, alone, stderr) = serve_wasi(&module, &host, &on_wasi.root, &lines[state]);
+        assert_eq!(exit, 0, "CL-52: a fresh WASI instance exits 0: {stderr}");
+        let (alone, rows) = apart_from_timing("CL-52", alone.trim_end_matches('\n'));
+        assert_eq!(
+            alone, fresh[state].0,
+            "CL-52: state {state}: a fresh WASI instance answers alike"
+        );
+        assert!(
+            rows.iter().all(|row| row.get("kept").is_none()),
+            "CL-52: state {state}: and keeps nothing"
+        );
+    }
+    eprintln!("CL-52: a repeated run and a run after an edit outside the program are not interpreted again");
 }
