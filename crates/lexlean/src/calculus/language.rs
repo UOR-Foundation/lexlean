@@ -90,6 +90,11 @@ pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
     module: TS_PATH,
     descriptor_kappas: super::ts::descriptor_kappas,
     package: super::ts::package,
+}, LanguageTarget {
+    id: "kt-std",
+    manifest_spec: "lexlean/kt-package/1",
+    descriptor_kappas: super::kt::descriptor_kappas,
+    package: super::kt::package,
 }];
 
 impl LanguageTarget {
