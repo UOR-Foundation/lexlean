@@ -1,12 +1,15 @@
-//! The `CoreFixtures` module of the `compiler` project: for each fixture
-//! `TargetFixtures` states, its program lowered to the imperative core
+//! The core fixture modules of the `compiler` project: for each fixture, its
+//! program lowered to the imperative core
 //! (`lexlean::calculus::imperative::lower`) as a `CoreSyntax.Program`, the
 //! core evaluation of its entry on its arguments (`<id>Run`, by
-//! `CoreSemantics.run` at the fixture's own fuel), and the theorem
-//! `<id>Outcome` that the kernel reduces that evaluation to the fixture's
-//! expected outcome. The core counts no steps, so a value or an overflow is
-//! stated with zero steps: the observation, not the cost, is what the
-//! lowering preserves.
+//! `CoreSemantics.run`), and the theorem `<id>Outcome` that the kernel
+//! reduces that evaluation to the fixture's expected outcome. The core counts
+//! no steps, so a value or an overflow is stated with zero steps: the
+//! observation, not the cost, is what the lowering preserves.
+//!
+//! `CoreFixtures` states the fixtures `TargetFixtures` states, and
+//! `CoreReasoningFixtures` those `ReasoningFixtures` states, so neither
+//! module outgrows the project's file limit.
 //!
 //! A fixture has no theorem, only its program and its evaluation, when
 //! ([`EXCLUDED`] names each, with its reason):
@@ -15,31 +18,50 @@
 //!   not reduce (the same fixtures have no theorem in `TargetFixtures`):
 //!   `byte-compare`, `byte-order`, `decimal`, `decimal-overflow`,
 //!   `decimal-overflow-wide`, `fixed-decimal-{i8,i16,i32,i64,u8,u16,u32,u64}`
-//!   and `split-and-join`;
-//! - its expected outcome is exhaustion, which the core's fuel, a depth
-//!   bound and not a step count, does not reproduce: `sum-to-exhausted`.
+//!   and `split-and-join`. Lean's evaluator, not its kernel, decides these
+//!   (TC-04): a regression vector each, not a proof;
+//! - its expected outcome is exhaustion, which is no observation, and which
+//!   the core's fuel, a bound on the evaluation's depth and not a step
+//!   count, does not reproduce: `sum-to-exhausted`.
 //!
-//! [`run_structural`] is the core's fuel convention transcribed: the writer
-//! refuses a fixture whose transcribed outcome is not the stated one, so a
-//! theorem here is never one the kernel would refuse for want of fuel.
+//! [`fuel`] is the fuel each evaluation is stated at: the fixture's own
+//! where the core's evaluation ends within it, else the first doubling of it
+//! that does. `structural::run` is the core's fuel convention transcribed,
+//! so a theorem here is never one the kernel would refuse for want of fuel,
+//! and the writer refuses a fixture whose transcribed outcome is not the
+//! stated one.
 
-use lexlean::calculus::imperative::{
-    lower, run_structural, Arm, ArmShape, Atom, CoreProgram, Function, Rhs, Stmt,
-};
-use lexlean::calculus::{term, Outcome};
+use lexlean::calculus::imperative::{lower, Arm, ArmShape, Atom, CoreProgram, Function, Rhs, Stmt};
+use lexlean::calculus::{structural, term, Outcome};
 use serde_json::{json, Value as Json};
 
-use super::{fixture_module, identifier, kernel_reducible, Case, RUN_AXIOMS, TARGET_FIXTURES};
+use super::{identifier, kernel_reducible, reasoning, Case, RUN_AXIOMS, TARGET_FIXTURES};
 use crate::lx;
 
-/// The module stating the core fixtures.
+/// The module stating the fixtures of `TargetFixtures` in the core.
 pub const FIXTURES: &str = "CoreFixtures";
+/// The module stating the fixtures of `ReasoningFixtures` in the core.
+pub const REASONING: &str = "CoreReasoningFixtures";
+/// The core fixture modules.
+pub const MODULES: [&str; 2] = [FIXTURES, REASONING];
 /// The module defining the core syntax.
 pub const SYNTAX: &str = "CoreSyntax";
 /// The module defining the core evaluation.
 pub const SEMANTICS: &str = "CoreSemantics";
 
-/// Every fixture of `TargetFixtures` with no core theorem, and why.
+/// The core module stating a fixture: the one named after the module that
+/// states it in the calculus.
+#[must_use]
+pub fn fixture_module(fixture: &str) -> &'static str {
+    if super::fixture_module(fixture) == TARGET_FIXTURES {
+        FIXTURES
+    } else {
+        debug_assert_eq!(super::fixture_module(fixture), reasoning::FIXTURES);
+        REASONING
+    }
+}
+
+/// Every fixture with no core theorem, and why.
 pub const EXCLUDED: [(&str, &str); 15] = [
     ("byte-compare", OPAQUE),
     ("byte-order", OPAQUE),
@@ -170,7 +192,12 @@ fn stmt(statement: &Stmt) -> Json {
             ..
         } => ctor(
             "Stmt.let",
-            vec![term::nat(*name), term::ty(ty), rhs(right), boolean(*fallible)],
+            vec![
+                term::nat(*name),
+                term::ty(ty),
+                rhs(right),
+                boolean(*fallible),
+            ],
         ),
         Stmt::Cond {
             condition,
@@ -260,30 +287,84 @@ pub fn observation(outcome: &Outcome) -> Outcome {
     }
 }
 
-/// Why a fixture has no core theorem, or `None` when it has one.
+/// How many times a fixture's fuel is doubled, at most, to find the fuel
+/// its core evaluation ends within.
+const FUEL_DOUBLINGS: u32 = 24;
+
+/// The transcribed core evaluation of a fixture at `fuel`, on a stack sized
+/// for an evaluation that recurses once per unit of it.
+fn transcribed(case: &Case, core: &CoreProgram, fuel: u64) -> Outcome {
+    let fixture = &case.fixture;
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(1 << 30)
+            .spawn_scoped(scope, || {
+                structural::run(core, fuel, fixture.entry, &fixture.arguments)
+            })
+            .expect("thread")
+            .join()
+            .expect("the transcribed evaluation ends")
+    })
+}
+
+/// The fuel a fixture's core evaluation is stated at: the fixture's own
+/// where the evaluation ends within it, else the first doubling of it that
+/// does. Exhaustion is no observation, and more fuel changes no other
+/// outcome, so the choice states nothing about the lowering. A fixture
+/// whose expected outcome is exhaustion keeps its own fuel.
 ///
 /// # Panics
 ///
-/// Panics when the fixture does not lower, or when the transcribed core
-/// evaluation at its fuel is not its expected observation: a lowering or a
-/// fuel defect, never a reason to drop the theorem.
+/// Panics when the transcribed core evaluation is not the fixture's
+/// expected observation, or does not end within the doublings tried: a
+/// lowering defect, never a reason to drop the fixture.
 #[must_use]
-pub fn exclusion(case: &Case, core: &CoreProgram) -> Option<&'static str> {
+pub fn fuel(case: &Case, core: &CoreProgram) -> u64 {
     let fixture = &case.fixture;
     if fixture.expected == Outcome::Exhausted {
-        return Some(EXHAUSTED);
-    }
-    if !kernel_reducible(fixture) {
-        return Some(OPAQUE);
+        return fixture.fuel;
     }
     let expected = observation(&fixture.expected);
-    let observed = run_structural(core, fixture.fuel, fixture.entry, &fixture.arguments);
-    assert_eq!(
-        observed, expected,
-        "fixture {}: the core evaluates {observed:?} at fuel {}, the fixture states {expected:?}",
-        fixture.name, fixture.fuel
+    let mut fuel = fixture.fuel;
+    for _ in 0..=FUEL_DOUBLINGS {
+        let observed = transcribed(case, core, fuel);
+        if observed != Outcome::Exhausted {
+            assert_eq!(
+                observed, expected,
+                "fixture {}: the core evaluates {observed:?} at fuel {fuel}, the fixture states {expected:?}",
+                fixture.name
+            );
+            return fuel;
+        }
+        fuel = fuel.saturating_mul(2);
+    }
+    panic!(
+        "fixture {}: the core evaluation does not end within fuel {fuel}",
+        fixture.name
     );
-    None
+}
+
+/// Why a fixture has no core theorem, or `None` when it has one.
+#[must_use]
+pub fn exclusion(case: &Case) -> Option<&'static str> {
+    if case.fixture.expected == Outcome::Exhausted {
+        Some(EXHAUSTED)
+    } else if kernel_reducible(&case.fixture) {
+        None
+    } else {
+        Some(OPAQUE)
+    }
+}
+
+/// A fixture lowered to the core.
+///
+/// # Panics
+///
+/// Panics when the fixture does not lower, which every fixture does.
+#[must_use]
+pub fn lowered(case: &Case) -> CoreProgram {
+    lower(&case.fixture.program)
+        .unwrap_or_else(|reason| panic!("fixture {} does not lower: {reason}", case.fixture.name))
 }
 
 /// The declarations stating one fixture in the core, and why it has no
@@ -291,12 +372,11 @@ pub fn exclusion(case: &Case, core: &CoreProgram) -> Option<&'static str> {
 fn declarations(case: &Case) -> (Vec<Json>, Option<&'static str>) {
     let fixture = &case.fixture;
     let id = identifier(&fixture.name);
-    let lowered = lower(&fixture.program)
-        .unwrap_or_else(|reason| panic!("fixture {} does not lower: {reason}", fixture.name));
+    let lowered = lowered(case);
     let program_name = format!("{id}Program");
     let run_name = format!("{id}Run");
     let run = json!({"kind": "call", "function": term::member(SEMANTICS, "run"), "arguments": [
-        term::nat(fixture.fuel),
+        term::nat(fuel(case, &lowered)),
         {"kind": "call", "function": {"name": program_name}, "arguments": []},
         term::nat(fixture.entry),
         term::list(&target("Value"), fixture.arguments.iter().map(term::value).collect())
@@ -305,44 +385,50 @@ fn declarations(case: &Case) -> (Vec<Json>, Option<&'static str>) {
         json!({"kind": "definition", "name": program_name, "parameters": [], "result": core("Program"), "body": program(&lowered)}),
         json!({"kind": "definition", "name": run_name, "parameters": [], "result": term::named(term::SEMANTICS, "Outcome"), "body": run, "axioms": RUN_AXIOMS}),
     ];
-    let excluded = exclusion(case, &lowered);
+    let excluded = exclusion(case);
     if excluded.is_none() {
-        out.push(json!({"kind": "theorem", "name": format!("{id}Outcome"), "parameters": [],
+        out.push(
+            json!({"kind": "theorem", "name": format!("{id}Outcome"), "parameters": [],
             "axioms": RUN_AXIOMS,
             "statement": {"kind": "eq",
                 "left": {"kind": "call", "function": {"name": run_name}, "arguments": []},
                 "right": term::outcome(&observation(&fixture.expected))},
-            "proof": {"kind": "reflexivity"}}));
+            "proof": {"kind": "reflexivity"}}),
+        );
     }
     (out, excluded)
 }
 
-/// The `CoreFixtures` module: every fixture `TargetFixtures` states, lowered.
+/// The core fixture module `name`, one of [`MODULES`]: every fixture it
+/// states, lowered.
 ///
 /// # Panics
 ///
-/// Panics when the fixtures without a theorem are not exactly [`EXCLUDED`].
+/// Panics when the module's fixtures without a theorem are not exactly
+/// those [`EXCLUDED`] names.
 #[must_use]
-pub fn module(cases: &[Case]) -> String {
-    let cases: Vec<&Case> = cases
-        .iter()
-        .filter(|case| fixture_module(&case.fixture.name) == TARGET_FIXTURES)
-        .collect();
+pub fn module(name: &str, cases: &[Case]) -> String {
+    assert!(MODULES.contains(&name), "{name} is a core fixture module");
+    let stated = |fixture: &str| fixture_module(fixture) == name;
     let mut excluded = Vec::new();
     let mut items = Vec::new();
-    for case in cases {
-        let (stated, reason) = declarations(case);
+    for case in cases.iter().filter(|case| stated(&case.fixture.name)) {
+        let (declared, reason) = declarations(case);
         if let Some(reason) = reason {
             excluded.push((case.fixture.name.as_str(), reason));
         }
-        items.extend(stated);
+        items.extend(declared);
     }
+    let expected: Vec<(&str, &str)> = EXCLUDED
+        .into_iter()
+        .filter(|(fixture, _)| stated(fixture))
+        .collect();
     assert_eq!(
-        excluded, EXCLUDED,
-        "the core fixtures without a theorem are EXCLUDED"
+        excluded, expected,
+        "the fixtures of {name} without a theorem are those EXCLUDED names"
     );
     lx::module_tex(
-        FIXTURES,
+        name,
         &[term::SYNTAX, term::SEMANTICS, SYNTAX, SEMANTICS],
         items,
     )

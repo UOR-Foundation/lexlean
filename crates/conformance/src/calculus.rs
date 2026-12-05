@@ -12,8 +12,9 @@
 //! the kernel reduces it to the expected outcome wherever every primitive it
 //! reaches reduces in the kernel, and, for a library fixture, a theorem that
 //! the realization computes exactly the value LexLean's own collection
-//! primitive computes. The `CoreFixtures` module ([`core`]) states the same
-//! fixtures again, lowered to the imperative core and run by its evaluation.
+//! primitive computes. The `CoreFixtures` and `CoreReasoningFixtures` modules
+//! ([`core`]) state the same fixtures again, lowered to the imperative core
+//! and run by its evaluation.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -3604,10 +3605,12 @@ pub fn files() -> BTreeMap<String, Vec<u8>> {
         format!("compiler/src/{}.lex.tex", reasoning::FIXTURES),
         reasoning_fixtures_module(&cases).into_bytes(),
     );
-    out.insert(
-        format!("compiler/src/{}.lex.tex", core::FIXTURES),
-        core::module(&cases).into_bytes(),
-    );
+    for module in core::MODULES {
+        out.insert(
+            format!("compiler/src/{module}.lex.tex"),
+            core::module(module, &cases).into_bytes(),
+        );
+    }
     // Each fixture's package in each Rust profile that admits it, and the
     // negative package manifests, so a change to a rendering is a reviewed
     // change to committed bytes.

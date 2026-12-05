@@ -281,7 +281,13 @@ fn program_json(name: &str) -> Json {
 /// The Lean evaluator's outcome for every fixture: the generated sources
 /// that verification published are compiled again by the same pinned Lean
 /// (the published oleans carry no compiled code), and `#eval` runs them.
-fn lean_evaluations(verified: &camino::Utf8Path, cases: &[Case]) -> BTreeMap<String, Json> {
+///
+/// Two maps: each fixture's calculus evaluation, then its core evaluation
+/// (the `<id>Run` of its core fixture module).
+fn lean_evaluations(
+    verified: &camino::Utf8Path,
+    cases: &[Case],
+) -> (BTreeMap<String, Json>, BTreeMap<String, Json>) {
     let toolchain = support::real_elan_home()
         .join("toolchains")
         .join(support::mangled_toolchain_name());
@@ -296,6 +302,12 @@ fn lean_evaluations(verified: &camino::Utf8Path, cases: &[Case]) -> BTreeMap<Str
             "#eval IO.println (\"FIXTURE {} \" ++ showOutcome LexLeanTarget.{}.{}Run)\n",
             case.fixture.name,
             fixtures::fixture_module(&case.fixture.name),
+            fixtures::identifier(&case.fixture.name)
+        ));
+        source.push_str(&format!(
+            "#eval IO.println (\"CORE {} \" ++ showOutcome LexLeanTarget.{}.{}Run)\n",
+            case.fixture.name,
+            fixtures::core::fixture_module(&case.fixture.name),
             fixtures::identifier(&case.fixture.name)
         ));
     }
@@ -319,6 +331,10 @@ fn lean_evaluations(verified: &camino::Utf8Path, cases: &[Case]) -> BTreeMap<Str
         "ScreeningOracle",
         "TargetFixtures",
         "ReasoningFixtures",
+        fixtures::core::SYNTAX,
+        fixtures::core::SEMANTICS,
+        fixtures::core::FIXTURES,
+        fixtures::core::REASONING,
     ];
     // The runtime modules the generated modules import (SPEC.md §17.12),
     // first, in their dependency order.
@@ -394,18 +410,42 @@ fn lean_evaluations(verified: &camino::Utf8Path, cases: &[Case]) -> BTreeMap<Str
         "the evaluator fails:\n{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let mut out = BTreeMap::new();
+    let mut calculus = BTreeMap::new();
+    let mut core = BTreeMap::new();
     for line in stdout.lines() {
-        let rest = line
-            .strip_prefix("FIXTURE ")
-            .unwrap_or_else(|| panic!("unexpected evaluator output: {line}"));
+        let (out, rest) = match (line.strip_prefix("FIXTURE "), line.strip_prefix("CORE ")) {
+            (Some(rest), _) => (&mut calculus, rest),
+            (None, Some(rest)) => (&mut core, rest),
+            (None, None) => panic!("unexpected evaluator output: {line}"),
+        };
         let (name, json) = rest.split_once(' ').expect("name and outcome");
         out.insert(
             name.to_owned(),
             serde_json::from_str(json).unwrap_or_else(|error| panic!("{name}: {error}: {json}")),
         );
     }
-    out
+    (calculus, core)
+}
+
+/// Every fixture with an observation whose core evaluation under Lean's
+/// evaluator is not that observation, with both. The core counts no steps,
+/// so the observation is the stated outcome with none.
+fn core_disagreements(evaluated: &BTreeMap<String, Json>, cases: &[Case]) -> Vec<String> {
+    cases
+        .iter()
+        .filter(|case| case.fixture.expected != Outcome::Exhausted)
+        .filter_map(|case| {
+            let stated = serde_json::to_value(fixtures::core::observation(&case.fixture.expected))
+                .expect("outcome");
+            let observed = evaluated.get(&case.fixture.name);
+            (observed != Some(&stated)).then(|| {
+                format!(
+                    "{}: Lean evaluates the core to {observed:?}, the fixture observes {stated}",
+                    case.fixture.name
+                )
+            })
+        })
+        .collect()
 }
 
 /// Every fixture whose outcome under Lean's evaluator differs from the
@@ -429,6 +469,8 @@ fn evaluator_disagreements(evaluated: &BTreeMap<String, Json>, cases: &[Case]) -
 /// Prints a denotation outcome in the fixtures' exact JSON form.
 const EVALUATOR: &str = r#"import LexLeanTarget.TargetFixtures
 import LexLeanTarget.ReasoningFixtures
+import LexLeanTarget.CoreFixtures
+import LexLeanTarget.CoreReasoningFixtures
 open LexLeanTarget.TargetSyntax LexLeanTarget.TargetSemantics
 
 def hexDigit (n : Nat) : Char := if n < 10 then Char.ofNat (48 + n) else Char.ofNat (87 + n)
@@ -1087,41 +1129,59 @@ pub fn run(id: &str) {
             assert!(cases
                 .iter()
                 .any(|case| case.fixture.expected == Outcome::Exhausted));
-            // The same fixtures lowered to the imperative core: a theorem that
-            // the core's evaluation observes the stated outcome for each but
-            // the excluded ones.
-            let core = support::module_json(&fixtures::core::module(&cases));
-            let core_names: BTreeSet<&str> = core["declarations"]
-                .as_array()
-                .expect("core fixture declarations")
-                .iter()
-                .filter_map(|declaration| declaration["name"].as_str())
+            // The same fixtures lowered to the imperative core: a theorem
+            // that the core's evaluation observes the stated outcome for
+            // each but the excluded ones, which are exactly the
+            // kernel-opaque fixtures and the exhausted one.
+            let core_names: BTreeMap<&str, BTreeSet<String>> = fixtures::core::MODULES
+                .into_iter()
+                .map(|module| {
+                    let stated = support::module_json(&fixtures::core::module(module, &cases));
+                    let names = stated["declarations"]
+                        .as_array()
+                        .expect("core fixture declarations")
+                        .iter()
+                        .filter_map(|declaration| declaration["name"].as_str().map(str::to_owned))
+                        .collect();
+                    (module, names)
+                })
                 .collect();
             let mut core_theorems = 0;
             for case in &cases {
-                if fixtures::fixture_module(&case.fixture.name) != fixtures::TARGET_FIXTURES {
-                    continue;
-                }
                 let id = fixtures::identifier(&case.fixture.name);
-                assert!(core_names.contains(format!("{id}Run").as_str()), "core {id}Run");
+                let names = &core_names[fixtures::core::fixture_module(&case.fixture.name)];
+                assert!(names.contains(&format!("{id}Program")), "core {id}Program");
+                assert!(names.contains(&format!("{id}Run")), "core {id}Run");
                 let excluded = fixtures::core::EXCLUDED
                     .iter()
                     .any(|(name, _)| *name == case.fixture.name);
                 assert_eq!(
-                    core_names.contains(format!("{id}Outcome").as_str()),
+                    excluded,
+                    case.fixture.expected == Outcome::Exhausted
+                        || !fixtures::kernel_reducible(&case.fixture),
+                    "core {id}: excluded exactly when exhausted or kernel-opaque"
+                );
+                assert_eq!(
+                    names.contains(&format!("{id}Outcome")),
                     !excluded,
                     "core {id}Outcome: a theorem exactly where none is excluded"
                 );
                 core_theorems += usize::from(!excluded);
             }
-            assert!(core_theorems > 90, "core fixture theorems: {core_theorems}");
+            assert_eq!(
+                core_theorems,
+                cases.len() - fixtures::core::EXCLUDED.len(),
+                "every fixture not excluded has a core theorem"
+            );
             fixtures::check(repo_root().as_std_path(), false)
                 .expect("the committed fixtures equal their generator");
             if let Some(verified) = support::lean_backed("TC-03").then(support::verified_compiler) {
                 assert!(
                     verified.outcome.units.contains_key("TargetFixtures")
                         && verified.outcome.units.contains_key("ReasoningFixtures")
-                        && verified.outcome.units.contains_key(fixtures::core::FIXTURES),
+                        && fixtures::core::MODULES
+                            .iter()
+                            .all(|module| verified.outcome.units.contains_key(*module)),
                     "the fixture modules are verified"
                 );
                 let planted = planted_verification();
@@ -1144,8 +1204,9 @@ pub fn run(id: &str) {
                 return;
             }
             let verified = support::verified_compiler();
-            let evaluated = lean_evaluations(&verified.outcome.root, &cases);
+            let (evaluated, core) = lean_evaluations(&verified.outcome.root, &cases);
             assert_eq!(evaluated.len(), cases.len());
+            assert_eq!(core.len(), cases.len());
             let disagreements = evaluator_disagreements(&evaluated, &cases);
             assert!(
                 disagreements.is_empty(),
@@ -1173,6 +1234,33 @@ pub fn run(id: &str) {
             assert!(
                 planted_disagreements[0].starts_with(&format!("{name}: ")),
                 "{planted_disagreements:#?}"
+            );
+            // The core's evaluation of the same fixtures, by the same
+            // evaluator: every fixture with an observation, the
+            // kernel-opaque ones included, for which this vector and not a
+            // kernel theorem is what the core fixture modules have.
+            let core_cases = core_disagreements(&core, &cases);
+            assert!(
+                core_cases.is_empty(),
+                "Lean's evaluator runs the core to another observation: {core_cases:#?}"
+            );
+            // A kernel-opaque fixture whose stated value is another is
+            // refused by the same comparison.
+            let mut planted = cases.clone();
+            let opaque = planted
+                .iter_mut()
+                .find(|case| {
+                    !fixtures::kernel_reducible(&case.fixture)
+                        && matches!(case.fixture.expected, Outcome::Value { .. })
+                })
+                .expect("an evaluator-only fixture with a value");
+            let name = opaque.fixture.name.clone();
+            opaque.fixture.expected = Outcome::Overflow { steps: 0 };
+            let planted_core = core_disagreements(&core, &planted);
+            assert_eq!(planted_core.len(), 1, "{planted_core:#?}");
+            assert!(
+                planted_core[0].starts_with(&format!("{name}: ")),
+                "{planted_core:#?}"
             );
         }
         // §17.14: every library template realizes LexLean's own primitive.
