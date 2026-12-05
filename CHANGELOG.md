@@ -17,6 +17,14 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- A release cut lands again (#673). `cut.yml` waits for the gate on, merges and tags the head
+  `regenerate.yml` delivered, read as `needs.regenerate.outputs.head`; but a called workflow
+  passes on only the outputs it declares, and `regenerate.yml` declared none, so `head` was empty
+  and every cut stopped after its regeneration (cut run 47109735950 for `v0.4.6`). The delivery
+  step now has an `id`, the `deliver` job maps its `head`, and `on.workflow_call.outputs`
+  declares it. `test_cut_land.py` traces every output a workflow reads from a called local
+  workflow to the step that writes it and refuses a missing link.
+
 ## 0.4.6
 
 - A core module 2 row's `eqn_info` is checked against the row it belongs to, not only for
