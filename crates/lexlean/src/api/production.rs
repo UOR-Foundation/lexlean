@@ -381,7 +381,7 @@ pub fn targets() -> Result<Vec<TargetDescriptor>, LexLeanError> {
         let (runtime, renderer) = if let Some(language) =
             crate::calculus::language::language_target(&target.id)
         {
-            (language.descriptor_kappas)().map_err(internal)?
+            language.kappas().map_err(internal)?
         } else {
             let profile = Profile::named(&target.id)
                 .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
@@ -1177,6 +1177,10 @@ fn plan(
         let program_bytes = program.to_file_bytes();
         let program_kappa = Kappa::of(&program_bytes);
         let mut packages = Vec::new();
+        // The program lowered to the core, once per root and only when a
+        // language target asks: every language prints from this lowering.
+        let mut core: Option<Result<std::sync::Arc<crate::calculus::language::Lowered>, String>> =
+            None;
         for target in &wanted.targets {
             let effects: Vec<String> = root
                 .report
@@ -1223,9 +1227,16 @@ fn plan(
                 }
                 // Each language's manifest states its own spec.
                 manifest.spec = language.manifest_spec.to_owned();
+                let lowered = core
+                    .get_or_insert_with(|| {
+                        crate::calculus::language::lowered(program_kappa, &program)
+                    })
+                    .clone()
+                    .map_err(refuse)?;
                 let files = (language.package)(&crate::calculus::language::PackageRequest {
                     program: &program,
                     program_kappa: &program_kappa.label(),
+                    lowered: &lowered,
                     entry,
                     export: EXPORT_NAME,
                     name: &wanted.package.name,
