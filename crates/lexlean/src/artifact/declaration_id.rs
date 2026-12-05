@@ -30,6 +30,12 @@ pub struct DeclarationRow {
     pub id: Kappa,
     /// For a theorem, the ID of its statement without its proof.
     pub statement_id: Option<Kappa>,
+    /// The label of the declaration alone, without the body of a definition
+    /// or the proof of a theorem, and over no reference's ID: it changes
+    /// only when what another declaration can read of this one's own text
+    /// does. It is not part of the published file (§21.9); a kept `serve`
+    /// reads it (§23.4).
+    pub signature_id: Kappa,
     /// The project declarations it references: `None` for its own module.
     pub references: Vec<(Option<String>, String)>,
 }
@@ -84,49 +90,146 @@ pub fn declaration_ids(
                 .map(|declaration| ((*module).to_owned(), declaration.name().to_owned()))
         })
         .collect();
+    let is_known = |key: &Key| known.contains(key);
     let mut prepared: BTreeMap<Key, Prepared> = BTreeMap::new();
     for (module, semantic) in modules {
         for declaration in &semantic.declarations {
             prepared.insert(
                 ((*module).to_owned(), declaration.name().to_owned()),
-                prepare(module, declaration, &known),
+                prepare(module, declaration, &is_known),
             );
         }
     }
 
-    let ids = hash_groups(&context, &prepared);
+    let ids = hash_groups(&context, &prepared, &BTreeMap::new());
 
     let mut out = BTreeMap::new();
     for (module, semantic) in modules {
-        let rows = semantic
-            .declarations
-            .iter()
-            .map(|declaration| {
-                let key = ((*module).to_owned(), declaration.name().to_owned());
-                let entry = &prepared[&key];
-                DeclarationRow {
-                    name: key.1.clone(),
-                    kind: declaration.kind(),
-                    id: ids[&key],
-                    statement_id: entry.statement.as_ref().map(|(json, references)| {
-                        let mut hasher = context.hasher("lexlean-statement-v2");
-                        hasher.frame("statement", json.to_canonical_string().as_bytes());
-                        frame_references(&mut hasher, module, references, &ids);
-                        hasher.finish()
-                    }),
-                    references: entry
-                        .references
-                        .iter()
-                        .map(|(target, name)| {
-                            ((target != module).then(|| target.clone()), name.clone())
-                        })
-                        .collect(),
-                }
-            })
-            .collect();
-        out.insert((*module).to_owned(), rows);
+        out.insert(
+            (*module).to_owned(),
+            rows_of(&context, module, semantic, &prepared, &ids),
+        );
     }
     out
+}
+
+/// The rows [`declaration_ids`] gives one module, computed from the module
+/// and the IDs of the declarations of the modules before it in module order,
+/// `earlier`, by `(module, name)`: a declaration references only its own
+/// module's and those of modules its module imports, which come before it,
+/// so the rows are the same. A kept `serve` computes a project's rows this
+/// way, a module at a time, and keeps each module's while they hold (§23.4).
+///
+/// # Panics
+///
+/// Never on a linked module: declarations serialize to canonical JSON.
+#[must_use]
+pub fn module_declaration_ids(
+    compiler_semantics: Kappa,
+    language: &str,
+    module: &str,
+    semantic: &SemanticModule,
+    earlier: &BTreeMap<(String, String), Kappa>,
+) -> Vec<DeclarationRow> {
+    let context = Context {
+        compiler_semantics,
+        language,
+    };
+    let own: BTreeSet<&str> = semantic
+        .declarations
+        .iter()
+        .map(SemanticDeclaration::name)
+        .collect();
+    let is_known =
+        |key: &Key| (key.0 == module && own.contains(key.1.as_str())) || earlier.contains_key(key);
+    let prepared: BTreeMap<Key, Prepared> = semantic
+        .declarations
+        .iter()
+        .map(|declaration| {
+            (
+                (module.to_owned(), declaration.name().to_owned()),
+                prepare(module, declaration, &is_known),
+            )
+        })
+        .collect();
+    let mut ids = hash_groups(&context, &prepared, earlier);
+    // The statements frame the IDs of what they reference, the earlier
+    // modules' among them.
+    for (key, entry) in &prepared {
+        let statement = entry
+            .statement
+            .iter()
+            .flat_map(|(_, references)| references);
+        for reference in entry.references.iter().chain(statement) {
+            if let Some(id) = earlier.get(reference) {
+                ids.insert(reference.clone(), *id);
+            }
+        }
+        debug_assert!(ids.contains_key(key), "every declaration has an ID");
+    }
+    rows_of(&context, module, semantic, &prepared, &ids)
+}
+
+/// The rows of `module` in source order, from its prepared declarations and
+/// the IDs of every declaration they reference.
+fn rows_of(
+    context: &Context<'_>,
+    module: &str,
+    semantic: &SemanticModule,
+    prepared: &BTreeMap<Key, Prepared>,
+    ids: &BTreeMap<Key, Kappa>,
+) -> Vec<DeclarationRow> {
+    semantic
+        .declarations
+        .iter()
+        .map(|declaration| {
+            let key = (module.to_owned(), declaration.name().to_owned());
+            let entry = &prepared[&key];
+            DeclarationRow {
+                name: key.1.clone(),
+                kind: declaration.kind(),
+                id: ids[&key],
+                statement_id: entry.statement.as_ref().map(|(json, references)| {
+                    let mut hasher = context.hasher("lexlean-statement-v2");
+                    hasher.frame("statement", json.to_canonical_string().as_bytes());
+                    frame_references(&mut hasher, module, references, ids);
+                    hasher.finish()
+                }),
+                signature_id: signature_id(context, declaration, &entry.json),
+                references: entry
+                    .references
+                    .iter()
+                    .map(|(target, name)| {
+                        ((target != module).then(|| target.clone()), name.clone())
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+/// The label of a declaration's normalized JSON without the body of a
+/// definition or the proof of a theorem, over no reference's ID.
+fn signature_id(context: &Context<'_>, declaration: &SemanticDeclaration, json: &Json) -> Kappa {
+    let left_out = match declaration {
+        SemanticDeclaration::Definition { .. } => Some("body"),
+        SemanticDeclaration::Theorem { .. } => Some("proof"),
+        _ => None,
+    };
+    let text = match (json, left_out) {
+        (Json::Obj(fields), Some(left_out)) => Json::Obj(
+            fields
+                .iter()
+                .filter(|(name, _)| name.as_str() != left_out)
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
+        )
+        .to_canonical_string(),
+        _ => json.to_canonical_string(),
+    };
+    let mut hasher = context.hasher("lexlean-signature-v1");
+    hasher.frame("declaration", text.as_bytes());
+    hasher.finish()
 }
 
 /// The canonical JSON of one declaration's rows, the published file (§21.9).
@@ -173,7 +276,11 @@ pub fn declarations_json(module: &str, rows: &[DeclarationRow]) -> Json {
     ])
 }
 
-fn prepare(module: &str, declaration: &SemanticDeclaration, known: &BTreeSet<Key>) -> Prepared {
+fn prepare(
+    module: &str,
+    declaration: &SemanticDeclaration,
+    known: &dyn Fn(&Key) -> bool,
+) -> Prepared {
     // As deep as the linker admitted it (`max_scope_depth`), past the bounded
     // reader's 128 levels.
     let raw = Json::parse_unbounded(
@@ -217,12 +324,17 @@ fn member_reference(fields: &BTreeMap<String, Json>) -> Option<(Option<&str>, &s
 /// The project declaration a member reference depends on: the declaration it
 /// names, or, for a member the compiler generates for a declaration (a
 /// constructor or a field, named `Owner.member`), its owner.
-fn resolve(module: &str, target: Option<&str>, name: &str, known: &BTreeSet<Key>) -> Option<Key> {
+fn resolve(
+    module: &str,
+    target: Option<&str>,
+    name: &str,
+    known: &dyn Fn(&Key) -> bool,
+) -> Option<Key> {
     let target = target.unwrap_or(module);
     let mut candidate = name;
     loop {
         let key = (target.to_owned(), candidate.to_owned());
-        if known.contains(&key) {
+        if known(&key) {
             return Some(key);
         }
         candidate = &candidate[..candidate.rfind('.')?];
@@ -234,7 +346,7 @@ fn resolve(module: &str, target: Option<&str>, name: &str, known: &BTreeSet<Key>
 fn normalize(
     module: &str,
     value: Json,
-    known: &BTreeSet<Key>,
+    known: &dyn Fn(&Key) -> bool,
     references: &mut BTreeSet<Key>,
 ) -> Json {
     match value {
@@ -269,7 +381,12 @@ fn normalize(
 }
 
 /// The project declarations a normalized value references.
-fn collect(module: &str, value: &Json, known: &BTreeSet<Key>, references: &mut BTreeSet<Key>) {
+fn collect(
+    module: &str,
+    value: &Json,
+    known: &dyn Fn(&Key) -> bool,
+    references: &mut BTreeSet<Key>,
+) {
     match value {
         Json::Obj(fields) => {
             if let Some((target, name)) = member_reference(fields) {
@@ -309,8 +426,13 @@ fn frame_references(
 }
 
 /// Hash every strongly connected group of the reference graph, referenced
-/// groups first, and return every declaration's ID.
-fn hash_groups(context: &Context<'_>, prepared: &BTreeMap<Key, Prepared>) -> BTreeMap<Key, Kappa> {
+/// groups first, and return every declaration's ID. A reference that leaves
+/// `prepared` names a declaration hashed before, whose ID `earlier` holds.
+fn hash_groups(
+    context: &Context<'_>,
+    prepared: &BTreeMap<Key, Prepared>,
+    earlier: &BTreeMap<Key, Kappa>,
+) -> BTreeMap<Key, Kappa> {
     let mut ids = BTreeMap::new();
     // Tarjan's algorithm emits each component after every component it
     // reaches, which is the order the hash chain needs.
@@ -337,6 +459,11 @@ fn hash_groups(context: &Context<'_>, prepared: &BTreeMap<Key, Prepared>) -> BTr
             .flat_map(|key| prepared[*key].references.iter().cloned())
             .filter(|key| !members.contains(key))
             .collect();
+        for key in &outside {
+            if let (false, Some(id)) = (ids.contains_key(key), earlier.get(key)) {
+                ids.insert(key.clone(), *id);
+            }
+        }
         frame_references(&mut hasher, &module, &outside, &ids);
         let group_digest = hasher.finish();
         for key in members {

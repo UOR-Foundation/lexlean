@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::artifact::content_id::{self, Kappa};
+use crate::artifact::declaration_id::{module_declaration_ids, DeclarationRow};
 use crate::code;
 use crate::diagnostic::Diagnostic;
 use crate::elaborate::definitions::elab_definition;
@@ -394,6 +395,18 @@ pub(crate) struct Resume {
 }
 
 impl Resume {
+    /// The declaration row (§21.9) of `name` in `module`, as the kept check
+    /// computed it: `None` for a module that is no language-1.2 semantic
+    /// module, or holds no such declaration.
+    pub(crate) fn declaration(&self, module: &str, name: &str) -> Option<&DeclarationRow> {
+        self.steps
+            .iter()
+            .find(|step| step.module == module)?
+            .declarations
+            .iter()
+            .find(|row| row.name == name)
+    }
+
     /// Nothing kept yet: a check that links every module, recording the
     /// reads of each beneath `root`.
     pub(crate) fn new(root: std::path::PathBuf) -> Self {
@@ -409,8 +422,17 @@ impl Resume {
 
 /// One linked module of a kept check and the shared state after it.
 struct Step {
+    /// The module.
+    module: String,
     /// The chained key of the step.
     key: Kappa,
+    /// The module's declaration rows (§21.9), when it is a semantic module
+    /// of a language-1.2 project: what `build` publishes for it, and each
+    /// declaration's signature label.
+    declarations: Vec<DeclarationRow>,
+    /// The ID of each declaration of another module that the rows were
+    /// computed over: they are the module's rows while these hold.
+    external: BTreeMap<(String, String), Kappa>,
     /// What linking the module read; nothing today, as every file of a check
     /// is read before the first module links, but a step is resumed only
     /// while what it read holds, and its reads are noted again.
@@ -902,6 +924,8 @@ fn check_project_inline(
             }
         }
     }
+    // The steps taken from the kept check: their modules were not linked.
+    let resumed = steps.len();
     for (index, module_name) in order.iter().enumerate().skip(steps.len()) {
         let recording = resume.as_deref_mut().map(|kept| {
             kept.linked += 1;
@@ -1495,7 +1519,10 @@ fn check_project_inline(
         if let Some(recording) = recording {
             let (artifact_nodes, artifact_source) = artifacts.charged();
             steps.push(Step {
+                module: module_name.clone(),
                 key: keys[index],
+                declarations: Vec::new(),
+                external: BTreeMap::new(),
                 observed: recording.finish(),
                 next_local: alloc.next(),
                 decl_rows: decls.rows.len(),
@@ -1509,6 +1536,52 @@ fn check_project_inline(
         }
     }
     if let Some(kept) = resume {
+        // The declaration rows of the project (§21.9), a module at a time in
+        // module order, as `build` computes them over every module at once:
+        // a declaration references only modules before its own. A module
+        // that was not linked keeps its rows while the declarations of other
+        // modules that they reference keep their IDs; only labelling is done
+        // again otherwise, never linking.
+        if project.config.language == crate::LANGUAGE_1_2 {
+            let semantics = crate::compiler_semantics_id_for(&project.config.language);
+            let mut ids: BTreeMap<(String, String), Kappa> = BTreeMap::new();
+            for (index, step) in steps.iter_mut().enumerate() {
+                let Some(semantic) = modules
+                    .get(&step.module)
+                    .and_then(|module| module.document.semantic.as_ref())
+                else {
+                    continue;
+                };
+                let holds = index < resumed
+                    && !step.declarations.is_empty()
+                    && step
+                        .external
+                        .iter()
+                        .all(|(key, id)| ids.get(key) == Some(id));
+                if !holds {
+                    step.declarations = module_declaration_ids(
+                        semantics,
+                        &project.config.language,
+                        &step.module,
+                        semantic,
+                        &ids,
+                    );
+                    step.external = step
+                        .declarations
+                        .iter()
+                        .flat_map(|row| &row.references)
+                        .filter_map(|(module, name)| {
+                            let key = (module.clone()?, name.clone());
+                            let id = *ids.get(&key)?;
+                            Some((key, id))
+                        })
+                        .collect();
+                }
+                for row in &step.declarations {
+                    ids.insert((step.module.clone(), row.name.clone()), row.id);
+                }
+            }
+        }
         kept.steps = steps;
         kept.decls = decls;
     }
@@ -2705,6 +2778,73 @@ pub fn signature_term_of(
         .ok_or_else(|| "entry has no signature".to_owned())?;
     lse_to_term(signature, shared, alloc, &BTreeMap::new(), None)
         .map_err(|failure| failure.to_string())
+}
+
+#[cfg(test)]
+mod declaration_tests {
+    use super::*;
+
+    /// The declaration rows a kept check holds, computed a module at a time,
+    /// are the rows `build` computes over every module at once (§21.9), when
+    /// every module links and again when every module is taken from the
+    /// kept check.
+    #[test]
+    fn kept_declaration_rows_are_the_builds() {
+        let examples = camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        for example in ["models", "production"] {
+            let config = examples.join(example).join("lexlean.toml");
+            let project = Project::load(&config).expect("the project loads");
+            let mut resume = Resume::new(std::path::PathBuf::from("/"));
+            for pass in 0..2 {
+                let (lock, packages) =
+                    crate::lock::read_current_lock(&project).expect("the lock is current");
+                let checked = check_project_resuming(
+                    &project,
+                    &Selection::Entrypoints,
+                    &lock,
+                    packages,
+                    &BTreeMap::new(),
+                    Some(&mut resume),
+                )
+                .expect("the project checks");
+                assert_eq!(
+                    resume.linked == 0,
+                    pass == 1,
+                    "{example}: the second check links no module"
+                );
+                let semantic: Vec<(&str, &SemanticModule)> = checked
+                    .modules
+                    .iter()
+                    .filter_map(|(name, module)| {
+                        module
+                            .document
+                            .semantic
+                            .as_ref()
+                            .map(|semantic| (name.as_str(), semantic))
+                    })
+                    .collect();
+                assert!(!semantic.is_empty(), "{example}: semantic modules");
+                let whole = crate::artifact::declaration_id::declaration_ids(
+                    crate::compiler_semantics_id_for(&project.config.language),
+                    &project.config.language,
+                    &semantic,
+                );
+                for (module, rows) in &whole {
+                    assert!(!rows.is_empty(), "{example}: `{module}` declares");
+                    for row in rows {
+                        assert_eq!(
+                            resume.declaration(module, &row.name),
+                            Some(row),
+                            "{example}, pass {pass}: the kept row of `{module}::{}`",
+                            row.name
+                        );
+                    }
+                }
+                // The kept check's modules are handed back for the next one.
+                resume.modules = checked.modules;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
