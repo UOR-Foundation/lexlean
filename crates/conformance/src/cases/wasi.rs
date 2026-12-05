@@ -1619,7 +1619,7 @@ pub(crate) fn serve() {
         .collect();
     assert_eq!(
         offered,
-        [RESULT, SNAPSHOT, LEAN_MODULES, PROJECTION],
+        [RESULT, SNAPSHOT, LEAN_MODULES, OBLIGATIONS, PROJECTION],
         "CL-30: the listing names every facet"
     );
     for (facet, media_type) in facets.iter().zip(&offered) {
@@ -4384,4 +4384,306 @@ pub(crate) fn serve_prefix_reuse() {
         }
     }
     eprintln!("CL-40: an edit links again only the modules from the first one changed onward");
+}
+
+/// The media type of the proof-obligations facet (CL-45).
+const OBLIGATIONS: &str = "application/vnd.lexlean.proof-obligations+json";
+
+/// The facet's body in an answer that asked for it alone.
+fn obligations_body(line: &str) -> String {
+    let answer = serve_answer("CL-45", line);
+    let facets = answer["facets"].as_array().expect("the facets");
+    assert_eq!(facets.len(), 1, "CL-45: one facet was asked for");
+    assert_eq!(
+        facets[0]["media_type"], OBLIGATIONS,
+        "CL-45: the media type"
+    );
+    assert_eq!(
+        facets[0]["spec"], "lexlean/proof-obligations/1",
+        "CL-45: the facet's spec"
+    );
+    facets[0]["body"].as_str().expect("a body").to_owned()
+}
+
+/// One declaration's row: its ID and the `module/name` of what it references.
+type ObligationRow = (String, std::collections::BTreeSet<String>);
+
+/// Every obligation of a document by `module/name`, held to the document's
+/// form: a reference states its target's ID, a theorem and only a theorem
+/// has a statement ID and a proof kind, every row has its axiom policy, and
+/// nothing states a verdict.
+fn obligation_rows(document: &str) -> std::collections::BTreeMap<String, ObligationRow> {
+    use std::collections::{BTreeMap, BTreeSet};
+    for word in ["verdict", "accepted", "refused", "proved"] {
+        assert!(
+            !document.contains(word),
+            "CL-45: the document states no verdict (`{word}`)"
+        );
+    }
+    let document: serde_json::Value = serde_json::from_str(document).expect("a document");
+    assert_eq!(
+        document["spec"], "lexlean/proof-obligations/1",
+        "CL-45: the spec"
+    );
+    let mut out = BTreeMap::new();
+    let mut stated: Vec<(String, String)> = Vec::new();
+    for module in document["modules"].as_array().expect("modules") {
+        let name = module["module"].as_str().expect("a module name");
+        for row in module["obligations"].as_array().expect("obligations") {
+            let key = format!("{name}/{}", row["name"].as_str().expect("a name"));
+            let mut references = BTreeSet::new();
+            for reference in row["references"].as_array().expect("references") {
+                let target = format!(
+                    "{}/{}",
+                    reference["module"].as_str().unwrap_or(name),
+                    reference["name"].as_str().expect("a reference name")
+                );
+                stated.push((
+                    target.clone(),
+                    reference["id"].as_str().expect("an ID").to_owned(),
+                ));
+                references.insert(target);
+            }
+            assert!(
+                row["axioms"]["kind"].is_string() && row["axioms"]["rule"].is_string(),
+                "CL-45: {key} states its axiom policy"
+            );
+            assert_eq!(
+                row["kind"] == "theorem",
+                row["statement_id"].is_string() && row["proof"].is_string(),
+                "CL-45: {key}: a theorem, and only a theorem, has a statement ID and a proof kind"
+            );
+            out.insert(
+                key,
+                (row["id"].as_str().expect("an ID").to_owned(), references),
+            );
+        }
+    }
+    for (target, id) in stated {
+        assert_eq!(
+            out[&target].0, id,
+            "CL-45: a reference states its target's ID"
+        );
+    }
+    out
+}
+
+/// What reaches a member of `edited` by reference, the members included.
+fn obligations_reaching(
+    rows: &std::collections::BTreeMap<String, ObligationRow>,
+    edited: &[&str],
+) -> std::collections::BTreeSet<String> {
+    let mut reached: std::collections::BTreeSet<String> =
+        edited.iter().map(|name| (*name).to_owned()).collect();
+    loop {
+        let more: Vec<String> = rows
+            .iter()
+            .filter(|(name, (_, references))| {
+                !reached.contains(*name) && references.iter().any(|to| reached.contains(to))
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+        if more.is_empty() {
+            return reached;
+        }
+        reached.extend(more);
+    }
+}
+
+/// The states of the production example asked about in CL-45, each as the
+/// edits that differ from the example and the declarations they change: the
+/// example, the example again, a theorem's statement, a definition another
+/// module's definitions and theorems reach, and the example once more.
+type ObligationState = (
+    &'static [(&'static str, &'static str, &'static str)],
+    &'static [&'static str],
+);
+const OBLIGATION_STATES: [ObligationState; 5] = [
+    (&[], &[]),
+    (&[], &[]),
+    (
+        &[(
+            "src/Main.lex.tex",
+            "((quadruple 3) = 12)",
+            "(12 = (quadruple 3))",
+        )],
+        &["Main/quadruple_three"],
+    ),
+    (
+        &[(
+            "src/Kernel.lex.tex",
+            "body: (apply step (apply step value)),",
+            "body: (apply step value),",
+        )],
+        &["Kernel/applyTwice"],
+    ),
+    (&[], &[]),
+];
+
+/// Write the example's two modules as `state` has them.
+fn obligation_state(example: &Utf8Path, root: &Utf8Path, state: usize) {
+    for file in ["src/Main.lex.tex", "src/Kernel.lex.tex"] {
+        let mut text =
+            std::fs::read_to_string(example.join(file).as_std_path()).expect("an example file");
+        for (path, from, to) in OBLIGATION_STATES[state].0 {
+            if *path == file {
+                assert!(text.contains(from), "CL-45: {file} holds `{from}`");
+                text = text.replace(from, to);
+            }
+        }
+        std::fs::write(root.join(file).as_std_path(), text).expect("write");
+    }
+}
+
+/// CL-45.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn proof_obligations() {
+    use std::collections::{BTreeMap, BTreeSet};
+    let example = support::repo_root().join("examples/production");
+    let params = serde_json::json!({"selection": "all"});
+
+    // Each state asked of a process of its own, and of the command.
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for state in 0..OBLIGATION_STATES.len() {
+        let project = copy(&example);
+        obligation_state(&example, &project.root, state);
+        let before = support::file_set(&project.root);
+        let line = serve_request(&labels(&project.root), &[OBLIGATIONS], &params, "o");
+        let answer = serve_one(&project.root, &line);
+        let (exit, stdout, stderr) =
+            native(&project.root, &["--color", "never", "obligations", "--all"]);
+        assert_eq!(exit, 0, "CL-45: obligations exits 0: {stderr}");
+        assert_eq!(
+            obligations_body(&answer),
+            stdout,
+            "CL-45: state {state}: the facet's body is the command's stdout"
+        );
+        assert_eq!(
+            support::file_set(&project.root),
+            before,
+            "CL-45: the command and the facet write nothing"
+        );
+        if state == 0 {
+            // One identity: the IDs `build` publishes (§21.9).
+            let (exit, built, stderr) = native(
+                &project.root,
+                &["build", "--stdout", "--kind", "declarations", "--all"],
+            );
+            assert_eq!(exit, 0, "CL-45: build --stdout exits 0: {stderr}");
+            let built: serde_json::Value =
+                serde_json::from_str(&built).expect("the build document");
+            let mut published = BTreeMap::new();
+            for file in built["files"].as_array().expect("files") {
+                let file: serde_json::Value =
+                    serde_json::from_str(file["text"].as_str().expect("text")).expect("a file");
+                let module = file["module"].as_str().expect("a module").to_owned();
+                for row in file["declarations"].as_array().expect("rows") {
+                    published.insert(
+                        format!("{module}/{}", row["name"].as_str().expect("a name")),
+                        row["id"].as_str().expect("an ID").to_owned(),
+                    );
+                }
+            }
+            let stated: BTreeMap<String, String> = obligation_rows(&stdout)
+                .into_iter()
+                .map(|(name, (id, _))| (name, id))
+                .collect();
+            assert!(!stated.is_empty(), "CL-45: the example has obligations");
+            assert_eq!(
+                stated, published,
+                "CL-45: the IDs are those build publishes"
+            );
+        }
+        fresh.push(answer);
+        lines.push(line);
+    }
+
+    // One process kept across the states.
+    let kept_project = copy(&example);
+    let root = kept_project.root.clone();
+    let steps: Vec<(usize, Box<dyn FnOnce() + '_>)> = (1..OBLIGATION_STATES.len())
+        .map(|state| {
+            let (example, root) = (example.clone(), root.clone());
+            let step: Box<dyn FnOnce() + '_> =
+                Box::new(move || obligation_state(&example, &root, state));
+            (state, step)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, lines, steps);
+    assert_eq!(exit, 0, "CL-45: the kept process ends with 0");
+    assert_eq!(
+        kept, fresh,
+        "CL-45: a kept process answers every state as a process of its own does"
+    );
+
+    // A host that keeps a verdict under each ID: what it checks again.
+    let original = obligation_rows(&obligations_body(&kept[0]));
+    let mut judged: BTreeSet<String> = BTreeSet::new();
+    for (state, line) in kept.iter().enumerate() {
+        let now = obligation_rows(&obligations_body(line));
+        let unseen: BTreeSet<String> = now
+            .iter()
+            .filter(|(_, (id, _))| !judged.contains(id))
+            .map(|(name, _)| name.clone())
+            .collect();
+        let moved: BTreeSet<String> = now
+            .iter()
+            .filter(|(name, (id, _))| original.get(*name).map(|(was, _)| was) != Some(id))
+            .map(|(name, _)| name.clone())
+            .collect();
+        let expected = obligations_reaching(&now, OBLIGATION_STATES[state].1);
+        assert_eq!(
+            moved, expected,
+            "CL-45: state {state}: the IDs that moved are those of what was edited and of what reaches it"
+        );
+        match state {
+            0 => assert_eq!(
+                unseen.len(),
+                now.len(),
+                "CL-45: a first save checks everything"
+            ),
+            2 => assert_eq!(
+                unseen,
+                BTreeSet::from(["Main/quadruple_three".to_owned()]),
+                "CL-45: a theorem edit checks that theorem again and nothing else"
+            ),
+            3 => {
+                assert_eq!(
+                    unseen, expected,
+                    "CL-45: a definition edit checks what reaches it"
+                );
+                for name in [
+                    "Kernel/applyTwice",
+                    "Main/quadruple",
+                    "Main/quadruple_three",
+                ] {
+                    assert!(unseen.contains(name), "CL-45: {name} reaches the edit");
+                }
+                assert!(
+                    !unseen.contains("Main/sum_three") && unseen.len() < now.len(),
+                    "CL-45: what does not reach the edit is not checked again"
+                );
+            }
+            _ => assert!(
+                unseen.is_empty(),
+                "CL-45: state {state}: nothing changed, so nothing is checked again"
+            ),
+        }
+        judged.extend(now.into_values().map(|(id, _)| id));
+    }
+
+    // A refused project is answered as `check` answers it, with no document.
+    let refused = copy(&example);
+    std::fs::write(refused.root.join("src/Main.lex.tex").as_std_path(), BROKEN)
+        .expect("break the module");
+    let (check_exit, _, _) = native(&refused.root, &["check"]);
+    let (exit, stdout, _) = native(&refused.root, &["obligations"]);
+    assert_ne!(check_exit, 0, "CL-45: check refuses the broken module");
+    assert_eq!(exit, check_exit, "CL-45: obligations exits as check does");
+    assert!(
+        stdout.is_empty(),
+        "CL-45: a refused project prints no document"
+    );
+    eprintln!("CL-45: an edit gives new IDs to what it reaches and to nothing else");
 }
