@@ -42,7 +42,10 @@ pub fn descriptor_kappas() -> Result<(Kappa, Kappa), String> {
 /// per package makes it unique among packages linked together.
 #[must_use]
 pub fn export_name(package: &str, export: &str) -> String {
-    format!("{package}_{export}").chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect()
+    format!("{package}_{export}")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect()
 }
 
 /// The `c-core` translation unit of `entry`, exported as `name`.
@@ -54,7 +57,12 @@ pub fn export_name(package: &str, export: &str) -> String {
 /// bytes, a list, a record that holds itself, or a function type some closure
 /// of which captures one of those. A closure that captures its own function
 /// type is refused here too, since C holds closures by value.
-pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
+pub fn render(
+    program: &Program,
+    entry: u64,
+    name: &str,
+    program_kappa: &str,
+) -> Result<String, String> {
     render_with(Language::embedded_c()?, program, entry, name, program_kappa)
 }
 
@@ -64,7 +72,13 @@ pub fn render(program: &Program, entry: u64, name: &str, program_kappa: &str) ->
 /// # Errors
 ///
 /// As [`render`].
-pub fn render_with(language: &Language, program: &Program, entry: u64, name: &str, program_kappa: &str) -> Result<String, String> {
+pub fn render_with(
+    language: &Language,
+    program: &Program,
+    entry: u64,
+    name: &str,
+    program_kappa: &str,
+) -> Result<String, String> {
     let core = lower(program)?;
     Printer::new(language, &core).module(program, entry, name, program_kappa)
 }
@@ -86,8 +100,12 @@ pub fn lower(program: &Program) -> Result<imperative::CoreProgram, String> {
 ///
 /// As [`render`].
 pub fn admit(core: &imperative::CoreProgram) -> Result<(), String> {
-    if core.functions.iter().any(|function| function.heap) || core.records.iter().any(|record| record.heap) {
-        return Err("c-core realizes no heap storage, and this program holds or builds some".to_owned());
+    if core.functions.iter().any(|function| function.heap)
+        || core.records.iter().any(|record| record.heap)
+    {
+        return Err(
+            "c-core realizes no heap storage, and this program holds or builds some".to_owned(),
+        );
     }
     if let Some(ty) = self_holding_closure(core) {
         return Err(format!("c-core realizes no heap storage, and a closure of {ty:?} captures a value holding its own type"));
@@ -96,7 +114,8 @@ pub fn admit(core: &imperative::CoreProgram) -> Result<(), String> {
 }
 
 /// The flags every printed package is held to: the C11 subset, warning-free.
-pub const FLAGS: &str = "-std=c11 -pedantic -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Werror";
+pub const FLAGS: &str =
+    "-std=c11 -pedantic -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Werror";
 
 /// The files of a `c-core` package (the language-target row's `package`):
 /// `src/<name>.c` (runtime, program, export: one translation unit),
@@ -114,16 +133,32 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
     admit(core)?;
     let language = Language::embedded_c()?;
     let name = export_name(request.name, request.export);
-    let (runtime, renderer) = language_target(TARGET).map_or_else(|| Err(format!("no language target `{TARGET}`")), Ok)?.kappas()?;
+    let (runtime, renderer) = language_target(TARGET)
+        .map_or_else(|| Err(format!("no language target `{TARGET}`")), Ok)?
+        .kappas()?;
     let mut printer = Printer::of(language, request.lowered);
     let (source, printed_from) = printer.module_with_provenance(program, entry, &name, label)?;
-    let header = printer.interface(program, entry, &name, label)?.map_or_else(|| Err("the C module has no `interface` row".to_owned()), Ok)?;
+    let header = printer
+        .interface(program, entry, &name, label)?
+        .map_or_else(|| Err("the C module has no `interface` row".to_owned()), Ok)?;
     let source_path = format!("src/{}.c", request.name);
     let header_path = format!("include/{}.h", request.name);
-    let recursive: Vec<usize> = core.functions.iter().enumerate().filter(|(_, f)| f.recursive).map(|(at, _)| at).collect();
+    let recursive: Vec<usize> = core
+        .functions
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.recursive)
+        .map(|(at, _)| at)
+        .collect();
     let mut files = serde_json::Map::new();
-    files.insert(source_path.clone(), Kappa::of(source.as_bytes()).label().into());
-    files.insert(header_path.clone(), Kappa::of(header.as_bytes()).label().into());
+    files.insert(
+        source_path.clone(),
+        Kappa::of(source.as_bytes()).label().into(),
+    );
+    files.insert(
+        header_path.clone(),
+        Kappa::of(header.as_bytes()).label().into(),
+    );
     let provenance = serde_json::json!({
         "spec": "lexlean/c-provenance/1",
         "name": request.name,
@@ -143,8 +178,13 @@ pub fn package(request: &PackageRequest<'_>) -> Result<Vec<(String, Vec<u8>)>, S
         "files": files,
         "printed_from": printed_from,
     });
-    let provenance = crate::artifact::canonical_ser::to_file_bytes(&provenance).map_err(|error| format!("provenance: {error}"))?;
-    Ok(vec![(source_path, source.into_bytes()), (header_path, header.into_bytes()), ("provenance.json".to_owned(), provenance)])
+    let provenance = crate::artifact::canonical_ser::to_file_bytes(&provenance)
+        .map_err(|error| format!("provenance: {error}"))?;
+    Ok(vec![
+        (source_path, source.into_bytes()),
+        (header_path, header.into_bytes()),
+        ("provenance.json".to_owned(), provenance),
+    ])
 }
 
 /// A function type some closure of which captures a value that holds that
@@ -156,14 +196,28 @@ fn self_holding_closure(core: &imperative::CoreProgram) -> Option<Ty> {
     // Each function type's captured types, from its dispatcher's closure arms.
     let mut captures: BTreeMap<String, (Ty, Vec<Ty>)> = BTreeMap::new();
     for function in core.functions.iter().skip(core.calculus) {
-        let Some((_, ty)) = function.parameters.first() else { continue };
-        let entry = captures.entry(key(ty)).or_insert_with(|| (ty.clone(), Vec::new()));
+        let Some((_, ty)) = function.parameters.first() else {
+            continue;
+        };
+        let entry = captures
+            .entry(key(ty))
+            .or_insert_with(|| (ty.clone(), Vec::new()));
         for stmt in &function.body {
             if let imperative::Stmt::Switch { arms, .. } = stmt {
                 for arm in arms {
-                    if let imperative::ArmShape::Closure { function: closed, captured } = arm.shape {
+                    if let imperative::ArmShape::Closure {
+                        function: closed,
+                        captured,
+                    } = arm.shape
+                    {
                         if let Some(callee) = core.functions.get(closed as usize) {
-                            entry.1.extend(callee.parameters.iter().take(captured).map(|(_, ty)| ty.clone()));
+                            entry.1.extend(
+                                callee
+                                    .parameters
+                                    .iter()
+                                    .take(captured)
+                                    .map(|(_, ty)| ty.clone()),
+                            );
                         }
                     }
                 }
@@ -185,21 +239,36 @@ fn self_holding_closure(core: &imperative::CoreProgram) -> Option<Ty> {
             return false;
         }
         match ty {
-            Ty::Option { value } | Ty::List { element: value } => holds(value, target, core, captures, seen),
+            Ty::Option { value } | Ty::List { element: value } => {
+                holds(value, target, core, captures, seen)
+            }
             Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
                 holds(a, target, core, captures, seen) || holds(b, target, core, captures, seen)
             }
             Ty::Adt { index } => core.adts.get(*index as usize).is_some_and(|adt| {
-                adt.constructors.iter().flatten().any(|field| holds(field, target, core, captures, seen))
+                adt.constructors
+                    .iter()
+                    .flatten()
+                    .any(|field| holds(field, target, core, captures, seen))
             }),
-            Ty::Fn { .. } => captures
-                .get(&here)
-                .is_some_and(|(_, held)| held.iter().any(|capture| holds(capture, target, core, captures, seen))),
-            Ty::Unit | Ty::Bool | Ty::Nat | Ty::Int | Ty::Fixed { .. } | Ty::String | Ty::Bytes | Ty::Ordering => false,
+            Ty::Fn { .. } => captures.get(&here).is_some_and(|(_, held)| {
+                held.iter()
+                    .any(|capture| holds(capture, target, core, captures, seen))
+            }),
+            Ty::Unit
+            | Ty::Bool
+            | Ty::Nat
+            | Ty::Int
+            | Ty::Fixed { .. }
+            | Ty::String
+            | Ty::Bytes
+            | Ty::Ordering => false,
         }
     }
     captures.iter().find_map(|(target, (ty, held))| {
         let mut seen = BTreeSet::new();
-        held.iter().any(|capture| holds(capture, target, core, &captures, &mut seen)).then(|| ty.clone())
+        held.iter()
+            .any(|capture| holds(capture, target, core, &captures, &mut seen))
+            .then(|| ty.clone())
     })
 }

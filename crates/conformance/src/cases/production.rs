@@ -597,26 +597,48 @@ pub fn run(id: &str) {
                 .find(|target| target.id == "c-core")
                 .expect("PD-13: the registry holds c-core");
             assert!(!descriptor.allocation, "PD-13: c-core allocates nothing");
-            assert_eq!((descriptor.natural_bits, descriptor.integer_bits), (64, 64), "PD-13: 64-bit representations");
+            assert_eq!(
+                (descriptor.natural_bits, descriptor.integer_bits),
+                (64, 64),
+                "PD-13: 64-bit representations"
+            );
             let project = P::copy_example("production");
             let main = project.read_raw(MAIN);
-            let declared = main.lines().filter(|line| line.contains("production: {") && line.contains("c-core")).count();
-            assert_eq!(declared, 4, "PD-13: the example declares c-core on its four roots that need no allocation");
+            let declared = main
+                .lines()
+                .filter(|line| line.contains("production: {") && line.contains("c-core"))
+                .count();
+            assert_eq!(
+                declared, 4,
+                "PD-13: the example declares c-core on its four roots that need no allocation"
+            );
             let report = main_report(&project);
             for name in ["checkedSum", "halvings", "quadruple", "shapeArea"] {
                 let realized = root(&report, name);
-                assert_eq!(effects(realized, "c-core"), effects(realized, "rust-core"), "PD-13: {name} realizes on c-core what it realizes on rust-core");
+                assert_eq!(
+                    effects(realized, "c-core"),
+                    effects(realized, "rust-core"),
+                    "PD-13: {name} realizes on c-core what it realizes on rust-core"
+                );
             }
             let mutated = P::copy_example("production");
             let main = mutated.read_raw(MAIN);
             // Whatever other targets sumAll declares, c-core sorts first.
             let allocating = "effects: [allocation, overflow, recursion], targets: [";
-            assert_eq!(main.matches(allocating).count(), 1, "PD-13: sumAll declares allocation");
-            mutated.write_raw(MAIN, &main.replacen(allocating, &format!("{allocating}c-core, "), 1));
+            assert_eq!(
+                main.matches(allocating).count(),
+                1,
+                "PD-13: sumAll declares allocation"
+            );
+            mutated.write_raw(
+                MAIN,
+                &main.replacen(allocating, &format!("{allocating}c-core, "), 1),
+            );
             let error = mutated.check_fails_with("LLT4005");
             let text = error.to_string();
             assert!(
-                text.contains("`Production.Main.sumAll` is not eligible for target `c-core`") && text.contains("requires heap allocation"),
+                text.contains("`Production.Main.sumAll` is not eligible for target `c-core`")
+                    && text.contains("requires heap allocation"),
                 "PD-13: {text}"
             );
             mutated.assert_no_backend_output_with("LLT4005");

@@ -13,10 +13,10 @@
 //! where this module and the LexLean evaluator disagree, the evaluator wins,
 //! and the fixture theorems make every disagreement a failed verification.
 
+pub mod c;
 pub mod check;
 pub mod imperative;
 pub mod interp;
-pub mod c;
 pub mod language;
 pub mod library;
 pub mod realization;

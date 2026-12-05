@@ -84,19 +84,22 @@ pub struct LanguageTarget {
 }
 
 /// The language targets, in registry order.
-pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
-    id: "ts-std",
-    manifest_spec: "lexlean/ts-package/1",
-    module: TS_PATH,
-    descriptor_kappas: super::ts::descriptor_kappas,
-    package: super::ts::package,
-}, LanguageTarget {
-    id: "c-core",
-    manifest_spec: "lexlean/c-package/1",
-    module: C_PATH,
-    descriptor_kappas: super::c::descriptor_kappas,
-    package: super::c::package,
-}];
+pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[
+    LanguageTarget {
+        id: "ts-std",
+        manifest_spec: "lexlean/ts-package/1",
+        module: TS_PATH,
+        descriptor_kappas: super::ts::descriptor_kappas,
+        package: super::ts::package,
+    },
+    LanguageTarget {
+        id: "c-core",
+        manifest_spec: "lexlean/c-package/1",
+        module: C_PATH,
+        descriptor_kappas: super::c::descriptor_kappas,
+        package: super::c::package,
+    },
+];
 
 impl LanguageTarget {
     /// The runtime's and the renderer's κ-labels, as the descriptor records

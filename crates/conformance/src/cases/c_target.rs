@@ -19,7 +19,12 @@ const LEVELS: [&str; 2] = ["-O0", "-O2"];
 fn c_backed(id: &str) -> bool {
     let found: Vec<bool> = COMPILERS
         .iter()
-        .map(|cc| Command::new(cc).arg("--version").output().is_ok_and(|output| output.status.success()))
+        .map(|cc| {
+            Command::new(cc)
+                .arg("--version")
+                .output()
+                .is_ok_and(|output| output.status.success())
+        })
         .collect();
     if found.iter().all(|present| *present) {
         return true;
@@ -38,27 +43,53 @@ fn flags() -> Vec<&'static str> {
 
 /// Compiles `sources` with `cc` at `level` under the flags and the
 /// undefined-behaviour sanitizer into `out` (an object when `object`).
-fn compile(cc: &str, level: &str, sources: &[&Utf8Path], include: Option<&Utf8Path>, out: &Utf8Path, object: bool) -> Result<(), String> {
+fn compile(
+    cc: &str,
+    level: &str,
+    sources: &[&Utf8Path],
+    include: Option<&Utf8Path>,
+    out: &Utf8Path,
+    object: bool,
+) -> Result<(), String> {
     let mut command = Command::new(cc);
-    command.args(flags()).arg(level).args(["-fsanitize=undefined", "-fno-sanitize-recover=all"]);
+    command
+        .args(flags())
+        .arg(level)
+        .args(["-fsanitize=undefined", "-fno-sanitize-recover=all"]);
     if let Some(dir) = include {
         command.arg("-I").arg(dir.as_str());
     }
     if object {
         command.arg("-c");
     }
-    command.args(sources.iter().map(|source| source.as_str())).arg("-o").arg(out.as_str());
+    command
+        .args(sources.iter().map(|source| source.as_str()))
+        .arg("-o")
+        .arg(out.as_str());
     let output = command.output().map_err(|error| format!("{cc}: {error}"))?;
     if output.status.success() {
         Ok(())
     } else {
-        Err(format!("{cc} {level}: {}", String::from_utf8_lossy(&output.stderr).lines().take(6).collect::<Vec<_>>().join("\n")))
+        Err(format!(
+            "{cc} {level}: {}",
+            String::from_utf8_lossy(&output.stderr)
+                .lines()
+                .take(6)
+                .collect::<Vec<_>>()
+                .join("\n")
+        ))
     }
 }
 
 fn run(binary: &Utf8Path) -> String {
-    let output = Command::new(binary.as_str()).output().expect("a compiled program runs");
-    format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr))
+    let output = Command::new(binary.as_str())
+        .output()
+        .expect("a compiled program runs");
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
 }
 
 /// A C expression that holds when `a` and `b`, both of `ty`, are equal. It
@@ -83,10 +114,21 @@ fn equal(a: &str, b: &str, ty: &Ty, adts: &[Adt]) -> Option<String> {
         }
         Ty::Adt { index } => {
             let mut cases = String::from("1");
-            for (tag, fields) in adts.get(usize::try_from(*index).ok()?)?.constructors.iter().enumerate().rev() {
+            for (tag, fields) in adts
+                .get(usize::try_from(*index).ok()?)?
+                .constructors
+                .iter()
+                .enumerate()
+                .rev()
+            {
                 let mut all = String::from("1");
                 for (at, field) in fields.iter().enumerate() {
-                    let eq = equal(&format!("{a}.u.c{tag}.f{at}"), &format!("{b}.u.c{tag}.f{at}"), field, adts)?;
+                    let eq = equal(
+                        &format!("{a}.u.c{tag}.f{at}"),
+                        &format!("{b}.u.c{tag}.f{at}"),
+                        field,
+                        adts,
+                    )?;
                     all = format!("{all} && {eq}");
                 }
                 cases = format!("({a}.tag == {tag} ? ({all}) : {cases})");
@@ -103,16 +145,35 @@ fn equal(a: &str, b: &str, ty: &Ty, adts: &[Adt]) -> Option<String> {
 fn harness(language: &Language, fixture: &Fixture) -> Option<String> {
     let core = c::lower(&fixture.program).ok()?;
     let printer = Printer::new(language, &core);
-    let root = fixture.program.functions.get(usize::try_from(fixture.entry).ok()?)?;
-    let fallible = core.functions.get(usize::try_from(fixture.entry).ok()?)?.fallible;
-    let args: Vec<String> =
-        fixture.arguments.iter().zip(&root.types).map(|(value, ty)| printer.literal_text(value, ty).ok()).collect::<Option<_>>()?;
+    let root = fixture
+        .program
+        .functions
+        .get(usize::try_from(fixture.entry).ok()?)?;
+    let fallible = core
+        .functions
+        .get(usize::try_from(fixture.entry).ok()?)?
+        .fallible;
+    let args: Vec<String> = fixture
+        .arguments
+        .iter()
+        .zip(&root.types)
+        .map(|(value, ty)| printer.literal_text(value, ty).ok())
+        .collect::<Option<_>>()?;
     let check = match &fixture.expected {
         Outcome::Value { value, .. } => {
             let expected = printer.literal_text(value, &root.result).ok()?;
             let got = if fallible { "r.value.value" } else { "r.value" };
-            let eq = equal(got, &format!("({expected})"), &root.result, &fixture.program.adts)?;
-            if fallible { format!("!r.value.overflow && {eq}") } else { eq }
+            let eq = equal(
+                got,
+                &format!("({expected})"),
+                &root.result,
+                &fixture.program.adts,
+            )?;
+            if fallible {
+                format!("!r.value.overflow && {eq}")
+            } else {
+                eq
+            }
         }
         Outcome::Overflow { .. } if fallible => "r.value.overflow".to_owned(),
         Outcome::Overflow { .. } | Outcome::Stuck | Outcome::Exhausted => return None,
@@ -135,10 +196,22 @@ struct Sweep {
 
 /// Prints every fixture with `language`, compiles each under the flags with
 /// `compilers` at `levels`, and runs those with a checked outcome.
-fn sweep(language: &Language, fixtures: &[(String, Fixture)], dir: &Utf8Path, compilers: &[&str], levels: &[&str]) -> Sweep {
+fn sweep(
+    language: &Language,
+    fixtures: &[(String, Fixture)],
+    dir: &Utf8Path,
+    compilers: &[&str],
+    levels: &[&str],
+) -> Sweep {
     let mut out = Sweep::default();
     for (name, fixture) in fixtures {
-        let text = match c::render_with(language, &fixture.program, fixture.entry, "run", "blake3:case") {
+        let text = match c::render_with(
+            language,
+            &fixture.program,
+            fixture.entry,
+            "run",
+            "blake3:case",
+        ) {
             Ok(text) => text,
             Err(reason) => {
                 out.refused.push((name.clone(), reason));
@@ -148,7 +221,11 @@ fn sweep(language: &Language, fixtures: &[(String, Fixture)], dir: &Utf8Path, co
         out.printed += 1;
         let main = harness(language, fixture);
         let source = dir.join(format!("{name}.c"));
-        std::fs::write(&source, format!("{text}{}", main.clone().unwrap_or_default())).expect("write the fixture's C");
+        std::fs::write(
+            &source,
+            format!("{text}{}", main.clone().unwrap_or_default()),
+        )
+        .expect("write the fixture's C");
         let binary = dir.join(name);
         'builds: for cc in compilers {
             for level in levels {
@@ -159,7 +236,10 @@ fn sweep(language: &Language, fixtures: &[(String, Fixture)], dir: &Utf8Path, co
                 if main.is_some() {
                     let said = run(&binary);
                     if said.trim() != "pass" {
-                        out.failed.push(format!("{name}: {cc} {level}: {}", said.lines().take(3).collect::<Vec<_>>().join(" | ")));
+                        out.failed.push(format!(
+                            "{name}: {cc} {level}: {}",
+                            said.lines().take(3).collect::<Vec<_>>().join(" | ")
+                        ));
                         break 'builds;
                     }
                 }
@@ -177,17 +257,27 @@ fn sweep(language: &Language, fixtures: &[(String, Fixture)], dir: &Utf8Path, co
 fn production_packages(dir: &Utf8Path) -> (P, Vec<(String, String)>) {
     let project = P::copy_example("production");
     let main = project.read_raw("src/Main.lex.tex");
-    let declared = main.lines().filter(|line| line.contains("production: {") && line.contains("c-core")).count();
-    assert_eq!(declared, 4, "CL-43: the example declares c-core on its four no-allocation roots");
+    let declared = main
+        .lines()
+        .filter(|line| line.contains("production: {") && line.contains("c-core"))
+        .count();
+    assert_eq!(
+        declared, 4,
+        "CL-43: the example declares c-core on its four no-allocation roots"
+    );
     let (exit, targets, stderr) = project.cli(&["production", "targets"]);
     assert_eq!(exit, 0, "CL-43: production targets: {stderr}");
-    let targets: serde_json::Value = serde_json::from_str(&targets).expect("the descriptor document");
+    let targets: serde_json::Value =
+        serde_json::from_str(&targets).expect("the descriptor document");
     let descriptor = targets["targets"]
         .as_array()
         .and_then(|rows| rows.iter().find(|row| row["id"] == c::TARGET))
         .expect("CL-43: the descriptor document lists c-core")
         .clone();
-    assert_eq!(descriptor["allocation"], false, "CL-43: c-core allocates nothing");
+    assert_eq!(
+        descriptor["allocation"], false,
+        "CL-43: c-core allocates nothing"
+    );
     let roots = ["checkedSum", "halvings", "quadruple", "shapeArea"];
     let request = serde_json::json!({
         "spec": "lexlean/production-request/2",
@@ -199,39 +289,71 @@ fn production_packages(dir: &Utf8Path) -> (P, Vec<(String, String)>) {
     });
     project.write("c-core.json", &request.to_string());
     let (exit, first, stderr) = project.cli(&["production", "project", "--request", "c-core.json"]);
-    assert_eq!(exit, 0, "CL-43: production project answers c-core: {stderr}");
+    assert_eq!(
+        exit, 0,
+        "CL-43: production project answers c-core: {stderr}"
+    );
     let (_, second, _) = project.cli(&["production", "project", "--request", "c-core.json"]);
-    assert_eq!(first, second, "CL-43: a second projection is the same bytes");
-    let document: serde_json::Value = serde_json::from_str(&first).expect("the projection document");
-    assert_eq!(document["certified"], false, "CL-43: the projection certifies nothing");
+    assert_eq!(
+        first, second,
+        "CL-43: a second projection is the same bytes"
+    );
+    let document: serde_json::Value =
+        serde_json::from_str(&first).expect("the projection document");
+    assert_eq!(
+        document["certified"], false,
+        "CL-43: the projection certifies nothing"
+    );
     let files: Vec<(String, String)> = document["files"]
         .as_array()
         .expect("the projection's files")
         .iter()
-        .map(|file| (file["path"].as_str().unwrap_or_default().to_owned(), file["text"].as_str().unwrap_or_default().to_owned()))
+        .map(|file| {
+            (
+                file["path"].as_str().unwrap_or_default().to_owned(),
+                file["text"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
         .collect();
     for root in roots {
         let package = root.to_lowercase();
-        for file in [format!("src/{package}.c"), format!("include/{package}.h"), "provenance.json".to_owned(), "lexlean-package.json".to_owned()] {
+        for file in [
+            format!("src/{package}.c"),
+            format!("include/{package}.h"),
+            "provenance.json".to_owned(),
+            "lexlean-package.json".to_owned(),
+        ] {
             assert!(
-                files.iter().any(|(path, _)| path.ends_with(&format!("c-core/{package}/{file}"))),
+                files
+                    .iter()
+                    .any(|(path, _)| path.ends_with(&format!("c-core/{package}/{file}"))),
                 "CL-43: package {package} holds {file}"
             );
         }
     }
-    for (path, text) in files.iter().filter(|(path, _)| path.ends_with("lexlean-package.json")) {
+    for (path, text) in files
+        .iter()
+        .filter(|(path, _)| path.ends_with("lexlean-package.json"))
+    {
         let manifest: serde_json::Value = serde_json::from_str(text).expect("a package manifest");
-        assert_eq!(manifest["spec"], "lexlean/c-package/1", "CL-43: {path} names the C package spec");
+        assert_eq!(
+            manifest["spec"], "lexlean/c-package/1",
+            "CL-43: {path} names the C package spec"
+        );
     }
     for (path, text) in &files {
         let to = dir.join(path);
-        std::fs::create_dir_all(to.parent().expect("a package path has a parent")).expect("a package directory");
+        std::fs::create_dir_all(to.parent().expect("a package path has a parent"))
+            .expect("a package directory");
         std::fs::write(&to, text).expect("write a package file");
     }
     // `build` certifies no c-core package.
     let (exit, _, stderr) = project.cli(&["production", "build", "--request", "c-core.json"]);
     assert_ne!(exit, 0, "CL-43: production build refuses c-core");
-    assert!(stderr.contains("cannot certify"), "CL-43: the refusal says c-core is projected uncertified only: {stderr}");
+    assert!(
+        stderr.contains("cannot certify"),
+        "CL-43: the refusal says c-core is projected uncertified only: {stderr}"
+    );
     (project, files)
 }
 
@@ -241,10 +363,16 @@ pub(crate) fn c_core_projection() {
     if !c_backed("CL-43") {
         return;
     }
-    let temp = tempfile::Builder::new().prefix("lexlean-c-core-").tempdir().expect("tempdir");
+    let temp = tempfile::Builder::new()
+        .prefix("lexlean-c-core-")
+        .tempdir()
+        .expect("tempdir");
     let dir = Utf8PathBuf::from_path_buf(temp.path().to_path_buf()).expect("utf8 tempdir");
     let all: Vec<(String, Fixture)> =
-        fixtures(support::repo_root().join("compiler/fixtures").as_std_path()).expect("the fixtures").into_iter().collect();
+        fixtures(support::repo_root().join("compiler/fixtures").as_std_path())
+            .expect("the fixtures")
+            .into_iter()
+            .collect();
     let language = Language::embedded_c().expect("the C module");
 
     // 1. Every fixture: refused only when it needs what c-core has no row
@@ -255,58 +383,137 @@ pub(crate) fn c_core_projection() {
     let base = dir.join("fixtures");
     std::fs::create_dir_all(&base).expect("a sweep directory");
     let swept = sweep(language, &all, &base, &COMPILERS, &LEVELS);
-    assert!(swept.failed.is_empty(), "CL-43: printed fixtures fail:\n{}", swept.failed.join("\n"));
+    assert!(
+        swept.failed.is_empty(),
+        "CL-43: printed fixtures fail:\n{}",
+        swept.failed.join("\n")
+    );
     for (name, reason) in &swept.refused {
-        let program = &all.iter().find(|(found, _)| found == name).expect("a refused fixture").1.program;
-        let heap = lexlean::calculus::imperative::lower(program)
-            .is_ok_and(|core| core.functions.iter().any(|f| f.heap) || core.records.iter().any(|r| r.heap));
-        let heap_family = ["type/string", "type/bytes", "type/list", "lit/string", "lit/bytes", "lit/nil", "lit/cons"]
+        let program = &all
             .iter()
-            .any(|row| reason.contains(&format!("has no row `{row}`")));
+            .find(|(found, _)| found == name)
+            .expect("a refused fixture")
+            .1
+            .program;
+        let heap = lexlean::calculus::imperative::lower(program).is_ok_and(|core| {
+            core.functions.iter().any(|f| f.heap) || core.records.iter().any(|r| r.heap)
+        });
+        let heap_family = [
+            "type/string",
+            "type/bytes",
+            "type/list",
+            "lit/string",
+            "lit/bytes",
+            "lit/nil",
+            "lit/cons",
+        ]
+        .iter()
+        .any(|row| reason.contains(&format!("has no row `{row}`")));
         assert!(
             heap || heap_family || reason.contains("holding its own type"),
             "CL-43: {name} is refused although it needs no heap storage, string, bytes or list: {reason}"
         );
     }
-    assert!(swept.printed >= 40 && swept.run >= 30, "CL-43: {} printed, {} run: too few to be evidence", swept.printed, swept.run);
-    eprintln!("CL-43: {} fixtures printed, {} run against the interpreter, {} refused for heap storage", swept.printed, swept.run, swept.refused.len());
+    assert!(
+        swept.printed >= 40 && swept.run >= 30,
+        "CL-43: {} printed, {} run: too few to be evidence",
+        swept.printed,
+        swept.run
+    );
+    eprintln!(
+        "CL-43: {} fixtures printed, {} run against the interpreter, {} refused for heap storage",
+        swept.printed,
+        swept.run,
+        swept.refused.len()
+    );
 
     // 2. Freestanding: a package's translation unit needs no symbol from
     //    outside it, so it links with no C library.
     for (name, fixture) in &all {
-        let Ok(text) = c::render(&fixture.program, fixture.entry, "run", "blake3:case") else { continue };
+        let Ok(text) = c::render(&fixture.program, fixture.entry, "run", "blake3:case") else {
+            continue;
+        };
         let source = dir.join("freestanding.c");
         std::fs::write(&source, text).expect("write");
         let object = dir.join("freestanding.o");
         let status = Command::new("gcc")
             .args(flags())
-            .args(["-O2", "-ffreestanding", "-nostdlib", "-c", source.as_str(), "-o", object.as_str()])
+            .args([
+                "-O2",
+                "-ffreestanding",
+                "-nostdlib",
+                "-c",
+                source.as_str(),
+                "-o",
+                object.as_str(),
+            ])
             .status()
             .expect("gcc runs");
         assert!(status.success(), "CL-43: {name} compiles freestanding");
-        let undefined = Command::new("nm").args(["-u", object.as_str()]).output().expect("nm runs");
-        assert!(undefined.stdout.is_empty(), "CL-43: {name} needs {}", String::from_utf8_lossy(&undefined.stdout));
+        let undefined = Command::new("nm")
+            .args(["-u", object.as_str()])
+            .output()
+            .expect("nm runs");
+        assert!(
+            undefined.stdout.is_empty(),
+            "CL-43: {name} needs {}",
+            String::from_utf8_lossy(&undefined.stdout)
+        );
     }
 
     // 3. Planted defects, each one row or one runtime line of the module:
     //    each makes some fixture fail.
     let source = std::str::from_utf8(embedded_bytes(C_PATH).expect("embedded")).expect("UTF-8");
     let plants: [(&str, &str, &str); 6] = [
-        ("a dropped overflow test", "\"if (v{name}_r.overflow) return ({result}){{ .overflow = true }};\"", "\"(void)v{name}_r.overflow;\""),
-        ("nat_mul for nat_add", "\"ll_nat_add({a0}, {a1})\"", "\"ll_nat_mul({a0}, {a1})\""),
-        ("an unguarded signed multiply", "\"ll_int_mul({a0}, {a1})\"", "\"(ll_r_int64_t){{ .value = {a0} * {a1} }}\""),
-        ("a shift without its width guard", "\"ll_shift_left_{k}({a0}, {a1})\"", "\"({type}){{ .some = true, .value = {a0} << {a1} }}\""),
-        ("a narrow multiply without widening", "uint64_t p = (uint64_t)a * b;", "int p = a * b;"),
-        ("swapped arms", "key := \"test/true\", lines := (cons \"{m}\"", "key := \"test/true\", lines := (cons \"!{m}\""),
+        (
+            "a dropped overflow test",
+            "\"if (v{name}_r.overflow) return ({result}){{ .overflow = true }};\"",
+            "\"(void)v{name}_r.overflow;\"",
+        ),
+        (
+            "nat_mul for nat_add",
+            "\"ll_nat_add({a0}, {a1})\"",
+            "\"ll_nat_mul({a0}, {a1})\"",
+        ),
+        (
+            "an unguarded signed multiply",
+            "\"ll_int_mul({a0}, {a1})\"",
+            "\"(ll_r_int64_t){{ .value = {a0} * {a1} }}\"",
+        ),
+        (
+            "a shift without its width guard",
+            "\"ll_shift_left_{k}({a0}, {a1})\"",
+            "\"({type}){{ .some = true, .value = {a0} << {a1} }}\"",
+        ),
+        (
+            "a narrow multiply without widening",
+            "uint64_t p = (uint64_t)a * b;",
+            "int p = a * b;",
+        ),
+        (
+            "swapped arms",
+            "key := \"test/true\", lines := (cons \"{m}\"",
+            "key := \"test/true\", lines := (cons \"!{m}\"",
+        ),
     ];
     for (plant, from, to) in plants {
-        assert!(source.contains(from), "CL-43: plant `{plant}`: the module holds no {from:?}");
-        let planted = Language::decode(&source.replacen(from, to, 1)).expect("a planted module decodes");
+        assert!(
+            source.contains(from),
+            "CL-43: plant `{plant}`: the module holds no {from:?}"
+        );
+        let planted =
+            Language::decode(&source.replacen(from, to, 1)).expect("a planted module decodes");
         let at = dir.join(plant.replace(' ', "-"));
         std::fs::create_dir_all(&at).expect("a plant directory");
         let swept = sweep(&planted, &all, &at, &COMPILERS, &LEVELS);
-        assert!(!swept.failed.is_empty(), "CL-43: the planted defect `{plant}` is not caught");
-        eprintln!("CL-43: planted `{plant}`: {} fixtures fail", swept.failed.len());
+        assert!(
+            !swept.failed.is_empty(),
+            "CL-43: the planted defect `{plant}` is not caught"
+        );
+        eprintln!(
+            "CL-43: planted `{plant}`: {} fixtures fail",
+            swept.failed.len()
+        );
     }
 
     // 4. The production example's four no-allocation roots, through
@@ -343,7 +550,10 @@ int main(void) {\n\
         for level in LEVELS {
             let binary = packages.join("caller");
             let mut command = Command::new(cc);
-            command.args(flags()).arg(level).args(["-fsanitize=undefined", "-fno-sanitize-recover=all"]);
+            command
+                .args(flags())
+                .arg(level)
+                .args(["-fsanitize=undefined", "-fno-sanitize-recover=all"]);
             for include in &includes {
                 command.arg("-I").arg(include.as_str());
             }
@@ -353,8 +563,16 @@ int main(void) {\n\
                 .arg(binary.as_str())
                 .output()
                 .expect("the compiler runs");
-            assert!(output.status.success(), "CL-43: {cc} {level}: the packages and their headers build a caller: {}", String::from_utf8_lossy(&output.stderr));
-            assert_eq!(run(&binary).trim(), "pass", "CL-43: {cc} {level}: the production roots meet their theorems and width edges");
+            assert!(
+                output.status.success(),
+                "CL-43: {cc} {level}: the packages and their headers build a caller: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert_eq!(
+                run(&binary).trim(),
+                "pass",
+                "CL-43: {cc} {level}: the production roots meet their theorems and width edges"
+            );
         }
     }
 }
