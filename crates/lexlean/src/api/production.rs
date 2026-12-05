@@ -2427,3 +2427,144 @@ mod tests {
             .contains("evidence/attestation.json"));
     }
 }
+
+/// The fuel a run of a production root is given: steps of the reference
+/// interpreter (§17.14).
+pub const RUN_FUEL: u64 = 1 << 34;
+
+/// What a run of a production root on byte arguments computed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Run {
+    /// The project's source identity.
+    pub source_id: Kappa,
+    /// The project's semantic identity.
+    pub semantic_id: Kappa,
+    /// The bytes the root returned.
+    pub bytes: Vec<u8>,
+    /// The interpreter steps the run charged.
+    pub steps: u64,
+}
+
+/// Run the production root `root` (its full name, as an eligibility report
+/// states it) on `arguments`, each a `Bytes` value, with the reference
+/// interpreter: the evaluator the fixture theorems confirm against
+/// `TargetSemantics.eval` (§17.14). The root must be eligible, as for
+/// `production build`, and must return `Bytes`.
+///
+/// Nothing is certified and nothing is written: this is the meaning of the
+/// projection computed directly, for a host that wants a generator's bytes
+/// now and the certified package later.
+///
+/// # Errors
+///
+/// `LLC0202` when `root` is not a production root of the entrypoint
+/// closure, and `LLC0001` when the run is stuck, exhausts its fuel,
+/// overflows, or returns something that is not `Bytes`.
+pub fn run(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, LexLeanError> {
+    engine.bound("production", run_inner(engine, root, arguments))
+}
+
+fn run_inner(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, LexLeanError> {
+    use crate::calculus::{Outcome, Value};
+    let project = &engine.project;
+    let shared = engine.checked_shared(&Selection::Entrypoints)?;
+    let (checked, _lock) = &*shared;
+    let linked = crate::production::lower::linked_modules(checked);
+    let all_roots =
+        crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
+    let Some(found) = all_roots.iter().find(|row| row.report.root == root) else {
+        return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+            code!("LLC0202"),
+            format!("`{root}` is not a production root of the project's entrypoint closure"),
+        )));
+    };
+    let lowered = crate::production::lower::lower_root(
+        &linked,
+        &found.module,
+        &found.name,
+        found.report,
+        &project.config.limits,
+    )
+    .map_err(LexLeanError::from_diagnostic)?;
+    let values: Vec<Value> = arguments
+        .iter()
+        .map(|bytes| Value::Bytes { hex: hex_of(bytes) })
+        .collect();
+    let refused = |what: String| {
+        LexLeanError::from_diagnostic(Diagnostic::new(
+            code!("LLC0001"),
+            format!("root `{root}`: {what}"),
+        ))
+    };
+    match run_deep(&lowered.program, lowered.entry(), &values) {
+        Outcome::Value {
+            value: Value::Bytes { hex },
+            steps,
+        } => Ok(Run {
+            source_id: checked.source_id,
+            semantic_id: checked.semantic_id,
+            bytes: bytes_of(&hex).ok_or_else(|| refused("the result is not hex".to_owned()))?,
+            steps,
+        }),
+        Outcome::Value { .. } => Err(refused("the result is not `Bytes`".to_owned())),
+        Outcome::Overflow { steps } => Err(refused(format!("overflow after {steps} steps"))),
+        Outcome::Stuck => Err(refused(
+            "the run is stuck: the arguments do not fit the root's parameters".to_owned(),
+        )),
+        Outcome::Exhausted => Err(refused(format!("the run spent its {RUN_FUEL} steps"))),
+    }
+}
+
+/// The stack a run is given where the host has threads. The reference
+/// interpreter recurses on the host stack once per nested evaluation, so a
+/// generator that recurses over its seed needs stack in proportion to the
+/// seed: Verdant's SVG generator overflows the 8 MiB main stack at a seed of
+/// 4 KiB. The size is reserved address space, committed only as it is used.
+pub const RUN_STACK_BYTES: usize = 4 << 30;
+
+fn run_deep(
+    program: &Program,
+    entry: u64,
+    values: &[crate::calculus::Value],
+) -> crate::calculus::Outcome {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let ran = std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .name("lexlean-run".to_owned())
+                .stack_size(RUN_STACK_BYTES)
+                .spawn_scoped(scope, || {
+                    crate::calculus::interp::run(program, RUN_FUEL, entry, values)
+                })
+                .map(|handle| handle.join())
+        });
+        match ran {
+            Ok(Ok(outcome)) => return outcome,
+            // No thread could be made: run on this one.
+            Err(_) => {}
+            Ok(Err(panic)) => std::panic::resume_unwind(panic),
+        }
+    }
+    crate::calculus::interp::run(program, RUN_FUEL, entry, values)
+}
+
+fn hex_of(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// Bytes from hex, or `None`.
+#[must_use]
+pub fn bytes_of(hex: &str) -> Option<Vec<u8>> {
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
+        .collect()
+}

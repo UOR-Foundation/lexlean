@@ -44,6 +44,20 @@ and Unreleased holds what has landed since.
   same modules and the loaded project is the same (`CL-38`, §23.4). A save that changes nothing then
   makes no check; answers are unchanged byte for byte, and `elaborations` counts the checks an answer
   is computed from, kept or made.
+- A model's media from its router: `lexlean production run --root <ROOT> --argument <HEX|@PATH>...`
+  runs a production root on `Bytes` arguments with the reference interpreter (§17.14) and writes
+  the bytes it returns, certifying nothing (`CL-39`, §24.7); `serve` answers every media type it does
+  not offer itself with the generator at `params.generator` run on `params.seed`, the body byte for
+  byte `production run`'s stdout (`body`, or `body_hex` for bytes that are not UTF-8) under the
+  κ-label of the bytes, spec `lexlean/generated/1`, and with no media types adds the router's own
+  list as `text/vnd.lexlean.generator-facets` (§23.4). `timing` reports the interpreter's steps. A
+  run gets a thread with a 4 GiB reserved stack where the host has threads, since the interpreter
+  recurses on the host stack.
+- The reference interpreter (§17.14) keeps its own stack and conses in constant work: a run's depth
+  is bounded by its fuel and memory, not the host's stack, so a generator that recurses once per seed
+  byte runs in a browser worker at any seed its fuel allows, and a list walk is linear in time as it is
+  in steps. Every outcome and step count is unchanged: all `compiler/fixtures` programs, at their
+  stated arguments and on 130,320 seeded random runs, give byte-identical outcomes before and after.
 - `serve` answers the projection: `application/vnd.lexlean.production-projection+json`, whose body is
   byte for byte what `production project --request` prints for the request object held inline at
   `params.request` (`CL-37`, §23.4). The facets of one request now share one check of the project, so
