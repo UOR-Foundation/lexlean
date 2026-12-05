@@ -80,6 +80,19 @@ pub(crate) struct SharedChecks {
     linked: u64,
 }
 
+/// Count `count` checks asked for by an answer `serve` takes from one kept
+/// before (§23.4): the checks the kept answer was computed from, so that
+/// `elaborations` is what a fresh process states.
+pub(crate) fn count_asked(count: u64) {
+    ASKED.with(|asked| asked.set(asked.get() + count));
+}
+
+/// Walk the source roots of the project whose configuration is `config`,
+/// as a check does: a reader that keeps an answer notes the listing afresh.
+pub(crate) fn walk_source_roots(config: &Utf8Path) -> bool {
+    Engine::load(config).is_ok_and(|engine| engine.project.all_modules().is_ok())
+}
+
 /// Open a scope in which checks are shared (`serve`, §23.4).
 pub(crate) fn share_checks() -> SharedChecks {
     SHARED.with(|shared| *shared.borrow_mut() = Some(Vec::new()));
