@@ -93,6 +93,9 @@ fn compile_and_run(
     run_bounded(directory, &arguments)
 }
 
+/// Fixtures per Kotlin compilation in CL-47's differential.
+const BATCH: usize = 12;
+
 /// How long the projected program may run: every case here ends in well
 /// under a second, so a run past this does not terminate where the
 /// interpreter does, and fails rather than holding the machine.
@@ -354,8 +357,10 @@ fn differential() {
     let dir = support::repo_root().join("compiler/fixtures");
     let fixtures = lexlean::calculus::fixtures(dir.as_std_path()).expect("the fixtures");
     let work = tempfile::tempdir().expect("tempdir");
-    let mut sources = Vec::new();
-    let mut main = String::from("fun main() {\n");
+    // Compiled and run in batches, so the Kotlin compiler stays within its
+    // 1 GB heap: one jar and one bounded JVM per batch.
+    let mut batches: Vec<(Vec<String>, String)> = Vec::new();
+    let mut rendered_count = 0;
     let mut expected: BTreeMap<String, String> = BTreeMap::new();
     let mut refusals: BTreeSet<&str> = BTreeSet::new();
     let mut observable = 0;
@@ -373,6 +378,14 @@ fn differential() {
                 panic!("CL-47: {name} renders on ts-std but not on kt-std: {reason}")
             }
         };
+        if rendered_count % BATCH == 0 {
+            batches.push((Vec::new(), String::from("fun main() {\n")));
+        }
+        rendered_count += 1;
+        let batch = batches.len() - 1;
+        let batch_dir = work.path().join(format!("b{batch}"));
+        std::fs::create_dir_all(&batch_dir).expect("a batch directory");
+        let (sources, main) = batches.last_mut().expect("a batch");
         let types = &fixture.program.functions[fixture.entry as usize].types;
         let literals: Vec<String> = fixture
             .arguments
@@ -417,7 +430,7 @@ fn differential() {
             Outcome::Stuck | Outcome::Exhausted => None,
         };
         for (suffix, body) in [("", text), ("_case", harness)] {
-            let path = work.path().join(format!("{package}{suffix}.kt"));
+            let path = batch_dir.join(format!("{package}{suffix}.kt"));
             std::fs::write(&path, body).expect("a source file");
             sources.push(path.to_str().expect("a UTF-8 path").to_owned());
         }
@@ -436,11 +449,20 @@ fn differential() {
         2,
         "CL-47: a fixture takes a text and one takes a record: {refusals:?}"
     );
-    main.push_str("}\n");
-    let path = work.path().join("Main.kt");
-    std::fs::write(&path, main).expect("the main file");
-    sources.push(path.to_str().expect("a UTF-8 path").to_owned());
-    let printed = compile_and_run(work.path(), &sources, "MainKt", Some("-Xss512m"));
+    let mut printed = String::new();
+    for (batch, (mut sources, mut main)) in batches.into_iter().enumerate() {
+        main.push_str("}\n");
+        let batch_dir = work.path().join(format!("b{batch}"));
+        let path = batch_dir.join(format!("Batch{batch}.kt"));
+        std::fs::write(&path, main).expect("the main file");
+        sources.push(path.to_str().expect("a UTF-8 path").to_owned());
+        printed.push_str(&compile_and_run(
+            &batch_dir,
+            &sources,
+            &format!("Batch{batch}Kt"),
+            Some("-Xss512m"),
+        ));
+    }
     let mut equal = 0;
     let mut differ = Vec::new();
     for line in printed.lines() {
