@@ -4347,7 +4347,7 @@ pub(crate) fn serve_prefix_reuse() {
             2 | 5 => 1,
             // The first module changed after the last was restored: it, the
             // module that imports it, and the last, which has production
-            // roots and reads every module before it (CL-49).
+            // roots and reads every module before it (CL-50).
             3 => 3,
             // A module added before the last: it and the last link.
             4 => 2,
@@ -4390,7 +4390,7 @@ pub(crate) fn serve_prefix_reuse() {
     eprintln!("CL-40: an edit links again only the modules from the first one changed onward");
 }
 
-/// One request a kept `serve` is asked in CL-47.
+/// One request a kept `serve` is asked in CL-48.
 struct KeptAnswerStep {
     /// The files written before it is asked.
     edits: Vec<(String, String)>,
@@ -4400,7 +4400,7 @@ struct KeptAnswerStep {
     kept: bool,
 }
 
-/// The requests a kept `serve` is asked in CL-47, in order.
+/// The requests a kept `serve` is asked in CL-48, in order.
 fn kept_answer_steps(example: &Utf8Path) -> Vec<KeptAnswerStep> {
     let read = |path: &str| {
         std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
@@ -4444,7 +4444,7 @@ fn kept_answer_steps(example: &Utf8Path) -> Vec<KeptAnswerStep> {
     ]
 }
 
-/// CL-47.
+/// CL-48.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn serve_kept_answers() {
     let example = support::repo_root().join("examples/production");
@@ -4468,7 +4468,7 @@ pub(crate) fn serve_kept_answers() {
         format!("{line}\n")
     };
     let without_timing = |line: &str| {
-        let mut answer = serve_answer("CL-47", line);
+        let mut answer = serve_answer("CL-48", line);
         let timing = answer
             .as_object_mut()
             .expect("an answer")
@@ -4504,13 +4504,13 @@ pub(crate) fn serve_kept_answers() {
         let (answer, timing) = without_timing(&serve_one(&project.root, &line));
         assert!(
             kept_rows(&timing).iter().all(|kept| !kept),
-            "CL-47: request {at}: a process of its own has kept nothing"
+            "CL-48: request {at}: a process of its own has kept nothing"
         );
         fresh.push(answer);
         lines.push(line);
     }
-    assert_ne!(fresh[0], fresh[2], "CL-47: the refusal is another answer");
-    assert_ne!(fresh[4], fresh[7], "CL-47: the listing is in the answer");
+    assert_ne!(fresh[0], fresh[2], "CL-48: the refusal is another answer");
+    assert_ne!(fresh[4], fresh[7], "CL-48: the listing is in the answer");
 
     // One process kept across the requests.
     let kept_project = copy(&example);
@@ -4525,22 +4525,22 @@ pub(crate) fn serve_kept_answers() {
         })
         .collect();
     let (exit, kept) = serve_native(&kept_project.root, lines.clone(), edits);
-    assert_eq!(exit, 0, "CL-47: the kept process ends with 0");
+    assert_eq!(exit, 0, "CL-48: the kept process ends with 0");
     assert_eq!(
         kept.len(),
         steps.len(),
-        "CL-47: one answer for each request"
+        "CL-48: one answer for each request"
     );
     let held = |at: usize, line: &str, host: &str| {
         let (answer, timing) = without_timing(line);
         assert_eq!(
             answer, fresh[at],
-            "CL-47: request {at}: a kept {host} answers as a process of its own does"
+            "CL-48: request {at}: a kept {host} answers as a process of its own does"
         );
         let rows = kept_rows(&timing);
         assert!(
             rows.iter().all(|kept| *kept == steps[at].kept),
-            "CL-47: request {at}: the {host} answers from kept bodies exactly when the question and what it read are those of an answer it kept: {timing}"
+            "CL-48: request {at}: the {host} answers from kept bodies exactly when the question and what it read are those of an answer it kept: {timing}"
         );
         if steps[at].kept {
             let checks: u64 = timing
@@ -4551,7 +4551,7 @@ pub(crate) fn serve_kept_answers() {
                 .sum();
             assert_eq!(
                 checks, 0,
-                "CL-47: request {at}: a kept answer makes no check"
+                "CL-48: request {at}: a kept answer makes no check"
             );
         }
     };
@@ -4566,16 +4566,16 @@ pub(crate) fn serve_kept_answers() {
     let above = serde_json::json!({"project": "../lexlean.toml"});
     let ask = |root: &Utf8Path| serve_request(&labels(root), &[RESULT], &above, "o");
     let before = ask(&nested);
-    let fresh_before = serve_answer("CL-47", &serve_one(&nested, &before));
+    let fresh_before = serve_answer("CL-48", &serve_one(&nested, &before));
     let changed = copy(&example);
     std::fs::write(changed.root.join("lexlean.toml").as_std_path(), "").expect("write");
     let fresh_after = serve_answer(
-        "CL-47",
+        "CL-48",
         &serve_one(&changed.root.join("src"), &ask(&changed.root.join("src"))),
     );
     assert_ne!(
         fresh_before, fresh_after,
-        "CL-47: the configuration above the working directory is in the answer"
+        "CL-48: the configuration above the working directory is in the answer"
     );
     let config = outside.root.join("lexlean.toml");
     let (exit, answers) = serve_native(
@@ -4586,21 +4586,21 @@ pub(crate) fn serve_kept_answers() {
             Box::new(|| std::fs::write(config.as_std_path(), "").expect("write")),
         )],
     );
-    assert_eq!(exit, 0, "CL-47: the kept process ends with 0");
+    assert_eq!(exit, 0, "CL-48: the kept process ends with 0");
     for (at, expected) in [&fresh_before, &fresh_before, &fresh_after]
         .into_iter()
         .enumerate()
     {
         assert_eq!(
-            &serve_answer("CL-47", &answers[at]),
+            &serve_answer("CL-48", &answers[at]),
             expected,
-            "CL-47: request {at} from a directory beneath the project: a kept process answers as a process of its own does"
+            "CL-48: request {at} from a directory beneath the project: a kept process answers as a process of its own does"
         );
     }
 
     // One kept WASI instance, entered once for each request, and a fresh
     // instance for each.
-    if !wasi_backed("CL-47") {
+    if !wasi_backed("CL-48") {
         return;
     }
     let module = build();
@@ -4631,20 +4631,20 @@ pub(crate) fn serve_kept_answers() {
         .expect("node runs");
     assert!(
         output.status.success(),
-        "CL-47: the kept instance runs: {}",
+        "CL-48: the kept instance runs: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
     let calls = report["calls"].as_array().expect("the calls");
-    assert_eq!(calls.len(), steps.len(), "CL-47: one call for each request");
+    assert_eq!(calls.len(), steps.len(), "CL-48: one call for each request");
     for (at, call) in calls.iter().enumerate() {
         assert_eq!(
             (&call["returned"], &call["exits"]),
             (&serde_json::json!(0), &serde_json::json!(0)),
-            "CL-47: call {at} returns 0, and does not exit or trap"
+            "CL-48: call {at} returns 0, and does not exit or trap"
         );
         let written = call["lines"].as_array().expect("the lines");
-        assert_eq!(written.len(), 1, "CL-47: call {at} writes one answer");
+        assert_eq!(written.len(), 1, "CL-48: call {at} writes one answer");
         held(at, written[0].as_str().expect("a line"), "WASI instance");
     }
     let fresh_project = copy(&example);
@@ -4653,16 +4653,16 @@ pub(crate) fn serve_kept_answers() {
         let (exit, stdout, stderr) = serve_wasi(&module, &host, &fresh_project.root, request);
         assert_eq!(
             exit, 0,
-            "CL-47: request {at}: a fresh instance exits 0: {stderr}"
+            "CL-48: request {at}: a fresh instance exits 0: {stderr}"
         );
         assert_eq!(
             without_timing(stdout.trim_end_matches('\n')).0,
             fresh[at],
-            "CL-47: request {at}: a fresh WASI instance answers as the native process does"
+            "CL-48: request {at}: a fresh WASI instance answers as the native process does"
         );
     }
     eprintln!(
-        "CL-47: {} requests are answered alike by fresh processes, one kept process, fresh WASI instances, and one kept WASI instance; the kept instance holds {} pages after its last call",
+        "CL-48: {} requests are answered alike by fresh processes, one kept process, fresh WASI instances, and one kept WASI instance; the kept instance holds {} pages after its last call",
         steps.len(),
         calls[steps.len() - 1]["pages"]
     );
@@ -4673,10 +4673,10 @@ pub(crate) fn serve_kept_answers() {
 /// pages of 64 KiB.
 const KEPT_PAGES: u64 = 192 * 16;
 
-/// CL-48.
+/// CL-49.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn serve_memory_budget() {
-    if !wasi_backed("CL-48") {
+    if !wasi_backed("CL-49") {
         return;
     }
     let example = support::repo_root().join("examples/production");
@@ -4695,7 +4695,7 @@ pub(crate) fn serve_memory_budget() {
         .expect("an example file");
     assert!(
         main.contains("\\end{semanticmodule}"),
-        "CL-48: `Main` is a semantic module"
+        "CL-49: `Main` is a semantic module"
     );
     let saved = |save: usize| {
         main.replacen(
@@ -4722,11 +4722,11 @@ pub(crate) fn serve_memory_budget() {
         };
         let line = serve_request(&labels(&project.root), &[RESULT, PROJECTION], &params, "m");
         let answer = serve_one(&project.root, &line);
-        let stated = serve_answer("CL-48", &answer);
+        let stated = serve_answer("CL-49", &answer);
         assert_eq!(
             stated["facets"].as_array().map(Vec::len),
             Some(2),
-            "CL-48: request {at}: the check and the projection are answered: {stated}"
+            "CL-49: request {at}: the check and the projection are answered: {stated}"
         );
         for edits in [edits, Vec::new()] {
             steps.push(serde_json::json!({"edits": edits, "request": line}));
@@ -4757,28 +4757,28 @@ pub(crate) fn serve_memory_budget() {
         .expect("node runs");
     assert!(
         output.status.success(),
-        "CL-48: the kept instance runs: {}",
+        "CL-49: the kept instance runs: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
     let calls = report["calls"].as_array().expect("the calls");
-    assert_eq!(calls.len(), fresh.len(), "CL-48: one call for each request");
+    assert_eq!(calls.len(), fresh.len(), "CL-49: one call for each request");
     let mut pages: Vec<u64> = Vec::new();
     for (at, (call, expected)) in calls.iter().zip(&fresh).enumerate() {
         assert_eq!(
             (&call["returned"], &call["exits"]),
             (&serde_json::json!(0), &serde_json::json!(0)),
-            "CL-48: call {at} returns 0, and does not exit or trap"
+            "CL-49: call {at} returns 0, and does not exit or trap"
         );
         assert_eq!(
             call["lines"],
             serde_json::json!([expected]),
-            "CL-48: call {at} of the kept instance writes the one answer a fresh process gives"
+            "CL-49: call {at} of the kept instance writes the one answer a fresh process gives"
         );
         let held = call["pages"].as_u64().expect("a count of pages");
         assert!(
             held <= KEPT_PAGES,
-            "CL-48: after call {at} the kept instance holds {held} pages of linear memory, more than the {KEPT_PAGES} of 192 MiB"
+            "CL-49: after call {at} the kept instance holds {held} pages of linear memory, more than the {KEPT_PAGES} of 192 MiB"
         );
         pages.push(held);
     }
@@ -4789,15 +4789,15 @@ pub(crate) fn serve_memory_budget() {
     let last = pages[pages.len() - 1];
     assert_eq!(
         last, settled,
-        "CL-48: the kept instance holds after its last save the pages it held after its first: {pages:?}"
+        "CL-49: the kept instance holds after its last save the pages it held after its first: {pages:?}"
     );
     eprintln!(
-        "CL-48: a kept instance holds {} pages after its first answer and {last} after {saves} saves, of {KEPT_PAGES} allowed",
+        "CL-49: a kept instance holds {} pages after its first answer and {last} after {saves} saves, of {KEPT_PAGES} allowed",
         pages[0]
     );
 }
 
-/// The states of the models example a kept `serve` is asked about in CL-49,
+/// The states of the models example a kept `serve` is asked about in CL-50,
 /// as the files that differ from the example: the example twice, the body
 /// of a definition `Flows` reads changed in `Ledger`, a definition added to
 /// `Ledger`, the body of a definition changed in `Glyphs`, a definition
@@ -4809,7 +4809,7 @@ fn cutoff_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
     };
     let replaced = |path: &str, from: &str, to: &str| {
         let text = read(path);
-        assert!(text.contains(from), "CL-49: `{path}` holds `{from}`");
+        assert!(text.contains(from), "CL-50: `{path}` holds `{from}`");
         (path.to_owned(), text.replacen(from, to, 1))
     };
     let added = |path: &str, name: &str| {
@@ -4847,7 +4847,7 @@ fn cutoff_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
     }
 }
 
-/// The modules each state of CL-49 links again in one kept process, both
+/// The modules each state of CL-50 links again in one kept process, both
 /// facets together: every module once, none for the repeat, `Ledger` and
 /// `Main`, which has production roots and reads every module before it;
 /// `Ledger`, `Flows`, which imports it, and `Main`; `Ledger` and `Flows`
@@ -4858,7 +4858,7 @@ fn cutoff_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
 /// `Pipeline`, which imports it, and `Main`.
 const CUTOFF_LINKED: [u64; 9] = [9, 0, 2, 3, 4, 4, 11, 9, 4];
 
-/// CL-49.
+/// CL-50.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn serve_interface_cutoff() {
     let example = support::repo_root().join("examples/models");
@@ -4875,7 +4875,7 @@ pub(crate) fn serve_interface_cutoff() {
         format!("{line}\n")
     };
     let without_timing = |line: &str| {
-        let mut answer = serve_answer("CL-49", line);
+        let mut answer = serve_answer("CL-50", line);
         let timing = answer
             .as_object_mut()
             .expect("an answer")
@@ -4913,7 +4913,7 @@ pub(crate) fn serve_interface_cutoff() {
         assert_eq!(
             result["success"],
             !refused(state),
-            "CL-49: state {state}: the check succeeds, or is refused for the name that went: {result}"
+            "CL-50: state {state}: the check succeeds, or is refused for the name that went: {result}"
         );
     }
     // The body of a definition is not in what a module that imports it
@@ -4927,18 +4927,18 @@ pub(crate) fn serve_interface_cutoff() {
             .expect("the modules")
             .iter()
             .find(|module| module["name"] == name)
-            .unwrap_or_else(|| panic!("CL-49: the snapshot holds `{name}`"))
+            .unwrap_or_else(|| panic!("CL-50: the snapshot holds `{name}`"))
             .clone()
     };
     assert_ne!(
         module(&fresh[0], "Ledger"),
         module(&fresh[2], "Ledger"),
-        "CL-49: the body changed `Ledger`"
+        "CL-50: the body changed `Ledger`"
     );
     assert_eq!(
         module(&fresh[0], "Flows"),
         module(&fresh[2], "Flows"),
-        "CL-49: `Flows` is the same module over either body"
+        "CL-50: `Flows` is the same module over either body"
     );
 
     // The files of each state after the one before it: what the state
@@ -4959,12 +4959,12 @@ pub(crate) fn serve_interface_cutoff() {
         let (answer, timing) = without_timing(line);
         assert_eq!(
             answer, fresh[state],
-            "CL-49: state {state}: a kept {host} answers as a process of its own does"
+            "CL-50: state {state}: a kept {host} answers as a process of its own does"
         );
         assert_eq!(
             linked(&timing),
             CUTOFF_LINKED[state],
-            "CL-49: state {state}: the kept {host} links again only what the edit can have changed: {timing}"
+            "CL-50: state {state}: the kept {host} links again only what the edit can have changed: {timing}"
         );
     };
 
@@ -4984,14 +4984,14 @@ pub(crate) fn serve_interface_cutoff() {
         })
         .collect();
     let (exit, kept) = serve_native(&kept_project.root, lines.clone(), steps);
-    assert_eq!(exit, 0, "CL-49: the kept process ends with 0");
-    assert_eq!(kept.len(), states, "CL-49: one answer for each request");
+    assert_eq!(exit, 0, "CL-50: the kept process ends with 0");
+    assert_eq!(kept.len(), states, "CL-50: one answer for each request");
     for (state, line) in kept.iter().enumerate() {
         held(state, line, "process");
     }
 
     // One kept WASI instance, entered once for each request.
-    if !wasi_backed("CL-49") {
+    if !wasi_backed("CL-50") {
         return;
     }
     let wasm = build();
@@ -5025,23 +5025,23 @@ pub(crate) fn serve_interface_cutoff() {
         .expect("node runs");
     assert!(
         output.status.success(),
-        "CL-49: the kept instance runs: {}",
+        "CL-50: the kept instance runs: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
     let calls = report["calls"].as_array().expect("the calls");
-    assert_eq!(calls.len(), states, "CL-49: one call for each request");
+    assert_eq!(calls.len(), states, "CL-50: one call for each request");
     for (state, call) in calls.iter().enumerate() {
         assert_eq!(
             (&call["returned"], &call["exits"]),
             (&serde_json::json!(0), &serde_json::json!(0)),
-            "CL-49: call {state} returns 0, and does not exit or trap"
+            "CL-50: call {state} returns 0, and does not exit or trap"
         );
         let written = call["lines"].as_array().expect("the lines");
-        assert_eq!(written.len(), 1, "CL-49: call {state} writes one answer");
+        assert_eq!(written.len(), 1, "CL-50: call {state} writes one answer");
         held(state, written[0].as_str().expect("a line"), "WASI instance");
     }
     eprintln!(
-        "CL-49: an edit links again the module it changes, the modules that import it when what they read of it changed, and the modules with production roots after it"
+        "CL-50: an edit links again the module it changes, the modules that import it when what they read of it changed, and the modules with production roots after it"
     );
 }

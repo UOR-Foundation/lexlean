@@ -280,19 +280,19 @@ Feature: cli-api
     When the same request is sent twice, then after the last module in order is edited, the first is edited, a module is added and imported, it is removed, the configuration changes, a module is refused while it links, and the first is edited again
     Then the repeat makes no check, the last module's edit links one module, the first module's edit links it, the module that imports it and the module with production roots, a new configuration is refused for its stale lock as a fresh process refuses it, an added module links with the module importing it, a refused check keeps nothing, and every answer is the one a fresh process gives
 
-  @CL-47 @build
+  @CL-48 @build
   Scenario: lexlean serve keeps the bodies of its most recent answers and gives them again for the same media types and params only while every file the answer read, beneath the working directory or above it, holds the same κ-label, every path it looked for is still there or still absent, and the source roots list the same modules: a repeated question makes no check and computes no body, a refusal is kept as an answer is, and a changed file, a module that appears, another question and a configuration changed above the working directory are answered as a fresh process answers them, so every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as kept in timing.
     Given the production example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
     When the same question is asked twice, a module is broken and asked about twice, it is restored, another question is asked and then the first again, a module appears, the configuration changes, and a configuration above the working directory changes
     Then a repeated question is answered from kept bodies with no check, each change is answered anew, a refusal is kept as an answer is, two questions are kept at once, and every answer is the one a fresh process gives
 
-  @CL-48 @build
+  @CL-49 @build
   Scenario: On wasm32-wasip1 a kept instance of lexlean serve that answers the check and the projection of the production example holds at most 3072 pages of linear memory, 192 MiB, after every call, its first included, and holds after the last of a run of saves the pages it held after the first: what serve keeps from one request to the next is bounded, its most recent answers and checks, and every answer is byte for byte the one a fresh process gives.
     Given the production example and one kept WASI instance of serve, asked for the check and the projection
     When the example is asked about twice and then eight saves, each a new definition in the main module, are each asked about twice
     Then every call returns the answer a fresh process gives, the instance never holds more than 3072 pages, and after the last save it holds the pages it held after the first
 
-  @CL-49 @build
+  @CL-50 @build
   Scenario: lexlean serve does not link again a module of a kept check that has no production root while its own step is unchanged, each module it imports is the kept check's or was linked again to the same interface, which is its Lean name, its declarations, and its semantic declarations but the body of a definition and the proof of a theorem, its imports come in the same order, the next local identity is what it was, and what it counted still fits the limits; a module with production roots reads every module before it and is linked again when any of them is: an edit to a body links its module and the modules with production roots after it, an edit that adds or renames a declaration links also the modules that import its module, a module refused for a name that went is refused as a fresh process refuses it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing.
     Given the models example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
     When the same request is sent twice, then after the body of a definition is changed in a module another imports, a definition is added to it, a body is changed and a definition added in a module two others import, a definition another module reads is renamed, and a definition is added to a module one other imports
