@@ -18,6 +18,11 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `lexlean obligations` prints, and `serve` answers as `application/vnd.lexlean.proof-obligations+json`, the
+  `lexlean/proof-obligations/1` document: one row per declaration of each language-1.2 semantic module, keyed
+  by its declaration ID (§21.9), with the IDs it references and the axiom policy verification applies to it, so
+  a host that keeps Lean's kernel's verdict under an ID checks again only what an edit reaches (`CL-45`, §23.4).
+  The document states no verdict and no proof term.
 - `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
   order: an edit links again only the modules from the first one changed onward, their shared state
   restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`
