@@ -89,8 +89,47 @@ fn compile_and_run(
     arguments.extend(["-nowarn", "-include-runtime", "-d", jar]);
     tool("kotlinc", &arguments);
     let mut arguments: Vec<&str> = stack.into_iter().collect();
-    arguments.extend(["-cp", jar, main_class]);
-    tool("java", &arguments)
+    arguments.extend(["-Xmx1g", "-cp", jar, main_class]);
+    run_bounded(directory, &arguments)
+}
+
+/// How long the projected program may run: every case here ends in well
+/// under a second, so a run past this does not terminate where the
+/// interpreter does, and fails rather than holding the machine.
+const RUN_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Runs `java` with `arguments`, killing it at [`RUN_LIMIT`].
+fn run_bounded(directory: &std::path::Path, arguments: &[&str]) -> String {
+    let out = directory.join("run.out");
+    let err = directory.join("run.err");
+    let mut child = Command::new("java")
+        .args(arguments)
+        .stdout(std::fs::File::create(&out).expect("the output file"))
+        .stderr(std::fs::File::create(&err).expect("the error file"))
+        .spawn()
+        .unwrap_or_else(|error| panic!("kt-std's gate needs `java` on the PATH: {error}"));
+    let started = std::time::Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("java's status") {
+            break status;
+        }
+        if started.elapsed() > RUN_LIMIT {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!(
+                "java {arguments:?} ran past {}s: a projected program does not terminate",
+                RUN_LIMIT.as_secs()
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    let stdout = std::fs::read_to_string(&out).expect("the output");
+    assert!(
+        status.success(),
+        "java {arguments:?}: {stdout}{}",
+        std::fs::read_to_string(&err).unwrap_or_default()
+    );
+    stdout
 }
 
 /// A value in the form the harness's `show` prints it, written from the
