@@ -25,7 +25,7 @@ export CARGO_BUILD_JOBS=${JOBS:-3} MEM=${MEM:-6G} CARGO_INCREMENTAL=0 CARGO_PROF
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/targets-proofs}
 ( while sleep 30; do guard >/dev/null || { pkill -f "targets-proofs"; exit 9; }; done ) &
 G=$!
-flock ~/lexlean-heavy.lock bash -c 'f=$(df -m --output=avail /mnt/c | tail -1 | tr -d " "); [ "$f" -ge 6000 ] || { echo "DISK HOLD: $f MB free at the lock, not started"; exit 9; }
+while [ -n "$(find ~/lexlean-priority -mmin -90 -size +0 2>/dev/null)" ]; do sleep 30; done; flock ~/lexlean-heavy.lock bash -c 'f=$(df -m --output=avail /mnt/c | tail -1 | tr -d " "); [ "$f" -ge 6000 ] || { echo "DISK HOLD: $f MB free at the lock, not started"; exit 9; }
   name=$1; shift
   exec systemd-run --user --scope -q -p MemoryMax=$MEM -p MemorySwapMax=0 /usr/bin/time -f "$name peak_kb=%M wall_s=%e rc=%x" cargo "$@"' step "$NAME" "$@" > "$W/$NAME.log" 2>&1
 rc=$?

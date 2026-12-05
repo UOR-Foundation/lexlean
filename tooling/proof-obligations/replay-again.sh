@@ -10,6 +10,6 @@ W=$HOME/proofs-work/run-$1
   [ -e "$W/new/build/$f" ] || cp -p "$W/old/build/$f" "$W/new/build/$f"
 done
 f=$(df -m --output=avail /mnt/c | tail -1 | tr -d ' '); [ "$f" -ge 6000 ] || { echo "DISK HOLD: $f MB free"; exit 9; }
-flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=${MEM:-4G} -p MemorySwapMax=0 \
+while [ -n "$(find ~/lexlean-priority -mmin -90 -size +0 2>/dev/null)" ]; do sleep 30; done; flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=${MEM:-4G} -p MemorySwapMax=0 \
   bash "$W/replays.sh" > "$W/replays.log" 2>&1
 grep -a -v '^delta ' "$W/replays.log" | cut -c1-400

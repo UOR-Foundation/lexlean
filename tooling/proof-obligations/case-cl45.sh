@@ -12,7 +12,7 @@ cp "$T/crates/conformance/src/cases/wasi.rs" "$W/v05/crates/conformance/src/case
 cd "$W/v05"
 export CARGO_BUILD_JOBS=${JOBS:-2} CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_TARGET_DIR=$HOME/targets-proofs RUST_TEST_THREADS=1
-flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=${MEM:-6G} -p MemorySwapMax=0 \
+while [ -n "$(find ~/lexlean-priority -mmin -90 -size +0 2>/dev/null)" ]; do sleep 30; done; flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=${MEM:-6G} -p MemorySwapMax=0 \
   /usr/bin/time -f "case-cl45 peak_kb=%M wall_s=%e rc=%x" \
   cargo test --locked -p repo-conformance --test conformance -- --exact conformance_cl_45 --nocapture \
   > "$G/case-cl45.log" 2>&1

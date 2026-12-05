@@ -22,7 +22,7 @@ TC=$HOME/.elan/toolchains/leanprover--lean4---v4.32.2
 export PATH=$TC/bin:$PATH
 W=$HOME/proofs-work/run-$NAME
 guard() { local f; f=$(df -m --output=avail /mnt/c | tail -1 | tr -d ' '); [ "$f" -ge 4000 ] || { echo "DISK GUARD: $f MB free, stopping"; exit 9; }; }
-heavy() { guard; flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=${MEM:-6G} -p MemorySwapMax=0 "$@"; }
+heavy() { guard; while [ -n "$(find ~/lexlean-priority -mmin -90 -size +0 2>/dev/null)" ]; do sleep 30; done; flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=${MEM:-6G} -p MemorySwapMax=0 "$@"; }
 # Wall time is measured inside the lock (the wait for it is not counted).
 timed() { local label=$1; shift; heavy /usr/bin/time -f "$label peak_kb=%M wall_s=%e rc=%x" "$@"; }
 # A light step (a LexLean check-sized command, about a second): capped, not queued on the lock.

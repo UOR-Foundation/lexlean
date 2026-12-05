@@ -29,7 +29,7 @@ step() {
   local name=$1; shift
   [ -e "$G/$name.done" ] && { echo "$name: already done"; return 0; }
   guard
-  flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=$MEM -p MemorySwapMax=0 \
+  while [ -n "$(find ~/lexlean-priority -mmin -90 -size +0 2>/dev/null)" ]; do sleep 30; done; flock ~/lexlean-heavy.lock systemd-run --user --scope -q -p MemoryMax=$MEM -p MemorySwapMax=0 \
     /usr/bin/time -f "$name peak_kb=%M wall_s=%e rc=%x" "$@" > "$G/$name.log" 2>&1
   local rc=$?
   [ $rc -eq 0 ] && touch "$G/$name.done"
