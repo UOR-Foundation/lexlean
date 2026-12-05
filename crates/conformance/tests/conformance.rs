@@ -106,6 +106,11 @@ fn conformance_rp_20() {
 }
 
 #[test]
+fn conformance_rp_21() {
+    repo_conformance::cases::run("RP-21");
+}
+
+#[test]
 fn conformance_cf_01() {
     repo_conformance::cases::run("CF-01");
 }
@@ -628,6 +633,11 @@ fn conformance_sm_42() {
 #[test]
 fn conformance_sm_44() {
     repo_conformance::cases::run("SM-44");
+}
+
+#[test]
+fn conformance_sm_45() {
+    repo_conformance::cases::run("SM-45");
 }
 
 #[test]
@@ -1336,6 +1346,26 @@ fn conformance_cl_30() {
 }
 
 #[test]
+fn conformance_cl_31() {
+    repo_conformance::cases::run("CL-31");
+}
+
+#[test]
+fn conformance_cl_32() {
+    repo_conformance::cases::run("CL-32");
+}
+
+#[test]
+fn conformance_cl_33() {
+    repo_conformance::cases::run("CL-33");
+}
+
+#[test]
+fn conformance_cl_34() {
+    repo_conformance::cases::run("CL-34");
+}
+
+#[test]
 fn conformance_cl_35() {
     repo_conformance::cases::run("CL-35");
 }
@@ -1348,6 +1378,11 @@ fn conformance_cl_36() {
 #[test]
 fn conformance_cl_37() {
     repo_conformance::cases::run("CL-37");
+}
+
+#[test]
+fn conformance_cl_38() {
+    repo_conformance::cases::run("CL-38");
 }
 
 #[test]
@@ -2308,6 +2343,11 @@ fn conformance_au_13() {
 #[test]
 fn conformance_au_14() {
     repo_conformance::cases::run("AU-14");
+}
+
+#[test]
+fn conformance_au_15() {
+    repo_conformance::cases::run("AU-15");
 }
 
 #[test]

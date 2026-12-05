@@ -54,6 +54,9 @@ struct Cli {
     /// The color mode; ignored for json.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     color: ColorMode,
+    /// With json: add the registered entry of every diagnostic code reported.
+    #[arg(long, global = true)]
+    explain_diagnostics: bool,
     /// Report the compiler, language, semantics ID, and Lean toolchain.
     #[arg(long)]
     version: bool,
@@ -114,6 +117,12 @@ enum CommandKind {
     },
     /// Build a selection to the fixed content-addressed layout.
     Build {
+        /// Write the output files to stdout as one document; publish nothing.
+        #[arg(long)]
+        stdout: bool,
+        /// With --stdout: only the output files of this manifest kind.
+        #[arg(long, value_name = "KIND", requires = "stdout")]
+        kind: Vec<String>,
         /// Every module beneath every source root.
         #[arg(long)]
         all: bool,
@@ -133,6 +142,9 @@ enum CommandKind {
         /// Exact-byte check instead of rewriting.
         #[arg(long)]
         check: bool,
+        /// Write the canonical source to stdout as one document; rewrite nothing.
+        #[arg(long, conflicts_with = "check")]
+        stdout: bool,
         /// Every module beneath every source root.
         #[arg(long)]
         all: bool,
@@ -154,6 +166,15 @@ enum CommandKind {
     Explain {
         /// The diagnostic code.
         code: String,
+    },
+    /// Print entries of the project's lexicon.
+    Lexicon {
+        /// Only the entry with this qualified ID, `<package>::<entry>`.
+        #[arg(long, value_name = "ID")]
+        entry: Vec<String>,
+        /// Only entries whose qualified ID or a form's spelling contains TEXT.
+        #[arg(long, value_name = "TEXT")]
+        search: Option<String>,
     },
     /// Answer one command per line of stdin without exiting between them.
     Serve,
@@ -190,7 +211,7 @@ enum ProductionAction {
 }
 
 /// The command names, in the order of §23.4.
-const COMMAND_NAMES: [&str; 13] = [
+const COMMAND_NAMES: [&str; 14] = [
     "init",
     "lock",
     "check",
@@ -202,6 +223,7 @@ const COMMAND_NAMES: [&str; 13] = [
     "migrate",
     "clean",
     "explain",
+    "lexicon",
     "serve",
     "production",
 ];
@@ -441,6 +463,27 @@ pub fn wants_json(arguments: &[String]) -> bool {
     false
 }
 
+/// How a finished command is written: the output mode, and whether a JSON
+/// result explains the codes it reports. Both are read from argv before it
+/// is parsed, so a usage error is written the way the caller asked (§20.6).
+#[derive(Clone, Copy)]
+struct Mode {
+    json: bool,
+    explain: bool,
+}
+
+impl Mode {
+    fn of(arguments: &[String]) -> Self {
+        Self {
+            json: wants_json(arguments),
+            explain: arguments
+                .iter()
+                .skip(1)
+                .any(|argument| argument == "--explain-diagnostics"),
+        }
+    }
+}
+
 /// The subcommand named on argv, when any, for the JSON `command` field
 /// of a usage failure.
 #[doc(hidden)]
@@ -464,14 +507,15 @@ struct Outcome {
     explanation: Option<String>,
     /// The bytes human mode writes in place of a summary: the semantic
     /// snapshot's canonical file bytes for `snapshot`, the
-    /// `lexlean/lean-modules/1` document for `lean-modules` (§23.4).
+    /// `lexlean/lean-modules/1` document for `lean-modules`, and the
+    /// documents of `build --stdout` and `fmt --stdout` (§23.4).
     document: Option<Vec<u8>>,
 }
 
 /// Emit a finished command's result in the selected mode and return the
 /// exit code.
 fn emit(
-    json_mode: bool,
+    json_mode: Mode,
     color: ColorMode,
     command_name: &str,
     outcome: &Outcome,
@@ -483,10 +527,10 @@ fn emit(
         Ok(()) => (0, None),
         Err(error) => (error.class.exit_code(), Some(error)),
     };
-    if json_mode {
+    if json_mode.json {
         let empty = Vec::new();
         let diagnostics = error.as_ref().map_or(&empty, |e| &e.diagnostics);
-        let json = command_result_json(
+        let mut json = command_result_json(
             command_name,
             exit_code,
             &outcome.modules,
@@ -495,6 +539,24 @@ fn emit(
             &outcome.ids,
             outcome.explanation.as_deref(),
         );
+        if json_mode.explain {
+            // One entry for each distinct code reported, the text `explain`
+            // prints for it: a caller repairs from one result (§20.6).
+            use crate::artifact::canonical_json::Json;
+            let codes: BTreeSet<&str> = diagnostics
+                .iter()
+                .map(|diagnostic| diagnostic.code.as_str())
+                .collect();
+            let entries = codes
+                .into_iter()
+                .filter_map(|code| {
+                    explain_text(code).map(|text| (code.to_owned(), Json::Str(text)))
+                })
+                .collect();
+            if let Json::Obj(members) = &mut json {
+                members.insert("explanations".to_owned(), Json::Obj(entries));
+            }
+        }
         let _ = stdout.write_all(&json.to_file_bytes());
     } else {
         if exit_code == 0 {
@@ -775,7 +837,10 @@ fn serve_refused(result: Result<(), LexLeanError>) -> Vec<u8> {
     let mut body: Vec<u8> = Vec::new();
     let mut unused: Vec<u8> = Vec::new();
     emit(
-        true,
+        Mode {
+            json: true,
+            explain: false,
+        },
         ColorMode::Never,
         "serve",
         &Outcome::default(),
@@ -954,7 +1019,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         ("compiler", Json::Str(serve_compiler())),
         (
             "elaborations",
-            Json::Int(i64::try_from(shared_checks.made()).unwrap_or(i64::MAX)),
+            Json::Int(i64::try_from(shared_checks.asked()).unwrap_or(i64::MAX)),
         ),
     ];
     if let Some(id) = &request.id {
@@ -1172,7 +1237,7 @@ fn run_request(
     stderr: &mut dyn Write,
     kept: bool,
 ) -> i32 {
-    let json_mode = wants_json(arguments);
+    let json_mode = Mode::of(arguments);
     let parsed = match Cli::try_parse_from(arguments) {
         Ok(parsed) => parsed,
         Err(clap_error) => {
@@ -1287,6 +1352,7 @@ fn run_request(
         CommandKind::Migrate { .. } => "migrate",
         CommandKind::Clean => "clean",
         CommandKind::Explain { .. } => "explain",
+        CommandKind::Lexicon { .. } => "lexicon",
         CommandKind::Serve => "serve",
         CommandKind::Production { .. } => "production",
     };
@@ -1403,7 +1469,38 @@ fn run_request(
                     outcome.document = Some(rendered.canonical_bytes());
                     Ok(())
                 }
-                CommandKind::Build { all, inputs } => {
+                CommandKind::Build {
+                    stdout: true,
+                    kind,
+                    all,
+                    inputs,
+                } => {
+                    // `build`'s rendering without its publication, so it
+                    // takes no lock and writes nothing (§8.3, §23.4).
+                    let mut kinds: BTreeSet<String> = BTreeSet::new();
+                    for given in kind {
+                        if !crate::api::BUILD_OUTPUT_KINDS.contains(&given.as_str()) {
+                            return Err(usage_error(format!(
+                                "`{given}` is not a kind of build output: {}",
+                                crate::api::BUILD_OUTPUT_KINDS.join(", ")
+                            )));
+                        }
+                        kinds.insert(given);
+                    }
+                    let files = engine.build_files(
+                        &BuildRequest {
+                            selection: selection_from(all, inputs)?,
+                        },
+                        &kinds,
+                    )?;
+                    outcome.modules = files.module_names();
+                    outcome.ids.source_id = Some(files.source_id());
+                    outcome.ids.semantic_id = Some(files.semantic_id());
+                    outcome.ids.build_id = Some(files.build_id());
+                    outcome.document = Some(files.canonical_bytes());
+                    Ok(())
+                }
+                CommandKind::Build { all, inputs, .. } => {
                     let result = engine.build(BuildRequest {
                         selection: selection_from(all, inputs)?,
                     })?;
@@ -1441,7 +1538,22 @@ fn run_request(
                     );
                     Ok(())
                 }
-                CommandKind::Fmt { check, all, inputs } => {
+                CommandKind::Fmt {
+                    stdout: true,
+                    all,
+                    inputs,
+                    ..
+                } => {
+                    // `fmt`'s canonical text and its proof without the
+                    // rewrite: no lock, no write (§8.3, §23.4).
+                    let formatted = engine.formatted(&selection_from(all, inputs)?)?;
+                    outcome.modules = formatted.module_names();
+                    outcome.document = Some(formatted.canonical_bytes());
+                    Ok(())
+                }
+                CommandKind::Fmt {
+                    check, all, inputs, ..
+                } => {
                     let result = engine.format(FormatRequest {
                         selection: selection_from(all, inputs)?,
                         check_only: check,
@@ -1478,6 +1590,13 @@ fn run_request(
                         )
                     };
                     outcome.modules = result.modules.into_iter().collect();
+                    Ok(())
+                }
+                CommandKind::Lexicon { entry, search } => {
+                    // The lexicon the lock pins, as `check` reads it: no
+                    // module, no lock, no write (§23.4).
+                    let ids: BTreeSet<String> = entry.into_iter().collect();
+                    outcome.document = Some(engine.lexicon(&ids, search.as_deref())?);
                     Ok(())
                 }
                 CommandKind::Clean => {
@@ -1793,7 +1912,7 @@ pub fn main_entry() -> i32 {
             // The mode and command are taken from the arguments that did
             // decode, so a JSON consumer still receives one object.
             emit(
-                wants_json(&arguments),
+                Mode::of(&arguments),
                 ColorMode::Auto,
                 named_command(&arguments),
                 &Outcome::default(),

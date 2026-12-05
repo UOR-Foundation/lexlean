@@ -1,4 +1,4 @@
-//! The `authoring` suite: AU-01..AU-14, the language-1.2 authoring notation
+//! The `authoring` suite: AU-01..AU-15, the language-1.2 authoring notation
 //! (SPEC.md §17.21).
 //!
 //! The notation is in bijection with the canonical JSON of the closed schema,
@@ -9,7 +9,8 @@
 //! form a module is written in (AU-06), that no writer of the repository owns
 //! a product source (AU-07), and that the authoring API is how a program reads
 //! and writes one (AU-08), and that a source's module is the environment the
-//! parser opens, whatever its strings quote (AU-14). Every committed module is
+//! parser opens, whatever its strings quote (AU-14), and that every string
+//! has one canonical notation, NFC and free of forbidden scalars (AU-15). Every committed module is
 //! a case's input, not a sample of them.
 
 use std::collections::BTreeSet;
@@ -60,6 +61,7 @@ fn check(id: &str) {
         "AU-08" => authoring_api(),
         "AU-13" => data_form_refused(),
         "AU-14" => module_is_the_opened_environment(),
+        "AU-15" => super::authoring_notation::run(),
         "AU-09" | "AU-10" | "AU-11" | "AU-12" => super::authoring_core::run(id),
         other => panic!("no authoring case is wired for {other}"),
     }
