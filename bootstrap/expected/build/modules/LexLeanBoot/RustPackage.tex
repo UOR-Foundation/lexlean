@@ -89,7 +89,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (<U+00AB>class<U+00BB> : Nat) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (subject) (position) with | Option.some byte => (if inClass (<U+00AB>class<U+00BB>) (byte) then Option.some ((position + 1)) else Option.none) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (subject) (position) with | Option.some byte => (if inClass (<U+00AB>class<U+00BB>) (byte) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))) | Option.none => (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{allIn}}
 \noindent Kind: \texttt{definition}.\par
@@ -162,7 +162,7 @@
 \noindent Parameters: \texttt{(state : (Prod (Option (ByteArray)) (Bool))) (item : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (Option (ByteArray)) (Bool))}.\par
-\noindent Definition: \texttt{(match (state).1 with | Option.none => (Option.some (item), (state).2) | Option.some previous => (let rising : Bool := before (previous) (item); (Option.some (item), ((state).2 \&\& rising))))}.\par
+\noindent Definition: \texttt{(match (state).1 with | Option.none => ((Option.some (item) : Option (ByteArray)), (state).2) | Option.some previous => (let rising : Bool := before (previous) (item); ((Option.some (item) : Option (ByteArray)), ((state).2 \&\& rising))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{ascending}}
 \noindent Kind: \texttt{definition}.\par
@@ -170,14 +170,14 @@
 \noindent Closure 1: binds \texttt{(state, item)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Bool}.\par
-\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Option (ByteArray)) (Bool))) (item : ByteArray) => ascendStep (state) (item))) ((Option.none, true)) (items) : (Prod (Option (ByteArray)) (Bool)))).2}.\par
+\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Option (ByteArray)) (Bool))) (item : ByteArray) => ascendStep (state) (item))) (((Option.none : Option (ByteArray)), true)) (items) : (Prod (Option (ByteArray)) (Bool)))).2}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{unknownStep}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(registered : List (ByteArray)) (found : Option (ByteArray)) (effect : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match found with | Option.some \_ => found | Option.none => (if member (registered) (effect) then found else Option.some (effect)))}.\par
+\noindent Definition: \texttt{(match found with | Option.some \_ => found | Option.none => (if member (registered) (effect) then found else (Option.some (effect) : Option (ByteArray))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{firstUnknown}}
 \noindent Kind: \texttt{definition}.\par
@@ -185,21 +185,21 @@
 \noindent Closure 1: binds \texttt{(found, effect)}, captures \texttt{(registered)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (effect : ByteArray) => unknownStep (registered) (found) (effect))) (Option.none) (effects) : Option (ByteArray))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (effect : ByteArray) => unknownStep (registered) (found) (effect))) ((Option.none : Option (ByteArray))) (effects) : Option (ByteArray))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{refuse}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(message : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (ByteArray) (Bool)}.\par
-\noindent Definition: \texttt{Except.error (message)}.\par
+\noindent Definition: \texttt{(Except.error (message) : Except (ByteArray) (Bool))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkEffects}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(core : Bool) (effects : List (ByteArray)) (registered : List (ByteArray))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (ByteArray) (Bool)}.\par
-\noindent Definition: \texttt{(match firstUnknown (effects) (registered) with | Option.some unknown => refuse (cat (ticked (unknown)) (text (" is not a registered effect"))) | Option.none => (if ascending (effects) then (if (core \&\& member (effects) (text ("allocation"))) then refuse (text ("hidden allocation: a rust-core package states the effect `allocation`")) else Except.ok ((!core))) else refuse (text ("effects are strictly ascending"))))}.\par
+\noindent Definition: \texttt{(match firstUnknown (effects) (registered) with | Option.some unknown => refuse (cat (ticked (unknown)) (text (" is not a registered effect"))) | Option.none => (if ascending (effects) then (if (core \&\& member (effects) (text ("allocation"))) then refuse (text ("hidden allocation: a rust-core package states the effect `allocation`")) else (Except.ok ((!core)) : Except (ByteArray) (Bool))) else refuse (text ("effects are strictly ascending"))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{checkManifest}}
 \noindent Kind: \texttt{definition}.\par
@@ -266,7 +266,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (state : (Prod (Nat) (LexLeanStd.Buffer.Buffer)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (LexLeanStd.Buffer.Buffer)))}.\par
-\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (subject) ((state).1) with | Option.some byte => Option.some ((((state).1 + 1), LexLeanStd.Buffer.writeBytes ((state).2) (escaped (byte)))) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (subject) ((state).1) with | Option.some byte => (Option.some ((((state).1 + 1), LexLeanStd.Buffer.writeBytes ((state).2) (escaped (byte)))) : Option ((Prod (Nat) (LexLeanStd.Buffer.Buffer)))) | Option.none => (Option.none : Option ((Prod (Nat) (LexLeanStd.Buffer.Buffer)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{putString}}
 \noindent Kind: \texttt{definition}.\par
@@ -333,6 +333,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Except (ByteArray) ((Prod (ByteArray) (ByteArray)))}.\par
-\noindent Definition: \texttt{(match cargoToml (capacity) (scaffold) (name) (version) with | Except.error refusal => Except.error (refusal) | Except.ok cargo => (match provenance (capacity) (name) (version) (std) (program) (semantics) ((if std then cat (core) (stdRuntime) else core)) (sources) (effects) (exports) ((scaffold).library) (cargo) (library) with | Except.error refusal => Except.error (refusal) | Except.ok written => Except.ok ((cargo, written))))}.\par
+\noindent Definition: \texttt{(match cargoToml (capacity) (scaffold) (name) (version) with | Except.error refusal => (Except.error (refusal) : Except (ByteArray) ((Prod (ByteArray) (ByteArray)))) | Except.ok cargo => (match provenance (capacity) (name) (version) (std) (program) (semantics) ((if std then cat (core) (stdRuntime) else core)) (sources) (effects) (exports) ((scaffold).library) (cargo) (library) with | Except.error refusal => (Except.error (refusal) : Except (ByteArray) ((Prod (ByteArray) (ByteArray)))) | Except.ok written => (Except.ok ((cargo, written)) : Except (ByteArray) ((Prod (ByteArray) (ByteArray))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}

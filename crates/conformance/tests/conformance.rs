@@ -106,6 +106,11 @@ fn conformance_rp_20() {
 }
 
 #[test]
+fn conformance_rp_21() {
+    repo_conformance::cases::run("RP-21");
+}
+
+#[test]
 fn conformance_cf_01() {
     repo_conformance::cases::run("CF-01");
 }
