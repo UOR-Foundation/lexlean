@@ -2800,6 +2800,15 @@ mod kept_root_tests {
             temp.path(),
         );
         let config = Utf8PathBuf::from_path_buf(temp.path().join("lexlean.toml")).expect("UTF-8");
+        // The example's lock may be stale on a branch whose compiler semantics
+        // moved before CI relocks it; lock the copy, as `lexlean lock` would.
+        Engine::load(&config)
+            .expect("the example loads")
+            .lock(crate::api::LockRequest {
+                check_only: false,
+                allow_network: false,
+            })
+            .expect("the copy locks");
         let engine = Engine::load(&config).expect("the example loads");
         let shared = engine
             .checked_shared(&Selection::Entrypoints)
