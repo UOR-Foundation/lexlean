@@ -18,6 +18,14 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- A release cut lands again (#673). `cut.yml` waits for the gate on, merges and tags the head
+  `regenerate.yml` delivered, read as `needs.regenerate.outputs.head`; but a called workflow
+  passes on only the outputs it declares, and `regenerate.yml` declared none, so `head` was empty
+  and every cut stopped after its regeneration (cut run 47109735950 for `v0.4.6`). The delivery
+  step now has an `id`, the `deliver` job maps its `head`, and `on.workflow_call.outputs`
+  declares it. `test_cut_land.py` traces every output a workflow reads from a called local
+  workflow to the step that writes it and refuses a missing link.
+
 - `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
   order: an edit links again only the modules from the first one changed onward, their shared state
   restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`

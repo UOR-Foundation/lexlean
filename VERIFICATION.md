@@ -24053,6 +24053,43 @@ the removal plants. The delivery behaviour tests of
 `test_check_regen_writers.py` need coreutils and were skipped on the Windows
 host that wrote this. They run in honesty.
 
+**Handing the delivered head to the cut (#673).** `cut.yml`'s `gate`, `gate-more`,
+`land` and `tag` jobs run only when `needs.regenerate.outputs.head` is not empty.
+`regenerate.yml` is called as a reusable workflow, and such a workflow gives its
+caller only the outputs its `on.workflow_call.outputs` declares. It declared none,
+its `deliver` job mapped none, and the delivery step had no `id`, although
+`deliver-regenerated.sh` writes `head` to that step's `GITHUB_OUTPUT`. So `head`
+was always empty and every cut stopped after the regeneration: cut run 47109735950
+for `v0.4.6` delivered the regenerated head and skipped its gate, landing and tag.
+The delivery step now has `id: deliver`, the job maps
+`head: ${{ steps.deliver.outputs.head }}`, and the workflow declares
+`head` with `value: ${{ jobs.deliver.outputs.head }}`; `regen_lifecycle.py` pins
+the new job header and step text.
+
+`test_cut_land.py`'s `ReusableOutputs` traces every `needs.<job>.outputs.<key>` of
+every workflow where `<job>` calls a local reusable workflow (today
+`cut.yml` → `regenerate.yml` for `head` and `release.yml` → `crate.yml` for
+`sha256`): the callee must declare the key with a value naming
+`jobs.<J>.outputs.<key2>`, job `J` must map `key2` to `steps.<id>.outputs.<k>`, a
+step of `J` must carry that `id`, and that step, or a `.github/scripts/` file it
+names, must `echo "<k>=..." >>` either `$GITHUB_OUTPUT` or a variable assigned from
+it in the same text. Each plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| `regenerate.yml` as the cut ran it (no declared output, no job mapping, no step `id`), planted in the working tree | `test_every_output_read_from_a_called_workflow_is_wired` (`on.workflow_call.outputs.head does not name jobs.<job>.outputs.<key>`) |
+| the declared output removed alone; the job mapping removed alone; the step `id` removed alone | `test_each_missing_link_is_refused` |
+| the declared output naming another job (`finish`); the job mapping naming another step key | `test_each_missing_link_is_refused` |
+| `deliver-regenerated.sh` writing `tip=` where it wrote `head=` | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
+| `deliver-regenerated.sh` redirecting its `head=` writes to `/dev/null`, or to another variable; its `output` alias assigned `/dev/null` instead of `${GITHUB_OUTPUT:-/dev/null}` (each refused by the destination check that review 6175139071 on #679 showed the first version lacked) | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
+
+The check reads text, because the honesty job has no YAML library: it understands
+block mappings at the indentation GitHub's own examples use, which every workflow
+here follows, and a workflow written otherwise reads as a missing link and is
+refused, never passed.
+It checks the supported syntax only; it is not proof that the output is delivered
+at run time.
+
 ## One admission policy for the relocker on release/v0.5 (#629, #644, #648; 2026-11-30)
 
 #629 (carried by #644) and #648 fixed the same defect in `relock-identity.sh`
