@@ -119,6 +119,19 @@ fn obligation(
     Json::object(fields)
 }
 
+/// The declaration rows (§21.9) of the semantic modules, by module, each in
+/// source order. The one place the facet gets its IDs: when the declaration
+/// pass `serve` keeps per module lands (`link::declaration_rows`, read through
+/// `Engine::kept_declarations`), this body becomes a call to it, so the facet
+/// stops recomputing the IDs of modules whose CL-40 step was resumed.
+fn declaration_rows(
+    compiler_semantics: Kappa,
+    language: &str,
+    semantic: &[(&str, &SemanticModule)],
+) -> BTreeMap<String, Vec<DeclarationRow>> {
+    declaration_ids(compiler_semantics, language, semantic)
+}
+
 /// The canonical file bytes of the obligations of a checked project. A
 /// project in another language than 1.2 has no declaration IDs and so no
 /// rows.
@@ -143,7 +156,7 @@ pub fn obligations_bytes(
     } else {
         Vec::new()
     };
-    let rows = declaration_ids(compiler_semantics, language, &semantic);
+    let rows = declaration_rows(compiler_semantics, language, &semantic);
     let ids: BTreeMap<(String, String), Kappa> = rows
         .iter()
         .flat_map(|(module, rows)| {
