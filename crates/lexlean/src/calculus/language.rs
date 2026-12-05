@@ -105,24 +105,33 @@ impl LanguageTarget {
     /// # Errors
     ///
     /// As the target's `descriptor_kappas`, and when its language module is
-    /// not embedded; a failure is not kept.
+    /// not embedded. A failure is kept like a success: it is a function of
+    /// the same embedded data, which cannot change in the process, so a
+    /// language module that does not decode is not decoded again on every
+    /// request.
     pub fn kappas(&self) -> Result<(Kappa, Kappa), String> {
-        static KEPT: OnceLock<Mutex<HashMap<&'static str, (Kappa, Kappa)>>> = OnceLock::new();
+        type Kept = Result<(Kappa, Kappa), String>;
+        static KEPT: OnceLock<Mutex<HashMap<&'static str, Kept>>> = OnceLock::new();
         let kept = KEPT.get_or_init(|| Mutex::new(HashMap::new()));
-        if let Some(hit) = kept.lock().ok().and_then(|held| held.get(self.id).copied()) {
-            return Ok(hit);
+        if let Some(hit) = kept.lock().ok().and_then(|held| held.get(self.id).cloned()) {
+            return hit;
         }
+        let fresh = self.digests();
+        if let Ok(mut held) = kept.lock() {
+            held.insert(self.id, fresh.clone());
+        }
+        fresh
+    }
+
+    /// The digests [`LanguageTarget::kappas`] keeps.
+    fn digests(&self) -> Result<(Kappa, Kappa), String> {
         let (runtime, own) = (self.descriptor_kappas)()?;
         let mut hasher = FramedHasher::new("lexlean-language-renderer-v1");
         hasher.frame("language.rs", include_bytes!("language.rs"));
         hasher.frame("imperative.rs", include_bytes!("imperative.rs"));
         hasher.frame_kappa("target", own);
         hasher.frame_kappa("module", Kappa::of(embedded_bytes(self.module)?));
-        let fresh = (runtime, hasher.finish());
-        if let Ok(mut held) = kept.lock() {
-            held.insert(self.id, fresh);
-        }
-        Ok(fresh)
+        Ok((runtime, hasher.finish()))
     }
 }
 
