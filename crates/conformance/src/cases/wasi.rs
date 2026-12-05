@@ -4244,7 +4244,7 @@ pub(crate) fn serve_prefix_reuse() {
     let timed = |files: &std::collections::BTreeMap<String, String>| {
         let mut line: serde_json::Value = serde_json::from_str(&serve_request(
             files,
-            &[RESULT],
+            &[RESULT, SNAPSHOT],
             &serde_json::json!({}),
             "p",
         ))
@@ -4318,9 +4318,13 @@ pub(crate) fn serve_prefix_reuse() {
             answer, fresh[state],
             "CL-40: state {state}: a kept process answers as a process of its own does"
         );
+        // A refused check is not shared, so each facet asks it again, as
+        // in a process of its own.
+        let refused = state == 6 || state == 7;
         assert_eq!(
-            answer["elaborations"], 1,
-            "CL-40: state {state}: the answer counts the one check it is computed from"
+            answer["elaborations"],
+            if refused { 2 } else { 1 },
+            "CL-40: state {state}: the answer counts the checks it is computed from"
         );
         let timing = timing.expect("times were asked for");
         let checks = count(&timing, "checks");
@@ -4330,7 +4334,11 @@ pub(crate) fn serve_prefix_reuse() {
         // refused before anything is checked, as a fresh process refuses it.
         assert_eq!(
             checks,
-            u64::from(state != 1 && state != 6),
+            match state {
+                1 | 6 => 0,
+                7 => 2,
+                _ => 1,
+            },
             "CL-40: state {state}: one check, none for the repeat or the stale lock"
         );
         let expected = match state {
@@ -4339,8 +4347,9 @@ pub(crate) fn serve_prefix_reuse() {
             2 | 5 => 1,
             // A module added before the last: it and the last link.
             4 => 2,
-            // `Main` links and is refused; on a refusal nothing is kept.
-            7 => 1,
+            // `Main` links and is refused; on a refusal nothing is kept, so
+            // the second facet links every module up to `Main` again.
+            7 => 1 + modules,
             // The first module changed, or nothing kept: every module links.
             _ => modules,
         };
@@ -4352,10 +4361,27 @@ pub(crate) fn serve_prefix_reuse() {
             serde_json::from_str(answer["facets"][0]["body"].as_str().expect("a body"))
                 .expect("a command result");
         assert_eq!(
-            result["success"],
-            state != 6 && state != 7,
+            result["success"], !refused,
             "CL-40: state {state}: the check succeeds or fails as in a process of its own"
         );
+        // The semantic ID of a resumed check, its linked IR spliced from the
+        // modules it kept, is the one a process of its own computes.
+        if !refused {
+            let snapshot = |answer: &serde_json::Value| -> serde_json::Value {
+                serde_json::from_str(answer["facets"][1]["body"].as_str().expect("a body"))
+                    .expect("a semantic snapshot")
+            };
+            let semantic_id = snapshot(&answer)["semantic_id"].clone();
+            assert!(
+                semantic_id.is_string(),
+                "CL-40: state {state}: a semantic ID"
+            );
+            assert_eq!(
+                semantic_id,
+                snapshot(&fresh[state])["semantic_id"],
+                "CL-40: state {state}: the semantic ID of a process of its own"
+            );
+        }
     }
     eprintln!("CL-40: an edit links again only the modules from the first one changed onward");
 }

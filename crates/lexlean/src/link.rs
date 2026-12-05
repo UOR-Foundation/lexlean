@@ -225,6 +225,22 @@ fn linked_json(modules: &BTreeMap<String, CheckedModule>) -> crate::artifact::ca
     ])
 }
 
+/// The canonical linked-IR JSON of a project (§21.4) as the parts it is
+/// spliced from: each module's canonical JSON, in module name order, between
+/// the text the object around them is written with. Joined, the parts are
+/// byte for byte `linked_json(modules).to_canonical_string()`.
+fn linked_json_parts<'a>(fragments: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut parts = vec!["{\"modules\":["];
+    for (index, fragment) in fragments.enumerate() {
+        if index > 0 {
+            parts.push(",");
+        }
+        parts.push(fragment);
+    }
+    parts.push("],\"spec\":\"lexlean/linked-ir/1\"}");
+    parts
+}
+
 fn err(diagnostics: Vec<Diagnostic>) -> LexLeanError {
     LexLeanError::from_diagnostics(diagnostics)
 }
@@ -412,6 +428,9 @@ struct Step {
     /// The source bytes the model artifacts have charged beyond the total
     /// counted when they began, once a module began charging them.
     artifact_bytes: Option<u64>,
+    /// The module's canonical linked-IR JSON, the fragment of the linked
+    /// project's that the semantic ID hashes (§21.4).
+    linked_ir: std::sync::Arc<str>,
 }
 
 /// The key every step of a check chains from: what each module's linking
@@ -835,6 +854,10 @@ fn check_project_inline(
         Vec::new()
     };
     let mut steps: Vec<Step> = Vec::new();
+    // Each module's canonical linked-IR JSON by module name: the linked
+    // project's is spliced from them, so a resumed module is not written
+    // again (§21.4).
+    let mut linked_ir: BTreeMap<String, std::sync::Arc<str>> = BTreeMap::new();
     let mut artifacts_began = false;
     if let Some(kept) = resume.as_deref_mut() {
         kept.linked = 0;
@@ -872,6 +895,7 @@ fn check_project_inline(
         }
         for (step, name) in steps.iter().zip(&order) {
             crate::observe::replay(&kept.root, &step.observed);
+            linked_ir.insert(name.clone(), std::sync::Arc::clone(&step.linked_ir));
             if let Some(module) = kept_modules.remove(name) {
                 visible_union.extend(module.visible.iter().cloned());
                 modules.insert(name.clone(), module);
@@ -1453,6 +1477,8 @@ fn check_project_inline(
             return Err(err(vec![Diagnostic::new(code!("LLL1005"), reason)]));
         }
 
+        let fragment: std::sync::Arc<str> = document.to_json().to_canonical_string().into();
+        linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&fragment));
         modules.insert(
             module_name.clone(),
             CheckedModule {
@@ -1478,6 +1504,7 @@ fn check_project_inline(
                 artifact_nodes,
                 artifact_bytes: artifacts_began
                     .then(|| artifact_source.saturating_sub(total_bytes)),
+                linked_ir: fragment,
             });
         }
     }
@@ -1500,14 +1527,15 @@ fn check_project_inline(
         &canonical_lock,
         &sources,
     );
-    let linked_ir_json = linked_json(&modules).to_canonical_string();
+    // The lexicon closure's JSON is written whole: it costs a fraction of a
+    // millisecond.
     let closure_json = closure
         .closure_json("", &visible_union)
         .to_canonical_string();
-    let semantic_id = content_id::semantic_id_for(
+    let semantic_id = content_id::semantic_id_for_parts(
         crate::compiler_semantics_id_for(&project.config.language),
         &project.config.language,
-        &linked_ir_json,
+        &linked_json_parts(linked_ir.values().map(AsRef::as_ref)),
         &closure_json,
     );
 
@@ -2677,4 +2705,58 @@ pub fn signature_term_of(
         .ok_or_else(|| "entry has no signature".to_owned())?;
     lse_to_term(signature, shared, alloc, &BTreeMap::new(), None)
         .map_err(|failure| failure.to_string())
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::*;
+
+    /// The project at `config`, checked fresh: its linked-IR JSON spliced
+    /// from each module's fragment is byte for byte the JSON written whole,
+    /// and the semantic ID hashed from the parts is the check's.
+    fn spliced_is_whole(config: &camino::Utf8Path) {
+        let project = Project::load(config).expect("the project loads");
+        let (lock, packages) =
+            crate::lock::read_current_lock(&project).expect("the lock is current");
+        let checked = check_project(&project, &Selection::Entrypoints, &lock, packages)
+            .expect("the project checks");
+        let whole = linked_json(&checked.modules).to_canonical_string();
+        let fragments: Vec<String> = checked
+            .modules
+            .values()
+            .map(|module| module.document.to_json().to_canonical_string())
+            .collect();
+        let parts = linked_json_parts(fragments.iter().map(String::as_str));
+        assert_eq!(parts.concat(), whole, "{config}: the spliced linked IR");
+        let closure_json = checked
+            .closure
+            .closure_json("", &checked.visible_union)
+            .to_canonical_string();
+        let semantics = crate::compiler_semantics_id_for(&project.config.language);
+        let language = &project.config.language;
+        assert_eq!(
+            content_id::semantic_id_for(semantics, language, &whole, &closure_json),
+            checked.semantic_id,
+            "{config}: the semantic ID of the whole"
+        );
+        assert_eq!(
+            content_id::semantic_id_for_parts(semantics, language, &parts, &closure_json),
+            checked.semantic_id,
+            "{config}: the semantic ID of the parts"
+        );
+    }
+
+    #[test]
+    fn spliced_linked_ir_is_the_whole() {
+        let examples = camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        for example in ["models", "production", "nat-add-zero"] {
+            spliced_is_whole(&examples.join(example).join("lexlean.toml"));
+        }
+        // A project beside the repository, such as a large model, named by
+        // the environment.
+        if let Some(config) = std::env::var_os("LEXLEAN_IDENTITY_PROJECT") {
+            let config = camino::Utf8PathBuf::from_path_buf(config.into()).expect("a UTF-8 path");
+            spliced_is_whole(&config);
+        }
+    }
 }
