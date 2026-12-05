@@ -1151,10 +1151,15 @@ fn serve_kept_answer(
         Some(project) => working_directory.join(project),
         None => crate::project::discover(working_directory).ok()?,
     };
-    let (walked, now) =
-        crate::observe::record(&kept.wide, || crate::api::walk_source_roots(&config));
-    if !walked || now.listed != kept.observed.listed {
-        return None;
+    // The source roots are walked again only for an answer that walked them:
+    // one refused before the project's modules were looked for (a stale
+    // lock) read no listing, and a fresh process reads none either.
+    if kept.observed.walked {
+        let (walked, now) =
+            crate::observe::record(&kept.wide, || crate::api::walk_source_roots(&config));
+        if !walked || now.listed != kept.observed.listed {
+            return None;
+        }
     }
     crate::observe::replay(&kept.wide, &kept.observed);
     crate::api::count_asked(kept.elaborations);
