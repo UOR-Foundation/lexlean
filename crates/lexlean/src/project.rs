@@ -441,6 +441,9 @@ impl Project {
     /// are rejected; duplicate logical modules and case-fold collisions are
     /// errors (§23.3, §25.1).
     pub fn all_modules(&self) -> Result<BTreeMap<String, String>, Vec<Diagnostic>> {
+        // An answer of `serve` that walks the source roots depends on what
+        // the walk finds (§23.4).
+        crate::observe::walking(self.root.as_std_path());
         let mut diagnostics = Vec::new();
         let mut modules: BTreeMap<String, String> = BTreeMap::new();
         let mut identities: Vec<(FileIdentity, String)> = Vec::new();

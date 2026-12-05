@@ -428,6 +428,7 @@ fn load_member(
             &format!("{member}/{root}"),
         )
         .map_err(|d| vec![d])?;
+        crate::observe::enumerating(absolute_root.as_std_path());
         for entry in walkdir::WalkDir::new(absolute_root.as_std_path())
             .follow_links(false)
             .sort_by_file_name()
