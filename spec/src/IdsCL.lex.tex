@@ -272,7 +272,7 @@ definition{
   name: cl41,
   parameters: [],
   result: Rows::IdRow,
-  body: (record Rows::IdRow {id := "CL-41", level := "build", suite := "cli-api", statement := "lexlean production project answers a request naming `ts-std` with each package's `lexlean-package.json` (LexLean's manifest), npm's `package.json` (an ES module, private, with no dependencies), and `src/index.ts`, one ECMAScript module of the erasable TypeScript subset printed from the imperative core, while a Rust package keeps `package.json` as LexLean's manifest; and every package manifest is the canonical manifest byte for byte whether it is written whole or with its program's canonical bytes spliced in.", sections := "§17.24, §23.4, §24.7"}),
+  body: (record Rows::IdRow {id := "CL-41", level := "build", suite := "cli-api", statement := "lexlean production project answers a request naming `ts-std` with each package's `lexlean-package.json` (LexLean's manifest), npm's `package.json` (an ES module, private, with no dependencies), `src/index.ts`, one ECMAScript module of the erasable TypeScript subset printed from the imperative core, and `provenance.json`, which states the κ-labels of the program, of the runtime and renderer its target's descriptor states, and of the package's other files, while a Rust package keeps `package.json` as LexLean's manifest; and every package manifest is the canonical manifest byte for byte whether it is written whole or with its program's canonical bytes spliced in.", sections := "§17.24, §23.4, §24.7"}),
   executable: true
 }
 
