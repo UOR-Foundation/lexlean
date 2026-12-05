@@ -243,3 +243,9 @@ Feature: cli-api
     Given the production example, whose roots declare `ts-std`
     When lexlean production project answers a request naming `rust-std` and `ts-std`
     Then each `ts-std` package holds its three files, each Rust package keeps its layout, and every manifest equals its canonical bytes
+
+  @CL-47 @build
+  Scenario: lexlean production project answers `kt-std`: each root's package holds `src/commonMain/kotlin/<name>.kt`, `provenance.json` (`lexlean/kt-provenance/1`), and LexLean's manifest `lexlean-package.json` (`lexlean/kt-package/1`); the file is common Kotlin that joins the package named after the root's package and uses the Kotlin standard library only, printed by the generic printer from the language module, the target's Rust module holding no Kotlin text, with the same bytes on every run; the six files of the production example compile as one module, its `decide{}` theorems hold on the JVM, a fallible export returns an absent value exactly where the calculus overflows, and an export refuses an argument outside its type; and every calculus fixture with an observable outcome, rendered on `kt-std`, compiled and run on the JVM, returns the calculus interpreter's value, or an absent value exactly where it overflows.
+    Given the production example's six roots, the committed calculus fixtures, a Kotlin compiler and a JVM
+    When production project is asked for kt-std twice, the six files are compiled as one module and run the example's theorems, and every fixture is rendered on kt-std, compiled and run
+    Then each package holds exactly its three files with their specs, both runs give the same bytes, every theorem and refusal holds, every observable fixture equals the interpreter, and kt.rs holds no Kotlin text
