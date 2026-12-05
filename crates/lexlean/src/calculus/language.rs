@@ -99,6 +99,13 @@ pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[
         descriptor_kappas: super::py::descriptor_kappas,
         package: super::py::package,
     },
+    LanguageTarget {
+        id: "c-core",
+        manifest_spec: "lexlean/c-package/1",
+        module: C_PATH,
+        descriptor_kappas: super::c::descriptor_kappas,
+        package: super::c::package,
+    },
 ];
 
 impl LanguageTarget {
@@ -714,7 +721,12 @@ fn fill(line: &str, holes: &Holes) -> Result<String, String> {
                         .lists
                         .get(name)
                         .map_or_else(|| fail(format!("no list hole `{name}`")), Ok)?;
-                    out.push_str(&items.join(separator));
+                    // `{name|sep?empty}` (P11): `empty` stands for an empty list.
+                    match separator.rsplit_once('?') {
+                        Some((_, empty)) if items.is_empty() => out.push_str(empty),
+                        Some((separator, _)) => out.push_str(&items.join(separator)),
+                        None => out.push_str(&items.join(separator)),
+                    }
                 } else {
                     out.push_str(
                         holes
@@ -1977,6 +1989,64 @@ impl<'a> Printer<'a> {
             .l("args", args);
         push_lines(&render(lang.row("export")?, &holes)?, &mut text);
         Ok((text, spans))
+    }
+
+    /// The interface file of a language that states an `interface` row (P9):
+    /// every type the program names, declared as the module declares it, and
+    /// the signature of the export of `entry` as `name` (`export/decl`).
+    /// `None` for a language with no interface file.
+    ///
+    /// # Errors
+    ///
+    /// As [`Printer::module`].
+    pub fn interface(
+        &self,
+        program: &Program,
+        entry: u64,
+        name: &str,
+        program_kappa: &str,
+    ) -> Result<Option<String>, String> {
+        let lang = self.language;
+        if !lang.has("interface") {
+            return Ok(None);
+        }
+        let root = program
+            .functions
+            .get(entry as usize)
+            .map_or_else(|| fail(format!("no function {entry}")), Ok)?;
+        let mut params = Vec::new();
+        for (at, ty) in root.types.iter().enumerate() {
+            let holes = Holes::default()
+                .t("i", at.to_string())
+                .t("name", name)
+                .t("type", self.ty(ty)?);
+            params.push(lang.inline("export/param", &holes)?);
+        }
+        let fallible = self
+            .program
+            .functions
+            .get(entry as usize)
+            .is_some_and(|f| f.fallible);
+        let result = if fallible {
+            self.fallible_ty(&root.result)?
+        } else {
+            self.ty(&root.result)?
+        };
+        let export = render(
+            lang.row("export/decl")?,
+            &Holes::default()
+                .t("name", name)
+                .l("params", params)
+                .t("result", result),
+        )?;
+        let holes = Holes::default()
+            .t("kappa", program_kappa)
+            .t("name", name)
+            .b("decls", self.declarations()?)
+            .b("export", export);
+        let mut text = String::new();
+        push_lines(&render(lang.row("interface")?, &holes)?, &mut text);
+        Ok(Some(text))
     }
 }
 
