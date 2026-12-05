@@ -330,7 +330,8 @@ const LOWERED_KEPT: usize = 8;
 /// As [`Lowered::of`].
 pub fn lowered(program_kappa: Kappa, program: &Program) -> Result<Arc<Lowered>, String> {
     // In order of last use, the latest last.
-    static KEPT: OnceLock<Mutex<Vec<(Kappa, Arc<Lowered>)>>> = OnceLock::new();
+    type Kept = Vec<(Kappa, Arc<Lowered>)>;
+    static KEPT: OnceLock<Mutex<Kept>> = OnceLock::new();
     let kept = KEPT.get_or_init(|| Mutex::new(Vec::new()));
     if let Ok(mut held) = kept.lock() {
         if let Some(at) = held.iter().position(|(kappa, _)| *kappa == program_kappa) {
