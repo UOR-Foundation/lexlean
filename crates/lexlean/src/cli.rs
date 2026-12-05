@@ -683,8 +683,12 @@ struct ServeRequest {
     /// that is not one of [`FACETS`] when `params.generator` is given.
     generated: Vec<String>,
     /// The generator: a production root `(mediaType : Bytes) (seed : Bytes)
-    /// -> Bytes`, and the seed as bytes.
-    generator: Option<(String, Vec<u8>)>,
+    /// -> Bytes`, and the seeds as bytes, in order: the one of
+    /// `params.seed`, or those of `params.seeds`.
+    generator: Option<(String, Vec<Vec<u8>>)>,
+    /// Whether the seeds came as `params.seeds`: each generated facet then
+    /// names its seed.
+    batch: bool,
     /// `params` as given, for the question's label.
     params: crate::artifact::canonical_json::Json,
     /// The selection as command-line arguments.
@@ -779,17 +783,49 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
             )
         }
     };
-    let generator = match (given.remove("generator"), given.remove("seed")) {
-        (None, None) => None,
-        (Some(Json::Str(root)), Some(Json::Str(seed))) => {
+    let (generator, batch) = match (
+        given.remove("generator"),
+        given.remove("seed"),
+        given.remove("seeds"),
+    ) {
+        (None, None, None) => (None, false),
+        (_, Some(_), Some(_)) => {
+            return Err(
+                "`params.seed` and `params.seeds` are given together; a request names one seed or a list of seeds"
+                    .to_owned(),
+            )
+        }
+        (Some(Json::Str(root)), Some(Json::Str(seed)), None) => {
             let Some(seed) = crate::api::production::bytes_of(&seed) else {
                 return Err("`params.seed` is not hex".to_owned());
             };
-            Some((root, seed))
+            (Some((root, vec![seed])), false)
+        }
+        (Some(Json::Str(root)), None, Some(Json::Arr(items))) => {
+            if items.is_empty() {
+                return Err("`params.seeds` is empty".to_owned());
+            }
+            let mut seeds: Vec<Vec<u8>> = Vec::new();
+            for item in items {
+                let Json::Str(text) = item else {
+                    return Err("`params.seeds` holds a value that is not hex".to_owned());
+                };
+                let Some(seed) = crate::api::production::bytes_of(&text) else {
+                    return Err(format!("`params.seeds` holds `{text}`, which is not hex"));
+                };
+                if seeds.contains(&seed) {
+                    return Err(format!("`params.seeds` names `{text}` twice"));
+                }
+                seeds.push(seed);
+            }
+            (Some((root, seeds)), true)
+        }
+        (Some(Json::Str(_)), None, Some(_)) => {
+            return Err("`params.seeds` is not an array of hex strings".to_owned())
         }
         _ => {
             return Err(
-                "`params.generator` (a production root) and `params.seed` (hex) come together"
+                "`params.generator` (a production root) comes with `params.seed` (hex) or `params.seeds` (an array of hex)"
                     .to_owned(),
             )
         }
@@ -852,6 +888,7 @@ fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
         facets,
         generated,
         generator,
+        batch,
         params,
         selection,
         project,
@@ -958,16 +995,18 @@ fn serve_command(
     (exit_code, String::from_utf8_lossy(&stdout).into_owned())
 }
 
-/// Run the generator of a request for one media type: the exit code and
-/// the bytes `lexlean production run --root R --argument <media type>
-/// --argument <seed>` writes to stdout.
+/// Run the generator of a request for one media type and one seed: the exit
+/// code and the bytes `lexlean production run --root R --argument <media
+/// type> --argument <seed>` writes to stdout. The seeds of one request share
+/// its check and the lowered router (`api::production::generated`).
 fn serve_generated(
     request: &ServeRequest,
     media_type: &str,
+    seed: &[u8],
     working_directory: &Utf8Path,
     json: bool,
 ) -> (i32, Vec<u8>) {
-    let Some((root, seed)) = &request.generator else {
+    let Some((root, _)) = &request.generator else {
         return (2, Vec::new());
     };
     let hex = |bytes: &[u8]| {
@@ -1106,10 +1145,17 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         .unwrap_or_else(|_| working_directory.as_std_path().to_path_buf());
     let shared_checks = crate::api::share_checks();
     let mut timings: Vec<(usize, u128, u64, u64)> = Vec::new();
-    let mut generated_timings: Vec<(String, u128, Option<u64>)> = Vec::new();
-    let mut generated_bodies: Vec<Option<Vec<u8>>> = Vec::new();
+    // The generated facets, seed by seed and, within a seed, media type by
+    // media type; `hex` is the seed as the request spelled it.
+    let hex = |seed: &[u8]| -> String { seed.iter().map(|byte| format!("{byte:02x}")).collect() };
+    let seeds: &[Vec<u8>] = request
+        .generator
+        .as_ref()
+        .map_or(&[], |(_, seeds)| seeds.as_slice());
+    let mut generated_timings: Vec<(String, String, u128, Option<u64>, bool)> = Vec::new();
+    let mut generated_bodies: Vec<(String, String, Option<Vec<u8>>)> = Vec::new();
     let mut generator_refusal: Option<String> = None;
-    let mut generator_listing: Option<Vec<u8>> = None;
+    let mut generator_listing: Vec<(String, Vec<u8>)> = Vec::new();
     let ((bodies, refusal), observed) = crate::observe::record(&root, || {
         let mut bodies: Vec<Option<String>> = Vec::new();
         let mut result: Option<(i32, String)> = None;
@@ -1136,32 +1182,42 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                 bodies.push((exit_code == 0).then_some(stdout));
             }
         }
-        for media_type in &request.generated {
-            let started = std::time::Instant::now();
-            RUN_STEPS.with(|held| held.set(None));
-            let (exit_code, stdout) =
-                serve_generated(&request, media_type, working_directory, false);
-            generated_timings.push((
-                media_type.clone(),
-                started.elapsed().as_millis(),
-                RUN_STEPS.with(std::cell::Cell::get),
-            ));
-            if exit_code != 0 && generator_refusal.is_none() {
-                generator_refusal = Some(
-                    String::from_utf8_lossy(
-                        &serve_generated(&request, media_type, working_directory, true).1,
-                    )
-                    .into_owned(),
-                );
+        for seed in seeds {
+            for media_type in &request.generated {
+                let started = std::time::Instant::now();
+                RUN_STEPS.with(|held| held.set(None));
+                let interpreted = crate::api::production::generated::counts().interpreted;
+                let (exit_code, stdout) =
+                    serve_generated(&request, media_type, seed, working_directory, false);
+                generated_timings.push((
+                    media_type.clone(),
+                    hex(seed),
+                    started.elapsed().as_millis(),
+                    RUN_STEPS.with(std::cell::Cell::get),
+                    exit_code == 0
+                        && crate::api::production::generated::counts().interpreted == interpreted,
+                ));
+                if exit_code != 0 && generator_refusal.is_none() {
+                    generator_refusal = Some(
+                        String::from_utf8_lossy(
+                            &serve_generated(&request, media_type, seed, working_directory, true).1,
+                        )
+                        .into_owned(),
+                    );
+                }
+                generated_bodies.push((
+                    media_type.clone(),
+                    hex(seed),
+                    (exit_code == 0).then_some(stdout),
+                ));
             }
-            generated_bodies.push((exit_code == 0).then_some(stdout));
-        }
-        // The generator's own list: the router given the empty media type.
-        if request.facets.is_empty() && request.generated.is_empty() && request.generator.is_some()
-        {
-            let (exit_code, stdout) = serve_generated(&request, "", working_directory, false);
-            if exit_code == 0 {
-                generator_listing = Some(stdout);
+            // The generator's own list: the router given the empty media type.
+            if request.facets.is_empty() && request.generated.is_empty() {
+                let (exit_code, stdout) =
+                    serve_generated(&request, "", seed, working_directory, false);
+                if exit_code == 0 {
+                    generator_listing.push((hex(seed), stdout));
+                }
             }
         }
         // A facet with no body is refused, and the refusal is stated once,
@@ -1212,19 +1268,32 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                     ),
                 ])
             })
-            .chain(generated_timings.iter().map(|(media_type, millis, steps)| {
-                let mut row = vec![
-                    ("media_type", Json::Str(media_type.clone())),
-                    ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
-                ];
-                if let Some(steps) = steps {
-                    row.push((
-                        "steps",
-                        Json::Int(i64::try_from(*steps).unwrap_or(i64::MAX)),
-                    ));
-                }
-                Json::object(row)
-            }))
+            .chain(
+                generated_timings
+                    .iter()
+                    .map(|(media_type, seed, millis, steps, kept)| {
+                        let mut row = vec![
+                            ("media_type", Json::Str(media_type.clone())),
+                            ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
+                        ];
+                        if request.batch {
+                            row.push(("seed", Json::Str(seed.clone())));
+                        }
+                        if let Some(steps) = steps {
+                            row.push((
+                                "steps",
+                                Json::Int(i64::try_from(*steps).unwrap_or(i64::MAX)),
+                            ));
+                        }
+                        // Whether the bytes were kept from an earlier run of
+                        // the same program on the same arguments: like the
+                        // time, outside every label.
+                        if *kept {
+                            row.push(("kept", Json::Bool(true)));
+                        }
+                        Json::object(row)
+                    }),
+            )
             .collect();
         fields.push(("timing", Json::Arr(rows)));
     }
@@ -1322,7 +1391,7 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         ];
         row.extend(serve_labelled(&serve_facets_body()));
         facets.push(Json::object(row));
-        if let Some(listing) = &generator_listing {
+        for (seed, listing) in &generator_listing {
             let mut row = vec![
                 (
                     "media_type",
@@ -1330,6 +1399,9 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
                 ),
                 ("spec", Json::Str(GENERATOR_FACETS_SPEC.to_owned())),
             ];
+            if request.batch {
+                row.push(("seed", Json::Str(seed.clone())));
+            }
             row.extend(serve_generated_labelled(listing));
             facets.push(Json::object(row));
         }
@@ -1350,11 +1422,14 @@ fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
         }
         facets.push(Json::object(row));
     }
-    for (media_type, body) in request.generated.iter().zip(&generated_bodies) {
+    for (media_type, seed, body) in &generated_bodies {
         let mut row = vec![
             ("media_type", Json::Str(media_type.clone())),
             ("spec", Json::Str(GENERATED_SPEC.to_owned())),
         ];
+        if request.batch {
+            row.push(("seed", Json::Str(seed.clone())));
+        }
         match body {
             Some(body) => row.extend(serve_generated_labelled(body)),
             None => row.push(("refused", Json::Bool(true))),
