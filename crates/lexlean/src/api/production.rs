@@ -1161,8 +1161,6 @@ fn plan(
                 )));
             }
         }
-        let timing = std::env::var_os("LEXLEAN_PROJECTION_TIMING").is_some();
-        let lower_started = std::time::Instant::now();
         let lowered = crate::production::lower::lower_root(
             &linked,
             &root.module,
@@ -1178,14 +1176,6 @@ fn plan(
         // serialize as to print, so no later step serializes it again.
         let program_bytes = program.to_file_bytes();
         let program_kappa = Kappa::of(&program_bytes);
-        if timing {
-            eprintln!(
-                "timing root={} phase=lower us={} functions={}",
-                wanted.root,
-                lower_started.elapsed().as_micros(),
-                program.functions.len()
-            );
-        }
         let mut packages = Vec::new();
         for target in &wanted.targets {
             let effects: Vec<String> = root
@@ -1211,7 +1201,6 @@ fn plan(
                 effects.clone(),
             )
             .map_err(|reason| internal(format!("root `{}`: {reason}", wanted.root)))?;
-            let render_started = std::time::Instant::now();
             let refuse = |reason: String| {
                 LexLeanError::from_diagnostic(Diagnostic::new(
                     code!("LLB6005"),
@@ -1249,17 +1238,6 @@ fn plan(
             } else {
                 package::package(&manifest).map_err(refuse)?
             };
-            if timing {
-                let bytes: usize = rendered.files.values().map(Vec::len).sum();
-                let (hits, misses) = crate::calculus::language::cache_counts();
-                eprintln!(
-                    "timing root={} phase=render target={} us={} bytes={} cache_hits={hits} cache_misses={misses}",
-                    wanted.root,
-                    target.id,
-                    render_started.elapsed().as_micros(),
-                    bytes
-                );
-            }
             packages.push((target.clone(), manifest, rendered, effects));
         }
         let evidence = match request

@@ -621,22 +621,13 @@ pub fn render(
     // unchanged program's printing to lookups. `program_kappa` only labels
     // the module's header.
     let language = super::language::Language::embedded_ts()?;
-    let timing = std::env::var_os("LEXLEAN_PROJECTION_TIMING").is_some();
-    let started = std::time::Instant::now();
     let core = super::imperative::lower(program)?;
-    let lowered = started.elapsed().as_micros();
     let text = super::language::Printer::new(language, &core).module(
         program,
         entry,
         name,
         program_kappa,
     )?;
-    if timing {
-        eprintln!(
-            "timing ts module core_lower_us={lowered} print_us={}",
-            started.elapsed().as_micros() - lowered
-        );
-    }
     Ok(text)
 }
 
