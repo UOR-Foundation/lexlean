@@ -1,0 +1,292 @@
+\begin{lexlean}{CoreSemantics}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{TargetSyntax}
+\importmodule{TargetSemantics}
+\importmodule{CoreSyntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Flow,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: normal, fields: [(List (Nat * TargetSyntax::Value))]},
+    {name: returned, fields: [TargetSyntax::Value]},
+    {name: next, fields: [(List TargetSyntax::Value)]},
+    {name: yielded, fields: [(List (Nat * TargetSyntax::Value))]},
+    {name: overflow, fields: []},
+    {name: stuck, fields: []},
+    {name: exhausted, fields: []}
+  ]
+}
+
+definition{
+  name: atom,
+  parameters: [environment : (List (Nat * TargetSyntax::Value)), operand : CoreSyntax::Atom],
+  result: (Option TargetSyntax::Value),
+  body: (match operand
+    | CoreSyntax::Atom.var name => (TargetSemantics::lookup environment name)
+    | CoreSyntax::Atom.lit literalType literal => (ctor Option.some [TargetSyntax::Value] literal))
+}
+
+definition{
+  name: atoms,
+  parameters: [environment : (List (Nat * TargetSyntax::Value)), operands : (List CoreSyntax::Atom)],
+  result: (Option (List TargetSyntax::Value)),
+  body: (match operands
+    | List.nil => (ctor Option.some [(List TargetSyntax::Value)] (nil TargetSyntax::Value))
+    | List.cons head rest => (match (atom environment head)
+      | Option.none => (ctor Option.none [(List TargetSyntax::Value)])
+      | Option.some headValue => (match (atoms environment rest)
+        | Option.none => (ctor Option.none [(List TargetSyntax::Value)])
+        | Option.some restValues => (ctor Option.some [(List TargetSyntax::Value)] (cons headValue restValues))))),
+  recursive_argument: operands
+}
+
+definition{
+  name: boolOf,
+  parameters: [value : TargetSyntax::Value],
+  result: (Option Bool),
+  body: (match value
+    | TargetSyntax::Value.unit => (ctor Option.none [Bool])
+    | TargetSyntax::Value.bool flag => (ctor Option.some [Bool] flag)
+    | TargetSyntax::Value.nat ignored1 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.int ignored2 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.u8 ignored3 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.u16 ignored4 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.u32 ignored5 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.u64 ignored6 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.i8 ignored7 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.i16 ignored8 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.i32 ignored9 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.i64 ignored10 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.string ignored11 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.bytes ignored12 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.ordering ignored13 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.none => (ctor Option.none [Bool])
+    | TargetSyntax::Value.some ignored14 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.ok ignored15 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.error ignored16 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.list ignored17 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.pair ignored18 ignored19 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.adt ignored20 ignored21 => (ctor Option.none [Bool])
+    | TargetSyntax::Value.closure ignored22 ignored23 => (ctor Option.none [Bool]))
+}
+
+definition{
+  name: closureParts,
+  parameters: [value : TargetSyntax::Value],
+  result: (Option (Nat * (List TargetSyntax::Value))),
+  body: (match value
+    | TargetSyntax::Value.unit => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.bool ignored24 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.nat ignored25 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.int ignored26 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.u8 ignored27 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.u16 ignored28 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.u32 ignored29 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.u64 ignored30 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.i8 ignored31 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.i16 ignored32 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.i32 ignored33 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.i64 ignored34 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.string ignored35 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.bytes ignored36 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.ordering ignored37 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.none => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.some ignored38 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.ok ignored39 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.error ignored40 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.list ignored41 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.pair ignored42 ignored43 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.adt ignored44 ignored45 => (ctor Option.none [(Nat * (List TargetSyntax::Value))])
+    | TargetSyntax::Value.closure function captured => (ctor Option.some [(Nat * (List TargetSyntax::Value))] (function, captured)))
+}
+
+definition{
+  name: matchShape,
+  parameters: [shape : CoreSyntax::ArmShape, value : TargetSyntax::Value],
+  result: (Option (List TargetSyntax::Value)),
+  body: (match shape
+    | CoreSyntax::ArmShape.value calculusShape => (TargetSemantics::destruct calculusShape value)
+    | CoreSyntax::ArmShape.closure function captured => (match (closureParts value)
+      | Option.none => (ctor Option.none [(List TargetSyntax::Value)])
+      | Option.some parts => (if ((first parts) =? function) then (if ((prim length (second parts) : Nat) =? captured) then (ctor Option.some [(List TargetSyntax::Value)] (second parts)) else (ctor Option.none [(List TargetSyntax::Value)])) else (ctor Option.none [(List TargetSyntax::Value)])))),
+  axioms: [Classical.choice, Quot.sound, propext],
+}
+
+definition{
+  name: call,
+  parameters: [fuel : Nat, program : CoreSyntax::Program, callee : Nat, arguments : (List TargetSyntax::Value)],
+  result: TargetSemantics::Outcome,
+  body: (match fuel
+    | Nat.zero => (ctor TargetSemantics::Outcome.exhausted)
+    | Nat.succ remaining => (match (prim index (project program functions) callee : (Option CoreSyntax::Function))
+      | Option.none => (ctor TargetSemantics::Outcome.stuck)
+      | Option.some function => (match (TargetSemantics::bindAll (project function parameters) arguments (nil (Nat * TargetSyntax::Value)))
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some environment => (match (block remaining program environment (project function body))
+          | Flow.normal ignoredNormal => (ctor TargetSemantics::Outcome.stuck)
+          | Flow.returned result => (ctor TargetSemantics::Outcome.value result 0)
+          | Flow.next nextArguments => (if (project function looped) then (call remaining program callee nextArguments) else (ctor TargetSemantics::Outcome.stuck))
+          | Flow.yielded ignoredYielded => (ctor TargetSemantics::Outcome.stuck)
+          | Flow.overflow => (if (project function fallible) then (ctor TargetSemantics::Outcome.overflow 0) else (ctor TargetSemantics::Outcome.stuck))
+          | Flow.stuck => (ctor TargetSemantics::Outcome.stuck)
+          | Flow.exhausted => (ctor TargetSemantics::Outcome.exhausted))))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  mutual: CoreEvaluation,
+  recursive_argument: fuel
+}
+
+definition{
+  name: rhs,
+  parameters: [fuel : Nat, program : CoreSyntax::Program, environment : (List (Nat * TargetSyntax::Value)), right : CoreSyntax::Rhs],
+  result: TargetSemantics::Outcome,
+  body: (match fuel
+    | Nat.zero => (ctor TargetSemantics::Outcome.exhausted)
+    | Nat.succ remaining => (match right
+      | CoreSyntax::Rhs.atom operand => (match (atom environment operand)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some found => (ctor TargetSemantics::Outcome.value found 0))
+      | CoreSyntax::Rhs.prim operation types operands => (match (atoms environment operands)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some values => (TargetSemantics::primitive operation values))
+      | CoreSyntax::Rhs.call callee operands => (match (atoms environment operands)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some values => (call remaining program callee values))
+      | CoreSyntax::Rhs.make builtType shape operands => (match (atoms environment operands)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some values => (TargetSemantics::construct shape values))
+      | CoreSyntax::Rhs.closure callee captures => (match (atoms environment captures)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some values => (ctor TargetSemantics::Outcome.value (ctor TargetSyntax::Value.closure callee values) 0))
+      | CoreSyntax::Rhs.first operand => (match (atom environment operand)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some pairValue => (match (match (TargetSemantics::destruct (ctor TargetSyntax::Shape.pair) pairValue) | Option.none => (ctor Option.none [TargetSyntax::Value]) | Option.some parts => (prim index parts 0 : (Option TargetSyntax::Value)))
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some found => (ctor TargetSemantics::Outcome.value found 0)))
+      | CoreSyntax::Rhs.second operand => (match (atom environment operand)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some pairValue => (match (match (TargetSemantics::destruct (ctor TargetSyntax::Shape.pair) pairValue) | Option.none => (ctor Option.none [TargetSyntax::Value]) | Option.some parts => (prim index parts 1 : (Option TargetSyntax::Value)))
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some found => (ctor TargetSemantics::Outcome.value found 0)))
+      | CoreSyntax::Rhs.field operand position => (match (atom environment operand)
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some recordValue => (match (match (TargetSemantics::destruct (ctor TargetSyntax::Shape.adt 0) recordValue) | Option.none => (ctor Option.none [TargetSyntax::Value]) | Option.some fields => (prim index fields position : (Option TargetSyntax::Value)))
+        | Option.none => (ctor TargetSemantics::Outcome.stuck)
+        | Option.some found => (ctor TargetSemantics::Outcome.value found 0))))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  mutual: CoreEvaluation,
+  recursive_argument: fuel
+}
+
+definition{
+  name: block,
+  parameters: [fuel : Nat, program : CoreSyntax::Program, environment : (List (Nat * TargetSyntax::Value)), statements : (List CoreSyntax::Stmt)],
+  result: Flow,
+  body: (match fuel
+    | Nat.zero => (ctor Flow.exhausted)
+    | Nat.succ remaining => match{
+      branches: [
+        {body: (ctor Flow.normal environment), binders: [], constructor: List.nil},
+        {
+          body: (match var{name: statement}
+            | CoreSyntax::Stmt.let name boundType right fallible => (match (rhs remaining program environment right)
+              | TargetSemantics::Outcome.value bound steps => (block remaining program (cons (name, bound) environment) rest)
+              | TargetSemantics::Outcome.overflow steps => (if fallible then (ctor Flow.overflow) else (ctor Flow.stuck))
+              | TargetSemantics::Outcome.stuck => (ctor Flow.stuck)
+              | TargetSemantics::Outcome.exhausted => (ctor Flow.exhausted))
+            | CoreSyntax::Stmt.cond condition thenBlock elseBlock => (match (atom environment condition)
+          | Option.none => (ctor Flow.stuck)
+          | Option.some conditionValue => (match (boolOf conditionValue)
+            | Option.none => (ctor Flow.stuck)
+            | Option.some flag => (if flag then (block remaining program environment thenBlock) else (block remaining program environment elseBlock))))
+            | CoreSyntax::Stmt.condJoin joinName joinType condition thenBlock elseBlock => (match (atom environment condition)
+          | Option.none => (ctor Flow.stuck)
+          | Option.some conditionValue => (match (boolOf conditionValue)
+            | Option.none => (ctor Flow.stuck)
+            | Option.some flag => (if flag then (match (block remaining program environment thenBlock)
+            | Flow.normal ignoredNormal => (ctor Flow.stuck)
+            | Flow.returned result => (ctor Flow.returned result)
+            | Flow.next nextArguments => (ctor Flow.next nextArguments)
+            | Flow.yielded joinedEnvironment => (block remaining program joinedEnvironment rest)
+            | Flow.overflow => (ctor Flow.overflow)
+            | Flow.stuck => (ctor Flow.stuck)
+            | Flow.exhausted => (ctor Flow.exhausted)) else (match (block remaining program environment elseBlock)
+            | Flow.normal ignoredNormal => (ctor Flow.stuck)
+            | Flow.returned result => (ctor Flow.returned result)
+            | Flow.next nextArguments => (ctor Flow.next nextArguments)
+            | Flow.yielded joinedEnvironment => (block remaining program joinedEnvironment rest)
+            | Flow.overflow => (ctor Flow.overflow)
+            | Flow.stuck => (ctor Flow.stuck)
+            | Flow.exhausted => (ctor Flow.exhausted)))))
+            | CoreSyntax::Stmt.switch scrutinee scrutineeType arms => (match (atom environment scrutinee)
+              | Option.none => (ctor Flow.stuck)
+              | Option.some scrutineeValue => (selectArm remaining program environment scrutineeValue arms))
+            | CoreSyntax::Stmt.switchJoin joinName joinType scrutinee scrutineeType arms => (match (atom environment scrutinee)
+              | Option.none => (ctor Flow.stuck)
+              | Option.some scrutineeValue => (match (selectArm remaining program environment scrutineeValue arms)
+            | Flow.normal ignoredNormal => (ctor Flow.stuck)
+            | Flow.returned result => (ctor Flow.returned result)
+            | Flow.next nextArguments => (ctor Flow.next nextArguments)
+            | Flow.yielded joinedEnvironment => (block remaining program joinedEnvironment rest)
+            | Flow.overflow => (ctor Flow.overflow)
+            | Flow.stuck => (ctor Flow.stuck)
+            | Flow.exhausted => (ctor Flow.exhausted)))
+            | CoreSyntax::Stmt.next operands => (match (atoms environment operands)
+              | Option.none => (ctor Flow.stuck)
+              | Option.some values => (ctor Flow.next values))
+            | CoreSyntax::Stmt.ret operand => (match (atom environment operand)
+              | Option.none => (ctor Flow.stuck)
+              | Option.some result => (ctor Flow.returned result))
+            | CoreSyntax::Stmt.give name operand => (match (atom environment operand)
+              | Option.none => (ctor Flow.stuck)
+              | Option.some given => (ctor Flow.yielded (cons (name, given) environment)))
+            | CoreSyntax::Stmt.unreachable => (ctor Flow.stuck)),
+          binders: [statement, rest],
+          constructor: List.cons
+        }
+      ],
+      scrutinee: statements
+    }),
+  axioms: [Classical.choice, Quot.sound, propext],
+  mutual: CoreEvaluation,
+  recursive_argument: fuel
+}
+
+definition{
+  name: selectArm,
+  parameters: [fuel : Nat, program : CoreSyntax::Program, environment : (List (Nat * TargetSyntax::Value)), scrutinee : TargetSyntax::Value, arms : (List CoreSyntax::Arm)],
+  result: Flow,
+  body: (match fuel
+    | Nat.zero => (ctor Flow.exhausted)
+    | Nat.succ remaining => match{
+      branches: [
+        {body: (ctor Flow.stuck), binders: [], constructor: List.nil},
+        {
+          body: (match var{name: first}
+            | CoreSyntax::Arm.arm shape binders binderTypes body => (match (matchShape shape scrutinee)
+              | Option.none => (selectArm remaining program environment scrutinee rest)
+              | Option.some fields => (match (TargetSemantics::bindAll binders fields environment)
+                | Option.none => (ctor Flow.stuck)
+                | Option.some extended => (block remaining program extended body)))),
+          binders: [first, rest],
+          constructor: List.cons
+        }
+      ],
+      scrutinee: arms
+    }),
+  axioms: [Classical.choice, Quot.sound, propext],
+  mutual: CoreEvaluation,
+  recursive_argument: fuel
+}
+
+definition{
+  name: run,
+  parameters: [fuel : Nat, program : CoreSyntax::Program, entry : Nat, arguments : (List TargetSyntax::Value)],
+  result: TargetSemantics::Outcome,
+  body: (call fuel program entry arguments),
+  axioms: [Classical.choice, Quot.sound, propext],
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -376,12 +376,21 @@ pub fn targets() -> Result<Vec<TargetDescriptor>, LexLeanError> {
     let renderer = record("rust_renderer")?;
     let mut out = Vec::new();
     for target in registry.targets.values() {
-        let profile = Profile::named(&target.id)
-            .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
-        let runtime = record(match profile {
-            Profile::Core => "rust_runtime_core",
-            Profile::Std => "rust_runtime_std",
-        })?;
+        // `ts-std` (uncertified slice): its runtime and renderer are the
+        // TypeScript renderer's own, computed rather than recorded.
+        let (runtime, renderer) = if let Some(language) =
+            crate::calculus::language::language_target(&target.id)
+        {
+            (language.descriptor_kappas)().map_err(internal)?
+        } else {
+            let profile = Profile::named(&target.id)
+                .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
+            let runtime = record(match profile {
+                Profile::Core => "rust_runtime_core",
+                Profile::Std => "rust_runtime_std",
+            })?;
+            (runtime, renderer)
+        };
         let mut descriptor = TargetDescriptor {
             spec: TARGET_SPEC.to_owned(),
             id: target.id.clone(),
@@ -1152,6 +1161,8 @@ fn plan(
                 )));
             }
         }
+        let timing = std::env::var_os("LEXLEAN_PROJECTION_TIMING").is_some();
+        let lower_started = std::time::Instant::now();
         let lowered = crate::production::lower::lower_root(
             &linked,
             &root.module,
@@ -1162,6 +1173,19 @@ fn plan(
         .map_err(LexLeanError::from_diagnostic)?;
         let entry = lowered.entry();
         let program = lowered.program;
+        // The program's canonical bytes and κ-label, computed once per root:
+        // a large program (MNIST's is 4.7 MB of literals) costs as much to
+        // serialize as to print, so no later step serializes it again.
+        let program_bytes = program.to_file_bytes();
+        let program_kappa = Kappa::of(&program_bytes);
+        if timing {
+            eprintln!(
+                "timing root={} phase=lower us={} functions={}",
+                wanted.root,
+                lower_started.elapsed().as_micros(),
+                program.functions.len()
+            );
+        }
         let mut packages = Vec::new();
         for target in &wanted.targets {
             let effects: Vec<String> = root
@@ -1178,7 +1202,7 @@ fn plan(
                     ids.into_iter().collect()
                 })
                 .unwrap_or_default();
-            let manifest = manifest_for(
+            let mut manifest = manifest_for(
                 &wanted.package,
                 &target.id,
                 &program,
@@ -1187,7 +1211,8 @@ fn plan(
                 effects.clone(),
             )
             .map_err(|reason| internal(format!("root `{}`: {reason}", wanted.root)))?;
-            let rendered = package::package(&manifest).map_err(|reason| {
+            let render_started = std::time::Instant::now();
+            let refuse = |reason: String| {
                 LexLeanError::from_diagnostic(Diagnostic::new(
                     code!("LLB6005"),
                     format!(
@@ -1195,7 +1220,46 @@ fn plan(
                         wanted.root, wanted.package.name, target.id
                     ),
                 ))
-            })?;
+            };
+            let rendered = if let Some(language) =
+                crate::calculus::language::language_target(&target.id)
+            {
+                // A language target has no certificate B yet: `project`
+                // answers it, `build` refuses it before any Lean runs.
+                if with_evidence {
+                    return Err(target_error(format!(
+                        "root `{}`: `{}` is projected uncertified only; `production build` cannot certify it",
+                        wanted.root, target.id
+                    )));
+                }
+                // Each language's manifest states its own spec.
+                manifest.spec = language.manifest_spec.to_owned();
+                let files = (language.package)(&crate::calculus::language::PackageRequest {
+                    program: &program,
+                    program_kappa: &program_kappa.label(),
+                    entry,
+                    export: EXPORT_NAME,
+                    name: &wanted.package.name,
+                    version: &wanted.package.version,
+                })
+                .map_err(refuse)?;
+                package::Package {
+                    files: files.into_iter().collect(),
+                }
+            } else {
+                package::package(&manifest).map_err(refuse)?
+            };
+            if timing {
+                let bytes: usize = rendered.files.values().map(Vec::len).sum();
+                let (hits, misses) = crate::calculus::language::cache_counts();
+                eprintln!(
+                    "timing root={} phase=render target={} us={} bytes={} cache_hits={hits} cache_misses={misses}",
+                    wanted.root,
+                    target.id,
+                    render_started.elapsed().as_micros(),
+                    bytes
+                );
+            }
             packages.push((target.clone(), manifest, rendered, effects));
         }
         let evidence = match request
@@ -1229,7 +1293,7 @@ fn plan(
         };
         planned.push(Planned {
             request: wanted.clone(),
-            program_bytes: program.to_file_bytes(),
+            program_bytes,
             entry,
             packages,
             evidence,
@@ -1245,15 +1309,80 @@ fn plan(
 
 /// The files of one package, by their bundle-relative paths: its
 /// `package.json` and each file the renderer wrote.
+/// The same bytes as [`Manifest::to_file_bytes`](package::Manifest::to_file_bytes), given the program's
+/// canonical file bytes (`Program::to_file_bytes`) already computed: the
+/// rest of the manifest is written canonically around a unique hole and
+/// the program's canonical payload is spliced into it. The canonical
+/// writer is one recursive function with keys in byte order, so a nested
+/// program is written exactly as the program alone; the splice changes no
+/// byte (`a_spliced_manifest_is_the_canonical_manifest`). It lives here, outside
+/// the Rust renderer's sources, so the renderer's recorded digest (§17.16)
+/// does not move.
+///
+/// # Errors
+///
+/// As [`Manifest::to_file_bytes`](package::Manifest::to_file_bytes), and when `program_bytes` is not a
+/// canonical file (no final LF) or the hole is not unique.
+fn manifest_file_bytes(manifest: &Manifest, program_bytes: &[u8]) -> Result<Vec<u8>, String> {
+    use crate::artifact::canonical_json::Json;
+    const HOLE: &str = "lexlean-manifest-program-hole-5c1e0b7d93a24f68";
+    let shell = Manifest {
+        spec: manifest.spec.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        profile: manifest.profile.clone(),
+        program: crate::calculus::Program {
+            spec: manifest.program.spec.clone(),
+            adts: Vec::new(),
+            functions: Vec::new(),
+        },
+        exports: manifest.exports.clone(),
+        sources: manifest.sources.clone(),
+        effects: manifest.effects.clone(),
+        entry: manifest.entry.clone(),
+    };
+    let text = serde_json::to_string(&shell)
+        .map_err(|error| format!("package manifest does not serialize: {error}"))?;
+    let mut json = Json::parse_unbounded(text.as_bytes())
+        .map_err(|error| format!("package manifest is not canonical JSON: {error}"))?;
+    let Json::Obj(members) = &mut json else {
+        return Err("package manifest is not an object".to_owned());
+    };
+    members.insert("program".to_owned(), Json::Str(HOLE.to_owned()));
+    let canonical = json.to_canonical_string();
+    let quoted = format!("\"{HOLE}\"");
+    if canonical.matches(&quoted).count() != 1 {
+        return Err("package manifest: the program's hole is not unique".to_owned());
+    }
+    let payload = program_bytes
+        .strip_suffix(b"\n")
+        .ok_or_else(|| "package manifest: the program bytes lack their final LF".to_owned())?;
+    let payload = std::str::from_utf8(payload)
+        .map_err(|_| "package manifest: the program bytes are not UTF-8".to_owned())?;
+    let mut out = canonical.replacen(&quoted, payload, 1);
+    out.push('\n');
+    Ok(out.into_bytes())
+}
+
 fn package_entries(
     directory: &str,
     manifest: &Manifest,
+    program_bytes: &[u8],
     rendered: package::Package,
 ) -> Result<Vec<(String, Vec<u8>)>, LexLeanError> {
-    let manifest_bytes = manifest
-        .to_file_bytes()
+    // The program's canonical bytes were computed once per root (`plan`);
+    // the manifest splices them rather than writing the program again.
+    let manifest_bytes = manifest_file_bytes(manifest, program_bytes)
         .map_err(|reason| internal(format!("package manifest: {reason}")))?;
-    let mut entries = vec![(format!("{directory}/package.json"), manifest_bytes)];
+    // Decision 11 (2026-12-04): Rust keeps `package.json`; every other
+    // language names LexLean's manifest `lexlean-package.json`, leaving its
+    // native manifest's name to its own tools.
+    let manifest_name = if crate::calculus::rust::Profile::named(&manifest.profile).is_some() {
+        "package.json"
+    } else {
+        "lexlean-package.json"
+    };
+    let mut entries = vec![(format!("{directory}/{manifest_name}"), manifest_bytes)];
     for (relative, bytes) in rendered.files {
         entries.push((format!("{directory}/{relative}"), bytes));
     }
@@ -1329,7 +1458,12 @@ fn project_inner(engine: &Engine, request: &ProductionRequest) -> Result<Project
     for planned in plan.planned {
         for (target, manifest, rendered, _) in planned.packages {
             let directory = format!("packages/{}/{}", target.id, planned.request.package.name);
-            files.extend(package_entries(&directory, &manifest, rendered)?);
+            files.extend(package_entries(
+                &directory,
+                &manifest,
+                &planned.program_bytes,
+                rendered,
+            )?);
         }
     }
     files.sort_by(|left, right| left.0.cmp(&right.0));
@@ -1493,7 +1627,9 @@ fn build_inner(
             }
             let directory = format!("packages/{}/{}", target.id, plan.request.package.name);
             let mut package_files = Vec::new();
-            for (path, bytes) in package_entries(&directory, &manifest, rendered)? {
+            for (path, bytes) in
+                package_entries(&directory, &manifest, &plan.program_bytes, rendered)?
+            {
                 package_files.push(add(path, bytes));
             }
             outputs.push(TargetOutput {
@@ -2425,5 +2561,49 @@ mod tests {
         assert!(error.diagnostics[0]
             .message
             .contains("evidence/attestation.json"));
+    }
+}
+
+#[cfg(test)]
+mod splice_tests {
+    use super::manifest_file_bytes;
+    use crate::calculus::rust::package::{Errors, Export, Manifest, Passing, MANIFEST_SPEC};
+
+    /// Splicing the program's canonical bytes into a manifest gives exactly
+    /// the bytes the canonical writer gives the whole manifest, on every
+    /// fixture program and with and without an entry.
+    #[test]
+    fn a_spliced_manifest_is_the_canonical_manifest() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let mut compared = 0;
+        for (name, fixture) in crate::calculus::fixtures(&dir).expect("fixtures") {
+            for entry in [None, Some("run".to_owned())] {
+                let manifest = Manifest {
+                    spec: MANIFEST_SPEC.to_owned(),
+                    name: "fixture".to_owned(),
+                    version: "0.1.0".to_owned(),
+                    profile: "rust-std".to_owned(),
+                    program: fixture.program.clone(),
+                    exports: vec![Export {
+                        function: fixture.entry,
+                        name: "run".to_owned(),
+                        parameters: vec![Passing::Own; 1],
+                        errors: Errors::None,
+                    }],
+                    sources: vec![
+                        "blake3:0000000000000000000000000000000000000000000000000000000000000000"
+                            .to_owned(),
+                    ],
+                    effects: vec!["overflow".to_owned()],
+                    entry: entry.clone(),
+                };
+                let whole = manifest.to_file_bytes().expect("serializes");
+                let spliced = manifest_file_bytes(&manifest, &fixture.program.to_file_bytes())
+                    .expect("splices");
+                assert_eq!(whole, spliced, "{name}: a spliced manifest differs");
+                compared += 1;
+            }
+        }
+        assert!(compared > 200, "too few manifests compared: {compared}");
     }
 }
