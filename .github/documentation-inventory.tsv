@@ -100,6 +100,8 @@ fixture	examples/uor-atlas/README.md	a file of an example project the examples r
 fixture	examples/uor-atlas/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
 fixture	kappa/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
 fixture	kappa/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+contract	kernel/EXAMPLE.md	worked examples and recorded outputs of the draft kernel; outside the documentation-only route
+contract	kernel/README.md	draft kernel design, mapping and lineage description; outside the documentation-only route
 compiled	language/runtime-1.2/frozen/core-decoder-1.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
 compiled	language/runtime-1.2/frozen/portable-runtime-1.1.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
 authority	model/authorities/NIST-SHA256-examples.pdf	a vendored authority pinned by digest in model/authorities.toml (R6); validate-model rehashes it
