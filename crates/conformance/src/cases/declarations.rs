@@ -855,7 +855,7 @@ pub(crate) fn run(id: &str) {
             let error = eleven.check_fails_with("LLT4001");
             assert_eq!(
                 error.to_string(),
-                "LLT4001: phase link: forward or missing type `RemoteFlag`"
+                "LLT4001: phase link: inductive `RemoteFlag`: forward or missing type `RemoteFlag`"
             );
 
             // Resource accounting charges the data module exactly: one node
