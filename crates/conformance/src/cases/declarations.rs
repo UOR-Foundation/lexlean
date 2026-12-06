@@ -1442,6 +1442,133 @@ pub(crate) fn run(id: &str) {
             // Lean must accept every well-founded definition with its bound
             // evidence; verify_ok_backed fails the case otherwise.
             let _ = support::verify_ok_backed("DF-17", &project);
+            // #707: exercise the three consumer result shapes without
+            // depending on the UORust SDK or its generated output. Keep
+            // the measure and its evidence theorem statement-exact.
+            let polymorphic_cases = [
+                ("keepPayload", r#"theorem{
+  name: keepPayload_decreases,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List ('K * 'V))],
+  statement: (((0 <? number) = true) -> ((prim subtract (prim subtract number 1 : Nat) 0 : Nat) < (prim subtract number 0 : Nat))),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: keepPayload,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List ('K * 'V))],
+  result: (List ('K * 'V)),
+  body: (if (0 <? number) then (keepPayload ['K, 'V] (prim subtract number 1 : Nat) payload) else payload),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [keepPayload_decreases], measure: (prim subtract number 0 : Nat)}
+}
+"#),
+                ("getPayload", r#"theorem{
+  name: getPayload_decreases,
+  type_parameters: [V],
+  parameters: [number : Nat, payload : (List (Nat * 'V)), wanted : Nat],
+  statement: (((0 <? number) = true) -> ((prim subtract (prim subtract number 1 : Nat) 0 : Nat) < (prim subtract number 0 : Nat))),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: getPayload,
+  type_parameters: [V],
+  parameters: [number : Nat, payload : (List (Nat * 'V)), wanted : Nat],
+  result: (Option 'V),
+  body: (if (0 <? number) then (getPayload ['V] (prim subtract number 1 : Nat) payload wanted) else (match payload | List.nil => (ctor Option.none ['V]) | List.cons entry rest => (if ((first entry) =? wanted) then (ctor Option.some ['V] (second entry)) else (ctor Option.none ['V])))),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [getPayload_decreases], measure: (prim subtract number 0 : Nat)}
+}
+"#),
+                ("lengthPayload", r#"theorem{
+  name: lengthPayload_decreases,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List ('K * 'V))],
+  statement: (((0 <? number) = true) -> ((prim subtract (prim subtract number 1 : Nat) 0 : Nat) < (prim subtract number 0 : Nat))),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: lengthPayload,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List ('K * 'V))],
+  result: Nat,
+  body: (if (0 <? number) then (lengthPayload ['K, 'V] (prim subtract number 1 : Nat) payload) else (prim length payload : Nat)),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [lengthPayload_decreases], measure: (prim subtract number 0 : Nat)}
+}
+"#),
+                // One type is inferable from the payload; the other is
+                // only used by the result. A blanket replacement of type
+                // arguments with holes must not regress this legal shape.
+                ("resultOnlyPayload", r#"theorem{
+  name: resultOnlyPayload_decreases,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List 'K)],
+  statement: (((0 <? number) = true) -> ((prim subtract (prim subtract number 1 : Nat) 0 : Nat) < (prim subtract number 0 : Nat))),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: resultOnlyPayload,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List 'K)],
+  result: (Option 'V),
+  body: (if (0 <? number) then (resultOnlyPayload ['K, 'V] (prim subtract number 1 : Nat) payload) else (ctor Option.none ['V])),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [resultOnlyPayload_decreases], measure: (prim subtract number 0 : Nat)}
+}
+"#),
+            ];
+            for (name, declarations) in polymorphic_cases {
+                let make_project = |text: &str| {
+                    let copy = P::copy_example("recursion");
+                    let source = copy.read("src/Main.lex.tex");
+                    let (prefix, rest) = source
+                        .split_once(r"\begin{semanticmodule}")
+                        .expect("semantic module");
+                    let (_, suffix) = rest
+                        .split_once(r"\end{semanticmodule}")
+                        .expect("semantic module end");
+                    copy.write_raw(
+                        "src/Main.lex.tex",
+                        &format!(
+                            "{prefix}\\begin{{semanticmodule}}\n{text}\\end{{semanticmodule}}{suffix}"
+                        ),
+                    );
+                    copy
+                };
+                let positive = make_project(declarations);
+                positive.check_ok();
+                let rendered = support::rendered(&positive);
+                let lean = support::lean_text(&rendered, "Main");
+                assert!(lean.contains("decreasing_by"), "{name}: {lean}");
+                let _ = support::verify_ok_backed("DF-17", &positive);
+                // Mutate only the call: do not change its evidence theorem.
+                // Both a different decreasing measure and a nondecreasing
+                // call must fail the statement-exact linking obligation.
+                let call_argument = "(prim subtract number 1 : Nat) payload";
+                assert_eq!(declarations.matches(call_argument).count(), 1);
+                for replacement in ["(prim subtract number 2 : Nat) payload", "number payload"] {
+                    let negative = make_project(&declarations.replacen(
+                        call_argument,
+                        replacement,
+                        1,
+                    ));
+                    let error = negative.check_fails_with("LLT4001");
+                    assert!(
+                        error.to_string().contains("does not state its decrease obligation exactly"),
+                        "{name}: {error}"
+                    );
+                    negative.assert_no_backend_output();
+                }
+            }
             let reject = |from: &str, to: &str, message: &str| {
                 P::assert_mutation_rejected("recursion", "src/Main.lex.tex", from, to, message);
             };
