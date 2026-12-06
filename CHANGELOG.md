@@ -24,8 +24,8 @@ and Unreleased holds what has landed since.
   `params.seed` is answered as before, byte for byte.
 - A kept process keeps the lowered program of a generator and the bytes of its runs, under the
   κ-label of the lowered program and the arguments: a repeated seed, and a seed after an edit that
-  leaves the generator's program as it was, is not interpreted again (`CL-52`, §23.4). At most two
-  lowered programs and 16 MiB of runs are kept. Answers are unchanged byte for byte; the `timing`
+  leaves the generator's program as it was, is not interpreted again (`CL-52`, §23.4). At most four
+  lowered roots and 16 MiB of runs are kept. Answers are unchanged byte for byte; the `timing`
   row of a generated facet that was not interpreted adds `kept`.
 - `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
   order: an edit links again only the modules from the first one changed onward, their shared state

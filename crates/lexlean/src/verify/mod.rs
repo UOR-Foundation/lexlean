@@ -911,10 +911,11 @@ pub fn run_part(
                     // simulates the lowered program.
                     let mut renderings = Vec::new();
                     for row in &root.report.targets {
-                        let profile = crate::calculus::rust::Profile::named(&row.target)
-                            .ok_or_else(|| {
-                                fail(internal(format!("`{}` is not a Rust profile", row.target)))
-                            })?;
+                        // `ts-std` has no certificate B (uncertified slice).
+                        let Some(profile) = crate::calculus::rust::Profile::named(&row.target)
+                        else {
+                            continue;
+                        };
                         let rendered = crate::calculus::rust::lower(&lowered.program, profile)
                             .map_err(|reason| {
                                 fail(internal(format!(

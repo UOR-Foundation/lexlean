@@ -75,5 +75,13 @@ definition{
   body: (record Rows::IdRow {id := "PD-10", level := "build", suite := "production", statement := "The registry holds the effects `files` and `process` and one row per constructor of `LexLeanStd.Host::Request` naming the effect it realizes, so a production root whose closure builds a request admits that request's effect, and a root that does not, or that is declared for a target without allocation, fails with `LLT4005`.", sections := "§17.13, §17.22"}),
   executable: true
 }
+
+definition{
+  name: pd11,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "PD-11", level := "build", suite := "production", statement := "The registry declares the target `ts-std`, with allocation and 64-bit natural and integer representations, whose descriptor states the κ-labels of the TypeScript runtime and renderer; a root that declares it is eligible on it exactly when it is eligible on `rust-std`, and `production build` refuses it with `LLC0203`, since no certificate B relates its rendering to the lowered program.", sections := "§17.13, §17.24, §24.7"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

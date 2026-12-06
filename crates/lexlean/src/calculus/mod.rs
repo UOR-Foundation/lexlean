@@ -14,13 +14,16 @@
 //! and the fixture theorems make every disagreement a failed verification.
 
 pub mod check;
+pub mod imperative;
 pub mod interp;
+pub mod language;
 pub mod library;
 pub mod realization;
 pub mod rust;
 pub mod rust_library;
 pub mod sites;
 pub mod term;
+pub mod ts;
 
 use std::collections::BTreeMap;
 
@@ -522,23 +525,20 @@ impl Program {
         Ok(out)
     }
 
-    /// The canonical file bytes.
+    /// The canonical file bytes, written directly: no text or tree of the
+    /// program is built on the way.
     ///
-    /// The text is read back without the reader's limit on nesting, so a
-    /// program nests as deeply as its expressions do; the depth a program may
+    /// The writer recurses as the program nests; the depth a program may
     /// have is bounded where it is lowered
     /// ([`crate::production::lower::PROGRAM_JSON_DEPTH`]), not here.
     ///
     /// # Panics
     ///
-    /// Panics only if `serde_json` produces text the canonical JSON parser
-    /// rejects, which would be an internal invariant failure.
+    /// Panics only if the program holds a value canonical JSON lacks, which
+    /// would be an internal invariant failure.
     #[must_use]
     pub fn to_file_bytes(&self) -> Vec<u8> {
-        let text = serde_json::to_string(self).expect("program serializes");
-        crate::artifact::canonical_json::Json::parse_unbounded(text.as_bytes())
-            .expect("program is JSON")
-            .to_file_bytes()
+        crate::artifact::canonical_ser::to_file_bytes(self).expect("program is canonical JSON")
     }
 
     /// The content identity of the canonical form; an invalid program has

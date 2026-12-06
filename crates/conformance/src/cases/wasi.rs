@@ -4751,8 +4751,11 @@ fn rows_of_batch(root: &Utf8Path, line: &str) -> Vec<serde_json::Value> {
 pub(crate) fn serve_generated_kept() {
     use lexlean::api::production::generated;
     assert_eq!(
-        (generated::KEPT_PROGRAMS, generated::KEPT_RUN_BYTES),
-        (2, 16 << 20),
+        (
+            lexlean::production::lower::KEPT_ROOTS,
+            generated::KEPT_RUN_BYTES
+        ),
+        (4, 16 << 20),
         "CL-52: the bounds SPEC.md §23.4 states"
     );
     let svg = "image/svg+xml";
@@ -4799,8 +4802,8 @@ pub(crate) fn serve_generated_kept() {
             GENERATOR_MODULE,
             &router,
             true,
-            (1, 0),
-            "a restored program is kept",
+            (0, 0),
+            "a restored program is kept, and so is its lowering",
         ),
         (
             GENERATOR_MODULE,

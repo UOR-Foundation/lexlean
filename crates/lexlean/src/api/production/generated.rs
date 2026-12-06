@@ -1,28 +1,17 @@
-//! What a kept process keeps of `production run` (§23.4, §24.7): the
-//! lowered program of a root, and the bytes a program returned for its
-//! arguments.
+//! What a kept process keeps of `production run` (§23.4, §24.7): the bytes
+//! a lowered program returned for its arguments. The lowered program itself
+//! is kept by the shared lowering ([`crate::production::lower::kept_root`]),
+//! for every consumer of a root.
 //!
-//! Both are kept under names that determine them. A lowered program is a
-//! function of the checked project's semantic identity, the root, and the
-//! limits it was lowered under. The bytes a run returns, and the steps it
-//! charges, are a function of the lowered program and the arguments: the
-//! reference interpreter reads nothing else (§17.14). So a kept value is
-//! the value a new process computes, and an answer does not depend on what
-//! was asked before it. A refused run is never kept.
-//!
-//! The bytes are kept under the label of the lowered program, not of the
-//! project: an edit that leaves the root's program as it was keeps every
-//! run of it.
-
-use std::rc::Rc;
+//! The bytes a run returns, and the steps it charges, are a function of the
+//! lowered program and the arguments: the reference interpreter reads
+//! nothing else (§17.14). So a kept run is the run a new process makes, and
+//! an answer does not depend on what was asked before it. A refused run is
+//! never kept. The bytes are kept under the κ-label of the lowered program,
+//! not of the project: an edit that leaves the root's program as it was
+//! keeps every run of it.
 
 use crate::artifact::content_id::Kappa;
-use crate::config::Limits;
-use crate::error::LexLeanError;
-use crate::production::lower::Lowered;
-
-/// How many lowered programs are kept: the most recent ones.
-pub const KEPT_PROGRAMS: usize = 2;
 
 /// The most bytes of runs kept, counting each run's arguments, its result
 /// and [`RUN_OVERHEAD`]: the least recently used runs are dropped first, and
@@ -31,20 +20,6 @@ pub const KEPT_RUN_BYTES: usize = 16 << 20;
 
 /// What a kept run is counted as costing beside its arguments and result.
 pub const RUN_OVERHEAD: usize = 96;
-
-/// A lowered root with the label of its program.
-pub(crate) struct KeptProgram {
-    pub(crate) lowered: Lowered,
-    /// The κ-label of the program's canonical bytes.
-    pub(crate) kappa: Kappa,
-}
-
-struct ProgramEntry {
-    semantic_id: Kappa,
-    root: String,
-    limits: Limits,
-    program: Rc<KeptProgram>,
-}
 
 struct RunEntry {
     program: Kappa,
@@ -66,8 +41,6 @@ fn weight(arguments: &[Vec<u8>], bytes: &[u8]) -> usize {
 #[derive(Default)]
 struct Kept {
     /// The most recently used last.
-    programs: Vec<ProgramEntry>,
-    /// The most recently used last.
     runs: Vec<RunEntry>,
     run_bytes: usize,
 }
@@ -76,7 +49,7 @@ struct Kept {
 /// never for an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Counts {
-    /// Roots lowered.
+    /// Roots lowered, by the shared lowering.
     pub lowered: u64,
     /// Programs interpreted.
     pub interpreted: u64,
@@ -92,56 +65,24 @@ std::thread_local! {
 /// What this thread has lowered and interpreted so far.
 #[must_use]
 pub fn counts() -> Counts {
-    COUNTS.with(std::cell::Cell::get)
+    Counts {
+        lowered: crate::production::lower::roots_lowered(),
+        ..COUNTS.with(std::cell::Cell::get)
+    }
 }
 
-/// Forget everything kept on this thread.
+/// Forget everything kept on this thread: the runs, and the roots the
+/// shared lowering keeps.
 pub fn forget() {
     KEPT.with(|kept| *kept.borrow_mut() = Kept::default());
+    crate::production::lower::forget_kept_roots();
 }
 
-/// The lowered program of `root` in the project whose semantic identity is
-/// `semantic_id`: the kept one, or the one `lower` makes, which is then kept.
-pub(crate) fn program(
-    semantic_id: Kappa,
-    root: &str,
-    limits: &Limits,
-    lower: impl FnOnce() -> Result<Lowered, LexLeanError>,
-) -> Result<Rc<KeptProgram>, LexLeanError> {
-    let found = KEPT.with(|kept| {
-        let mut kept = kept.borrow_mut();
-        let at = kept.programs.iter().position(|entry| {
-            entry.semantic_id == semantic_id && entry.root == root && entry.limits == *limits
-        })?;
-        let entry = kept.programs.remove(at);
-        let program = Rc::clone(&entry.program);
-        kept.programs.push(entry);
-        Some(program)
-    });
-    if let Some(program) = found {
-        return Ok(program);
-    }
-    let lowered = lower()?;
-    COUNTS.with(|counts| {
-        let mut now = counts.get();
-        now.lowered += 1;
-        counts.set(now);
-    });
-    let kappa = Kappa::of(&lowered.program.to_file_bytes());
-    let program = Rc::new(KeptProgram { lowered, kappa });
-    KEPT.with(|kept| {
-        let mut kept = kept.borrow_mut();
-        kept.programs.push(ProgramEntry {
-            semantic_id,
-            root: root.to_owned(),
-            limits: *limits,
-            program: Rc::clone(&program),
-        });
-        if kept.programs.len() > KEPT_PROGRAMS {
-            kept.programs.remove(0);
-        }
-    });
-    Ok(program)
+/// What the runs this thread keeps weigh, as they are bounded: arguments,
+/// results and [`RUN_OVERHEAD`] each.
+#[must_use]
+pub fn kept_runs_weight() -> usize {
+    KEPT.with(|kept| kept.borrow().run_bytes)
 }
 
 /// The bytes and steps kept for a run of `program` on `arguments`.

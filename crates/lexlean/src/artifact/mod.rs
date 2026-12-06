@@ -2,6 +2,7 @@
 //! and build manifests (SPEC.md §20, §21).
 
 pub mod canonical_json;
+pub mod canonical_ser;
 pub mod content_id;
 pub mod declaration_id;
 pub mod manifest;
