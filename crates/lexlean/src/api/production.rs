@@ -1301,8 +1301,7 @@ const KEPT_RUST_PACKAGES: usize = 8;
 
 /// The digest a kept Rust package is rendered with in place of its one
 /// source: no semantic ID, and unique in the files that state it.
-const SOURCE_HOLE: &str =
-    "blake3:5c1e0b7d93a24f685c1e0b7d93a24f685c1e0b7d93a24f685c1e0b7d93a24f68";
+const SOURCE_HOLE: &str = "blake3:5c1e0b7d93a24f685c1e0b7d93a24f685c1e0b7d93a24f685c1e0b7d93a24f68";
 
 /// The files [`package::package`] writes for `manifest`, taken from the
 /// package kept for the same program and the same manifest but its source.
@@ -1323,7 +1322,10 @@ const SOURCE_HOLE: &str =
 /// # Errors
 ///
 /// As [`package::package`].
-fn kept_rust_package(manifest: &Manifest, program_kappa: Kappa) -> Result<package::Package, String> {
+fn kept_rust_package(
+    manifest: &Manifest,
+    program_kappa: Kappa,
+) -> Result<package::Package, String> {
     use crate::artifact::content_id::FramedHasher;
     type Kept = Vec<(Kappa, std::sync::Arc<package::Package>)>;
     static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
@@ -1357,7 +1359,9 @@ fn kept_rust_package(manifest: &Manifest, program_kappa: Kappa) -> Result<packag
     hasher.frame("manifest", shell.as_bytes());
     let key = hasher.finish();
     let kept = {
-        let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut kept = KEPT
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         kept.iter().position(|(held, _)| *held == key).map(|at| {
             let hit = kept.remove(at);
             let package = std::sync::Arc::clone(&hit.1);
@@ -1379,7 +1383,9 @@ fn kept_rust_package(manifest: &Manifest, program_kappa: Kappa) -> Result<packag
                 return package::package(manifest);
             }
             let package = std::sync::Arc::new(rendered);
-            let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut kept = KEPT
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             kept.push((key, std::sync::Arc::clone(&package)));
             if kept.len() > KEPT_RUST_PACKAGES {
                 kept.remove(0);
