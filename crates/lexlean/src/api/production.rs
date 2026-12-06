@@ -1255,7 +1255,7 @@ fn plan(
                     files: files.into_iter().collect(),
                 }
             } else {
-                package::package(&manifest).map_err(refuse)?
+                kept_rust_package(&manifest, program_kappa).map_err(refuse)?
             };
             packages.push((target.clone(), manifest, rendered, effects));
         }
@@ -1302,6 +1302,110 @@ fn plan(
         source_id: checked.source_id,
         semantic_id: checked.semantic_id,
     })
+}
+
+/// How many rendered Rust packages a process keeps: the most recent ones.
+const KEPT_RUST_PACKAGES: usize = 8;
+
+/// The digest a kept Rust package is rendered with in place of its one
+/// source: no semantic ID, and unique in the files that state it.
+const SOURCE_HOLE: &str =
+    "blake3:5c1e0b7d93a24f685c1e0b7d93a24f685c1e0b7d93a24f685c1e0b7d93a24f68";
+
+/// The files [`package::package`] writes for `manifest`, taken from the
+/// package kept for the same program and the same manifest but its source.
+///
+/// A package is a function of its manifest, and of the manifest only
+/// `sources` (the project's semantic ID) moves when an edit leaves the
+/// root's program alone: the printed crate keeps its bytes and the
+/// provenance changes in that one digest. So a package is rendered once
+/// with a placeholder digest and kept by the κ of its program and of the
+/// rest of its manifest; a later request with another source takes the kept
+/// files and writes its own digest where the placeholder stands. The
+/// placeholder must stand exactly once in `provenance.json` and nowhere
+/// else, or the package is rendered directly and not kept
+/// (`a_kept_rust_package_is_the_direct_package`). It lives here, outside the
+/// Rust renderer's sources, so the renderer's recorded digest (§17.16) does
+/// not move.
+///
+/// # Errors
+///
+/// As [`package::package`].
+fn kept_rust_package(manifest: &Manifest, program_kappa: Kappa) -> Result<package::Package, String> {
+    use crate::artifact::content_id::FramedHasher;
+    type Kept = Vec<(Kappa, std::sync::Arc<package::Package>)>;
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
+    const PROVENANCE: &str = "provenance.json";
+    let [source] = manifest.sources.as_slice() else {
+        return package::package(manifest);
+    };
+    if source.len() != SOURCE_HOLE.len() || source == SOURCE_HOLE {
+        return package::package(manifest);
+    }
+    let held = |program: crate::calculus::Program| Manifest {
+        spec: manifest.spec.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        profile: manifest.profile.clone(),
+        program,
+        exports: manifest.exports.clone(),
+        sources: vec![SOURCE_HOLE.to_owned()],
+        effects: manifest.effects.clone(),
+        entry: manifest.entry.clone(),
+    };
+    // The key names the program by its κ and states the rest in full.
+    let shell = serde_json::to_string(&held(crate::calculus::Program {
+        spec: manifest.program.spec.clone(),
+        adts: Vec::new(),
+        functions: Vec::new(),
+    }))
+    .map_err(|error| format!("package manifest does not serialize: {error}"))?;
+    let mut hasher = FramedHasher::new("lexlean-kept-rust-package-v1");
+    hasher.frame_kappa("program", program_kappa);
+    hasher.frame("manifest", shell.as_bytes());
+    let key = hasher.finish();
+    let kept = {
+        let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        kept.iter().position(|(held, _)| *held == key).map(|at| {
+            let hit = kept.remove(at);
+            let package = std::sync::Arc::clone(&hit.1);
+            kept.push(hit);
+            package
+        })
+    };
+    let package = match kept {
+        Some(package) => package,
+        None => {
+            let rendered = package::package(&held(manifest.program.clone()))?;
+            let hole = SOURCE_HOLE.as_bytes();
+            let count = |bytes: &[u8]| bytes.windows(hole.len()).filter(|at| *at == hole).count();
+            let placed = rendered
+                .files
+                .iter()
+                .all(|(path, bytes)| count(bytes) == usize::from(path == PROVENANCE));
+            if !placed {
+                return package::package(manifest);
+            }
+            let package = std::sync::Arc::new(rendered);
+            let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            kept.push((key, std::sync::Arc::clone(&package)));
+            if kept.len() > KEPT_RUST_PACKAGES {
+                kept.remove(0);
+            }
+            package
+        }
+    };
+    let mut files = package.files.clone();
+    let provenance = files
+        .get_mut(PROVENANCE)
+        .ok_or_else(|| "a Rust package has no provenance".to_owned())?;
+    let hole = SOURCE_HOLE.as_bytes();
+    let at = provenance
+        .windows(hole.len())
+        .position(|window| window == hole)
+        .ok_or_else(|| "a kept Rust package lost its source".to_owned())?;
+    provenance[at..at + hole.len()].copy_from_slice(source.as_bytes());
+    Ok(package::Package { files })
 }
 
 /// The files of one package, by their bundle-relative paths: its
@@ -2772,6 +2876,63 @@ mod splice_tests {
             }
         }
         assert!(compared > 200, "too few manifests compared: {compared}");
+    }
+
+    /// A package taken from the one kept for the same program is, byte for
+    /// byte and file for file, the package the renderer writes directly: on
+    /// every fixture program rust-std renders with this export (and the same
+    /// refusal on every other), for the source it was
+    /// first rendered with and for another one.
+    #[test]
+    fn a_kept_rust_package_is_the_direct_package() {
+        use crate::artifact::content_id::Kappa;
+        use crate::calculus::rust::package;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let mut compared = 0;
+        for (name, fixture) in crate::calculus::fixtures(&dir).expect("fixtures") {
+            let program_kappa = Kappa::of(&fixture.program.to_file_bytes());
+            for source in [
+                "blake3:1111111111111111111111111111111111111111111111111111111111111111",
+                "blake3:2222222222222222222222222222222222222222222222222222222222222222",
+                "blake3:1111111111111111111111111111111111111111111111111111111111111111",
+            ] {
+                let manifest = Manifest {
+                    spec: MANIFEST_SPEC.to_owned(),
+                    name: "fixture".to_owned(),
+                    version: "0.1.0".to_owned(),
+                    profile: "rust-std".to_owned(),
+                    program: fixture.program.clone(),
+                    exports: vec![Export {
+                        function: fixture.entry,
+                        name: "run".to_owned(),
+                        parameters: vec![Passing::Own; 1],
+                        errors: Errors::None,
+                    }],
+                    sources: vec![source.to_owned()],
+                    effects: vec!["overflow".to_owned()],
+                    entry: None,
+                };
+                let direct = package::package(&manifest);
+                let kept = super::kept_rust_package(&manifest, program_kappa);
+                match (direct, kept) {
+                    (Ok(direct), Ok(kept)) => {
+                        assert_eq!(direct.files, kept.files, "{name}: a kept package differs");
+                        compared += 1;
+                    }
+                    (Err(direct), Err(kept)) => {
+                        assert_eq!(direct, kept, "{name}: a kept refusal differs");
+                    }
+                    (direct, kept) => panic!(
+                        "{name}: one path renders and the other refuses: {:?} / {:?}",
+                        direct.map(|_| ()),
+                        kept.map(|_| ())
+                    ),
+                }
+            }
+        }
+        // Most fixtures are refused for this one-parameter export, by both
+        // paths alike; the ones that render are the comparison.
+        assert!(compared >= 20, "too few packages compared: {compared}");
     }
 }
 
