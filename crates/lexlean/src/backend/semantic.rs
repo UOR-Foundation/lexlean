@@ -104,6 +104,60 @@ pub(crate) fn string_literal(value: &str) -> String {
     output
 }
 
+/// The type a constructor applied to `type_arguments` makes, as the checker
+/// gives it (`constructor_signature`): `Option`, `Result` and `List` among the
+/// built-ins, and otherwise its owner applied to them. None when it takes no
+/// type arguments, since Lean then has nothing to infer.
+fn constructed_type(
+    constructor: &MemberRef,
+    type_arguments: &[SemanticType],
+) -> Option<SemanticType> {
+    if type_arguments.is_empty() {
+        return None;
+    }
+    let (owner, _) = constructor.name.rsplit_once('.')?;
+    if constructor.module.is_none() {
+        match (owner, type_arguments) {
+            ("Option", [value]) => {
+                return Some(SemanticType::Option {
+                    value: Box::new(value.clone()),
+                })
+            }
+            ("Result", [ok, error]) => {
+                return Some(SemanticType::Result {
+                    ok: Box::new(ok.clone()),
+                    error: Box::new(error.clone()),
+                })
+            }
+            ("List", [element]) => {
+                return Some(SemanticType::List {
+                    element: Box::new(element.clone()),
+                })
+            }
+            _ => {}
+        }
+    }
+    Some(SemanticType::Named {
+        member: MemberRef {
+            module: constructor.module.clone(),
+            name: owner.to_owned(),
+        },
+        arguments: type_arguments.to_vec(),
+    })
+}
+
+/// A name bound by `let`, as written there. `rec` is no token of the
+/// toolchain (`lean_tokens`), so Lean reads it as an identifier anywhere else,
+/// but right after `let` it is the keyword of `let rec`; in guillemets it is
+/// the name in that place too.
+pub(crate) fn let_bound(spelled: String) -> String {
+    if spelled == "rec" {
+        "«rec»".to_owned()
+    } else {
+        spelled
+    }
+}
+
 /// The Lean spelling of a binder: its identifier when its scope mentions
 /// it, otherwise `_name`, which the unused-variable linter exempts.
 fn bound_name(name: &str, used: bool) -> String {
@@ -412,9 +466,10 @@ fn reflected_iff(fields: &[SemanticReflectionField]) -> String {
 
 /// How a primitive is spelled in generated Lean.
 enum Spelling {
-    /// A widening conversion, printed bare: linking elaborates every one
-    /// before Lean is rendered (§17.12), and the canonical document states the
-    /// conversion itself, by a name no Lean runtime declares.
+    /// A widening conversion, printed bare: linking elaborates every
+    /// fixed-width one before Lean is rendered (§17.12), and the canonical
+    /// document states the conversion itself, by a name no Lean runtime
+    /// declares.
     Widening(&'static str),
     /// A function of `LexLeanRuntime`, and for a checked operation the
     /// specialization that replaces it when the result is an `Option Int64`.
@@ -958,6 +1013,14 @@ impl Render<'_> {
                 Spelling::Runtime { name, .. } => {
                     (format!("LexLeanRuntime.{name}"), self.ty(result))
                 }
+                // Linking elaborates every fixed-width widening, so the only
+                // one generated Lean meets is `to_int` of a `Nat` (§17.12,
+                // `SM-45`), the core constructor; should a fixed-width one
+                // ever reach here, `Int.ofNat` of it fails to elaborate rather
+                // than mean something else.
+                Spelling::Widening("toInt") if !self.document => {
+                    ("Int.ofNat".to_owned(), self.ty(result))
+                }
                 Spelling::Widening(name) => (name.to_owned(), self.ty(result)),
                 Spelling::Collection(name) => {
                     (format!("LexLeanCollections.{name}"), self.ty(result))
@@ -1072,7 +1135,7 @@ impl Render<'_> {
             }
             SemanticTerm::Constructor {
                 constructor,
-                type_arguments: _,
+                type_arguments,
                 arguments,
             } => {
                 if let (false, Some(pattern)) = (self.document, violation_pattern(constructor)) {
@@ -1084,7 +1147,12 @@ impl Render<'_> {
                     out.push_str(&self.term(argument));
                     out.push(')');
                 }
-                out
+                // Lean infers a constructor's type arguments from where the value goes; where nothing says (the
+                // scrutinee of a `match`), it cannot, so the type the source states is written with the value.
+                match constructed_type(constructor, type_arguments) {
+                    Some(ty) => format!("({out} : {})", self.ty(&ty)),
+                    None => out,
+                }
             }
             SemanticTerm::InstanceValue { resolved, .. } => self.member(resolved),
             SemanticTerm::Project { value, field } => {
@@ -1179,7 +1247,7 @@ impl Render<'_> {
                 body,
             } => format!(
                 "(let {} : {} := {}; {})",
-                bound_name(&binder.name, term_uses(body, &binder.name)),
+                let_bound(bound_name(&binder.name, term_uses(body, &binder.name))),
                 self.ty(&binder.r#type),
                 self.term(value),
                 self.term(body)
@@ -3813,6 +3881,272 @@ mod byte_literal_tests {
         assert_eq!(
             render(false, &term),
             "(let __byte0 : Nat := 9; (__byte0, (let __byte0 : _root_.UInt8 := _root_.UInt8.ofNat (nat_lit 0); _root_.ByteArray.mk #[__byte0, __byte0, __byte0, __byte0])))"
+        );
+    }
+}
+
+#[cfg(test)]
+mod elaboration_tests {
+    //! Terms the checker accepts must reach Lean in a form Lean elaborates without an expected type to lean on.
+    use super::{tex_escape, MemberRef, Render, SemanticParameter, SemanticTerm, SemanticType};
+
+    fn render(term: &SemanticTerm) -> String {
+        render_in(false, None, term)
+    }
+
+    /// `qualify` is how a cross-check writes local references; `Shapes` is an
+    /// imported module whose Lean name is `Library.Shapes`.
+    fn render_in(document: bool, qualify: Option<&str>, term: &SemanticTerm) -> String {
+        let imports =
+            std::collections::BTreeMap::from([("Shapes".to_owned(), "Library.Shapes".to_owned())]);
+        Render {
+            prefix: "ElaborationFixture",
+            lean_imports: &imports,
+            hypotheses: std::collections::BTreeMap::new(),
+            document,
+            qualify,
+            injective: &[],
+        }
+        .term(term)
+    }
+
+    fn constructor(
+        module: Option<&str>,
+        name: &str,
+        type_arguments: Vec<SemanticType>,
+        arguments: Vec<SemanticTerm>,
+    ) -> SemanticTerm {
+        SemanticTerm::Constructor {
+            constructor: MemberRef {
+                module: module.map(str::to_owned),
+                name: name.to_owned(),
+            },
+            type_arguments,
+            arguments,
+        }
+    }
+
+    fn nat(value: &str) -> SemanticTerm {
+        SemanticTerm::Nat {
+            value: value.to_owned(),
+        }
+    }
+
+    fn list(element: SemanticType) -> SemanticType {
+        SemanticType::List {
+            element: Box::new(element),
+        }
+    }
+
+    fn option(value: SemanticType) -> SemanticType {
+        SemanticType::Option {
+            value: Box::new(value),
+        }
+    }
+
+    fn builtin(name: &str) -> MemberRef {
+        MemberRef {
+            module: None,
+            name: name.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_let_bound_rec_is_the_name_not_let_rec() {
+        let term = SemanticTerm::Let {
+            binder: SemanticParameter {
+                name: "rec".to_owned(),
+                r#type: SemanticType::Nat,
+            },
+            value: Box::new(SemanticTerm::Nat {
+                value: "1".to_owned(),
+            }),
+            body: Box::new(SemanticTerm::Var {
+                name: "rec".to_owned(),
+            }),
+        };
+        assert_eq!(render(&term), "(let «rec» : Nat := 1; rec)");
+    }
+
+    #[test]
+    fn a_constructor_with_type_arguments_carries_its_type() {
+        let term = SemanticTerm::Constructor {
+            constructor: builtin("Result.error"),
+            type_arguments: vec![SemanticType::Unit, SemanticType::Nat],
+            arguments: vec![SemanticTerm::Nat {
+                value: "3".to_owned(),
+            }],
+        };
+        assert_eq!(render(&term), "(Except.error (3) : Except (Nat) (Unit))");
+        let none = SemanticTerm::Constructor {
+            constructor: builtin("Option.none"),
+            type_arguments: vec![SemanticType::Bool],
+            arguments: Vec::new(),
+        };
+        assert_eq!(render(&none), "(Option.none : Option (Bool))");
+    }
+
+    #[test]
+    fn a_constructor_without_type_arguments_is_written_as_before() {
+        let term = SemanticTerm::Constructor {
+            constructor: MemberRef {
+                module: None,
+                name: "Shape.leaf".to_owned(),
+            },
+            type_arguments: Vec::new(),
+            arguments: vec![SemanticTerm::Nat {
+                value: "2".to_owned(),
+            }],
+        };
+        assert_eq!(render(&term), "Shape.leaf (2)");
+    }
+
+    #[test]
+    fn list_constructors_carry_the_builtin_list_type() {
+        let nil = constructor(None, "List.nil", vec![SemanticType::Nat], Vec::new());
+        let cons = constructor(
+            None,
+            "List.cons",
+            vec![SemanticType::Nat],
+            vec![nat("1"), nil.clone()],
+        );
+        let expected = "(List.cons (1) ((List.nil : List (Nat))) : List (Nat))";
+        assert_eq!(render(&cons), expected);
+        // A qualified cross-check must not take the built-in `List` for a
+        // local type of the module.
+        assert_eq!(render_in(false, Some("Own"), &cons), expected);
+        assert_eq!(render_in(true, None, &nil), "(List.nil : List (Nat))");
+    }
+
+    #[test]
+    fn a_local_generic_constructor_carries_its_owner_applied_to_its_arguments() {
+        let boxed = constructor(None, "Box.mk", vec![SemanticType::Bool], vec![nat("2")]);
+        assert_eq!(render(&boxed), "(Box.mk (2) : Box (Bool))");
+        assert_eq!(
+            render_in(false, Some("Own"), &boxed),
+            "(Own.Box.mk (2) : Own.Box (Bool))"
+        );
+        let pair = constructor(
+            None,
+            "Pair.mk",
+            vec![SemanticType::Nat, SemanticType::Bool],
+            vec![nat("1"), nat("2")],
+        );
+        assert_eq!(render(&pair), "(Pair.mk (1) (2) : Pair (Nat) (Bool))");
+    }
+
+    #[test]
+    fn an_imported_generic_constructor_carries_its_imported_owner() {
+        let boxed = constructor(
+            Some("Shapes"),
+            "Box.mk",
+            vec![SemanticType::Nat],
+            vec![nat("2")],
+        );
+        assert_eq!(
+            render(&boxed),
+            "(Library.Shapes.Box.mk (2) : Library.Shapes.Box (Nat))"
+        );
+        // An imported type that shares a built-in's name is still the
+        // imported type, as `constructor_signature` reads it.
+        let option = constructor(
+            Some("Shapes"),
+            "Option.some",
+            vec![SemanticType::Nat],
+            vec![nat("2")],
+        );
+        assert_eq!(
+            render(&option),
+            "(Library.Shapes.Option.some (2) : Library.Shapes.Option (Nat))"
+        );
+    }
+
+    #[test]
+    fn nested_polymorphic_constructors_each_carry_their_own_type() {
+        let none = constructor(None, "Option.none", vec![SemanticType::Nat], Vec::new());
+        let nil = constructor(
+            None,
+            "List.nil",
+            vec![option(SemanticType::Nat)],
+            Vec::new(),
+        );
+        let cons = constructor(
+            None,
+            "List.cons",
+            vec![option(SemanticType::Nat)],
+            vec![none, nil],
+        );
+        let some = constructor(
+            None,
+            "Option.some",
+            vec![list(option(SemanticType::Nat))],
+            vec![cons],
+        );
+        assert_eq!(
+            render(&some),
+            "(Option.some ((List.cons ((Option.none : Option (Nat))) ((List.nil : List (Option (Nat)))) : List (Option (Nat)))) : Option (List (Option (Nat))))"
+        );
+        let ok = constructor(
+            None,
+            "Result.ok",
+            vec![option(SemanticType::Nat), list(SemanticType::Bool)],
+            vec![constructor(
+                None,
+                "Option.some",
+                vec![SemanticType::Nat],
+                vec![nat("4")],
+            )],
+        );
+        assert_eq!(
+            render(&ok),
+            "(Except.ok ((Option.some (4) : Option (Nat))) : Except (List (Bool)) (Option (Nat)))"
+        );
+    }
+
+    #[test]
+    fn an_unused_rec_binder_is_the_unused_name_not_a_quoted_rec() {
+        let term = SemanticTerm::Let {
+            binder: SemanticParameter {
+                name: "rec".to_owned(),
+                r#type: SemanticType::Nat,
+            },
+            value: Box::new(nat("1")),
+            body: Box::new(nat("2")),
+        };
+        assert_eq!(render(&term), "(let _rec : Nat := 1; 2)");
+    }
+
+    #[test]
+    fn the_document_states_the_constructor_type_in_its_own_vocabulary() {
+        let map = SemanticType::Map {
+            key: Box::new(SemanticType::Nat),
+            value: Box::new(SemanticType::Bool),
+        };
+        let none = constructor(None, "Option.none", vec![map], Vec::new());
+        assert_eq!(
+            render_in(true, None, &none),
+            "(Option.none : Option (Map (Nat) (Bool)))"
+        );
+        assert_eq!(
+            render(&none),
+            "(Option.none : Option (List (Prod (Nat) (Bool))))"
+        );
+        let ok = constructor(
+            None,
+            "Result.ok",
+            vec![
+                SemanticType::Parameter {
+                    name: "value_type".to_owned(),
+                },
+                SemanticType::Nat,
+            ],
+            vec![SemanticTerm::Var {
+                name: "x".to_owned(),
+            }],
+        );
+        assert_eq!(
+            tex_escape(&render_in(true, None, &ok)),
+            "(Except.ok (x) : Except (Nat) (value\\_type))"
         );
     }
 }

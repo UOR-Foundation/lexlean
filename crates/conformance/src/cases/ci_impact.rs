@@ -386,6 +386,20 @@ pub(crate) fn impact_decisions() {
     s.write("src/lib.rs", "pub fn f() {}\n");
     s.write("tool.sh", "#!/bin/sh\necho tool\n");
     s.write(".github/ci-impact.sh", &classifier_text);
+    // The inventory the classifier reads as the baseline commits it: the
+    // documentation classes, and beside them paths of the full gate's.
+    s.write(
+        ".github/documentation-inventory.tsv",
+        "# the planted inventory\n\
+         readme\tREADME.md\tRP-11, RP-12\n\
+         guide\tdocs/guide.md\taudit-documentation\n\
+         guide\tdocs/sub/deep.md\taudit-documentation\n\
+         logo\tassets/lexlean-logo.png\taudit-documentation\n\
+         logo\tassets/lexlean-logo.svg\taudit-documentation\n\
+         release\tCHANGELOG.md\tthe cut\n\
+         contract\tAGENTS.md\tthe rule table\n\
+         fixture\tbootstrap/README.md\tbootstrap cases\n",
+    );
     // Paths that end like, or begin like, the documentation path.
     s.write("bootstrap/README.md", "# Bootstrap\n");
     s.write("src/README.md", "# Source\n");
@@ -588,9 +602,9 @@ pub(crate) fn impact_decisions() {
             "src/README.md is not a documentation path",
         ),
         (
-            "a Markdown file added under docs",
+            "a Markdown file added under docs without its inventory row",
             s.commit_on(&base, |s| s.write("docs/new.md", "# New\n")),
-            "docs/new.md is not modified in place (status A)",
+            "does not record the documentation paths added or deleted",
         ),
         (
             "a file under docs that is not Markdown",
@@ -735,11 +749,11 @@ pub(crate) fn impact_decisions() {
         "§9.4: a listing cut inside a record is not evidence: {truncated_verdict}"
     );
     // A change to the classifier never decides its own route: the candidate's
-    // copy, widened to its own path, would say `docs`; the baseline's says
-    // `full`, and every caller asks the baseline's (`classify-as`).
+    // copy, changed to admit everything, would say `docs`; the baseline's
+    // says `full`, and every caller asks the baseline's (`classify-as`).
     let widened = classifier_text.replace(
-        "documentation_paths=(README.md assets",
-        "documentation_paths=(README.md CHANGELOG.md .github/ci-impact.sh assets",
+        "  # The baseline's inventory decides which paths are documentation.\n",
+        "  printf 'docs\\n'; return 0\n",
     );
     assert_ne!(widened, classifier_text, "the planted widening applies");
     let tampered = s.commit_on(&base, |s| {
@@ -1745,12 +1759,29 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     );
     // The classifier's list of documentation paths is the audited one, and
     // the link audit reads each of them.
+    // Each documentation class of the inventory is confined, in the
+    // classifier, to the shape of path its audit covered; the inventory the
+    // classifier reads is the one the documentation job checks.
     let classifier = read(".github/ci-impact.sh");
     assert!(
-        classifier.contains(
-            "\ndocumentation_paths=(README.md assets/lexlean-logo.png assets/lexlean-logo.svg)\n"
-        ) && classifier.contains("\ndocumentation_trees=(docs/)\n"),
+        classifier.contains("\ninventory_path=.github/documentation-inventory.tsv\n")
+            && classifier.contains("    readme) [ \"$2\" = README.md ] ;;\n")
+            && classifier.contains("    guide) case \"$2\" in docs/*.md) return 0 ;; esac; return 1 ;;\n")
+            && classifier.contains("    logo) [ \"$2\" = assets/lexlean-logo.png ] || [ \"$2\" = assets/lexlean-logo.svg ] ;;\n")
+            && classifier.contains("  if ! load_inventory \"$base_tree\"; then\n"),
         "§9.4: the documentation paths are the audited ones; another needs its audit"
+    );
+    assert!(
+        docs.contains(
+            "        run: python3 .github/scripts/check_documentation_inventory.py HEAD\n"
+        ),
+        "§9.4: the documentation job checks the inventory the classifier reads"
+    );
+    // Honesty and the documentation job both need only the plan, so a run on
+    // the route waits for the slower of the two, never their sum.
+    assert!(
+        job("honesty").contains("    needs: [plan]\n"),
+        "§9.4: honesty needs only the plan, beside the documentation job"
     );
     let audit = read("xtask/src/audit.rs");
     assert!(
@@ -1767,7 +1798,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     // route that runs it, or the path taken off the route, before it lands.
     // A reader that selects files by extension rather than by name is not
     // found this way; the audit records each.
-    let readers: [(&str, &str, &str); 25] = [
+    let readers: [(&str, &str, &str); 31] = [
         (
             "lexlean-logo",
             "xtask/src/audit/tests.rs",
@@ -1880,6 +1911,38 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
             "README.md",
             "crates/conformance/src/cases/normative_source.rs",
             "NS-06: a plant in a scratch copy; the audit itself runs in honesty",
+        ),
+        // The inventory's check reads the three classes' paths, and its cases
+        // plant them in a temporary repository of their own (#598).
+        (
+            "README.md",
+            ".github/scripts/check_documentation_inventory.py",
+            "documentation: the inventory's check",
+        ),
+        (
+            "docs/",
+            ".github/scripts/check_documentation_inventory.py",
+            "documentation: the inventory's check",
+        ),
+        (
+            "lexlean-logo",
+            ".github/scripts/check_documentation_inventory.py",
+            "documentation: the inventory's check",
+        ),
+        (
+            "README.md",
+            ".github/scripts/test_documentation_inventory.py",
+            "honesty: the classes' plants, in a temporary repository",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_documentation_inventory.py",
+            "honesty: the classes' plants, in a temporary repository",
+        ),
+        (
+            "lexlean-logo",
+            ".github/scripts/test_documentation_inventory.py",
+            "honesty: the classes' plants, in a temporary repository",
         ),
         // #629's relocker test (#644) writes a tracked `README.md` of its own
         // temporary repository to see the relocker put it back; it never

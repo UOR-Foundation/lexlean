@@ -29,10 +29,10 @@ public theorem counter_fits : (((let __widen0 : UInt32 := (4097 : UInt32); (((((
 public theorem line_overflow_unreachable (line : UInt32) : ((line <= (4097 : UInt32)) -> ((match (LexLeanRuntime.checkedAdd (line) ((1 : UInt32)) : Option (UInt32)) with | Option.none => false | Option.some _ => true) = true)) := by
   exact @LexLeanLaws.checkedAdd_fits (line) ((1 : UInt32)) ((4097 : UInt32)) counter_fits
 
-public theorem request_text_fits (request : ByteArray) (text : String) : (((LexLeanRuntime.utf8Decode (request) : Option (String)) = Option.some (text)) -> (((LexLeanRuntime.length (request) : Nat) <= 4096) -> ((LexLeanRuntime.length ((LexLeanRuntime.utf8Encode (text) : ByteArray)) : Nat) <= 4096))) := by
+public theorem request_text_fits (request : ByteArray) (text : String) : (((LexLeanRuntime.utf8Decode (request) : Option (String)) = (Option.some (text) : Option (String))) -> (((LexLeanRuntime.length (request) : Nat) <= 4096) -> ((LexLeanRuntime.length ((LexLeanRuntime.utf8Encode (text) : ByteArray)) : Nat) <= 4096))) := by
   exact @LexLeanLaws.utf8Decode_length (request) (text) (4096)
 
-public theorem response_too_large_unreachable (request : ByteArray) (text : String) : (((LexLeanRuntime.utf8Decode (request) : Option (String)) = Option.some (text)) -> (((LexLeanRuntime.length (request) : Nat) <= 16384) -> ((LexLeanRuntime.length ((LexLeanRuntime.utf8Encode (text) : ByteArray)) : Nat) <= 16384))) := by
+public theorem response_too_large_unreachable (request : ByteArray) (text : String) : (((LexLeanRuntime.utf8Decode (request) : Option (String)) = (Option.some (text) : Option (String))) -> (((LexLeanRuntime.length (request) : Nat) <= 16384) -> ((LexLeanRuntime.length ((LexLeanRuntime.utf8Encode (text) : ByteArray)) : Nat) <= 16384))) := by
   exact @LexLeanLaws.utf8Decode_length (request) (text) (16384)
 
 end FoldLaws.Guards
