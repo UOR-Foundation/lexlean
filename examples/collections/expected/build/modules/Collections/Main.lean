@@ -10,23 +10,23 @@ set_option maxHeartbeats 1000000000
 set_option linter.constructorNameAsVariable false
 namespace Collections.Main
 
-@[expose] public def ancestors (parents : List ((Prod (Nat) (Nat)))) : (Prod (List ((Prod (Nat) (Nat)))) (Bool)) := (LexLeanCollections.iterateUntil ((fun (state : List ((Prod (Nat) (Nat)))) => (let derived : List ((Prod (Nat) (Nat))) := (LexLeanCollections.setFold ((fun (outer : List ((Prod (Nat) (Nat)))) (left : (Prod (Nat) (Nat))) => (LexLeanCollections.setFold ((fun (inner : List ((Prod (Nat) (Nat)))) (right : (Prod (Nat) (Nat))) => (if (Nat.beq ((left).2) ((right).1)) then (LexLeanCollections.setInsert (inner) (((left).1, (right).2)) : List ((Prod (Nat) (Nat)))) else inner))) (outer) (state) : List ((Prod (Nat) (Nat)))))) (state) (state) : List ((Prod (Nat) (Nat)))); (if (Nat.beq ((LexLeanCollections.setSize (derived) : Nat)) ((LexLeanCollections.setSize (state) : Nat))) then Option.none else Option.some (derived))))) (8) (parents) : (Prod (List ((Prod (Nat) (Nat)))) (Bool)))
+@[expose] public def ancestors (parents : List ((Prod (Nat) (Nat)))) : (Prod (List ((Prod (Nat) (Nat)))) (Bool)) := (LexLeanCollections.iterateUntil ((fun (state : List ((Prod (Nat) (Nat)))) => (let derived : List ((Prod (Nat) (Nat))) := (LexLeanCollections.setFold ((fun (outer : List ((Prod (Nat) (Nat)))) (left : (Prod (Nat) (Nat))) => (LexLeanCollections.setFold ((fun (inner : List ((Prod (Nat) (Nat)))) (right : (Prod (Nat) (Nat))) => (if (Nat.beq ((left).2) ((right).1)) then (LexLeanCollections.setInsert (inner) (((left).1, (right).2)) : List ((Prod (Nat) (Nat)))) else inner))) (outer) (state) : List ((Prod (Nat) (Nat)))))) (state) (state) : List ((Prod (Nat) (Nat)))); (if (Nat.beq ((LexLeanCollections.setSize (derived) : Nat)) ((LexLeanCollections.setSize (state) : Nat))) then (Option.none : Option (List ((Prod (Nat) (Nat))))) else (Option.some (derived) : Option (List ((Prod (Nat) (Nat))))))))) (8) (parents) : (Prod (List ((Prod (Nat) (Nat)))) (Bool)))
 
 @[expose] public def family : List ((Prod (Nat) (Nat))) := ([(1, 2), (2, 3), (3, 4)] : List ((Prod (Nat) (Nat))))
 
 public theorem table_slots : (Collections.Tables.buildTable (("x" :: ("y" :: ("x2" :: ([] : List (String)))))) = ([("x", 0), ("x2", 2), ("y", 1)] : List (Prod (String) (Nat)))) := by
   decide +kernel
 
-public theorem table_lookup : ((LexLeanCollections.mapLookup (Collections.Tables.buildTable (("a" :: ("b" :: ([] : List (String)))))) ("b") : Option (Nat)) = Option.some (1)) := by
+public theorem table_lookup : ((LexLeanCollections.mapLookup (Collections.Tables.buildTable (("a" :: ("b" :: ([] : List (String)))))) ("b") : Option (Nat)) = (Option.some (1) : Option (Nat))) := by
   decide +kernel
 
-public theorem call_order : (Collections.Tables.callOrder = Option.some (("main" :: ("emit" :: ("parse" :: ("report" :: ("lex" :: ([] : List (String))))))))) := by
+public theorem call_order : (Collections.Tables.callOrder = (Option.some (("main" :: ("emit" :: ("parse" :: ("report" :: ("lex" :: ([] : List (String)))))))) : Option (List (String)))) := by
   decide +kernel
 
 public theorem parse_reaches_lex : (Collections.Tables.reachableFromParse = (["lex", "parse"] : List (String))) := by
   decide +kernel
 
-public theorem cycle_has_no_order : ((LexLeanCollections.graphTopological (([(1, [2]), (2, [1])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = Option.none) := by
+public theorem cycle_has_no_order : ((LexLeanCollections.graphTopological (([(1, [2]), (2, [1])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = (Option.none : Option (List (Nat)))) := by
   decide +kernel
 
 public theorem ancestor_closure : (ancestors (family) = (([(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)] : List ((Prod (Nat) (Nat)))), true)) := by
@@ -50,10 +50,10 @@ public theorem op_map_remove : ((LexLeanCollections.mapRemove (([("a", 1), ("b",
 public theorem op_map_remove_absent : ((LexLeanCollections.mapRemove (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("z") : List (Prod (String) (Nat))) = ([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) := by
   decide +kernel
 
-public theorem op_map_lookup : ((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("b") : Option (Nat)) = Option.some (2)) := by
+public theorem op_map_lookup : ((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("b") : Option (Nat)) = (Option.some (2) : Option (Nat))) := by
   decide +kernel
 
-public theorem op_map_lookup_absent : ((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("z") : Option (Nat)) = Option.none) := by
+public theorem op_map_lookup_absent : ((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("z") : Option (Nat)) = (Option.none : Option (Nat))) := by
   decide +kernel
 
 public theorem op_map_contains : ((LexLeanCollections.mapContains (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("a") : Bool) = true) := by
@@ -107,10 +107,10 @@ public theorem op_list_fold : ((LexLeanCollections.listFold ((fun (visited : Lis
 public theorem op_iterate_zero : ((LexLeanCollections.iterate ((fun (value : Nat) => (value + 2))) (0) (1) : Nat) = 1) := by
   decide +kernel
 
-public theorem op_iterate_until_fixed_point : ((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (10) (0) : (Prod (Nat) (Bool))) = (3, true)) := by
+public theorem op_iterate_until_fixed_point : ((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (10) (0) : (Prod (Nat) (Bool))) = (3, true)) := by
   decide +kernel
 
-public theorem op_iterate_until_exhausted : ((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (2) (0) : (Prod (Nat) (Bool))) = (2, false)) := by
+public theorem op_iterate_until_exhausted : ((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (2) (0) : (Prod (Nat) (Bool))) = (2, false)) := by
   decide +kernel
 
 public theorem op_graph_successors : ((LexLeanCollections.graphSuccessors (([(1, [2, 3]), (2, [4]), (3, [4]), (4, [])] : List (Prod (Nat) (List (Nat))))) (1) : List (Nat)) = ([2, 3] : List (Nat))) := by
@@ -122,7 +122,7 @@ public theorem op_graph_successors_absent : ((LexLeanCollections.graphSuccessors
 public theorem op_graph_reachable : ((LexLeanCollections.graphReachable (([(1, [2, 3]), (2, [4]), (3, [4]), (4, [])] : List (Prod (Nat) (List (Nat))))) (2) : List (Nat)) = ([2, 4] : List (Nat))) := by
   decide +kernel
 
-public theorem op_graph_topological : ((LexLeanCollections.graphTopological (([(1, [2, 3]), (2, [4]), (3, [4]), (4, [])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = Option.some ((1 :: (2 :: (3 :: (4 :: ([] : List (Nat)))))))) := by
+public theorem op_graph_topological : ((LexLeanCollections.graphTopological (([(1, [2, 3]), (2, [4]), (3, [4]), (4, [])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = (Option.some ((1 :: (2 :: (3 :: (4 :: ([] : List (Nat))))))) : Option (List (Nat)))) := by
   decide +kernel
 
 public theorem key_order_nat : (([0, 9, 10, 11, 100] : List (Nat)) = (LexLeanCollections.listFold ((fun (built : List (Nat)) (element : Nat) => (LexLeanCollections.setInsert (built) (element) : List (Nat)))) (([] : List (Nat))) ((10 :: (9 :: (100 :: (0 :: (11 :: ([] : List (Nat)))))))) : List (Nat))) := by

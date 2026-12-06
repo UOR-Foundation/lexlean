@@ -742,7 +742,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Unbounded subtraction and multiplication accept only equal `Nat` or `Int`" (cons "operands; unbounded negation accepts `Int`. Quotient and remainder accept two" (cons "equal `Nat` or `Int` operands and an explicit same-typed zero-divisor result." (cons "Fixed-width conversion produces `Option` of the explicit target type. Fixed" (cons "addition, subtraction, multiplication, signed negation, and quotient produce" (cons "`Option` and return none for overflow or, for quotient, a zero divisor." (cons "Bitwise operations preserve one fixed-width type. A shift amount is `UInt32`," (cons "and the result is none unless it is less than the width. In language 1.2 the" (cons "binary bitwise operations also accept two `Nat` operands with result `Nat`, and" (cons "`shift_left` and `shift_right` accept a `Nat` operand and a `Nat` amount with" (cons "result `Nat`, with no `Option`, because a shift of an unbounded value is total" (cons "(`SM-42`); `bit_not` stays fixed-width, since the complement of an unbounded" (cons "value has no `Nat`. A `Nat` form lowers to `Nat.land`, `Nat.lor`, `Nat.xor`," (cons "`Nat.shiftLeft` and `Nat.shiftRight`, and a production root that uses one is" (cons "refused, because no bounded-width production realization exists. Append preserves an" (cons "equal list or byte type. Length returns `Nat`; index and slice return `Option`." (cons "UTF-8 decode returns `Option String`; byte comparison is unsigned" (cons "lexicographic `Ordering`. `equal` accepts two operands of exactly the same" (cons "`Nat`, `Bool`, fixed-width integer, `String`, `Bytes`, or `Ordering` type and" (cons "uses that type's fixed decidable equality without coercion; mathematical" (cons "`Int`, containers, and document types are rejected. Exact split rejects an empty delimiter or more than" (cons "the explicit `UInt32` maximum number of fields. Join is its deterministic" (cons "delimiter intercalation. Decimal parsing accepts a value exactly when parsing," (cons "range checking, and formatting reproduce the input byte-for-byte; formatting" (cons "is canonical base ten. No operation wraps, saturates, defaults a numeric type," (cons "uses a host exception, or delegates its meaning to a backend-specific payload." (nil String)))))))))))))))))))))))))))
+      (cons "Unbounded subtraction and multiplication accept only equal `Nat` or `Int`" (cons "operands; unbounded negation accepts `Int`. Quotient and remainder accept two" (cons "equal `Nat` or `Int` operands and an explicit same-typed zero-divisor result." (cons "Fixed-width conversion produces `Option` of the explicit target type from an" (cons "`Int` or fixed-width operand, and in language 1.2 also from a `Nat` operand" (cons "(`SM-45`): the result is some of the operand's mathematical value exactly when" (cons "that value lies in the target's range and none otherwise, a range check and" (cons "never a reinterpretation of bits, and a target that is not a fixed-width type" (cons "is rejected. Language 1.1 rejects a `Nat` operand. Fixed" (cons "addition, subtraction, multiplication, signed negation, and quotient produce" (cons "`Option` and return none for overflow or, for quotient, a zero divisor." (cons "Bitwise operations preserve one fixed-width type. A shift amount is `UInt32`," (cons "and the result is none unless it is less than the width. In language 1.2 the" (cons "binary bitwise operations also accept two `Nat` operands with result `Nat`, and" (cons "`shift_left` and `shift_right` accept a `Nat` operand and a `Nat` amount with" (cons "result `Nat`, with no `Option`, because a shift of an unbounded value is total" (cons "(`SM-42`); `bit_not` stays fixed-width, since the complement of an unbounded" (cons "value has no `Nat`. A `Nat` form lowers to `Nat.land`, `Nat.lor`, `Nat.xor`," (cons "`Nat.shiftLeft` and `Nat.shiftRight`, and a production root that uses one is" (cons "refused, because no bounded-width production realization exists. Append preserves an" (cons "equal list or byte type. Length returns `Nat`; index and slice return `Option`." (cons "UTF-8 decode returns `Option String`; byte comparison is unsigned" (cons "lexicographic `Ordering`. `equal` accepts two operands of exactly the same" (cons "`Nat`, `Bool`, fixed-width integer, `String`, `Bytes`, or `Ordering` type and" (cons "uses that type's fixed decidable equality without coercion; mathematical" (cons "`Int`, containers, and document types are rejected. Exact split rejects an empty delimiter or more than" (cons "the explicit `UInt32` maximum number of fields. Join is its deterministic" (cons "delimiter intercalation. Decimal parsing accepts a value exactly when parsing," (cons "range checking, and formatting reproduce the input byte-for-byte; formatting" (cons "is canonical base ten. No operation wraps, saturates, defaults a numeric type," (cons "uses a host exception, or delegates its meaning to a backend-specific payload." (nil String))))))))))))))))))))))))))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -922,7 +922,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "| 1.2-only construct | Schema | Meaning |" (cons "|---|---|---|" (cons "| `let` term | `lexlean/semantic-module/3` | A typed, nonrecursive local definition `{\"binder\":{\"name\":...,\"type\":...},\"kind\":\"let\",\"value\":...,\"body\":...}`. The value is checked in the enclosing scope and must have exactly the binder type; the binder is in scope only in `body`, may not shadow any local, and is never treated as a structurally smaller recursive argument. It lowers to the Lean term `(let x : T := v; b)` and contributes its binder type, value, and body to `max_ir_nodes`. |" (cons "| `product` type | `lexlean/semantic-module/3` | `{\"kind\":\"product\",\"left\":T,\"right\":U}`, the binary product of two closed types, lowered to `(Prod (T) (U))`. |" (cons "| `pair`, `first`, `second` terms | `lexlean/semantic-module/3` | `{\"kind\":\"pair\",\"left\":a,\"right\":b}` has the product of its component types and lowers to `(a, b)`; `first` and `second` require a product operand and lower to `(v).1` and `(v).2`. A `match` on a product has exactly one `Prod.mk` branch with two binders. |" (cons "| recursive inductive | `lexlean/semantic-module/3` | A constructor field may mention the inductive being declared, under the recursive-data rules below. |" (cons "| `mutual` inductive label | `lexlean/semantic-module/3` | `\"mutual\":\"Label\"` on an inductive places it in a mutual group under the recursive-data rules below. |" (cons "| `function` type | `lexlean/semantic-module/3` | `{\"kind\":\"function\",\"parameters\":[T...],\"result\":U}` with at least one parameter, lowered to `((T1) -> ... -> (U))`. |" (cons "| `lambda`, `apply`, `function_ref` terms | `lexlean/semantic-module/3` | Anonymous functions with explicit captures, full application of a function value, and a document definition as a function value, under the higher-order rules below. |" (cons "| generic definitions and theorems | `lexlean/semantic-module/3` | `type_parameters` on a definition or theorem and `type_arguments` on a `call`, a `function_ref`, or an `apply` proof, under the higher-order rules below. |" (cons "| `executable` definitions | `lexlean/semantic-module/3` | `\"executable\":true` asserts production eligibility under the higher-order rules below. |" (cons "| `mutual` definition label | `lexlean/semantic-module/3` | `\"mutual\":\"Label\"` on a structurally recursive definition places it in a mutual definition group under the recursion rules below. |" (cons "| `termination` evidence | `lexlean/semantic-module/3` | `{\"measure\":m,\"evidence\":[theorem...]}` on a definition declares well-founded recursion under the recursion rules below. |" (cons "| `linear_arithmetic` proof | `lexlean/semantic-module/3` | `{\"kind\":\"linear_arithmetic\"}`, optionally with `definitions`, a strictly sorted list of prior document definitions and no other member. It lowers to one fixed script (*Fold laws* below): `intros`; with definitions, `subst_vars`; one `simp only [...] at *` over, in order, the named definitions, the Boolean-comparison bridges `← Bool.not_eq_true, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', and_true, true_and, Option.some.injEq, Nat.beq_eq, Nat.blt_eq, Nat.ble_eq`, the runtime definitions `LexLeanRuntime.subtract, LexLeanRuntime.multiply, LexLeanRuntime.negate, LexLeanRuntime.equal`, the Lean lemmas `beq_iff_eq, decide_eq_true_eq, decide_eq_false_iff_not, Nat.add_assoc, Int.add_assoc, Int.neg_neg, Int.emod_neg, Int.neg_zero, ↓reduceIte`, the registered rewrite set of the fold laws, and for each fixed-width type `T` (`UInt8`, `UInt16`, `UInt32`, `UInt64` read by `toNat`; `Int8`, `Int16`, `Int32`, `Int64` read by `toInt`) first `T.le_iff_v_le, T.lt_iff_v_lt` and then `T.reduceToNat` or `T.reduceToInt` and `← T.v_inj`; a second `simp only [...] at *` over `UInt8.toNat` … `Int64.toInt` and `BitVec.toInt_eq_toNat_cond`, which reads every remaining fixed-width value as the bounded natural number of its bits; `all_goals (repeat' split)`, which splits every `if` and `match` left in the goal; `all_goals omega`; and `done`. That sequence is the first alternative of a `first`; the second is the same sequence without `done`, whose first `simp only` also takes `LexLeanLaws.ite_eq_iff`, which reads an `if` equal to a value as the disjunction of its branches, each with its condition, and the propositional simplifications `and_false, false_and, or_false, false_or, not_false_eq_true, not_true_eq_false`, which drop a branch whose condition is decided, so a first-match chain of many conditions becomes cases `omega` decides rather than nested splits. A proof the first alternative closes keeps the proof term and the axioms it had before the second existed. Each `simp only` is under `try` with the unused-argument linter off, so a goal the simplifier already closed leaves nothing for `omega`. With definitions, hypotheses equating a local with a constructor value are substituted and a measure over them unfolds to linear arithmetic. A module with this proof imports `LexLeanRuntime.Laws`. |" (cons "| `law` proof | `lexlean/semantic-module/3` | `{\"kind\":\"law\",\"name\":N,\"type_arguments\":[T...],\"arguments\":[...],\"premises\":[theorem...]}` (`type_arguments` and `premises` omitted when empty): exact application of the registered law `N` (*Fold laws* below: a fold, array, or natural-number arithmetic law) to explicit type arguments, arguments, and prior theorems discharging its premises in order. Linking checks the counts, the type arguments, each argument against the registered parameter type, and that each premise names a prior theorem; Lean checks the statement. It lowers to `exact @L (T1) … (a1) … p1 …`, `L` the law's Lean name, and a module with it imports `LexLeanRuntime.Laws`. |" (cons "| `region_check` proof | `lexlean/semantic-module/3` | `{\"kind\":\"region_check\"}` and no other member, the whole proof of a theorem whose statement is `breaks request = false` over a decision fragment (*Decision regions* below). It lowers to `exact LexLeanRegions.holds R d P B (by decide +kernel) [(request).f1, …] rfl`, with the rules `R`, the `otherwise` answer `d`, the property `P`, and its box `B` read from the module, and a module with it imports `LexLeanRuntime.Regions`. |" (cons "| integer order | `lexlean/semantic-module/3` | The order propositions `le` and `lt`, which language 1.1 types over `Nat` only, take two operands of one integer type: `Nat`, `Int`, or one fixed-width type. They lower to Lean's `<=` and `<` on that type, which on a fixed-width type is the order of its mathematical value. |" (cons "| `map`, `set` types | `lexlean/semantic-module/3` | `{\"kind\":\"map\",\"key\":K,\"value\":V}` and `{\"kind\":\"set\",\"element\":K}` over an ordered key type, under the collection rules below. |" (cons "| `map_literal`, `set_literal`, `graph_literal` terms | `lexlean/semantic-module/3` | Literal collections of literal keys, canonicalized in linking under the collection rules below. |" (cons "| collection primitives | `lexlean/semantic-module/3` | The `primitive` operations `map_insert`, `map_remove`, `map_lookup`, `map_contains`, `map_size`, `map_keys`, `map_values`, `map_entries`, `map_fold`, `set_insert`, `set_remove`, `set_contains`, `set_size`, `set_elements`, `set_union`, `set_intersection`, `set_difference`, `set_fold`, `list_fold`, `iterate`, `iterate_until`, `graph_successors`, `graph_reachable`, and `graph_topological`, under the collection rules below. |" (cons "| `less_than` primitive | `lexlean/semantic-module/3` | `{\"kind\":\"primitive\",\"operation\":\"less_than\",\"arguments\":[a,b],\"result\":{\"kind\":\"bool\"}}` over two values of one ordered key type (rule 1 under *Collections and state threading*): `true` exactly when `a` precedes `b` in that type's fixed order. It lowers to `LexLeanCollections.lessThan`. |" (cons "| `to_int`, `to_nat` primitives | `lexlean/semantic-module/3` | `{\"kind\":\"primitive\",\"operation\":\"to_int\",\"arguments\":[v],\"result\":{\"kind\":\"int\"}}` over any fixed-width integer `v` (`int8`..`int64`, `uint8`..`uint64`), and `{\"kind\":\"primitive\",\"operation\":\"to_nat\",\"arguments\":[v],\"result\":{\"kind\":\"nat\"}}` over any unsigned fixed-width integer `v` (`uint8`..`uint64`), under the widening-conversion rules below. |" (cons "| `array` type | `lexlean/semantic-module/3` | `{\"kind\":\"array\",\"element\":T}`, a sequence of values of one fixed-width integer type `T`, lowered to the pinned Lean's `Array (T)`, under the array rules below. |" (cons "| array primitives | `lexlean/semantic-module/3` | The `primitive` operations `array_from_list`, `array_to_list`, and `array_set`, and `length` and `index` applied to an array, under the array rules below. |" (cons "| `artifact` declaration | `lexlean/semantic-module/3` | A typed constant decoded from content-addressed project bytes, under the model rules below. |" (cons "| `contract` declaration | `lexlean/semantic-module/3` | Typed input, output, and optional state interfaces, proposition-valued predicates, and their runtime validators, under the model rules below. |" (cons "| `realization` declaration | `lexlean/semantic-module/3` | A deterministic, rule, statistical, neural, or composite denotation of an interface, under the model rules below. |" (cons "| `evidence` declaration | `lexlean/semantic-module/3` | Closed claims about a realization against a contract, each discharged by a theorem, under the model rules below. |" (cons "| `model` declaration | `lexlean/semantic-module/3` | A contract bound to a realization of its interface, with evidence and entry theorems, under the model rules below. |" (cons "| `checked_apply` term | `lexlean/semantic-module/3` | `{\"kind\":\"checked_apply\",\"model\":M,\"type_arguments\":[T...],\"arguments\":[...],\"checks\":[...]}`, a model application that runs the named validators, under the model rules below. |" (cons "| `contract_violation` type | `lexlean/semantic-module/3` | `{\"kind\":\"contract_violation\"}`, the closed type of a validator refusal, with the four nullary constructors `ContractViolation.precondition`, `.input_invariant`, `.postcondition`, and `.output_invariant`, under the model rules below. |" (cons "| `logic` declaration | `lexlean/semantic-module/3` | A state type with a relation, an optional invariant, and an optional ranking, under the reasoning rules below. |" (cons "| `inference_rule` declaration | `lexlean/semantic-module/3` | A guarded transition of a logic's state with exact soundness and progress theorems, under the reasoning rules below. |" (cons "| `verifier` declaration | `lexlean/semantic-module/3` | An executable check of a candidate answer, sound (and optionally complete) for a specification, under the reasoning rules below. |" (cons "| `reasoner` declaration | `lexlean/semantic-module/3` | A bounded forward, search, or generate-and-verify engine with a verified or proved-correct answer, under the reasoning rules below. |" (cons "| `reasoning_failure` type | `lexlean/semantic-module/3` | `{\"kind\":\"reasoning_failure\"}`, the closed type of a reasoner's missing answer, with the four nullary constructors `ReasoningFailure.exhausted`, `.unsolved`, `.rejected`, and `.invalid_step`, under the reasoning rules below. |" (nil String)))))))))))))))))))))))))))))))))))))
+      (cons "| 1.2-only construct | Schema | Meaning |" (cons "|---|---|---|" (cons "| `let` term | `lexlean/semantic-module/3` | A typed, nonrecursive local definition `{\"binder\":{\"name\":...,\"type\":...},\"kind\":\"let\",\"value\":...,\"body\":...}`. The value is checked in the enclosing scope and must have exactly the binder type; the binder is in scope only in `body`, may not shadow any local, and is never treated as a structurally smaller recursive argument. It lowers to the Lean term `(let x : T := v; b)` and contributes its binder type, value, and body to `max_ir_nodes`. |" (cons "| `product` type | `lexlean/semantic-module/3` | `{\"kind\":\"product\",\"left\":T,\"right\":U}`, the binary product of two closed types, lowered to `(Prod (T) (U))`. |" (cons "| `pair`, `first`, `second` terms | `lexlean/semantic-module/3` | `{\"kind\":\"pair\",\"left\":a,\"right\":b}` has the product of its component types and lowers to `(a, b)`; `first` and `second` require a product operand and lower to `(v).1` and `(v).2`. A `match` on a product has exactly one `Prod.mk` branch with two binders. |" (cons "| recursive inductive | `lexlean/semantic-module/3` | A constructor field may mention the inductive being declared, under the recursive-data rules below. |" (cons "| `mutual` inductive label | `lexlean/semantic-module/3` | `\"mutual\":\"Label\"` on an inductive places it in a mutual group under the recursive-data rules below. |" (cons "| `function` type | `lexlean/semantic-module/3` | `{\"kind\":\"function\",\"parameters\":[T...],\"result\":U}` with at least one parameter, lowered to `((T1) -> ... -> (U))`. |" (cons "| `lambda`, `apply`, `function_ref` terms | `lexlean/semantic-module/3` | Anonymous functions with explicit captures, full application of a function value, and a document definition as a function value, under the higher-order rules below. |" (cons "| generic definitions and theorems | `lexlean/semantic-module/3` | `type_parameters` on a definition or theorem and `type_arguments` on a `call`, a `function_ref`, or an `apply` proof, under the higher-order rules below. |" (cons "| `executable` definitions | `lexlean/semantic-module/3` | `\"executable\":true` asserts production eligibility under the higher-order rules below. |" (cons "| `mutual` definition label | `lexlean/semantic-module/3` | `\"mutual\":\"Label\"` on a structurally recursive definition places it in a mutual definition group under the recursion rules below. |" (cons "| `termination` evidence | `lexlean/semantic-module/3` | `{\"measure\":m,\"evidence\":[theorem...]}` on a definition declares well-founded recursion under the recursion rules below. |" (cons "| `linear_arithmetic` proof | `lexlean/semantic-module/3` | `{\"kind\":\"linear_arithmetic\"}`, optionally with `definitions`, a strictly sorted list of prior document definitions and no other member. It lowers to one fixed script (*Fold laws* below): `intros`; with definitions, `subst_vars`; one `simp only [...] at *` over, in order, the named definitions, the Boolean-comparison bridges `← Bool.not_eq_true, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', and_true, true_and, Option.some.injEq, Nat.beq_eq, Nat.blt_eq, Nat.ble_eq`, the runtime definitions `LexLeanRuntime.subtract, LexLeanRuntime.multiply, LexLeanRuntime.negate, LexLeanRuntime.equal`, the Lean lemmas `beq_iff_eq, decide_eq_true_eq, decide_eq_false_iff_not, Nat.add_assoc, Int.add_assoc, Int.neg_neg, Int.emod_neg, Int.neg_zero, ↓reduceIte`, the registered rewrite set of the fold laws, and for each fixed-width type `T` (`UInt8`, `UInt16`, `UInt32`, `UInt64` read by `toNat`; `Int8`, `Int16`, `Int32`, `Int64` read by `toInt`) first `T.le_iff_v_le, T.lt_iff_v_lt` and then `T.reduceToNat` or `T.reduceToInt` and `← T.v_inj`; a second `simp only [...] at *` over `UInt8.toNat` … `Int64.toInt` and `BitVec.toInt_eq_toNat_cond`, which reads every remaining fixed-width value as the bounded natural number of its bits; `all_goals (repeat' split)`, which splits every `if` and `match` left in the goal; `all_goals omega`; and `done`. That sequence is the first alternative of a `first`; the second is the same sequence without `done`, whose first `simp only` also takes `LexLeanLaws.ite_eq_iff`, which reads an `if` equal to a value as the disjunction of its branches, each with its condition, and the propositional simplifications `and_false, false_and, or_false, false_or, not_false_eq_true, not_true_eq_false`, which drop a branch whose condition is decided, so a first-match chain of many conditions becomes cases `omega` decides rather than nested splits. A proof the first alternative closes keeps the proof term and the axioms it had before the second existed. Each `simp only` is under `try` with the unused-argument linter off, so a goal the simplifier already closed leaves nothing for `omega`. With definitions, hypotheses equating a local with a constructor value are substituted and a measure over them unfolds to linear arithmetic. A module with this proof imports `LexLeanRuntime.Laws`. |" (cons "| `law` proof | `lexlean/semantic-module/3` | `{\"kind\":\"law\",\"name\":N,\"type_arguments\":[T...],\"arguments\":[...],\"premises\":[theorem...]}` (`type_arguments` and `premises` omitted when empty): exact application of the registered law `N` (*Fold laws* below: a fold, array, or natural-number arithmetic law) to explicit type arguments, arguments, and prior theorems discharging its premises in order. Linking checks the counts, the type arguments, each argument against the registered parameter type, and that each premise names a prior theorem; Lean checks the statement. It lowers to `exact @L (T1) … (a1) … p1 …`, `L` the law's Lean name, and a module with it imports `LexLeanRuntime.Laws`. |" (cons "| `region_check` proof | `lexlean/semantic-module/3` | `{\"kind\":\"region_check\"}` and no other member, the whole proof of a theorem whose statement is `breaks request = false` over a decision fragment (*Decision regions* below). It lowers to `exact LexLeanRegions.holds R d P B (by decide +kernel) [(request).f1, …] rfl`, with the rules `R`, the `otherwise` answer `d`, the property `P`, and its box `B` read from the module, and a module with it imports `LexLeanRuntime.Regions`. |" (cons "| integer order | `lexlean/semantic-module/3` | The order propositions `le` and `lt`, which language 1.1 types over `Nat` only, take two operands of one integer type: `Nat`, `Int`, or one fixed-width type. They lower to Lean's `<=` and `<` on that type, which on a fixed-width type is the order of its mathematical value. |" (cons "| `map`, `set` types | `lexlean/semantic-module/3` | `{\"kind\":\"map\",\"key\":K,\"value\":V}` and `{\"kind\":\"set\",\"element\":K}` over an ordered key type, under the collection rules below. |" (cons "| `map_literal`, `set_literal`, `graph_literal` terms | `lexlean/semantic-module/3` | Literal collections of literal keys, canonicalized in linking under the collection rules below. |" (cons "| collection primitives | `lexlean/semantic-module/3` | The `primitive` operations `map_insert`, `map_remove`, `map_lookup`, `map_contains`, `map_size`, `map_keys`, `map_values`, `map_entries`, `map_fold`, `set_insert`, `set_remove`, `set_contains`, `set_size`, `set_elements`, `set_union`, `set_intersection`, `set_difference`, `set_fold`, `list_fold`, `iterate`, `iterate_until`, `graph_successors`, `graph_reachable`, and `graph_topological`, under the collection rules below. |" (cons "| `less_than` primitive | `lexlean/semantic-module/3` | `{\"kind\":\"primitive\",\"operation\":\"less_than\",\"arguments\":[a,b],\"result\":{\"kind\":\"bool\"}}` over two values of one ordered key type (rule 1 under *Collections and state threading*): `true` exactly when `a` precedes `b` in that type's fixed order. It lowers to `LexLeanCollections.lessThan`. |" (cons "| `to_int`, `to_nat` primitives | `lexlean/semantic-module/3` | `{\"kind\":\"primitive\",\"operation\":\"to_int\",\"arguments\":[v],\"result\":{\"kind\":\"int\"}}` over any fixed-width integer `v` (`int8`..`int64`, `uint8`..`uint64`) or any `nat` `v` (`SM-45`), and `{\"kind\":\"primitive\",\"operation\":\"to_nat\",\"arguments\":[v],\"result\":{\"kind\":\"nat\"}}` over any unsigned fixed-width integer `v` (`uint8`..`uint64`), under the widening-conversion rules below. |" (cons "| `array` type | `lexlean/semantic-module/3` | `{\"kind\":\"array\",\"element\":T}`, a sequence of values of one fixed-width integer type `T`, lowered to the pinned Lean's `Array (T)`, under the array rules below. |" (cons "| array primitives | `lexlean/semantic-module/3` | The `primitive` operations `array_from_list`, `array_to_list`, and `array_set`, and `length` and `index` applied to an array, under the array rules below. |" (cons "| `artifact` declaration | `lexlean/semantic-module/3` | A typed constant decoded from content-addressed project bytes, under the model rules below. |" (cons "| `contract` declaration | `lexlean/semantic-module/3` | Typed input, output, and optional state interfaces, proposition-valued predicates, and their runtime validators, under the model rules below. |" (cons "| `realization` declaration | `lexlean/semantic-module/3` | A deterministic, rule, statistical, neural, or composite denotation of an interface, under the model rules below. |" (cons "| `evidence` declaration | `lexlean/semantic-module/3` | Closed claims about a realization against a contract, each discharged by a theorem, under the model rules below. |" (cons "| `model` declaration | `lexlean/semantic-module/3` | A contract bound to a realization of its interface, with evidence and entry theorems, under the model rules below. |" (cons "| `checked_apply` term | `lexlean/semantic-module/3` | `{\"kind\":\"checked_apply\",\"model\":M,\"type_arguments\":[T...],\"arguments\":[...],\"checks\":[...]}`, a model application that runs the named validators, under the model rules below. |" (cons "| `contract_violation` type | `lexlean/semantic-module/3` | `{\"kind\":\"contract_violation\"}`, the closed type of a validator refusal, with the four nullary constructors `ContractViolation.precondition`, `.input_invariant`, `.postcondition`, and `.output_invariant`, under the model rules below. |" (cons "| `logic` declaration | `lexlean/semantic-module/3` | A state type with a relation, an optional invariant, and an optional ranking, under the reasoning rules below. |" (cons "| `inference_rule` declaration | `lexlean/semantic-module/3` | A guarded transition of a logic's state with exact soundness and progress theorems, under the reasoning rules below. |" (cons "| `verifier` declaration | `lexlean/semantic-module/3` | An executable check of a candidate answer, sound (and optionally complete) for a specification, under the reasoning rules below. |" (cons "| `reasoner` declaration | `lexlean/semantic-module/3` | A bounded forward, search, or generate-and-verify engine with a verified or proved-correct answer, under the reasoning rules below. |" (cons "| `reasoning_failure` type | `lexlean/semantic-module/3` | `{\"kind\":\"reasoning_failure\"}`, the closed type of a reasoner's missing answer, with the four nullary constructors `ReasoningFailure.exhausted`, `.unsolved`, `.rejected`, and `.invalid_step`, under the reasoning rules below. |" (nil String)))))))))))))))))))))))))))))))))))))
     ],
     constructor: DocRows::Item.table,
     type_arguments: []
@@ -1726,7 +1726,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "1. **Typing.** `to_int` takes one operand of a fixed-width integer type" (cons "   (`Int8`, `Int16`, `Int32`, `Int64`, `UInt8`, `UInt16`, `UInt32`, or" (cons "   `UInt64`) and has result `Int`. `to_nat` takes one operand of an unsigned" (cons "   fixed-width integer type (`UInt8`, `UInt16`, `UInt32`, or `UInt64`) and has" (cons "   result `Nat`. Any other operand type, result type, or argument count is" (cons "   rejected in linking (`LLT4001`) before either backend runs." (cons "2. **Elaboration.** A widening conversion is a total, exact conversion of its" (cons "   operand's value in Lean (`Int` and `Nat` are unbounded). Linking elaborates" (cons "   each application into an ordinary language-1.2 term before Lean rendering," (cons "   production eligibility, or production lowering runs: the operand is bound" (cons "   once to a generated local `__widen<n>` (`n` counted in evaluation order" (cons "   within each declaration), each bit $k$ of the width is tested with `bit_and`" (cons "   and `equal` against the fixed-width mask $2^k$, and the bit weights are" (cons "   summed in a balanced tree over `Int` (`subtract` and `negate`, with the sign" (cons "   bit of a signed width weighted by $-2^{w-1}$ and bit 63 of `UInt64` expressed" (cons "   as $2^{62} + 2^{62}$ so every literal lies within 64-bit signed range; in the" (cons "   production calculus `Int` is 64-bit signed, so `to_int` on a `UInt64` at or" (cons "   above $2^{63}$ overflows the calculus's `Int64` range at the sum of those two" (cons "   $2^{62}$ terms, while `to_nat` on `UInt64` is total in both, `conformance_sm_32`)" (cons "   or over `Nat` (`add`)." (cons "   Generated Lean, production eligibility, production lowering, and the" (cons "   preservation certificates read the elaborated declaration, so a root that" (cons "   indexes a `Bytes` value and widens the resulting `UInt8` lowers to bit" (cons "   tests and exact sums with no decimal text (`parse_decimal` or" (cons "   `format_decimal`). The canonical LaTeX document renders the source" (cons "   conversion (`toInt`, `toNat`), and the snapshot records the declaration's" (cons "   `elaboration` alongside the source declaration (`SM-32`)." (nil String))))))))))))))))))))))))))))
+      (cons "1. **Typing.** `to_int` takes one operand of a fixed-width integer type" (cons "   (`Int8`, `Int16`, `Int32`, `Int64`, `UInt8`, `UInt16`, `UInt32`, or" (cons "   `UInt64`) or of type `Nat` and has result `Int`. `to_nat` takes one operand" (cons "   of an unsigned fixed-width integer type (`UInt8`, `UInt16`, `UInt32`, or" (cons "   `UInt64`) and has result `Nat`. Any other operand type, result type, or" (cons "   argument count is rejected in linking (`LLT4001`) before either backend" (cons "   runs." (cons "2. **Elaboration.** A widening conversion is a total, exact conversion of its" (cons "   operand's value in Lean (`Int` and `Nat` are unbounded). Linking elaborates" (cons "   each application to a fixed-width operand into an ordinary language-1.2 term before Lean rendering," (cons "   production eligibility, or production lowering runs: the operand is bound" (cons "   once to a generated local `__widen<n>` (`n` counted in evaluation order" (cons "   within each declaration), each bit $k$ of the width is tested with `bit_and`" (cons "   and `equal` against the fixed-width mask $2^k$, and the bit weights are" (cons "   summed in a balanced tree over `Int` (`subtract` and `negate`, with the sign" (cons "   bit of a signed width weighted by $-2^{w-1}$ and bit 63 of `UInt64` expressed" (cons "   as $2^{62} + 2^{62}$ so every literal lies within 64-bit signed range; in the" (cons "   production calculus `Int` is 64-bit signed, so `to_int` on a `UInt64` at or" (cons "   above $2^{63}$ overflows the calculus's `Int64` range at the sum of those two" (cons "   $2^{62}$ terms, while `to_nat` on `UInt64` is total in both, `conformance_sm_32`)" (cons "   or over `Nat` (`add`)." (cons "   Generated Lean, production eligibility, production lowering, and the" (cons "   preservation certificates read the elaborated declaration, so a root that" (cons "   indexes a `Bytes` value and widens the resulting `UInt8` lowers to bit" (cons "   tests and exact sums with no decimal text (`parse_decimal` or" (cons "   `format_decimal`). The canonical LaTeX document renders the source" (cons "   conversion (`toInt`, `toNat`), and the snapshot records the declaration's" (cons "   `elaboration` alongside the source declaration (`SM-32`)." (cons "3. **A `Nat` source** (`SM-45`). No finite bit sum is exact for every `Nat`," (cons "   so `to_int` of a `Nat` is not elaborated: generated Lean states it as the" (cons "   core constructor `Int.ofNat`, and a `checked_convert` of a `Nat` operand is" (cons "   elaborated to the `checked_convert` of that operand's `to_int`, which the" (cons "   runtime's existing `Int` conversion decides; neither adds a runtime" (cons "   declaration or an axiom. Production `Nat` is 64-bit unsigned and production" (cons "   `Int` 64-bit signed, so production eligibility refuses a root whose closure" (cons "   applies either form (`LLT4005`), naming `primitive.to_int`. Every" (cons "   conversion from another source is elaborated and realized exactly as" (cons "   before." (nil String)))))))))))))))))))))))))))))))))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -4525,7 +4525,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Under language 1.2, the body of `\\begin{semanticmodule}` … `\\end{semanticmodule}`" (cons "is the notation: the verbatim text of its declarations, one after the other, to" (cons "the closing `\\end{semanticmodule}`. A `toolingmodule` (§17.21.7) and a" (cons "`coremodule` (§17.21.8) are written in the same way. The data form of §17.11," (cons "one `\\semanticdata{…}` (`\\toolingdata{…}`, `\\coredata{…}`) argument of canonical" (cons "JSON on one line, is the form of languages 1.0 and 1.1, which have it only; the" (cons "notation under language 1.1 is refused with `LLP2003`, and so is the data form" (cons "under language 1.2. The refusal is raised at link, where the project's" (cons "language is known and before the payload is read, at the position of the data" (cons "argument, and its message names the control and the authoring notation; the" (cons "module is not decoded, and `fmt` neither rewrites it nor reports anything but" (cons "the refusal. `LLP2003` carries it because it is the refusal the notation draws" (cons "under language 1.1, mirrored: a structural alternative the language does not" (cons "admit. The conversion between the forms is `lexlean::sdk::to_notation` and" (cons "`lexlean::sdk::to_data_form` (§24.8), an explicit conversion of a text and" (cons "not a source; the Atlas (language 1.0) is still written as `\\coredata`. Every" (cons "language-1.2 source of this repository that has a semantic, tooling or core" (cons "module is written in the notation (`AU-04`), and a language-1.2 source in the" (cons "data form is refused (`AU-13`). The text is the module's source" (cons "bytes between the two markers: it is not scanned for prose, glossary entries," (cons "or comments, every atom of it is covered as metadata owned by" (cons "`lexlean.core::semanticsource` (§20), and it writes a backslash only inside a" (cons "string, where it is the escape `\\\\` (so the first `\\end` control atom is the" (cons "environment's end). A numeral with a redundant leading zero outside a string" (cons "is `LLL1003` (§12.4); inside a string it is string data." (nil String))))))))))))))))))))))))))
+      (cons "Under language 1.2, the body of `\\begin{semanticmodule}` … `\\end{semanticmodule}`" (cons "is the notation: the verbatim text of its declarations, one after the other, to" (cons "the closing `\\end{semanticmodule}`. A `toolingmodule` (§17.21.7) and a" (cons "`coremodule` (§17.21.8) are written in the same way. The data form of §17.11," (cons "one `\\semanticdata{…}` (`\\toolingdata{…}`, `\\coredata{…}`) argument of canonical" (cons "JSON on one line, is the form of languages 1.0 and 1.1, which have it only; the" (cons "notation under language 1.1 is refused with `LLP2003`, and so is the data form" (cons "under language 1.2. The refusal is raised at link, where the project's" (cons "language is known and before the payload is read, at the position of the data" (cons "argument, and its message names the control and the authoring notation; the" (cons "module is not decoded, and `fmt` neither rewrites it nor reports anything but" (cons "the refusal. `LLP2003` carries it because it is the refusal the notation draws" (cons "under language 1.1, mirrored: a structural alternative the language does not" (cons "admit. The conversion between the forms is `lexlean::sdk::to_notation` and" (cons "`lexlean::sdk::to_data_form` (§24.8), an explicit conversion of a text and" (cons "not a source; the Atlas (language 1.0) is still written as `\\coredata`. Every" (cons "language-1.2 source of this repository that has a semantic, tooling or core" (cons "module is written in the notation (`AU-04`), and a language-1.2 source in the" (cons "data form is refused (`AU-13`). The text is the module's source" (cons "bytes between the two markers: it is not scanned for prose, glossary entries," (cons "or comments, every atom of it is covered as metadata owned by" (cons "`lexlean.core::semanticsource` (§20), and it writes a backslash only inside a" (cons "string, where it begins an escape of §17.21.2 (so the first `\\end` control" (cons "atom is the environment's end). A numeral with a redundant leading zero outside a string" (cons "is `LLL1003` (§12.4); inside a string it is string data." (nil String))))))))))))))))))))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -4580,7 +4580,7 @@ definition{
   body: constructor{
     arguments: [
       "ebnf",
-      (cons "delimiter = \"{\" | \"}\" | \"[\" | \"]\" | \"(\" | \")\" | \",\" | \":\" | \";\" | \":=\" | \"::\" ;" (cons "string    = '\"' { scalar | escape } '\"' ;           (* escapes of §21.7 JSON *)" (cons "word      = ( scalar not white space, a delimiter, or '\"' ) { the same } ;" (nil String))))
+      (cons "delimiter = \"{\" | \"}\" | \"[\" | \"]\" | \"(\" | \")\" | \",\" | \":\" | \";\" | \":=\" | \"::\" ;" (cons "string    = '\"' { scalar | escape } '\"' ;  (* scalar: not '\"', '\\', or U+0000..U+001F *)" (cons "escape    = '\\\"' | '\\\\' | '\\/' | '\\b' | '\\f' | '\\n' | '\\r' | '\\t'" (cons "          | '\\u' hex hex hex hex" (cons "          | '\\U' hex hex hex hex hex hex hex hex ;" (cons "hex       = \"0\"..\"9\" | \"a\"..\"f\" | \"A\"..\"F\" ;" (cons "word      = ( scalar not white space, a delimiter, or '\"' ) { the same } ;" (nil String))))))))
     ],
     constructor: DocRows::Item.fence,
     type_arguments: []
@@ -4594,7 +4594,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "White space separates tokens and is otherwise not significant. Everything the" (cons "notation spells, other than a string, is a word; what a word means is decided" (cons "by the position that reads it. A word is a *name* when it is a letter or `_`" (cons "followed by letters, digits, `_`, `.`, `'`, `/`, and `-`, and is not `true` or" (cons "`false`; a string is written without quotes only when it is a name." (nil String))))))
+      (cons "The short escapes and `\\uhhhh` are those of §21.7 JSON; `\\uhhhh` denotes the" (cons "scalar value hhhh and `\\Uhhhhhhhh` the scalar value hhhhhhhh, so a scalar" (cons "beyond the Basic Multilingual Plane has one fixed-width escape and no" (cons "surrogate pair. A surrogate, a value beyond U+10FFFF, a `\\u` or `\\U` with" (cons "fewer digits or a digit that is not hexadecimal, and any other character after" (cons "a backslash are refused with `LLP2001` at the escape. §12.1 governs the source" (cons "around and inside a string alike, so a raw scalar it forbids, and raw text that" (cons "leaves the source not NFC, are refused before the notation is read; the" (cons "escapes are how a string holds such a value. The `\\U` escape was added to" (cons "language 1.2 in release 0.5: a reader of language 1.2 that predates it refuses" (cons "`\\U` with `LLP2001` as an escape it does not know, so a string it cannot read" (cons "is refused and never read as another value." (nil String)))))))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -4607,6 +4607,34 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
+    arguments: [
+      (cons "*The canonical notation of a string (`AU-15`).* `quote` writes `\\\"`, `\\\\`, `\\b`," (cons "`\\f`, `\\n`, `\\r`, and `\\t` for the quotation mark, the backslash, and those five" (cons "controls; `\\uhhhh` for every other scalar of the escape set within the Basic" (cons "Multilingual Plane and `\\Uhhhhhhhh` for one beyond it, in lower-case" (cons "hexadecimal (`\\U0002f800`); and every other scalar raw. The escape set is the" (cons "committed file `language/notation-1.2.toml`, a file of the compiler-semantics" (cons "tree (§21.2) pinned to Unicode 17.0.0, the version of the pinned" (cons "`unicode-normalization` tables: the scalars §12.1 forbids in a source (the C0" (cons "controls, `％`, U+007F, and the twenty non-ASCII white-space scalars, U+2028," (cons "U+2029, and U+FEFF among them), and every scalar whose `NFC_Quick_Check` is not" (cons "`Yes` or whose `Canonical_Combining_Class` is not 0. Every scalar written raw is" (cons "therefore a starter that NFC leaves alone, and every scalar that could compose" (cons "with the one before it is escaped, so the canonical notation of every string" (cons "is NFC, contains no scalar §12.1 forbids, and is NFC beside any text; a module" (cons "`fmt` writes is a source whatever its strings hold. The compiler compiles the" (cons "file into `quote`, and the certified bootstrap root `quoteText` (`BS-22`)" (cons "carries the same set, which the conformance suite compares with the file. A" (cons "value may be spelled other ways (an upper-case digit, `\\U` for a scalar of the" (cons "Basic Multilingual Plane, an escape of a scalar written raw canonically), which" (cons "read to the same value and which `fmt` respells; `fmt` changes the spelling of" (cons "a string and never its value (§12.1). Canonical JSON (§21.7) is a separate" (cons "contract and is unchanged: it escapes only what JSON requires." (nil String)))))))))))))))))))))))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0336,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "White space separates tokens and is otherwise not significant. Everything the" (cons "notation spells, other than a string, is a word; what a word means is decided" (cons "by the position that reads it. A word is a *name* when it is a letter or `_`" (cons "followed by letters, digits, `_`, `.`, `'`, `/`, and `-`, and is not `true` or" (cons "`false`; a string is written without quotes only when it is a name." (nil String))))))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0337,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
     arguments: [4, 1, "17.21.3 The generic notation"],
     constructor: DocRows::Item.heading,
     type_arguments: []
@@ -4615,7 +4643,7 @@ definition{
 }
 
 definition{
-  name: i0336,
+  name: i0338,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4629,7 +4657,7 @@ definition{
 }
 
 definition{
-  name: i0337,
+  name: i0339,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4644,7 +4672,7 @@ definition{
 }
 
 definition{
-  name: i0338,
+  name: i0340,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4658,7 +4686,7 @@ definition{
 }
 
 definition{
-  name: i0339,
+  name: i0341,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4670,7 +4698,7 @@ definition{
 }
 
 definition{
-  name: i0340,
+  name: i0342,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4684,7 +4712,7 @@ definition{
 }
 
 definition{
-  name: i0341,
+  name: i0343,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4698,7 +4726,7 @@ definition{
 }
 
 definition{
-  name: i0342,
+  name: i0344,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4710,7 +4738,7 @@ definition{
 }
 
 definition{
-  name: i0343,
+  name: i0345,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4724,7 +4752,7 @@ definition{
 }
 
 definition{
-  name: i0344,
+  name: i0346,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4738,7 +4766,7 @@ definition{
 }
 
 definition{
-  name: i0345,
+  name: i0347,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4752,7 +4780,7 @@ definition{
 }
 
 definition{
-  name: i0346,
+  name: i0348,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4766,7 +4794,7 @@ definition{
 }
 
 definition{
-  name: i0347,
+  name: i0349,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4780,7 +4808,7 @@ definition{
 }
 
 definition{
-  name: i0348,
+  name: i0350,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4792,7 +4820,7 @@ definition{
 }
 
 definition{
-  name: i0349,
+  name: i0351,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4806,7 +4834,7 @@ definition{
 }
 
 definition{
-  name: i0350,
+  name: i0352,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4820,7 +4848,7 @@ definition{
 }
 
 definition{
-  name: i0351,
+  name: i0353,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4832,7 +4860,7 @@ definition{
 }
 
 definition{
-  name: i0352,
+  name: i0354,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4846,12 +4874,12 @@ definition{
 }
 
 definition{
-  name: i0353,
+  name: i0355,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "  refusal." (cons "- **The data form refused (`AU-13`).** §17.21.1: under language 1.2 each of the" (cons "  three data arguments draws `LLP2003` at the argument, naming the control and" (cons "  the notation, in a semantic module of each example, a tooling module of each" (cons "  tooling fixture, and a core module; `fmt` and `fmt --check` report that" (cons "  refusal and leave every byte; `lexlean::sdk::to_data_form` and `to_notation`" (cons "  are exact inverses over every module; and language 1.1 still links the" (cons "  semantic example in the data form while the Atlas (language 1.0) is still" (cons "  written as `\\coredata`." (cons "- **The module a source holds (`AU-14`).** A source's module is the" (cons "  environment the structural parser opens (§15.1): the first environment after" (cons "  the header, whose body ends at the first `\\end` control atom, found over" (cons "  the scanner's atoms (§12.2) and not by a search of the text. A marker a" (cons "  string quotes is written `\\\\begin{…}`, an escaped backslash and a word, and" (cons "  is never a marker, so a tooling or core module whose strings quote another" (cons "  kind's markers is read by the authoring API (§24.8), formatted, and decoded" (cons "  as its own kind, and contributes its data form to the compiler-semantics ID" (cons "  (§21.2). An unescaped `\\end` control in the body closes the environment" (cons "  there for both: the parser refuses the source with `LLP2003`, and no module" (cons "  is found." (nil String)))))))))))))))))))))
+      (cons "  refusal." (cons "- **The data form refused (`AU-13`).** §17.21.1: under language 1.2 each of the" (cons "  three data arguments draws `LLP2003` at the argument, naming the control and" (cons "  the notation, in a semantic module of each example, a tooling module of each" (cons "  tooling fixture, and a core module; `fmt` and `fmt --check` report that" (cons "  refusal and leave every byte; `lexlean::sdk::to_data_form` and `to_notation`" (cons "  are exact inverses over every module; and language 1.1 still links the" (cons "  semantic example in the data form while the Atlas (language 1.0) is still" (cons "  written as `\\coredata`." (cons "- **The notation of a string (`AU-15`).** §17.21.2: over every scalar value," (cons "  the escape set of `language/notation-1.2.toml` is exactly the scalars §12.1" (cons "  forbids and those the pinned Unicode 17.0.0 data gives an NFC quick check" (cons "  other than Yes or a nonzero canonical combining class; the one-scalar string" (cons "  `quote` writes is NFC beside a letter and a combining mark, holds no" (cons "  forbidden scalar, and reads back to the scalar; `\\U` reads eight digits of" (cons "  either case and its malformed, surrogate, and out-of-range forms are refused" (cons "  with `LLP2001` in a module; `fmt` respells a string and keeps its value; the" (cons "  certified `quoteText` carries the same set; and canonical JSON writes the" (cons "  same scalars as it did." (cons "- **The module a source holds (`AU-14`).** A source's module is the" (cons "  environment the structural parser opens (§15.1): the first environment after" (cons "  the header, whose body ends at the first `\\end` control atom, found over" (cons "  the scanner's atoms (§12.2) and not by a search of the text. A marker a" (cons "  string quotes is written `\\\\begin{…}`, an escaped backslash and a word, and" (cons "  is never a marker, so a tooling or core module whose strings quote another" (cons "  kind's markers is read by the authoring API (§24.8), formatted, and decoded" (cons "  as its own kind, and contributes its data form to the compiler-semantics ID" (cons "  (§21.2). An unescaped `\\end` control in the body closes the environment" (cons "  there for both: the parser refuses the source with `LLP2003`, and no module" (cons "  is found." (nil String)))))))))))))))))))))))))))))))
     ],
     constructor: DocRows::Item.cont,
     type_arguments: []
@@ -4860,7 +4888,7 @@ definition{
 }
 
 definition{
-  name: i0354,
+  name: i0356,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4872,7 +4900,7 @@ definition{
 }
 
 definition{
-  name: i0355,
+  name: i0357,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4886,7 +4914,7 @@ definition{
 }
 
 definition{
-  name: i0356,
+  name: i0358,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4898,7 +4926,7 @@ definition{
 }
 
 definition{
-  name: i0357,
+  name: i0359,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4912,7 +4940,7 @@ definition{
 }
 
 definition{
-  name: i0358,
+  name: i0360,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4926,7 +4954,7 @@ definition{
 }
 
 definition{
-  name: i0359,
+  name: i0361,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4941,7 +4969,7 @@ definition{
 }
 
 definition{
-  name: i0360,
+  name: i0362,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4955,7 +4983,7 @@ definition{
 }
 
 definition{
-  name: i0361,
+  name: i0363,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4969,7 +4997,7 @@ definition{
 }
 
 definition{
-  name: i0362,
+  name: i0364,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4983,7 +5011,7 @@ definition{
 }
 
 definition{
-  name: i0363,
+  name: i0365,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -4997,7 +5025,7 @@ definition{
 }
 
 definition{
-  name: i0364,
+  name: i0366,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5011,7 +5039,7 @@ definition{
 }
 
 definition{
-  name: i0365,
+  name: i0367,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5023,7 +5051,7 @@ definition{
 }
 
 definition{
-  name: i0366,
+  name: i0368,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5037,7 +5065,7 @@ definition{
 }
 
 definition{
-  name: i0367,
+  name: i0369,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5051,7 +5079,7 @@ definition{
 }
 
 definition{
-  name: i0368,
+  name: i0370,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5065,7 +5093,7 @@ definition{
 }
 
 definition{
-  name: i0369,
+  name: i0371,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5079,7 +5107,7 @@ definition{
 }
 
 definition{
-  name: i0370,
+  name: i0372,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5093,7 +5121,7 @@ definition{
 }
 
 definition{
-  name: i0371,
+  name: i0373,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5107,7 +5135,7 @@ definition{
 }
 
 definition{
-  name: i0372,
+  name: i0374,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5121,7 +5149,7 @@ definition{
 }
 
 definition{
-  name: i0373,
+  name: i0375,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5135,7 +5163,7 @@ definition{
 }
 
 definition{
-  name: i0374,
+  name: i0376,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5149,7 +5177,7 @@ definition{
 }
 
 definition{
-  name: i0375,
+  name: i0377,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5163,7 +5191,7 @@ definition{
 }
 
 definition{
-  name: i0376,
+  name: i0378,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5177,7 +5205,7 @@ definition{
 }
 
 definition{
-  name: i0377,
+  name: i0379,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5191,7 +5219,7 @@ definition{
 }
 
 definition{
-  name: i0378,
+  name: i0380,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5205,7 +5233,7 @@ definition{
 }
 
 definition{
-  name: i0379,
+  name: i0381,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5219,7 +5247,7 @@ definition{
 }
 
 definition{
-  name: i0380,
+  name: i0382,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5233,7 +5261,7 @@ definition{
 }
 
 definition{
-  name: i0381,
+  name: i0383,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5247,7 +5275,7 @@ definition{
 }
 
 definition{
-  name: i0382,
+  name: i0384,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5261,7 +5289,7 @@ definition{
 }
 
 definition{
-  name: i0383,
+  name: i0385,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5275,7 +5303,7 @@ definition{
 }
 
 definition{
-  name: i0384,
+  name: i0386,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5289,7 +5317,7 @@ definition{
 }
 
 definition{
-  name: i0385,
+  name: i0387,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5303,7 +5331,7 @@ definition{
 }
 
 definition{
-  name: i0386,
+  name: i0388,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5317,7 +5345,7 @@ definition{
 }
 
 definition{
-  name: i0387,
+  name: i0389,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5331,7 +5359,7 @@ definition{
 }
 
 definition{
-  name: i0388,
+  name: i0390,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5345,7 +5373,7 @@ definition{
 }
 
 definition{
-  name: i0389,
+  name: i0391,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5359,7 +5387,7 @@ definition{
 }
 
 definition{
-  name: i0390,
+  name: i0392,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5373,7 +5401,7 @@ definition{
 }
 
 definition{
-  name: i0391,
+  name: i0393,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5387,7 +5415,7 @@ definition{
 }
 
 definition{
-  name: i0392,
+  name: i0394,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5401,7 +5429,7 @@ definition{
 }
 
 definition{
-  name: i0393,
+  name: i0395,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5415,7 +5443,7 @@ definition{
 }
 
 definition{
-  name: i0394,
+  name: i0396,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5427,7 +5455,7 @@ definition{
 }
 
 definition{
-  name: i0395,
+  name: i0397,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5441,7 +5469,7 @@ definition{
 }
 
 definition{
-  name: i0396,
+  name: i0398,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5455,7 +5483,7 @@ definition{
 }
 
 definition{
-  name: i0397,
+  name: i0399,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5469,7 +5497,7 @@ definition{
 }
 
 definition{
-  name: i0398,
+  name: i0400,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5483,7 +5511,7 @@ definition{
 }
 
 definition{
-  name: i0399,
+  name: i0401,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5497,7 +5525,7 @@ definition{
 }
 
 definition{
-  name: i0400,
+  name: i0402,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5511,7 +5539,7 @@ definition{
 }
 
 definition{
-  name: i0401,
+  name: i0403,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5525,7 +5553,7 @@ definition{
 }
 
 definition{
-  name: i0402,
+  name: i0404,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5539,7 +5567,7 @@ definition{
 }
 
 definition{
-  name: i0403,
+  name: i0405,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5553,7 +5581,7 @@ definition{
 }
 
 definition{
-  name: i0404,
+  name: i0406,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5567,7 +5595,7 @@ definition{
 }
 
 definition{
-  name: i0405,
+  name: i0407,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5581,7 +5609,7 @@ definition{
 }
 
 definition{
-  name: i0406,
+  name: i0408,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5595,7 +5623,7 @@ definition{
 }
 
 definition{
-  name: i0407,
+  name: i0409,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5609,7 +5637,7 @@ definition{
 }
 
 definition{
-  name: i0408,
+  name: i0410,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5623,7 +5651,7 @@ definition{
 }
 
 definition{
-  name: i0409,
+  name: i0411,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5635,7 +5663,7 @@ definition{
 }
 
 definition{
-  name: i0410,
+  name: i0412,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5649,7 +5677,7 @@ definition{
 }
 
 definition{
-  name: i0411,
+  name: i0413,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5663,7 +5691,7 @@ definition{
 }
 
 definition{
-  name: i0412,
+  name: i0414,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5677,7 +5705,7 @@ definition{
 }
 
 definition{
-  name: i0413,
+  name: i0415,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5691,7 +5719,7 @@ definition{
 }
 
 definition{
-  name: i0414,
+  name: i0416,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5705,7 +5733,7 @@ definition{
 }
 
 definition{
-  name: i0415,
+  name: i0417,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5719,7 +5747,7 @@ definition{
 }
 
 definition{
-  name: i0416,
+  name: i0418,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5733,7 +5761,7 @@ definition{
 }
 
 definition{
-  name: i0417,
+  name: i0419,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5747,7 +5775,7 @@ definition{
 }
 
 definition{
-  name: i0418,
+  name: i0420,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5761,7 +5789,7 @@ definition{
 }
 
 definition{
-  name: i0419,
+  name: i0421,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5775,7 +5803,7 @@ definition{
 }
 
 definition{
-  name: i0420,
+  name: i0422,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5789,7 +5817,7 @@ definition{
 }
 
 definition{
-  name: i0421,
+  name: i0423,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5803,7 +5831,7 @@ definition{
 }
 
 definition{
-  name: i0422,
+  name: i0424,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5817,7 +5845,7 @@ definition{
 }
 
 definition{
-  name: i0423,
+  name: i0425,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5831,7 +5859,7 @@ definition{
 }
 
 definition{
-  name: i0424,
+  name: i0426,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5845,7 +5873,7 @@ definition{
 }
 
 definition{
-  name: i0425,
+  name: i0427,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5859,7 +5887,7 @@ definition{
 }
 
 definition{
-  name: i0426,
+  name: i0428,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5873,7 +5901,7 @@ definition{
 }
 
 definition{
-  name: i0427,
+  name: i0429,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5887,7 +5915,7 @@ definition{
 }
 
 definition{
-  name: i0428,
+  name: i0430,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5901,7 +5929,7 @@ definition{
 }
 
 definition{
-  name: i0429,
+  name: i0431,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5915,7 +5943,7 @@ definition{
 }
 
 definition{
-  name: i0430,
+  name: i0432,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5929,7 +5957,7 @@ definition{
 }
 
 definition{
-  name: i0431,
+  name: i0433,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5943,7 +5971,7 @@ definition{
 }
 
 definition{
-  name: i0432,
+  name: i0434,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5957,7 +5985,7 @@ definition{
 }
 
 definition{
-  name: i0433,
+  name: i0435,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5971,7 +5999,7 @@ definition{
 }
 
 definition{
-  name: i0434,
+  name: i0436,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5985,7 +6013,7 @@ definition{
 }
 
 definition{
-  name: i0435,
+  name: i0437,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -5999,7 +6027,7 @@ definition{
 }
 
 definition{
-  name: i0436,
+  name: i0438,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6013,7 +6041,7 @@ definition{
 }
 
 definition{
-  name: i0437,
+  name: i0439,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6027,7 +6055,7 @@ definition{
 }
 
 definition{
-  name: i0438,
+  name: i0440,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6041,7 +6069,7 @@ definition{
 }
 
 definition{
-  name: i0439,
+  name: i0441,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6055,7 +6083,7 @@ definition{
 }
 
 definition{
-  name: i0440,
+  name: i0442,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6069,7 +6097,7 @@ definition{
 }
 
 definition{
-  name: i0441,
+  name: i0443,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6083,7 +6111,7 @@ definition{
 }
 
 definition{
-  name: i0442,
+  name: i0444,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6097,7 +6125,7 @@ definition{
 }
 
 definition{
-  name: i0443,
+  name: i0445,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6111,7 +6139,7 @@ definition{
 }
 
 definition{
-  name: i0444,
+  name: i0446,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6125,7 +6153,7 @@ definition{
 }
 
 definition{
-  name: i0445,
+  name: i0447,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6139,7 +6167,7 @@ definition{
 }
 
 definition{
-  name: i0446,
+  name: i0448,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6153,7 +6181,7 @@ definition{
 }
 
 definition{
-  name: i0447,
+  name: i0449,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6167,7 +6195,7 @@ definition{
 }
 
 definition{
-  name: i0448,
+  name: i0450,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6181,7 +6209,7 @@ definition{
 }
 
 definition{
-  name: i0449,
+  name: i0451,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6195,7 +6223,7 @@ definition{
 }
 
 definition{
-  name: i0450,
+  name: i0452,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6209,7 +6237,7 @@ definition{
 }
 
 definition{
-  name: i0451,
+  name: i0453,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6223,7 +6251,7 @@ definition{
 }
 
 definition{
-  name: i0452,
+  name: i0454,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6237,7 +6265,7 @@ definition{
 }
 
 definition{
-  name: i0453,
+  name: i0455,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6251,7 +6279,7 @@ definition{
 }
 
 definition{
-  name: i0454,
+  name: i0456,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6265,7 +6293,7 @@ definition{
 }
 
 definition{
-  name: i0455,
+  name: i0457,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6279,7 +6307,7 @@ definition{
 }
 
 definition{
-  name: i0456,
+  name: i0458,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6293,7 +6321,7 @@ definition{
 }
 
 definition{
-  name: i0457,
+  name: i0459,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6307,7 +6335,7 @@ definition{
 }
 
 definition{
-  name: i0458,
+  name: i0460,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6321,7 +6349,7 @@ definition{
 }
 
 definition{
-  name: i0459,
+  name: i0461,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6335,7 +6363,7 @@ definition{
 }
 
 definition{
-  name: i0460,
+  name: i0462,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6349,7 +6377,7 @@ definition{
 }
 
 definition{
-  name: i0461,
+  name: i0463,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6363,7 +6391,7 @@ definition{
 }
 
 definition{
-  name: i0462,
+  name: i0464,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6377,7 +6405,7 @@ definition{
 }
 
 definition{
-  name: i0463,
+  name: i0465,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6391,7 +6419,7 @@ definition{
 }
 
 definition{
-  name: i0464,
+  name: i0466,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6405,7 +6433,7 @@ definition{
 }
 
 definition{
-  name: i0465,
+  name: i0467,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6419,7 +6447,7 @@ definition{
 }
 
 definition{
-  name: i0466,
+  name: i0468,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6433,7 +6461,7 @@ definition{
 }
 
 definition{
-  name: i0467,
+  name: i0469,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6447,7 +6475,7 @@ definition{
 }
 
 definition{
-  name: i0468,
+  name: i0470,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6461,7 +6489,7 @@ definition{
 }
 
 definition{
-  name: i0469,
+  name: i0471,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6475,7 +6503,7 @@ definition{
 }
 
 definition{
-  name: i0470,
+  name: i0472,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6489,7 +6517,7 @@ definition{
 }
 
 definition{
-  name: i0471,
+  name: i0473,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6503,7 +6531,7 @@ definition{
 }
 
 definition{
-  name: i0472,
+  name: i0474,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6517,7 +6545,7 @@ definition{
 }
 
 definition{
-  name: i0473,
+  name: i0475,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6531,12 +6559,12 @@ definition{
 }
 
 definition{
-  name: i0474,
+  name: i0476,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "| Root | Takes | Returns | Oracle |" (cons "| --- | --- | --- | --- |" (cons "| `LexLeanBoot.SurfaceLex.lexText` | a text | its tokens, each with its byte range, or the offset and message of the first lexical error | `surface::lex::lex` |" (cons "| `LexLeanBoot.SurfaceLex.quoteText` | a text | the text between quotation marks, with the quotation mark, the backslash, and every control character escaped | `surface::lex::quote` |" (nil String)))))
+      (cons "| Root | Takes | Returns | Oracle |" (cons "| --- | --- | --- | --- |" (cons "| `LexLeanBoot.SurfaceLex.lexText` | a text | its tokens, each with its byte range, or the offset and message of the first lexical error | `surface::lex::lex` |" (cons "| `LexLeanBoot.SurfaceLex.quoteText` | a text | the text between quotation marks, with the quotation mark, the backslash, every control character, and every other scalar of the escape set of §17.21.2 escaped | `surface::lex::quote` |" (nil String)))))
     ],
     constructor: DocRows::Item.table,
     type_arguments: []
@@ -6545,12 +6573,12 @@ definition{
 }
 
 definition{
-  name: i0475,
+  name: i0477,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "A token is a delimiter (`{ } [ ] ( ) , ; :`, with `:=` and `::` one token each)," (cons "a quoted string with its escapes decoded, or a word, the longest run of scalars" (cons "that are neither white space nor a delimiter nor a quotation mark. White space" (cons "is the Unicode `White_Space` property, as `char::is_whitespace` has it, and the" (cons "module takes its width at a position from `AxiomOutput.whiteLength` (`BS-01`)," (cons "which holds the same list. The text is valid UTF-8, as a Rust `&str` is: the" (cons "module reads bytes, and a continuation byte is never a delimiter, so it steps a" (cons "byte at a time and takes a scalar's width only where the oracle's message names" (cons "the scalar. A string is read by a loop over its pieces (a run of raw bytes or" (cons "one escape), joined once at the end, so reading it costs its length and not its" (cons "square. The lexical errors are an unterminated string, a `\\u` escape without four" (cons "hexadecimal digits (either case), a `\\u` escape of a surrogate, an escape that is" (cons "none, and a control character in a string; each is reported at the offset of the" (cons "byte the oracle names, the first one standing." (nil String)))))))))))))))
+      (cons "A token is a delimiter (`{ } [ ] ( ) , ; :`, with `:=` and `::` one token each)," (cons "a quoted string with its escapes decoded, or a word, the longest run of scalars" (cons "that are neither white space nor a delimiter nor a quotation mark. White space" (cons "is the Unicode `White_Space` property, as `char::is_whitespace` has it, and the" (cons "module takes its width at a position from `AxiomOutput.whiteLength` (`BS-01`)," (cons "which holds the same list. The text is valid UTF-8, as a Rust `&str` is: the" (cons "module reads bytes, and a continuation byte is never a delimiter, so it steps a" (cons "byte at a time and takes a scalar's width only where the oracle's message names" (cons "the scalar. A string is read by a loop over its pieces (a run of raw bytes or" (cons "one escape), joined once at the end, so reading it costs its length and not its" (cons "square. The lexical errors are an unterminated string, a `\\u` escape without four" (cons "hexadecimal digits (either case), a `\\u` escape of a surrogate, a `\\U` escape" (cons "without eight hexadecimal digits, a `\\U` escape of a surrogate or of a value" (cons "beyond U+10FFFF, an escape that is" (cons "none, and a control character in a string; each is reported at the offset of the" (cons "byte the oracle names, the first one standing. `quoteText` writes a run of" (cons "ASCII that needs no escape as it is and every other scalar one at a time, and" (cons "finds whether a scalar beyond ASCII is escaped by a binary search of the" (cons "escape set of §17.21.2, which the module holds as one byte string of" (cons "three-byte bounds; the conformance suite compares that string with" (cons "`language/notation-1.2.toml`." (nil String))))))))))))))))))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -6559,7 +6587,7 @@ definition{
 }
 
 definition{
-  name: i0476,
+  name: i0478,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6573,7 +6601,7 @@ definition{
 }
 
 definition{
-  name: i0477,
+  name: i0479,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6587,7 +6615,7 @@ definition{
 }
 
 definition{
-  name: i0478,
+  name: i0480,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6601,7 +6629,7 @@ definition{
 }
 
 definition{
-  name: i0479,
+  name: i0481,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6615,7 +6643,7 @@ definition{
 }
 
 definition{
-  name: i0480,
+  name: i0482,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6629,7 +6657,7 @@ definition{
 }
 
 definition{
-  name: i0481,
+  name: i0483,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6643,7 +6671,7 @@ definition{
 }
 
 definition{
-  name: i0482,
+  name: i0484,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6657,7 +6685,7 @@ definition{
 }
 
 definition{
-  name: i0483,
+  name: i0485,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6671,7 +6699,7 @@ definition{
 }
 
 definition{
-  name: i0484,
+  name: i0486,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6685,7 +6713,7 @@ definition{
 }
 
 definition{
-  name: i0485,
+  name: i0487,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6699,7 +6727,7 @@ definition{
 }
 
 definition{
-  name: i0486,
+  name: i0488,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6713,7 +6741,7 @@ definition{
 }
 
 definition{
-  name: i0487,
+  name: i0489,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6727,7 +6755,7 @@ definition{
 }
 
 definition{
-  name: i0488,
+  name: i0490,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6741,7 +6769,7 @@ definition{
 }
 
 definition{
-  name: i0489,
+  name: i0491,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6755,7 +6783,7 @@ definition{
 }
 
 definition{
-  name: i0490,
+  name: i0492,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6769,7 +6797,7 @@ definition{
 }
 
 definition{
-  name: i0491,
+  name: i0493,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6783,7 +6811,7 @@ definition{
 }
 
 definition{
-  name: i0492,
+  name: i0494,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6797,7 +6825,7 @@ definition{
 }
 
 definition{
-  name: i0493,
+  name: i0495,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6811,7 +6839,7 @@ definition{
 }
 
 definition{
-  name: i0494,
+  name: i0496,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6825,7 +6853,7 @@ definition{
 }
 
 definition{
-  name: i0495,
+  name: i0497,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6839,7 +6867,7 @@ definition{
 }
 
 definition{
-  name: i0496,
+  name: i0498,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6853,7 +6881,7 @@ definition{
 }
 
 definition{
-  name: i0497,
+  name: i0499,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6867,7 +6895,7 @@ definition{
 }
 
 definition{
-  name: i0498,
+  name: i0500,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6881,7 +6909,7 @@ definition{
 }
 
 definition{
-  name: i0499,
+  name: i0501,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6895,7 +6923,7 @@ definition{
 }
 
 definition{
-  name: i0500,
+  name: i0502,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6909,7 +6937,7 @@ definition{
 }
 
 definition{
-  name: i0501,
+  name: i0503,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6923,7 +6951,7 @@ definition{
 }
 
 definition{
-  name: i0502,
+  name: i0504,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6937,7 +6965,7 @@ definition{
 }
 
 definition{
-  name: i0503,
+  name: i0505,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6951,7 +6979,7 @@ definition{
 }
 
 definition{
-  name: i0504,
+  name: i0506,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6965,7 +6993,7 @@ definition{
 }
 
 definition{
-  name: i0505,
+  name: i0507,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6979,7 +7007,7 @@ definition{
 }
 
 definition{
-  name: i0506,
+  name: i0508,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -6993,7 +7021,7 @@ definition{
 }
 
 definition{
-  name: i0507,
+  name: i0509,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7007,7 +7035,7 @@ definition{
 }
 
 definition{
-  name: i0508,
+  name: i0510,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7021,7 +7049,7 @@ definition{
 }
 
 definition{
-  name: i0509,
+  name: i0511,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7035,7 +7063,7 @@ definition{
 }
 
 definition{
-  name: i0510,
+  name: i0512,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7049,7 +7077,7 @@ definition{
 }
 
 definition{
-  name: i0511,
+  name: i0513,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7063,7 +7091,7 @@ definition{
 }
 
 definition{
-  name: i0512,
+  name: i0514,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7077,7 +7105,7 @@ definition{
 }
 
 definition{
-  name: i0513,
+  name: i0515,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7091,7 +7119,7 @@ definition{
 }
 
 definition{
-  name: i0514,
+  name: i0516,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7105,7 +7133,7 @@ definition{
 }
 
 definition{
-  name: i0515,
+  name: i0517,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7119,7 +7147,7 @@ definition{
 }
 
 definition{
-  name: i0516,
+  name: i0518,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7133,7 +7161,7 @@ definition{
 }
 
 definition{
-  name: i0517,
+  name: i0519,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7147,7 +7175,7 @@ definition{
 }
 
 definition{
-  name: i0518,
+  name: i0520,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7161,7 +7189,7 @@ definition{
 }
 
 definition{
-  name: i0519,
+  name: i0521,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7175,7 +7203,7 @@ definition{
 }
 
 definition{
-  name: i0520,
+  name: i0522,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7189,7 +7217,7 @@ definition{
 }
 
 definition{
-  name: i0521,
+  name: i0523,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7203,7 +7231,7 @@ definition{
 }
 
 definition{
-  name: i0522,
+  name: i0524,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7217,7 +7245,7 @@ definition{
 }
 
 definition{
-  name: i0523,
+  name: i0525,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7231,7 +7259,7 @@ definition{
 }
 
 definition{
-  name: i0524,
+  name: i0526,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7245,7 +7273,7 @@ definition{
 }
 
 definition{
-  name: i0525,
+  name: i0527,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7259,7 +7287,7 @@ definition{
 }
 
 definition{
-  name: i0526,
+  name: i0528,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7273,7 +7301,7 @@ definition{
 }
 
 definition{
-  name: i0527,
+  name: i0529,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7287,7 +7315,7 @@ definition{
 }
 
 definition{
-  name: i0528,
+  name: i0530,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7301,7 +7329,7 @@ definition{
 }
 
 definition{
-  name: i0529,
+  name: i0531,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7315,7 +7343,7 @@ definition{
 }
 
 definition{
-  name: i0530,
+  name: i0532,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7329,7 +7357,7 @@ definition{
 }
 
 definition{
-  name: i0531,
+  name: i0533,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7343,7 +7371,7 @@ definition{
 }
 
 definition{
-  name: i0532,
+  name: i0534,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7357,7 +7385,7 @@ definition{
 }
 
 definition{
-  name: i0533,
+  name: i0535,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7371,7 +7399,7 @@ definition{
 }
 
 definition{
-  name: i0534,
+  name: i0536,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7385,7 +7413,7 @@ definition{
 }
 
 definition{
-  name: i0535,
+  name: i0537,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7399,7 +7427,7 @@ definition{
 }
 
 definition{
-  name: i0536,
+  name: i0538,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7413,7 +7441,7 @@ definition{
 }
 
 definition{
-  name: i0537,
+  name: i0539,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7427,7 +7455,7 @@ definition{
 }
 
 definition{
-  name: i0538,
+  name: i0540,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7441,7 +7469,7 @@ definition{
 }
 
 definition{
-  name: i0539,
+  name: i0541,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7455,7 +7483,7 @@ definition{
 }
 
 definition{
-  name: i0540,
+  name: i0542,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7469,7 +7497,7 @@ definition{
 }
 
 definition{
-  name: i0541,
+  name: i0543,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7483,7 +7511,7 @@ definition{
 }
 
 definition{
-  name: i0542,
+  name: i0544,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7497,7 +7525,7 @@ definition{
 }
 
 definition{
-  name: i0543,
+  name: i0545,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7511,7 +7539,7 @@ definition{
 }
 
 definition{
-  name: i0544,
+  name: i0546,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7525,7 +7553,7 @@ definition{
 }
 
 definition{
-  name: i0545,
+  name: i0547,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7539,7 +7567,7 @@ definition{
 }
 
 definition{
-  name: i0546,
+  name: i0548,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7553,7 +7581,7 @@ definition{
 }
 
 definition{
-  name: i0547,
+  name: i0549,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7567,7 +7595,7 @@ definition{
 }
 
 definition{
-  name: i0548,
+  name: i0550,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7581,7 +7609,7 @@ definition{
 }
 
 definition{
-  name: i0549,
+  name: i0551,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7595,7 +7623,7 @@ definition{
 }
 
 definition{
-  name: i0550,
+  name: i0552,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7609,7 +7637,7 @@ definition{
 }
 
 definition{
-  name: i0551,
+  name: i0553,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7623,7 +7651,7 @@ definition{
 }
 
 definition{
-  name: i0552,
+  name: i0554,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7637,7 +7665,7 @@ definition{
 }
 
 definition{
-  name: i0553,
+  name: i0555,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7651,7 +7679,7 @@ definition{
 }
 
 definition{
-  name: i0554,
+  name: i0556,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7665,7 +7693,7 @@ definition{
 }
 
 definition{
-  name: i0555,
+  name: i0557,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7679,7 +7707,7 @@ definition{
 }
 
 definition{
-  name: i0556,
+  name: i0558,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -7693,7 +7721,7 @@ definition{
 }
 
 definition{
-  name: i0557,
+  name: i0559,
   parameters: [],
   result: DocRows::Item,
   body: constructor{

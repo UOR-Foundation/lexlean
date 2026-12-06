@@ -568,6 +568,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "toml",
+ "unicode-normalization",
  "uor-addr",
  "walkdir",
 ]

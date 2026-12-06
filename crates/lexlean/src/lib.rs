@@ -192,6 +192,7 @@ fn is_v1_2_file(path: &str) -> bool {
         || path.starts_with("language/std/bool-1.2/")
         || path == "language/bootstrap-1.2.toml"
         || path == "language/semantics-1.2.toml"
+        || path == "language/notation-1.2.toml"
         || path == "schemas/attestation-v2.schema.json"
         || path == "schemas/core-module-v2.schema.json"
         || path == "schemas/build-manifest-v2.schema.json"
@@ -345,7 +346,7 @@ fn embedded_digest(keep: impl Fn(&str) -> bool) -> Kappa {
 /// consistently with itself, so agreement on verdicts could not reveal it.
 /// The 1.0 and 1.1 IDs need no constant: no file they cover is left out.
 pub const LANGUAGE_1_2_SEMANTICS_ID: &str =
-    "blake3:900212a0fc3732a8ede1faa0e079a43f2c9a1c14cb0f2b94fdb766b8799af35f";
+    "blake3:34faaf4183872d049d0eadf439b061048cd438c29a30c21fb4458503c1aca79b";
 
 /// The compiler-semantics ID for one selected language. Language 1.0 excludes
 /// all files introduced solely for 1.1 and 1.2, and Language 1.1 excludes
