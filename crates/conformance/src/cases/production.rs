@@ -659,7 +659,11 @@ pub fn run(id: &str) {
                 (64, 64),
                 "PD-14: 64-bit representations"
             );
-            let (runtime, renderer) = lexlean::calculus::c::descriptor_kappas_std()
+            // One recipe for every language (the printer, the lowering, the
+            // target's own sources and its language module), as PD-11 reads it.
+            let (runtime, renderer) = lexlean::calculus::language::language_target("c-std")
+                .expect("PD-14: c-std is a language target")
+                .kappas()
                 .expect("PD-14: the c-std module decodes");
             assert_eq!(
                 (&descriptor.runtime, &descriptor.renderer),
