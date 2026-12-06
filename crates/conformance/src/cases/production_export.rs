@@ -826,7 +826,7 @@ pub fn run(id: &str) {
                     .iter()
                     .map(|d| d.id.as_str())
                     .collect::<Vec<_>>(),
-                ["rust-core", "rust-std", "ts-std"]
+                ["c-core", "rust-core", "rust-std", "ts-std"]
             );
             let recompute = |value: &serde_json::Value| {
                 let mut body = value.clone();

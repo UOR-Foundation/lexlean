@@ -745,7 +745,12 @@ pub fn run(id: &str) {
                 .collect();
             assert_eq!(
                 targets,
-                [("rust-core", false), ("rust-std", true), ("ts-std", true)]
+                [
+                    ("c-core", false),
+                    ("rust-core", false),
+                    ("rust-std", true),
+                    ("ts-std", true)
+                ]
             );
             assert!(registry
                 .targets
@@ -795,7 +800,7 @@ pub fn run(id: &str) {
                 let production = &support::schema(schema)["$defs"][definition]["properties"];
                 assert_eq!(
                     strings(&production["targets"]["items"]["enum"]),
-                    ["rust-core", "rust-std", "ts-std"]
+                    ["c-core", "rust-core", "rust-std", "ts-std"]
                 );
                 assert_eq!(
                     strings(&production["effects"]["items"]["enum"]),
