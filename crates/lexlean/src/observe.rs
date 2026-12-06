@@ -36,6 +36,12 @@ pub(crate) struct Observed {
     pub(crate) modules: BTreeMap<String, String>,
     /// Every module path found beneath the source roots.
     pub(crate) listed: BTreeSet<String>,
+    /// Whether the source roots were walked: an answer refused before its
+    /// project's modules were looked for does not depend on them.
+    pub(crate) walked: bool,
+    /// Each directory walked whole, with every entry the walk found beneath
+    /// it: a file that appears or goes there can change the answer.
+    pub(crate) enumerated: BTreeMap<String, BTreeSet<String>>,
 }
 
 struct Open {
@@ -230,6 +236,48 @@ pub(crate) fn listed(path: &Path) {
     }
 }
 
+/// Every entry beneath `dir`, as a walk that follows no link finds it: its
+/// path relative to `dir`, `/`-separated, a directory's ending in `/`.
+fn entries_of(dir: &Path) -> BTreeSet<String> {
+    walkdir::WalkDir::new(dir)
+        .follow_links(false)
+        .min_depth(1)
+        .into_iter()
+        .flatten()
+        .map(|entry| {
+            let beneath = entry.path().strip_prefix(dir).unwrap_or(entry.path());
+            let mut name = beneath
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            if entry.file_type().is_dir() {
+                name.push('/');
+            }
+            name
+        })
+        .collect()
+}
+
+/// The directory `dir` is walked whole: what is beneath it, noted in every
+/// open record that `dir` is beneath, is part of the answer.
+pub(crate) fn enumerating(dir: &Path) {
+    if OPEN.load(Ordering::SeqCst) != 0 {
+        let found = entries_of(dir);
+        note(dir, |observed, name| {
+            observed.enumerated.insert(name, found.clone());
+        });
+    }
+}
+
+/// The source roots of the project at `root` are being walked: noted in
+/// every open record that `root` is beneath, whatever the walk finds.
+pub(crate) fn walking(root: &Path) {
+    if OPEN.load(Ordering::SeqCst) != 0 {
+        note(root, |observed, _| observed.walked = true);
+    }
+}
+
 /// Whether every file `observed` read beneath `root` still holds the bytes
 /// of the label it was read with, and every path it looked for is still
 /// there or still absent. Nothing is recorded: the caller replays the
@@ -241,6 +289,10 @@ pub(crate) fn still_holds(root: &Path, observed: &Observed) -> bool {
         .probed
         .iter()
         .all(|(name, found)| std::fs::symlink_metadata(root.join(name)).is_ok() == *found)
+        && observed
+            .enumerated
+            .iter()
+            .all(|(name, found)| entries_of(&root.join(name)) == *found)
 }
 
 /// Note in every open record what `observed` read beneath `root`, as if it
@@ -264,6 +316,11 @@ pub(crate) fn replay(root: &Path, observed: &Observed) {
     for (name, module) in &observed.modules {
         note(&root.join(name), |record, path| {
             record.modules.insert(path, module.clone());
+        });
+    }
+    for (name, found) in &observed.enumerated {
+        note(&root.join(name), |record, path| {
+            record.enumerated.insert(path, found.clone());
         });
     }
 }
