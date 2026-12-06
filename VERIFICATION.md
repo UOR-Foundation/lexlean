@@ -528,6 +528,30 @@ All 221 LexLean library tests pass on release/v0.4 with ordinary test stacks.
 This is library evidence, not a complete `vv` or consuming-app attestation.
 
 
+### A kept `serve` answer can outlive what it read (CL-48)
+
+A kept answer is given again only while every file it read holds the same
+κ-label. Those reads are recorded from the filesystem root
+(`cli.rs`, `let wide = root.ancestors().last()...`), so an answer whose
+configuration sits above the directory `serve` runs in is still checked
+against it.
+
+Planted on `357dc7be3b`: the reads recorded beneath the working directory
+only (`let wide = root.clone();`). `cargo test -p repo-conformance
+--all-features --test conformance -- --exact conformance_cl_48` then failed
+(0 passed, 1 failed, in 2.59 s) at the step that asks from `src/` with
+`"project": "../lexlean.toml"`:
+
+```
+CL-48: request 0 from a directory beneath the project: a kept process answers as a process of its own does
+```
+
+The kept process's answer stated `"listed": []` where a process of its own
+states `["Kernel.lex.tex", "Main.lex.tex"]`: with the record narrowed, the
+source roots above the working directory are not seen. Without the defect
+CL-48 passes on `982ba98da7` together with CL-35, CL-36 and CL-38 (4
+passed, 0 failed); `357dc7be3b` only regenerates written outputs.
+
 Each gate below was made to fail by planting a defect, running the gate's command, recording the failure, and removing the defect. The observed lines are verbatim gate output (paths abbreviated to the repository root). `cargo xtask release-check` requires a `### <gate> can fail` record for every gate and audit named in `repo_model::release::GATES`.
 
 ### The compiler-semantics IDs `relock-identity` reads
