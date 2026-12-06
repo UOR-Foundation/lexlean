@@ -2843,7 +2843,8 @@ mod splice_tests {
 
     /// A package taken from the one kept for the same program is, byte for
     /// byte and file for file, the package the renderer writes directly: on
-    /// every fixture program the Rust profiles render, for the source it was
+    /// every fixture program rust-std renders with this export (and the same
+    /// refusal on every other), for the source it was
     /// first rendered with and for another one.
     #[test]
     fn a_kept_rust_package_is_the_direct_package() {
@@ -2892,6 +2893,8 @@ mod splice_tests {
                 }
             }
         }
-        assert!(compared > 150, "too few packages compared: {compared}");
+        // Most fixtures are refused for this one-parameter export, by both
+        // paths alike; the ones that render are the comparison.
+        assert!(compared >= 20, "too few packages compared: {compared}");
     }
 }
