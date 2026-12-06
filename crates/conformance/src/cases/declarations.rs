@@ -1413,26 +1413,25 @@ pub(crate) fn run(id: &str) {
             project.check_ok();
             let rendered = support::rendered(&project);
             let main = support::lean_text(&rendered, "Main");
+            // Preserve exact call-site evidence, measure, and termination
+            // tactic assertions; binding in the original scope avoids Lean's
+            // fixed-parameter transformation dropping the named binders.
             for expected in [
-                "@[expose, semireducible] public def countdown (number : Nat) (steps : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (number) (2)) with | true => steps | false => countdown ((LexLeanRuntime.subtract (number) (2) : Nat)) ((steps + 1)))\ntermination_by number\ndecreasing_by all_goals first | (have __evidence := countdown_decreases (number) (steps) (__decrease0); subst_vars; exact __evidence)\n",
-                "decreasing_by all_goals first | (have __evidence := search_decreases (target) (low) (high) (__decrease0) (__decrease1); subst_vars; exact __evidence)\n",
+                "@[expose, semireducible] public def countdown (number : Nat) (steps : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (number) (2)) with | true => steps | false => (have __decreaseEvidence0 := countdown_decreases (number) (steps) (__decrease0); countdown ((LexLeanRuntime.subtract (number) (2) : Nat)) ((steps + 1))))\ntermination_by number\ndecreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)\n",
+                "@[expose, semireducible] public def search (target : Nat) (low : Nat) (high : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (low) (high)) with | true => (match (generalizing := false) __decrease1 : (Nat.ble (target) ((low + low))) with | true => low | false => (have __decreaseEvidence0 := search_decreases (target) (low) (high) (__decrease0) (__decrease1); search (target) ((low + 1)) (high))) | false => high)\ntermination_by (LexLeanRuntime.subtract (high) (low) : Nat)\ndecreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)\n",
+                "@[expose, semireducible] public def reassociate (term : Recursion.Syntax.Term) : Recursion.Syntax.Term := (match (generalizing := false) __decrease0 : term with | Recursion.Syntax.Term.literal value => Recursion.Syntax.Term.literal (value) | Recursion.Syntax.Term.plus left right => (match (generalizing := false) __decrease1 : left with | Recursion.Syntax.Term.literal value => Recursion.Syntax.Term.plus (Recursion.Syntax.Term.literal (value)) ((have __decreaseEvidence0 := reassociate_literal (term) _ _ _ (__decrease0) (__decrease1); reassociate (right))) | Recursion.Syntax.Term.plus inner rest => (have __decreaseEvidence1 := reassociate_plus (term) _ _ _ _ (__decrease0) (__decrease1); reassociate (Recursion.Syntax.Term.plus (inner) (Recursion.Syntax.Term.plus (rest) (right))))))\ntermination_by weight (term)\ndecreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0) | (subst_vars; exact __decreaseEvidence1)\n",
+                "@[expose, semireducible] public def prune (term : Recursion.Syntax.Term) : Recursion.Syntax.Term := (match (generalizing := false) __decrease0 : term with | Recursion.Syntax.Term.literal value => Recursion.Syntax.Term.literal (value) | Recursion.Syntax.Term.plus left right => (match (generalizing := false) __decrease1 : left with | Recursion.Syntax.Term.literal _ => (have __decreaseEvidence0 := reassociate_literal (term) _ _ _ (__decrease0) (__decrease1); prune (right)) | Recursion.Syntax.Term.plus inner _ => (have __decreaseEvidence1 := prune_plus (term) _ _ _ _ (__decrease0) (__decrease1); prune (Recursion.Syntax.Term.plus (inner) (right)))))\ntermination_by weight (term)\ndecreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0) | (subst_vars; exact __decreaseEvidence1)\n",
                 "public theorem countdown_decreases (number : Nat) (_steps : Nat) :",
-                "public def reassociate (term : Recursion.Syntax.Term) : Recursion.Syntax.Term := (match (generalizing := false) __decrease0 : term with ",
-                "(match (generalizing := false) __decrease1 : left with ",
-                // Enclosing match binders are solved from the hypotheses, so
-                // a binder the branch ignores is `_` and never a lint.
-                "decreasing_by all_goals first | (have __evidence := reassociate_literal (term) _ _ _ (__decrease0) (__decrease1); subst_vars; exact __evidence) | (have __evidence := reassociate_plus (term) _ _ _ _ (__decrease0) (__decrease1); subst_vars; exact __evidence)\n",
-                "| Recursion.Syntax.Term.literal _ => prune (right) | Recursion.Syntax.Term.plus inner _ => prune (Recursion.Syntax.Term.plus (inner) (right))",
-                        ] {
+            ] {
                 assert!(main.contains(expected), "missing {expected:?} in:\n{main}");
             }
-            // A well-founded mutual group is one `mutual` block; `ping`
-            // calls `pong` on the same argument, which only the two measures
-            // order, so the obligation compares the callee's measure.
+            // Both members must retain their exact cross-member measure and
+            // evidence applications, together in the same mutual block.
             for expected in [
                 "mutual\n@[expose, semireducible] public def ping (number : Nat) : Nat := ",
-                "termination_by ((number + number) + 1)\ndecreasing_by all_goals first | (have __evidence := ping_to_pong (number) (__decrease0); subst_vars; exact __evidence)\n",
-                "decreasing_by all_goals first | (have __evidence := pong_to_ping (number) (__decrease0); subst_vars; exact __evidence)\nend\n",
+                "@[expose, semireducible] public def ping (number : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (number) (0)) with | true => 0 | false => ((have __decreaseEvidence0 := ping_to_pong (number) (__decrease0); pong (number)) + 1))\ntermination_by ((number + number) + 1)\ndecreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)\n",
+                "@[expose, semireducible] public def pong (number : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (number) (0)) with | true => 0 | false => ((have __decreaseEvidence0 := pong_to_ping (number) (__decrease0); ping ((LexLeanRuntime.subtract (number) (1) : Nat))) + 1))\ntermination_by (number + number)\ndecreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)\n",
+                "decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)\nend\n",
                 "public theorem ping_to_pong (number : Nat) : (((Nat.beq (number) (0)) = false) -> ((number + number) < ((number + number) + 1)))",
             ] {
                 assert!(main.contains(expected), "missing {expected:?} in:\n{main}");
@@ -1548,7 +1547,14 @@ definition{
                 positive.check_ok();
                 let rendered = support::rendered(&positive);
                 let lean = support::lean_text(&rendered, "Main");
-                assert!(lean.contains("decreasing_by"), "{name}: {lean}");
+                assert!(
+                    lean.contains(&format!("have __decreaseEvidence0 := {name}_decreases (")),
+                    "{name}: {lean}"
+                );
+                assert!(
+                    lean.contains("decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)"),
+                    "{name}: {lean}"
+                );
                 let _ = support::verify_ok_backed("DF-17", &positive);
                 // Mutate only the call: do not change its evidence theorem.
                 // Both a different decreasing measure and a nondecreasing

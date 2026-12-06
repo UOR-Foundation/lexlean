@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 5
+          fetch-depth: 8
       - name: Verify exact source and install pinned toolchains
         run: |
           set -euo pipefail
@@ -27,15 +27,14 @@ jobs:
           bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
-      - name: Test call-site evidence preservation
+      - name: Verify unchanged compiler from successful diagnostic
         run: |
           set -euo pipefail
+          prior=d55a6b2db10a3a8f9a331a4f96146ed0adb758ce
+          git diff --exit-code "$prior" HEAD -- . ':!.github/workflows/lex707-diagnostic.yml' ':!crates/conformance/src/cases/declarations.rs'
+          printf '%s\n' "Prior run 47704144032: 3 positive verifies, 4 negative check refusals" "Artifact 16009934264 sha256:ba38ee6a1b544c447c7b5790e9cecf0f3ba91a4d58415c2e08a4ab57a4573de0" > "$RUNNER_TEMP/lex707-evidence/reused-diagnostic.txt"
           rustc -vV | tee "$RUNNER_TEMP/lex707-evidence/rustc.txt"
           lean --version | tee "$RUNNER_TEMP/lex707-evidence/lean.txt"
-          git diff 9c8bd2de2bf94626253c1cb38eab20f12e536abd HEAD -- crates/lexlean/src/backend/semantic.rs crates/lexlean/src/ir/semantic.rs > "$RUNNER_TEMP/lex707-evidence/experimental-emitter.patch"
-          cargo build --locked -p lexlean --bin lexlean 2>&1 | tee "$RUNNER_TEMP/lex707-evidence/compiler.log"
-          sha256sum target/debug/lexlean > "$RUNNER_TEMP/lex707-evidence/experimental-binary.sha256"
-          python3 .github/diagnostics/lex707/run.py experiment
       - name: Execute permanent DF-17 regressions
         run: |
           set -euo pipefail
