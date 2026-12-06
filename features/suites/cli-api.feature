@@ -297,3 +297,9 @@ Feature: cli-api
     Given the models example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
     When the same request is sent twice, then after the body of a definition is changed in a module another imports, a definition is added to it, a body is changed and a definition added in a module two others import, a definition another module reads is renamed, and a definition is added to a module one other imports
     Then the repeat links nothing, a body edit links its module and the module with production roots, an added definition links also the modules that import its module, the renamed definition is refused as a fresh process refuses it and nothing is kept, and every answer is the one a fresh process gives
+
+  @CL-53 @build
+  Scenario: lexlean serve keeps, from a check refused while it links, the modules it linked or took from a kept check before the module it refused, and the next check of the same project and selection takes them as it takes those of an accepted kept check: a second facet of the request links only the refused module, the edit that fixes it links only that module and what reads it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing.
+    Given the models example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
+    When a body is changed and the last module is refused for a missing name, it is restored, then a module early in the order is refused, and it is restored
+    Then the second facet of a refused request links only the refused module, the fix links only that module and what reads it, and every answer is the one a fresh process gives

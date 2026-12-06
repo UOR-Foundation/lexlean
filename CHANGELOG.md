@@ -18,6 +18,9 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- A check `serve` refuses while it links keeps the modules before the one it refused, so the second
+  facet of the request and the edit that fixes the refusal link only that module and what reads it,
+  not every module (`CL-53`, §23.4). Answers are unchanged byte for byte.
 - `serve` links again only what an edit can have changed: a module without production roots is
   taken from the kept check while what it reads of the modules it imports is the same, so a body
   edit does not link the modules that import its module again (`CL-50`, §23.4). Answers are
