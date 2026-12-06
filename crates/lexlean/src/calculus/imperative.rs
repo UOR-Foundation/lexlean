@@ -1449,11 +1449,11 @@ impl Liveness<'_> {
                 then_drops,
                 else_drops,
             } => {
-                let out = if join.is_some() {
-                    after.clone()
-                } else {
-                    BTreeSet::new()
-                };
+                // What is live after the statement is live after each branch,
+                // join or not: a branch without a join of its own may give to
+                // an enclosing join, after which `after` runs. A branch that
+                // returns, loops or is unreachable reads nothing of `after`.
+                let out = after.clone();
                 let lt = self.block(then_block, &out);
                 let le = self.block(else_block, &out);
                 let both: BTreeSet<u64> = lt.union(&le).copied().collect();
@@ -1471,11 +1471,11 @@ impl Liveness<'_> {
                 join,
                 ..
             } => {
-                let out = if join.is_some() {
-                    after.clone()
-                } else {
-                    BTreeSet::new()
-                };
+                // What is live after the statement is live after each branch,
+                // join or not: a branch without a join of its own may give to
+                // an enclosing join, after which `after` runs. A branch that
+                // returns, loops or is unreachable reads nothing of `after`.
+                let out = after.clone();
                 let mut ins = Vec::new();
                 for arm in arms.iter_mut() {
                     let live = self.block(&mut arm.body, &out);
