@@ -833,6 +833,14 @@ pub(crate) fn c_std_projection() {
         .tempdir()
         .expect("tempdir");
     let dir = Utf8PathBuf::from_path_buf(temp.path().to_path_buf()).expect("utf8 tempdir");
+    // LEXLEAN_C_KEEP keeps the printed units for a reader; it changes no verdict.
+    let _temp = if std::env::var_os("LEXLEAN_C_KEEP").is_some() {
+        eprintln!("CL-46: the printed units are kept in {dir}");
+        let _ = temp.keep();
+        None
+    } else {
+        Some(temp)
+    };
     let all: Vec<(String, Fixture)> =
         fixtures(support::repo_root().join("compiler/fixtures").as_std_path())
             .expect("the fixtures")
