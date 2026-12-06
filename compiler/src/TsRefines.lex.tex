@@ -1,0 +1,225 @@
+\begin{lexlean}{TsRefines}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{CoreSpec}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: tsNat,
+  parameters: [number : Nat],
+  result: Bool,
+  body: ((not (prim less_than number 0 : Bool)) && (prim less_than number 18446744073709551616 : Bool)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: tsInt,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (prim negate (9223372036854775808 : Int) : Int) : Bool)) && (not (prim less_than (9223372036854775807 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: tsNatSub,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (if (a <? b) then 0 else (prim subtract a b : Nat)),
+  executable: true
+}
+
+definition{
+  name: tsNatQuot,
+  parameters: [a : Nat, b : Nat, zero : Nat],
+  result: Nat,
+  body: (if (prim equal b 0 : Bool) then zero else (prim quotient a b 0 : Nat)),
+  executable: true
+}
+
+definition{
+  name: tsNatRem,
+  parameters: [a : Nat, b : Nat, zero : Nat],
+  result: Nat,
+  body: (if (prim equal b 0 : Bool) then zero else (prim remainder a b 0 : Nat)),
+  executable: true
+}
+
+definition{
+  name: tsFits,
+  parameters: [low : Int, high : Int, number : Int],
+  result: Bool,
+  body: ((not (prim less_than number low : Bool)) && (not (prim less_than high number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+theorem{
+  name: refines_nat_complete,
+  parameters: [number : Nat],
+  statement: (((CoreSpec::inNat64 number) = true) -> ((tsNat number) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inNat64, tsNat]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: refines_nat_sound,
+  parameters: [number : Nat],
+  statement: (((tsNat number) = true) -> ((CoreSpec::inNat64 number) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inNat64, tsNat]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_int,
+  parameters: [number : Int],
+  statement: ((tsInt number) = (CoreSpec::inInt64 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, tsInt]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_natAdd_complete,
+  parameters: [a : Nat, b : Nat],
+  statement: (((CoreSpec::inNat64 (a + b)) = true) -> ((tsNat (a + b)) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inNat64, tsNat]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: refines_natAdd_sound,
+  parameters: [a : Nat, b : Nat],
+  statement: (((tsNat (a + b)) = true) -> ((CoreSpec::inNat64 (a + b)) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inNat64, tsNat]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_natMul_complete,
+  parameters: [a : Nat, b : Nat],
+  statement: (((CoreSpec::inNat64 (prim multiply a b : Nat)) = true) -> ((tsNat (prim multiply a b : Nat)) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inNat64, tsNat]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: refines_natMul_sound,
+  parameters: [a : Nat, b : Nat],
+  statement: (((tsNat (prim multiply a b : Nat)) = true) -> ((CoreSpec::inNat64 (prim multiply a b : Nat)) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inNat64, tsNat]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_natSub,
+  parameters: [a : Nat, b : Nat],
+  statement: ((tsNatSub a b) = (CoreSpec::natSub a b)),
+  proof: linear_arithmetic{definitions: [CoreSpec::natSub, tsNatSub]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_natQuot,
+  parameters: [a : Nat, b : Nat, zero : Nat],
+  statement: ((tsNatQuot a b zero) = (CoreSpec::natQuot a b zero)),
+  proof: linear_arithmetic{definitions: [CoreSpec::natQuot, tsNatQuot]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_natRem,
+  parameters: [a : Nat, b : Nat, zero : Nat],
+  statement: ((tsNatRem a b zero) = (CoreSpec::natRem a b zero)),
+  proof: linear_arithmetic{definitions: [CoreSpec::natRem, tsNatRem]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_intAdd,
+  parameters: [a : Int, b : Int],
+  statement: ((tsInt (prim subtract a (prim negate b : Int) : Int)) = (CoreSpec::inInt64 (prim subtract a (prim negate b : Int) : Int))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, tsInt]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_intSub,
+  parameters: [a : Int, b : Int],
+  statement: ((tsInt (prim subtract a b : Int)) = (CoreSpec::inInt64 (prim subtract a b : Int))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, tsInt]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: refines_intNeg,
+  parameters: [a : Int],
+  statement: ((tsInt (prim negate a : Int)) = (CoreSpec::inInt64 (prim negate a : Int))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, tsInt]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_u8,
+  parameters: [number : Int],
+  statement: ((tsFits (0 : Int) (255 : Int) number) = (CoreSpec::inU8 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inU8, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_u16,
+  parameters: [number : Int],
+  statement: ((tsFits (0 : Int) (65535 : Int) number) = (CoreSpec::inU16 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inU16, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_u32,
+  parameters: [number : Int],
+  statement: ((tsFits (0 : Int) (4294967295 : Int) number) = (CoreSpec::inU32 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inU32, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_u64,
+  parameters: [number : Int],
+  statement: ((tsFits (0 : Int) (18446744073709551615 : Int) number) = (CoreSpec::inU64 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inU64, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_i8,
+  parameters: [number : Int],
+  statement: ((tsFits (prim negate (128 : Int) : Int) (127 : Int) number) = (CoreSpec::inI8 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI8, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_i16,
+  parameters: [number : Int],
+  statement: ((tsFits (prim negate (32768 : Int) : Int) (32767 : Int) number) = (CoreSpec::inI16 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI16, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_i32,
+  parameters: [number : Int],
+  statement: ((tsFits (prim negate (2147483648 : Int) : Int) (2147483647 : Int) number) = (CoreSpec::inI32 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI32, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: fits_i64,
+  parameters: [number : Int],
+  statement: ((tsFits (prim negate (9223372036854775808 : Int) : Int) (9223372036854775807 : Int) number) = (CoreSpec::inInt64 number)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, tsFits]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
