@@ -16,27 +16,27 @@ namespace LexLeanBoot.RustAssemble
 
 @[expose] public def kindText (ty : LexLeanBoot.CalculusCheck.Ty) : ByteArray := (match ty with | LexLeanBoot.CalculusCheck.Ty.TUnit => (LexLeanRuntime.utf8Encode ("type:unit") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TBool => (LexLeanRuntime.utf8Encode ("type:bool") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TNat => (LexLeanRuntime.utf8Encode ("type:nat") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TInt => (LexLeanRuntime.utf8Encode ("type:int") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TFixed _ => (LexLeanRuntime.utf8Encode ("type:fixed") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TString => (LexLeanRuntime.utf8Encode ("type:string") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TBytes => (LexLeanRuntime.utf8Encode ("type:bytes") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TOrdering => (LexLeanRuntime.utf8Encode ("type:ordering") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TOption _ => (LexLeanRuntime.utf8Encode ("type:option") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TResult _ _ => (LexLeanRuntime.utf8Encode ("type:result") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TList _ => (LexLeanRuntime.utf8Encode ("type:list") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TPair _ _ => (LexLeanRuntime.utf8Encode ("type:pair") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TAdt _ => (LexLeanRuntime.utf8Encode ("type:adt") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TFn _ _ => (LexLeanRuntime.utf8Encode ("type:fn") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TNil => (LexLeanRuntime.utf8Encode ("type:nil") : ByteArray) | LexLeanBoot.CalculusCheck.Ty.TCons _ _ => (LexLeanRuntime.utf8Encode ("type:nil") : ByteArray))
 
-@[expose] public def typeOrigin (ty : LexLeanBoot.CalculusCheck.Ty) : LexLeanBoot.RustValidate.Origin := ({ element := kindText (ty), width := Option.none } : LexLeanBoot.RustValidate.Origin)
+@[expose] public def typeOrigin (ty : LexLeanBoot.CalculusCheck.Ty) : LexLeanBoot.RustValidate.Origin := ({ element := kindText (ty), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) } : LexLeanBoot.RustValidate.Origin)
 
-@[expose] public def functionAt (_seed : Nat) : LexLeanBoot.RustValidate.Origin := ({ element := (LexLeanRuntime.utf8Encode ("function") : ByteArray), width := Option.none } : LexLeanBoot.RustValidate.Origin)
+@[expose] public def functionAt (_seed : Nat) : LexLeanBoot.RustValidate.Origin := ({ element := (LexLeanRuntime.utf8Encode ("function") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) } : LexLeanBoot.RustValidate.Origin)
 
 @[expose] public def firstEmpty : (types : LexLeanBoot.CalculusCheck.Ty) -> (inhabited : LexLeanBoot.CalculusCheck.Ty) -> (index : Nat) -> Option (Nat)
-  | LexLeanBoot.CalculusCheck.Ty.TUnit, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TBool, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TNat, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TInt, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TFixed _, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TString, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TBytes, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TOrdering, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TOption _, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TResult _ _, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TList _, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TPair _ _, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TAdt _, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TFn _ _, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TNil, _inhabited, _index => Option.none
-  | LexLeanBoot.CalculusCheck.Ty.TCons head tail, inhabited, index => (if LexLeanBoot.RustLower.visible (head) (inhabited) then firstEmpty (tail) (inhabited) ((index + 1)) else Option.some (index))
+  | LexLeanBoot.CalculusCheck.Ty.TUnit, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TBool, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TNat, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TInt, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TFixed _, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TString, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TBytes, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TOrdering, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TOption _, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TResult _ _, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TList _, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TPair _ _, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TAdt _, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TFn _ _, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TNil, _inhabited, _index => (Option.none : Option (Nat))
+  | LexLeanBoot.CalculusCheck.Ty.TCons head tail, inhabited, index => (if LexLeanBoot.RustLower.visible (head) (inhabited) then firstEmpty (tail) (inhabited) ((index + 1)) else (Option.some (index) : Option (Nat)))
 
 @[expose] public def binderPat (type : LexLeanBoot.CalculusCheck.Ty) (body : LexLeanBoot.CalculusCheck.Expr) (name : Nat) : LexLeanBoot.RustAst.Pat := (if ((!LexLeanBoot.CalculusCheck.tyEq (type) (LexLeanBoot.CalculusCheck.Ty.TUnit)) && LexLeanBoot.RustBodies.mentions (body) (name)) then LexLeanBoot.RustAst.Pat.PBind (LexLeanBoot.RustValidate.Id.IdLocal (name)) else LexLeanBoot.RustBodies.wildPat (0))
 

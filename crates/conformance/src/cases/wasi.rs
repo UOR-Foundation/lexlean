@@ -4594,6 +4594,47 @@ pub(crate) fn proof_obligations() {
                 stated, published,
                 "CL-45: the IDs are those build publishes"
             );
+            // One join: the obligations and the projection one request asks
+            // for state the same semantic ID, so a host joins code to model.
+            let request: serde_json::Value = serde_json::from_str(&projection_request(&[(
+                "Production.Main.quadruple",
+                "quadruple",
+                &["rust-std"],
+            )]))
+            .expect("a request");
+            let joint = serve_answer(
+                "CL-45",
+                &serve_one(
+                    &project.root,
+                    &serve_request(
+                        &labels(&project.root),
+                        &[OBLIGATIONS, PROJECTION],
+                        &serde_json::json!({ "request": request }),
+                        "j",
+                    ),
+                ),
+            );
+            let facets = joint["facets"].as_array().expect("the facets");
+            assert_eq!(facets.len(), 2, "CL-45: two facets were asked for");
+            assert_eq!(facets[0]["media_type"], OBLIGATIONS, "CL-45");
+            assert_eq!(facets[1]["media_type"], PROJECTION, "CL-45");
+            let semantic: Vec<serde_json::Value> = facets
+                .iter()
+                .map(|facet| {
+                    let body: serde_json::Value =
+                        serde_json::from_str(facet["body"].as_str().expect("a body"))
+                            .expect("a document");
+                    body["semantic_id"].clone()
+                })
+                .collect();
+            assert!(
+                semantic[0].is_string(),
+                "CL-45: the obligations state a semantic ID"
+            );
+            assert_eq!(
+                semantic[0], semantic[1],
+                "CL-45: the obligations and the projection of one request state one semantic ID"
+            );
         }
         fresh.push(answer);
         lines.push(line);
@@ -4752,4 +4793,282 @@ pub(crate) fn proof_obligations() {
         "CL-45: a refused project prints no document"
     );
     eprintln!("CL-45: an edit gives new IDs to what it reaches and to nothing else");
+}
+
+/// One request a kept `serve` is asked in CL-48.
+struct KeptAnswerStep {
+    /// The files written before it is asked.
+    edits: Vec<(String, String)>,
+    /// Whether it asks for the projection beside the check.
+    projected: bool,
+    /// Whether its answer is one kept before.
+    kept: bool,
+}
+
+/// The requests a kept `serve` is asked in CL-48, in order.
+fn kept_answer_steps(example: &Utf8Path) -> Vec<KeptAnswerStep> {
+    let read = |path: &str| {
+        std::fs::read_to_string(example.join(path).as_std_path()).expect("an example file")
+    };
+    let step = |edits: Vec<(String, String)>, projected: bool, kept: bool| KeptAnswerStep {
+        edits,
+        projected,
+        kept,
+    };
+    let main = "src/Main.lex.tex".to_owned();
+    vec![
+        step(Vec::new(), true, false),
+        step(Vec::new(), true, true),
+        // A refusal is an answer, and is kept as one.
+        step(vec![(main.clone(), BROKEN.to_owned())], true, false),
+        step(Vec::new(), true, true),
+        step(vec![(main, read("src/Main.lex.tex"))], true, false),
+        // Another question, and the first one again: both are kept.
+        step(Vec::new(), false, false),
+        step(Vec::new(), true, true),
+        // A module appears beneath the source roots.
+        step(
+            vec![(
+                "src/Appeared.lex.tex".to_owned(),
+                read("src/Kernel.lex.tex").replace("Kernel", "Appeared"),
+            )],
+            true,
+            false,
+        ),
+        step(Vec::new(), true, true),
+        // The configuration changes.
+        step(
+            vec![(
+                "lexlean.toml".to_owned(),
+                format!("{}# kept\n", read("lexlean.toml")),
+            )],
+            true,
+            false,
+        ),
+        step(Vec::new(), true, true),
+    ]
+}
+
+/// CL-48.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_kept_answers() {
+    let example = support::repo_root().join("examples/production");
+    let steps = kept_answer_steps(&example);
+    let params = serde_json::json!({
+        "request": serde_json::from_str::<serde_json::Value>(&projection_request(&[(
+            "Production.Main.sumAll",
+            "sum_all",
+            &["rust-std"],
+        )]))
+        .expect("a request")
+    });
+    let timed = |files: &std::collections::BTreeMap<String, String>, projected: bool| {
+        let line = if projected {
+            serve_request(files, &[RESULT, PROJECTION], &params, "a")
+        } else {
+            serve_request(files, &[RESULT], &serde_json::json!({}), "a")
+        };
+        let mut line: serde_json::Value = serde_json::from_str(&line).expect("a request");
+        line["timing"] = serde_json::json!(true);
+        format!("{line}\n")
+    };
+    let without_timing = |line: &str| {
+        let mut answer = serve_answer("CL-48", line);
+        let timing = answer
+            .as_object_mut()
+            .expect("an answer")
+            .remove("timing")
+            .expect("times were asked for");
+        (answer, timing)
+    };
+    let write = |root: &Utf8Path, edits: &[(String, String)]| {
+        for (path, text) in edits {
+            std::fs::write(root.join(path).as_std_path(), text).expect("write");
+        }
+    };
+    // Whether every body of an answer was taken from one kept before.
+    let kept_rows = |timing: &serde_json::Value| -> Vec<bool> {
+        timing
+            .as_array()
+            .expect("a row for each facet")
+            .iter()
+            .map(|row| row["kept"].as_bool().expect("`kept` is a boolean"))
+            .collect()
+    };
+
+    // Each request asked of a process of its own, over the files as they
+    // are when it is asked: the answer every kept process must give.
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for at in 0..steps.len() {
+        let project = copy(&example);
+        for step in &steps[..=at] {
+            write(&project.root, &step.edits);
+        }
+        let line = timed(&labels(&project.root), steps[at].projected);
+        let (answer, timing) = without_timing(&serve_one(&project.root, &line));
+        assert!(
+            kept_rows(&timing).iter().all(|kept| !kept),
+            "CL-48: request {at}: a process of its own has kept nothing"
+        );
+        fresh.push(answer);
+        lines.push(line);
+    }
+    assert_ne!(fresh[0], fresh[2], "CL-48: the refusal is another answer");
+    assert_ne!(fresh[4], fresh[7], "CL-48: the listing is in the answer");
+
+    // One process kept across the requests.
+    let kept_project = copy(&example);
+    let root = kept_project.root.clone();
+    let edits: Vec<(usize, Box<dyn FnOnce() + '_>)> = steps
+        .iter()
+        .enumerate()
+        .map(|(at, step)| {
+            let root = root.clone();
+            let edit: Box<dyn FnOnce() + '_> = Box::new(move || write(&root, &step.edits));
+            (at, edit)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, lines.clone(), edits);
+    assert_eq!(exit, 0, "CL-48: the kept process ends with 0");
+    assert_eq!(
+        kept.len(),
+        steps.len(),
+        "CL-48: one answer for each request"
+    );
+    let held = |at: usize, line: &str, host: &str| {
+        let (answer, timing) = without_timing(line);
+        assert_eq!(
+            answer, fresh[at],
+            "CL-48: request {at}: a kept {host} answers as a process of its own does"
+        );
+        let rows = kept_rows(&timing);
+        assert!(
+            rows.iter().all(|kept| *kept == steps[at].kept),
+            "CL-48: request {at}: the {host} answers from kept bodies exactly when the question and what it read are those of an answer it kept: {timing}"
+        );
+        if steps[at].kept {
+            let checks: u64 = timing
+                .as_array()
+                .expect("rows")
+                .iter()
+                .map(|row| row["checks"].as_u64().expect("a count"))
+                .sum();
+            assert_eq!(
+                checks, 0,
+                "CL-48: request {at}: a kept answer makes no check"
+            );
+        }
+    };
+    for (at, line) in kept.iter().enumerate() {
+        held(at, line, "process");
+    }
+
+    // An answer also reads above the directory `serve` runs in: a kept
+    // answer does not outlive a change there.
+    let outside = copy(&example);
+    let nested = outside.root.join("src");
+    let above = serde_json::json!({"project": "../lexlean.toml"});
+    let ask = |root: &Utf8Path| serve_request(&labels(root), &[RESULT], &above, "o");
+    let before = ask(&nested);
+    let fresh_before = serve_answer("CL-48", &serve_one(&nested, &before));
+    let changed = copy(&example);
+    std::fs::write(changed.root.join("lexlean.toml").as_std_path(), "").expect("write");
+    let fresh_after = serve_answer(
+        "CL-48",
+        &serve_one(&changed.root.join("src"), &ask(&changed.root.join("src"))),
+    );
+    assert_ne!(
+        fresh_before, fresh_after,
+        "CL-48: the configuration above the working directory is in the answer"
+    );
+    let config = outside.root.join("lexlean.toml");
+    let (exit, answers) = serve_native(
+        &nested,
+        vec![before.clone(), before.clone(), before],
+        vec![(
+            2,
+            Box::new(|| std::fs::write(config.as_std_path(), "").expect("write")),
+        )],
+    );
+    assert_eq!(exit, 0, "CL-48: the kept process ends with 0");
+    for (at, expected) in [&fresh_before, &fresh_before, &fresh_after]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(
+            &serve_answer("CL-48", &answers[at]),
+            expected,
+            "CL-48: request {at} from a directory beneath the project: a kept process answers as a process of its own does"
+        );
+    }
+
+    // One kept WASI instance, entered once for each request, and a fresh
+    // instance for each.
+    if !wasi_backed("CL-48") {
+        return;
+    }
+    let module = build();
+    let (scratch, host) = serve_host("lexlean-wasi-kept-answers-");
+    let kept_host = Utf8PathBuf::from_path_buf(scratch.path().join("kept.mjs")).expect("utf8 path");
+    std::fs::write(kept_host.as_std_path(), KEPT_HOST).expect("write the kept host");
+    let steps_path =
+        Utf8PathBuf::from_path_buf(scratch.path().join("steps.json")).expect("utf8 path");
+    let run: Vec<serde_json::Value> = steps
+        .iter()
+        .zip(&lines)
+        .map(|(step, request)| serde_json::json!({"edits": step.edits, "request": request}))
+        .collect();
+    std::fs::write(
+        steps_path.as_std_path(),
+        serde_json::Value::from(run).to_string(),
+    )
+    .expect("write the steps");
+    let on_wasi = copy(&example);
+    let output = Command::new("node")
+        .args(["--no-warnings", "--no-turbo-fast-api-calls"])
+        .arg(kept_host.as_str())
+        .arg(module.as_str())
+        .arg(on_wasi.root.as_str())
+        .arg(scratch.path())
+        .arg(steps_path.as_str())
+        .output()
+        .expect("node runs");
+    assert!(
+        output.status.success(),
+        "CL-48: the kept instance runs: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
+    let calls = report["calls"].as_array().expect("the calls");
+    assert_eq!(calls.len(), steps.len(), "CL-48: one call for each request");
+    for (at, call) in calls.iter().enumerate() {
+        assert_eq!(
+            (&call["returned"], &call["exits"]),
+            (&serde_json::json!(0), &serde_json::json!(0)),
+            "CL-48: call {at} returns 0, and does not exit or trap"
+        );
+        let written = call["lines"].as_array().expect("the lines");
+        assert_eq!(written.len(), 1, "CL-48: call {at} writes one answer");
+        held(at, written[0].as_str().expect("a line"), "WASI instance");
+    }
+    let fresh_project = copy(&example);
+    for (at, (step, request)) in steps.iter().zip(&lines).enumerate() {
+        write(&fresh_project.root, &step.edits);
+        let (exit, stdout, stderr) = serve_wasi(&module, &host, &fresh_project.root, request);
+        assert_eq!(
+            exit, 0,
+            "CL-48: request {at}: a fresh instance exits 0: {stderr}"
+        );
+        assert_eq!(
+            without_timing(stdout.trim_end_matches('\n')).0,
+            fresh[at],
+            "CL-48: request {at}: a fresh WASI instance answers as the native process does"
+        );
+    }
+    eprintln!(
+        "CL-48: {} requests are answered alike by fresh processes, one kept process, fresh WASI instances, and one kept WASI instance; the kept instance holds {} pages after its last call",
+        steps.len(),
+        calls[steps.len() - 1]["pages"]
+    );
 }

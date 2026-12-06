@@ -249,7 +249,7 @@ pub(super) fn run() {
     reject(
         r#"{"arguments":[{"kind":"var","name":"u8"}],"kind":"primitive","operation":"to_int","result":{"kind":"int"}}"#,
         r#"{"arguments":[{"kind":"string","value":"a"}],"kind":"primitive","operation":"to_int","result":{"kind":"int"}}"#,
-        "primitive ToInt requires a fixed-width integer, not String",
+        "primitive ToInt requires a fixed-width integer or Nat, not String",
     );
     reject(
         r#"{"arguments":[{"kind":"var","name":"u8"}],"kind":"primitive","operation":"to_nat","result":{"kind":"nat"}}"#,
