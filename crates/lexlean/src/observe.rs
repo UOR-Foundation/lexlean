@@ -69,7 +69,9 @@ pub(crate) fn owner() -> usize {
 }
 
 /// Make this thread's reads count as `owner`'s: a thread spawned to do part
-/// of another's work (the compile thread of a check) calls it first.
+/// of another's work (the compile thread of a check) calls it first. WASI
+/// has no threads, so nothing there adopts an owner.
+#[cfg(not(target_os = "wasi"))]
 pub(crate) fn adopt(owner: usize) {
     OWNER.with(|cell| cell.set(owner));
 }

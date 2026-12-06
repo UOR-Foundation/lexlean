@@ -667,8 +667,8 @@ pub(crate) fn check_project_over(
 
 /// [`check_project_over`], resuming the check `resume` keeps when there is
 /// one and keeping this one in it (`serve`, §23.4), on the compile thread.
-/// An overlaid module is keyed by the bytes it is checked from. On an error
-/// what it keeps is not a check's and must be discarded.
+/// An overlaid module is keyed by the bytes it is checked from. On a refusal
+/// it keeps the modules before the one refused (CL-53).
 #[cfg(not(target_os = "wasi"))]
 pub(crate) fn check_project_resuming(
     project: &Project,
@@ -706,7 +706,8 @@ pub(crate) fn check_project_resuming(
 
 /// [`check_project_over`], resuming the check `resume` keeps when there is
 /// one and keeping this one in it (`serve`, §23.4), on the caller's stack:
-/// WASI has no threads. On an error what it keeps must be discarded.
+/// WASI has no threads. On a refusal it keeps the modules before the one
+/// refused (CL-53).
 #[cfg(target_os = "wasi")]
 pub(crate) fn check_project_resuming(
     project: &Project,
