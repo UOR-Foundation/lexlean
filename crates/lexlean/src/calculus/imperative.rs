@@ -1637,9 +1637,47 @@ enum Flow {
 struct Machine<'a> {
     program: &'a CoreProgram,
     fuel: u64,
+    /// Ownership checking: a local leaves the environment at its last read
+    /// and at each drop the liveness data states, so a later read is Stuck.
+    owned: bool,
+}
+
+/// The locals an rhs reads.
+fn rhs_atoms(rhs: &Rhs) -> Vec<&Atom> {
+    match rhs {
+        Rhs::Atom { atom }
+        | Rhs::First { value: atom }
+        | Rhs::Second { value: atom }
+        | Rhs::Field { value: atom, .. } => vec![atom],
+        Rhs::Prim { operands, .. } | Rhs::Call { operands, .. } | Rhs::Make { operands, .. } => {
+            operands.iter().collect()
+        }
+        Rhs::Closure { captures, .. } => captures.iter().collect(),
+    }
 }
 
 impl Machine<'_> {
+    /// In ownership checking, ends the locals whose last read is among
+    /// `atoms` and the locals in `drops`.
+    fn release<'b>(
+        &self,
+        env: &mut HashMap<u64, Rv>,
+        atoms: impl IntoIterator<Item = &'b Atom>,
+        drops: &[u64],
+    ) {
+        if !self.owned {
+            return;
+        }
+        for atom in atoms {
+            if let Atom::Var { name, last: true } = atom {
+                env.remove(name);
+            }
+        }
+        for name in drops {
+            env.remove(name);
+        }
+    }
+
     fn atom(&self, env: &HashMap<u64, Rv>, atom: &Atom) -> Option<Rv> {
         match atom {
             Atom::Var { name, .. } => env.get(name).cloned(),
@@ -1664,6 +1702,7 @@ impl Machine<'_> {
             for ((name, _), value) in callee.parameters.iter().zip(arguments) {
                 env.insert(*name, value);
             }
+            self.release(&mut env, [], &callee.entry_drops);
             match self.block(&mut env, &callee.body) {
                 Flow::Return(value) => return Out::Value(value, 0),
                 Flow::Next(next) if callee.looped && next.len() == callee.parameters.len() => {
@@ -1734,10 +1773,13 @@ impl Machine<'_> {
                     name,
                     rhs,
                     fallible,
+                    drops,
                     ..
                 } => match self.rhs(env, rhs) {
                     Out::Value(value, _) => {
+                        self.release(env, rhs_atoms(rhs), &[]);
                         env.insert(*name, value);
+                        self.release(env, [], drops);
                     }
                     Out::Overflow(_) => {
                         return if *fallible {
@@ -1754,11 +1796,20 @@ impl Machine<'_> {
                     then_block,
                     else_block,
                     join,
-                    ..
+                    then_drops,
+                    else_drops,
                 } => {
-                    let flow = match self.atom(env, condition) {
-                        Some(Rv::Bool(true)) => self.block(env, then_block),
-                        Some(Rv::Bool(false)) => self.block(env, else_block),
+                    let taken = self.atom(env, condition);
+                    self.release(env, [&*condition], &[]);
+                    let flow = match taken {
+                        Some(Rv::Bool(true)) => {
+                            self.release(env, [], then_drops);
+                            self.block(env, then_block)
+                        }
+                        Some(Rv::Bool(false)) => {
+                            self.release(env, [], else_drops);
+                            self.block(env, else_block)
+                        }
                         _ => Flow::Stuck,
                     };
                     match (flow, join) {
@@ -1775,6 +1826,7 @@ impl Machine<'_> {
                     let Some(value) = self.atom(env, scrutinee) else {
                         return Flow::Stuck;
                     };
+                    self.release(env, [&*scrutinee], &[]);
                     let mut flow = Flow::Stuck;
                     for arm in arms {
                         let matched = match (arm.shape, &value) {
@@ -1791,6 +1843,7 @@ impl Machine<'_> {
                             for ((name, _), field) in arm.binders.iter().zip(fields) {
                                 env.insert(*name, field);
                             }
+                            self.release(env, [], &arm.drops);
                             flow = self.block(env, &arm.body);
                             break;
                         }
@@ -1810,6 +1863,7 @@ impl Machine<'_> {
                     let Some(value) = self.atom(env, atom) else {
                         return Flow::Stuck;
                     };
+                    self.release(env, [&*atom], &[]);
                     env.insert(*name, value);
                     return Flow::Yield;
                 }
@@ -1825,6 +1879,25 @@ impl Machine<'_> {
 /// calculus's, and only the observation is compared.
 #[must_use]
 pub fn run(program: &CoreProgram, fuel: u64, entry: u64, arguments: &[Value]) -> Outcome {
+    evaluate(program, fuel, entry, arguments, false)
+}
+
+/// [`run`] with ownership checked: each local leaves the environment at its
+/// last read and at each drop the liveness data states, so a program that
+/// reads a local after the core has dropped or moved it is Stuck. Its
+/// observations equal [`run`]'s exactly when the liveness data is sound.
+#[must_use]
+pub fn run_owned(program: &CoreProgram, fuel: u64, entry: u64, arguments: &[Value]) -> Outcome {
+    evaluate(program, fuel, entry, arguments, true)
+}
+
+fn evaluate(
+    program: &CoreProgram,
+    fuel: u64,
+    entry: u64,
+    arguments: &[Value],
+    owned: bool,
+) -> Outcome {
     let Some(values) = arguments
         .iter()
         .map(interp::to_runtime)
@@ -1832,7 +1905,11 @@ pub fn run(program: &CoreProgram, fuel: u64, entry: u64, arguments: &[Value]) ->
     else {
         return Outcome::Stuck;
     };
-    let mut machine = Machine { program, fuel };
+    let mut machine = Machine {
+        program,
+        fuel,
+        owned,
+    };
     match machine.call(entry, values) {
         Out::Value(value, _) => Outcome::Value {
             value: interp::from_runtime(&value),
@@ -1883,6 +1960,41 @@ mod tests {
         }
         eprintln!(
             "core differential: {compared} agree, {skipped} without an observation, {} disagree",
+            failures.len()
+        );
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        assert!(compared > 100, "too few fixtures compared: {compared}");
+    }
+
+    /// The liveness data is sound: with every local ended at its last read
+    /// and at each drop the data states, every fixture the core runs gives
+    /// the observation it gives without ending any. A local dropped or moved
+    /// while a later statement still reads it (as a branch statement with no
+    /// join once took everything live after an enclosing join for dead) is
+    /// Stuck here, and fails.
+    #[test]
+    fn no_local_is_read_after_the_core_ends_it() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let (mut compared, mut failures) = (0, Vec::new());
+        for (name, fixture) in fixtures(&dir).expect("fixtures") {
+            let Ok(core) = lower(&fixture.program) else {
+                continue;
+            };
+            let free = run(&core, 10_000_000, fixture.entry, &fixture.arguments);
+            if !matches!(free, Outcome::Value { .. } | Outcome::Overflow { .. }) {
+                continue;
+            }
+            let owned = super::run_owned(&core, 10_000_000, fixture.entry, &fixture.arguments);
+            if owned == free {
+                compared += 1;
+            } else {
+                failures.push(format!(
+                    "{name}: {free:?} without ownership, {owned:?} with it"
+                ));
+            }
+        }
+        eprintln!(
+            "ownership: {compared} agree, {} read a local the core ended",
             failures.len()
         );
         assert!(failures.is_empty(), "{}", failures.join("\n"));
