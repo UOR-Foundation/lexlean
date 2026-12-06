@@ -378,6 +378,26 @@ fn named() -> Vec<Vector> {
         ("a unicode escape among raw text", "\"a\\u00e9b\\u2115c\""),
         ("a unicode escape of a quote mark", "\"\\u0022\""),
         ("two unicode escapes", "\"\\u0041\\u0042\""),
+        ("a wide escape", "\"\\U0002f800\""),
+        ("a wide escape in upper case", "\"\\U0002F800\""),
+        ("a wide escape of each place", "\"\\U00102030\""),
+        ("a wide escape of the last scalar", "\"\\U0010ffff\""),
+        (
+            "a wide escape of the first supplementary scalar",
+            "\"\\U00010000\"",
+        ),
+        ("a wide escape of the last BMP scalar", "\"\\U0000ffff\""),
+        (
+            "a wide escape of the last scalar before the surrogates",
+            "\"\\U0000d7ff\"",
+        ),
+        (
+            "a wide escape of the first scalar after the surrogates",
+            "\"\\U0000e000\"",
+        ),
+        ("a wide escape of a two-byte scalar", "\"\\U000000e9\""),
+        ("a wide escape of an ASCII letter", "\"\\U00000041\""),
+        ("a wide escape among raw text", "\"a\\U0001f600b\\u00e9c\""),
     ] {
         lexed(label, source);
     }
@@ -465,6 +485,26 @@ fn named() -> Vec<Vector> {
         ("a surrogate in upper case", "\"\\uD800\""),
         ("a surrogate after tokens", "a: \"\\ud800\""),
         ("a surrogate after text", "\"ab\\ud800\""),
+        ("a wide escape of seven digits", "\"\\U0002f80\""),
+        ("a wide escape of four digits", "\"\\U1234\""),
+        ("a wide escape of no digit", "\"\\U\""),
+        (
+            "a wide escape of a letter that is no digit",
+            "\"\\U0002f80g\"",
+        ),
+        (
+            "a wide escape of a letter in its upper half",
+            "\"\\U000g2f80\"",
+        ),
+        ("a wide escape cut short by the end", "\"\\U0002f80"),
+        ("a wide escape of the first surrogate", "\"\\U0000d800\""),
+        ("a wide escape of the last surrogate", "\"\\U0000dfff\""),
+        (
+            "a wide escape just beyond the last scalar",
+            "\"\\U00110000\"",
+        ),
+        ("a wide escape of the largest value", "\"\\Uffffffff\""),
+        ("a wide escape after text", "\"ab\\U12345678\""),
         ("a nul in a string", "\"a\u{0}b\""),
         ("a start of heading in a string", "\"\u{1}\""),
         ("a line feed in a string", "\"a\nb\""),
@@ -507,6 +547,26 @@ fn named() -> Vec<Vector> {
     quoted("quote a carriage return", "\r");
     quoted("quote a tab", "\t");
     quoted("quote the delete", "a\u{7f}b");
+    quoted("quote a percent sign", "100%");
+    quoted("quote a percent sign alone", "%");
+    quoted("quote a no-break space", "a\u{a0}b");
+    quoted("quote a next line", "\u{85}");
+    quoted("quote a line separator", "a\u{2028}b");
+    quoted("quote a byte-order mark", "\u{feff}");
+    quoted("quote a compatibility ideograph", "\u{f900}");
+    quoted("quote the angstrom sign", "\u{212b}");
+    quoted("quote a supplementary compatibility ideograph", "\u{2f800}");
+    quoted("quote a combining mark", "e\u{301}");
+    quoted("quote a Hangul vowel", "\u{1161}");
+    quoted("quote the first unstable scalar", "\u{300}");
+    quoted("quote the scalar before the first unstable", "\u{2ff}");
+    quoted("quote the last escaped scalar", "\u{2fa1d}");
+    quoted("quote the scalar after the last escaped", "\u{2fa1e}");
+    quoted("quote a raw supplementary scalar", "\u{20000}");
+    quoted(
+        "quote escaped and raw scalars beyond ASCII",
+        "\u{e9}\u{f900}\u{2115}\u{301}\u{1f600}\u{2f800}x",
+    );
     quoted("quote the first scalar not escaped", " ");
     quoted("quote scalars beyond ASCII", "\u{e9}\u{2115}\u{1f600}");
     quoted(
@@ -540,6 +600,7 @@ fn named() -> Vec<Vector> {
 const REFUSALS: &[&str] = &[
     "unterminated string",
     "a `\\u` escape takes four hexadecimal digits",
+    "a `\\U` escape takes eight hexadecimal digits",
     "is not a Unicode scalar value",
     "is not an escape",
     "a control character must be escaped in a string",
@@ -593,6 +654,15 @@ const PIECES: &[&str] = &[
     "\"\\q\"",
     "\"\\u12\"",
     "\"\\u12g4\"",
+    "\"\\U0002f800\"",
+    "\"\\U00110000\"",
+    "\"\\U0002f8\"",
+    "\\U",
+    "%",
+    "\u{f900}",
+    "\u{301}",
+    "\u{2f800}",
+    "\"\u{f900}\"",
     "\\",
     "\\u",
     "\\n",
@@ -1025,6 +1095,139 @@ const PLANTS: &[Plant] = &[
         site: "(joined (project final pieces))",
         replacement: "0x",
         vector: "quote a text",
+    },
+    Plant {
+        label: "a wide escape weighs its upper half by 65,535",
+        root: 0,
+        site: "(prim multiply upper 65536 : Nat)",
+        replacement: "(prim multiply upper 65535 : Nat)",
+        vector: "a wide escape",
+    },
+    Plant {
+        label: "the first surrogate is a wide scalar",
+        root: 0,
+        site: "(if (wide <? 55296) then",
+        replacement: "(if (wide <? 55297) then",
+        vector: "a wide escape of the first surrogate",
+    },
+    Plant {
+        label: "the last surrogate is a wide scalar",
+        root: 0,
+        site: "(if (wide <? 57344) then",
+        replacement: "(if (wide <? 57343) then",
+        vector: "a wide escape of the last surrogate",
+    },
+    Plant {
+        label: "a value beyond U+10FFFF is a wide scalar",
+        root: 0,
+        site: "(wide <? 1114112)",
+        replacement: "(wide <? 1114113)",
+        vector: "a wide escape just beyond the last scalar",
+    },
+    Plant {
+        label: "a four-byte scalar leads with 0xf1",
+        root: 0,
+        site: "(byteOf (240 +",
+        replacement: "(byteOf (241 +",
+        vector: "a wide escape",
+    },
+    Plant {
+        label: "the first supplementary scalar takes three bytes",
+        root: 0,
+        site: "(if (code <? 65536) then",
+        replacement: "(if (code <? 65537) then",
+        vector: "a wide escape of the first supplementary scalar",
+    },
+    Plant {
+        label: "a wide escape is read as a four-digit one",
+        root: 0,
+        site: "(taken state (position + 10) (utf8Of wide)) else (if (wide <? 57344)",
+        replacement: "(taken state (position + 6) (utf8Of wide)) else (if (wide <? 57344)",
+        vector: "a wide escape of a two-byte scalar",
+    },
+    Plant {
+        label: "a wide escape is no escape",
+        root: 0,
+        site: "(if (prim equal escape (85 : UInt8) : Bool) then (wideEscape subject state) else",
+        replacement: "(if false then (wideEscape subject state) else",
+        vector: "a wide escape",
+    },
+    Plant {
+        label: "a refused wide value names its low half twice",
+        root: 0,
+        site: "(hex4 (prim quotient wide 65536 0 : Nat))",
+        replacement: "(hex4 wide)",
+        vector: "a wide escape just beyond the last scalar",
+    },
+    Plant {
+        label: "the percent sign is written raw",
+        root: 1,
+        site: "(if (value =? 37) then true",
+        replacement: "(if false then true",
+        vector: "quote a percent sign alone",
+    },
+    Plant {
+        label: "a plain run takes the percent sign",
+        root: 1,
+        site: "(not (value =? 37))",
+        replacement: "true",
+        vector: "quote a percent sign",
+    },
+    Plant {
+        label: "the delete is written raw",
+        root: 1,
+        site: "else (value =? 127))))) then",
+        replacement: "else false)))) then",
+        vector: "quote the delete",
+    },
+    Plant {
+        label: "an escaped scalar beyond ASCII is written raw",
+        root: 1,
+        site: "(if (isEscaped scalar) then",
+        replacement: "(if false then",
+        vector: "quote a compatibility ideograph",
+    },
+    Plant {
+        label: "a supplementary scalar is written with four digits",
+        root: 1,
+        site: "(if (scalar <? 65536) then",
+        replacement: "(if true then",
+        vector: "quote a supplementary compatibility ideograph",
+    },
+    Plant {
+        label: "the search misses the last range",
+        root: 1,
+        site: "(if (found <? count) then",
+        replacement: "(if (found <? (prim subtract count 1 : Nat)) then",
+        vector: "quote the last escaped scalar",
+    },
+    Plant {
+        label: "a range ends where it starts",
+        root: 1,
+        site: "(tableAt middle 3)",
+        replacement: "(tableAt middle 0)",
+        vector: "quote a combining mark",
+    },
+    Plant {
+        label: "a scalar below a range is in it",
+        root: 1,
+        site: "((tableAt found 0) <=? scalar)",
+        replacement: "true",
+        vector: "quote the scalar before the first unstable",
+    },
+    Plant {
+        label: "a two-byte scalar is decoded with a lead of 0xc1",
+        root: 1,
+        site: "(prim subtract lead 192 : Nat)",
+        replacement: "(prim subtract lead 193 : Nat)",
+        vector: "quote a combining mark",
+    },
+    Plant {
+        label: "a four-byte scalar weighs its second byte by 4,095",
+        root: 1,
+        site: "(prim multiply trail1 4096 : Nat)",
+        replacement: "(prim multiply trail1 4095 : Nat)",
+        vector: "quote a supplementary compatibility ideograph",
     },
 ];
 

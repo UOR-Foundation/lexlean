@@ -29,15 +29,15 @@ public inductive PortableResultByte where
   | PortableResultByte.error _ => false
   | PortableResultByte.ok _ => true
 
-@[expose] public def builtinOptionSome : Option (UInt8) := Option.some ((7 : UInt8))
+@[expose] public def builtinOptionSome : Option (UInt8) := (Option.some ((7 : UInt8)) : Option (UInt8))
 
-@[expose] public def builtinOptionNone : Option (UInt8) := Option.none
+@[expose] public def builtinOptionNone : Option (UInt8) := (Option.none : Option (UInt8))
 
 @[expose] public def builtinOptionIsSome (value : Option (UInt8)) : Bool := (match value with | Option.none => false | Option.some _ => true)
 
-@[expose] public def builtinResultOk : Except (String) (UInt8) := Except.ok ((9 : UInt8))
+@[expose] public def builtinResultOk : Except (String) (UInt8) := (Except.ok ((9 : UInt8)) : Except (String) (UInt8))
 
-@[expose] public def builtinResultError : Except (String) (UInt8) := Except.error ("failed")
+@[expose] public def builtinResultError : Except (String) (UInt8) := (Except.error ("failed") : Except (String) (UInt8))
 
 @[expose] public def builtinResultIsOk (value : Except (String) (UInt8)) : Bool := (match value with | Except.error _ => false | Except.ok _ => true)
 

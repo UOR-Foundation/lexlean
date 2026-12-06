@@ -16,7 +16,7 @@ definition{
   name: lx02,
   parameters: [],
   result: Rows::IdRow,
-  body: (record Rows::IdRow {id := "LX-02", level := "build", suite := "lexical-closure", statement := "Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change.", sections := "§12.1, §23.5"}),
+  body: (record Rows::IdRow {id := "LX-02", level := "build", suite := "lexical-closure", statement := "Non-NFC source is diagnosed and canonical formatting rewrites it without semantic change; formatting and migration never change the value of a string, and refuse with `LLL1003` a source whose normalization would change a scalar inside a quoted string of a module payload.", sections := "§12.1, §23.5"}),
   executable: true
 }
 

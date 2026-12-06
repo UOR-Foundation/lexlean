@@ -30,12 +30,12 @@
 \subsection*{\texttt{builtinOptionSome}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Type: \texttt{Option (UInt8)}.\par
-\noindent Definition: \texttt{Option.some ((7 : UInt8))}.\par
+\noindent Definition: \texttt{(Option.some ((7 : UInt8)) : Option (UInt8))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{builtinOptionNone}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Type: \texttt{Option (UInt8)}.\par
-\noindent Definition: \texttt{Option.none}.\par
+\noindent Definition: \texttt{(Option.none : Option (UInt8))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{builtinOptionIsSome}}
 \noindent Kind: \texttt{definition}.\par
@@ -45,12 +45,12 @@
 \subsection*{\texttt{builtinResultOk}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Type: \texttt{Except (String) (UInt8)}.\par
-\noindent Definition: \texttt{Except.ok ((9 : UInt8))}.\par
+\noindent Definition: \texttt{(Except.ok ((9 : UInt8)) : Except (String) (UInt8))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{builtinResultError}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Type: \texttt{Except (String) (UInt8)}.\par
-\noindent Definition: \texttt{Except.error ("failed")}.\par
+\noindent Definition: \texttt{(Except.error ("failed") : Except (String) (UInt8))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{builtinResultIsOk}}
 \noindent Kind: \texttt{definition}.\par
