@@ -1,0 +1,134 @@
+# The documentation inventory (SPEC.md §9.4, #598): every path Git tracks
+# that looks like documentation, an asset, a license or a site configuration,
+# with its class and the readers of it the audit found. The `documentation`
+# job runs `.github/scripts/check_documentation_inventory.py`, which refuses a
+# tracked path of that shape that is not here, a row whose path Git does not
+# track, a class that does not fit its path, and a documentation path a
+# manifest or an `include_str!` reads. `.github/ci-impact.sh` reads the copy a
+# qualified baseline commits, never the candidate's.
+#
+# Columns, separated by one tab: class, path, readers. The classes:
+#   readme     README.md                   documentation route, in place
+#   guide      a Markdown file under docs/  documentation route, in place, or
+#                                          added or deleted under the controls
+#                                          of SPEC.md §9.4
+#   logo       the two logos               documentation route, in place
+#   generated  written from spec/src                         the full gate
+#   contract   normative or evidence: AGENTS.md, VERIFICATION.md
+#   release    read by the cut and the release
+#   license    the license, shipped in the crate package
+#   ci         CI governance under .github/
+#   authority  a vendored authority pinned by digest
+#   compiled   compiled into a binary (build.rs, include_str!)
+#   fixture    read by cases, recipes or the oracles
+# A path moves to a documentation class only with the audit of its readers,
+# recorded in VERIFICATION.md, by a change the full gate qualifies.
+ci	.github/CI-ARCHITECTURE-DECISION-603.md	CI governance under .github/ (CODEOWNERS review, CI decision records); every path under .github/ is the full gate
+ci	.github/CI-OBLIGATION-AUTHORITY.md	CI governance under .github/ (CODEOWNERS review, CI decision records); every path under .github/ is the full gate
+ci	.github/CODEOWNERS	CI governance under .github/ (CODEOWNERS review, CI decision records); every path under .github/ is the full gate
+contract	AGENTS.md	the rule table and the pinned template commit; repository cases read it; audit-source-authority, audit-deferral
+release	CHANGELOG.md	the cut (xtask bump rewrites its Unreleased heading), tag.yml and the release check (crates/model/src/release.rs) read its version entries; audit-source-authority
+generated	CONFORMANCE.md	written from spec/src by validate-model --write (NS-02, NS-05); check-freshness and validate-model compare it; cases read SPEC.md
+generated	ERRORS.md	written from spec/src by validate-model --write (NS-02, NS-05); check-freshness and validate-model compare it; cases read SPEC.md
+license	LICENSE-APACHE	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
+license	LICENSE-MIT	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
+readme	README.md	honesty: audit-documentation (links, anchors, the logo image), audit-deferral, audit-source-authority, the R2 vocabulary; documentation: RP-11 (capability claims), RP-12 (crates/lexlean/Cargo.toml packages it as readme), RP-03
+generated	SPEC.md	written from spec/src by validate-model --write (NS-02, NS-05); check-freshness and validate-model compare it; cases read SPEC.md
+contract	VERIFICATION.md	the evidence and falsifiability record cases and the release stage read; audit-source-authority, audit-deferral
+logo	assets/lexlean-logo.png	honesty: audit-documentation (README.md's image resolves, DOCUMENTATION_IMAGES holds its type); documentation: RP-03; not packaged
+logo	assets/lexlean-logo.svg	honesty: audit-documentation (README.md's image resolves, DOCUMENTATION_IMAGES holds its type); documentation: RP-03; not packaged
+fixture	bootstrap/PERFORMANCE.md	the bootstrap project's documentation; bootstrap cases read it (packages.rs, perf.rs); audit-errors scans its Markdown
+fixture	bootstrap/README.md	the bootstrap project's documentation; bootstrap cases read it (packages.rs, perf.rs); audit-errors scans its Markdown
+fixture	bootstrap/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	bootstrap/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	compiler/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+compiled	crates/conformance/src/cases/rust_std_harness.txt	include_str! of crates/conformance/src/cases/rust_std.rs
+license	crates/lexlean/LICENSE-APACHE	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
+license	crates/lexlean/LICENSE-MIT	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
+guide	docs/LEAN-CONSUMER.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
+guide	docs/proposals/external-contracts.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
+guide	docs/proposals/floating-point.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
+guide	docs/proposals/verification-memo.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
+guide	docs/proposals/verified-arrays.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
+fixture	examples/arrays/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/arrays/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/collections/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/collections/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/decision-regions/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/decision-regions/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/fold-laws/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/fold-laws/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/helpdesk/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/helpdesk/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/helpdesk/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/higher-order/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/higher-order/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/language-1.2/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/language-1.2/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/list-induction/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/list-induction/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/models/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/models/artifacts/digit-names.txt	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/models/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/models/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/nat-add-zero/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/nested-induction/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/nested-induction/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/peano-arithmetic/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/peano-arithmetic/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/performance-corpus/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/performance-corpus/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/production-coverage/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/production-coverage/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/production-coverage/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/production/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/production/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/production/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/propositional-logic/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/propositional-logic/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/reasoning/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/reasoning/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/reasoning/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/recursion/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/recursion/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/recursive-data/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/recursive-data/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/semantic-1.1/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/semantic-1.1/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	examples/uor-atlas/MIGRATION.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/uor-atlas/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
+fixture	examples/uor-atlas/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	kappa/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	kappa/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+contract	kernel/EXAMPLE.md	worked examples and recorded outputs of the draft kernel; outside the documentation-only route
+contract	kernel/README.md	draft kernel design, mapping and lineage description; outside the documentation-only route
+compiled	language/runtime-1.2/frozen/core-decoder-1.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
+compiled	language/runtime-1.2/frozen/portable-runtime-1.1.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
+authority	model/authorities/NIST-SHA256-examples.pdf	a vendored authority pinned by digest in model/authorities.toml (R6); validate-model rehashes it
+authority	model/authorities/NIST.FIPS.180-4.pdf	a vendored authority pinned by digest in model/authorities.toml (R6); validate-model rehashes it
+authority	model/authorities/UOR-GNAF-v1-draft.2.md	a vendored authority pinned by digest in model/authorities.toml (R6); validate-model rehashes it
+fixture	std-models/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	std-reasoning/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	stdlib/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	stdlib/expected/verify/preserve/audit.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
+fixture	tests/certification-library/MIGRATION.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+compiled	tests/golden/axiom-parser/accepted-wrapped.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
+compiled	tests/golden/axiom-parser/accepted.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
+compiled	tests/golden/axiom-parser/rejected.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
+compiled	tests/golden/canonical-json/values.txt	embedded by crates/lexlean/build.rs into the compiler-semantics ID (RP-10)
+fixture	tests/lcnf/README.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/negative/model-artifact-decode-budget/project/artifacts/lines.txt	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/negative/model-artifact-invalid-utf8/project/artifacts/vocabulary.txt	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/preservation-certificates/A-STATEMENTS.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/preservation-certificates/B-STATEMENTS.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/preservation-certificates/E-STATEMENTS.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/preservation-library/MIGRATION.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/runtime-library/ARRAYS.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/runtime-library/LAWS.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/runtime-library/MIGRATION.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/runtime-library/REGIONS.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/rust-runtime-golden/transcript.txt	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/semantic-json-depth/README.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/stdlib/sha256/README.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/text-laws/MIGRATION.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text
+fixture	tests/tooling/README.md	a test fixture or its record, read by cases; audit-errors scans its Markdown and text

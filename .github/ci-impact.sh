@@ -5,11 +5,12 @@
 #
 #   ci-impact.sh classify BASELINE CANDIDATE
 #       prints `docs` when the tree of CANDIDATE differs from the tree of
-#       BASELINE only in the documentation paths below, each modified in
-#       place as a regular file of mode 100644, and otherwise prints `full`
-#       and the first reason, tab-separated. It exits 0 either way; any other
-#       exit, or any other output, is no decision, and a caller treats it as
-#       `full`.
+#       BASELINE only in documentation paths of the inventory BASELINE
+#       commits, each modified in place as a regular file of mode 100644, or
+#       in Markdown files under docs/ added or deleted under the controls
+#       below, and otherwise prints `full` and the first reason,
+#       tab-separated. It exits 0 either way; any other exit, or any other
+#       output, is no decision, and a caller treats it as `full`.
 #
 #   ci-impact.sh classify-as BASELINE CANDIDATE
 #       the same verdict, by the classifier as BASELINE commits it (none is
@@ -29,37 +30,55 @@
 #       what the `repro` job of `reproducibility.yml` runs (below), written
 #       to GITHUB_OUTPUT as `route` (`full` or `docs`) and `baseline`.
 #
-# Why these paths and no others: every reader of each was audited and runs
-# on the documentation route (§9.4, VERIFICATION.md):
-#   README.md       validate-model (audit-deferral, the R2 vocabulary of the
-#                   meta-gate, audit-documentation), RP-11 (its capability
-#                   claims), RP-12 (the crate package ships it as `readme`)
-#   docs/**/*.md    audit-documentation, RP-03 (the names Git tracks); only a
-#                   file Git already tracks there, edited in place
-#   the two logos   audit-documentation (README.md's image, and each logo's
-#                   type), RP-03 (the §7 tree, the names Git tracks)
-# all in honesty or the `documentation` job. No writer reads them, and no
-# example, golden file, oracle, export package or Lean module is built from
-# them, so their bytes reach no artifact the full gate compares. SPEC.md,
-# AGENTS.md, CHANGELOG.md, VERIFICATION.md, CONFORMANCE.md and ERRORS.md are
-# not documentation paths: they are normative, carry pinned authority, are
-# read by the release, or are written; nor are the Markdown files of
-# bootstrap/, examples/, tests/ or model/, which cases and fixtures read.
-# A path is added here only with the same audit, recorded in VERIFICATION.md,
-# and by a change that is itself qualified by the full gate: this file is not
-# a documentation path, and the caller runs the copy of the qualified
-# baseline, so a change to this list never decides its own route.
+# Which paths, and why. The inventory `.github/documentation-inventory.tsv`
+# names every tracked path that looks like documentation, an asset, a license
+# or a site configuration, with its class. The classifier reads the copy
+# BASELINE commits, so the inventory of a qualified commit decides, and a
+# candidate's change to it never decides its own route. Three classes are
+# documentation, each confined here to the one shape of path its audit
+# covered, whatever a row says (`documentation_class`); every reader of each
+# was audited and runs on the documentation route (§9.4, VERIFICATION.md), in
+# honesty or the `documentation` job:
+#   readme  README.md      validate-model (audit-deferral, the R2 vocabulary
+#                          of the meta-gate, audit-documentation,
+#                          audit-source-authority), RP-11 (its capability
+#                          claims), RP-12 (the crate package ships it as
+#                          `readme`)
+#   guide   docs/**/*.md   validate-model (audit-documentation, which reads
+#                          every Markdown file Git tracks under docs/,
+#                          audit-deferral, audit-source-authority), RP-03
+#   logo    the two logos  audit-documentation (README.md's image, and each
+#                          logo's type), RP-03
+# No writer reads them, and no example, golden file, oracle, export package
+# or Lean module is built from them, so their bytes reach no artifact the
+# full gate compares; `check_documentation_inventory.py` refuses a manifest
+# or an `include_str!` that would read one. SPEC.md, AGENTS.md, CHANGELOG.md,
+# VERIFICATION.md, CONFORMANCE.md and ERRORS.md are not documentation: they
+# are written, normative, carry pinned authority, or are read by the
+# release; nor are the Markdown files of bootstrap/, examples/, tests/ or
+# model/, which cases and fixtures read. Every class but the three, a path
+# the inventory does not name, and an inventory that cannot be read are
+# `full`. A path moves to a documentation class only with the same audit,
+# recorded in VERIFICATION.md, by a change the full gate qualifies: neither
+# this file nor the inventory is a documentation path.
 #
 # Renames are not detected (`--no-renames`): a renamed file is the deletion
-# of one path and the addition of another, and neither is a modification of a
-# documentation path. An added or deleted path, a mode change, a symbolic
-# link, a submodule, a type change, an identical tree, and a path outside the
-# list are each `full`.
+# of one path and the addition of another. A mode change, a symbolic link, a
+# submodule, a type change and an identical tree are each `full`. An added
+# path is documentation only when it is a regular file of mode 100644, a
+# Markdown file under docs/ whose every component is a plain ASCII name
+# (letters, digits, `.`, `_` and `-`, never first `.` or `-`), that no other
+# path of the candidate equals but for case, and that the candidate's
+# inventory adds as a `guide` row. A deleted path is documentation only when
+# the baseline's inventory classes it `guide`, no file of the candidate
+# names its file name (so nothing is left pointing at it), and the
+# candidate's inventory drops its row. The candidate's inventory may differ
+# from the baseline's by those rows and nothing else.
 set -euo pipefail
 
-documentation_paths=(README.md assets/lexlean-logo.png assets/lexlean-logo.svg)
-# A Markdown file (`.md`) at any depth under one of these directories.
-documentation_trees=(docs/)
+inventory_path=.github/documentation-inventory.tsv
+# The classes of the inventory; a row of any other is a malformed inventory.
+inventory_classes=' readme guide logo generated contract release license ci authority compiled fixture '
 rows_file=${LEXLEAN_CI_ROWS:-.github/vv-rows.json}
 repo=${REPO:-}
 
@@ -87,23 +106,119 @@ ci_provider_read() {
 
 ci_reuse_note() { printf 'CI reuse: %s\n' "$*" >&2; }
 
-is_documentation_path() {
-  local path=$1 allowed
-  for allowed in "${documentation_paths[@]}"; do
-    [ "$path" = "$allowed" ] && return 0
-  done
-  for allowed in "${documentation_trees[@]}"; do
+# Whether PATH, of inventory class CLASS, is documentation: the class is one
+# of the three, and the path has the one shape that class's audit covered,
+# so a row that puts a path in the wrong class changes nothing.
+documentation_class() {
+  case "$1" in
+    readme) [ "$2" = README.md ] ;;
     # Git names no path with a `.` or `..` component, so a prefix is a tree.
-    case "$path" in
-      "$allowed"*.md) return 0 ;;
-    esac
+    guide) case "$2" in docs/*.md) return 0 ;; esac; return 1 ;;
+    logo) [ "$2" = assets/lexlean-logo.png ] || [ "$2" = assets/lexlean-logo.svg ] ;;
+    *) return 1 ;;
+  esac
+}
+
+# Whether PATH is a plain name: `/`-separated components of ASCII letters,
+# digits, `.`, `_` and `-`, none first `.` or `-` (so no hidden file, no
+# option, no space, newline, quote or other script), at most 200 bytes.
+plain_path() {
+  local LC_ALL=C
+  [ "${#1}" -le 200 ] && [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$ ]] \
+    && portable_path "$1"
+}
+
+# Whether every component of PATH can be checked out on Windows, a supported
+# host the documentation route does not run: no component ends in `.` (Windows
+# drops it, so `dir.` and `dir` collide), and no component's stem, the part
+# before its first `.`, is a reserved device name in any case (`CON.md` and
+# `aux.notes.md` name the device). PATH is already plain ASCII, so the
+# reserved characters and trailing spaces cannot occur.
+portable_path() {
+  local LC_ALL=C part stem
+  local -a parts
+  IFS=/ read -r -a parts <<< "$1"
+  for part in "${parts[@]}"; do
+    [[ "$part" != *. ]] || return 1
+    stem=${part%%.*}
+    stem=${stem^^}
+    [[ ! "$stem" =~ ^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])$ ]] || return 1
   done
+}
+
+# Whether PATH may be a row of the inventory: a plain name, but that a
+# component may begin with `.` (`.github/`); Git names no `.` or `..`.
+inventory_row_path() {
+  local LC_ALL=C
+  [ "${#1}" -le 200 ] && [[ "$1" =~ ^[A-Za-z0-9_.][A-Za-z0-9._-]*(/[A-Za-z0-9_.][A-Za-z0-9._-]*)*$ ]]
+}
+
+# Whether PATH is a name an added guide may have: a plain name under docs/
+# whose last component ends in `.md`.
+plain_guide_path() {
+  plain_path "$1" && documentation_class guide "$1"
+}
+
+# The rows of the inventory TREE commits into `inventory_class` (path to
+# class); fails on no inventory, a row that is not `class<TAB>path<TAB>readers`
+# with each field present, an unknown class, a path that is no row path, a
+# path twice, and an inventory with no row.
+declare -A inventory_class=()
+load_inventory() {
+  local tree=$1 text line class path readers rest tabs
+  inventory_class=()
+  text=$(git cat-file blob "$tree:$inventory_path" 2>/dev/null) || return 1
+  while IFS= read -r line; do
+    case "$line" in '' | '#'*) continue ;; esac
+    tabs=${line//[^$'\t']/}
+    [ "${#tabs}" -eq 2 ] || return 1
+    IFS=$'\t' read -r class path readers rest <<< "$line"
+    [ -n "$class" ] && [ -n "$path" ] && [ -n "$readers" ] && [ -z "$rest" ] || return 1
+    case "$inventory_classes" in *" $class "*) ;; *) return 1 ;; esac
+    inventory_row_path "$path" || return 1
+    [ -z "${inventory_class[$path]+set}" ] || return 1
+    inventory_class[$path]=$class
+  done <<< "$text"
+  [ "${#inventory_class[@]}" -gt 0 ]
+}
+
+# The inventory TREE commits, but the rows of the paths named by DROP (plain
+# paths, one per line).
+inventory_without() {
+  git cat-file blob "$1:$inventory_path" | awk -F'\t' -v drop="$2" '
+    BEGIN { n = split(drop, list, "\n"); for (i = 1; i <= n; i++) if (list[i] != "") gone[list[i]] = 1 }
+    /^#/ || !($2 in gone) { print }'
+}
+
+# Whether the file TREES lists (NUL-separated) holds two paths under docs/,
+# or two directories holding them, that differ only in case, or a path there
+# that is not plain: on a file system that folds case one would replace the
+# other, and nothing the gate reads would say so.
+docs_case_collision() {
+  local listing=$1 path prefix part key
+  local -A seen=()
+  local -a parts
+  while IFS= read -r -d '' path; do
+    case "${path,,}" in docs/*) ;; *) continue ;; esac
+    plain_path "$path" || return 0
+    prefix=''
+    IFS=/ read -r -a parts <<< "$path"
+    for part in "${parts[@]}"; do
+      prefix=${prefix:+$prefix/}$part
+      key=${prefix,,}
+      if [ -n "${seen[$key]+set}" ] && [ "${seen[$key]}" != "$prefix" ]; then
+        return 0
+      fi
+      seen[$key]=$prefix
+    done
+  done < "$listing"
   return 1
 }
 
 # The verdict for BASELINE and CANDIDATE, as described above.
 classify() (
-  local baseline=$1 candidate=$2 base_tree head_tree meta path old_mode new_mode status count=0 listing
+  local baseline=$1 candidate=$2 base_tree head_tree meta path old_mode new_mode status count=0
+  local listing tree_listing class inventory_changed=false added='' deleted='' rows name
   base_tree=$(git rev-parse --verify --quiet "$baseline^{tree}") || {
     printf 'full\tthe baseline %s is not a commit here\n' "$baseline"
     return 0
@@ -116,16 +231,21 @@ classify() (
     printf 'full\tthe trees are identical: there is no documentation change to route\n'
     return 0
   fi
+  # The baseline's inventory decides which paths are documentation.
+  if ! load_inventory "$base_tree"; then
+    printf 'full\tthe baseline %s carries no readable documentation inventory (%s)\n' "$baseline" "$inventory_path"
+    return 0
+  fi
   # `-z` keeps every byte of a path, so a name with a newline, a tab or a
   # quote is compared as it is and never as Git would quote it.
   # Capture the complete NUL-delimited listing before making a decision.
   # Process substitution hides git's exit status, so a partial listing
   # followed by a failure could otherwise admit a mixed change.
-  listing=$(mktemp) || {
+  listing=$(mktemp) && tree_listing=$(mktemp) || {
     printf 'full\tthe difference of the two trees could not be listed\n'
     return 0
   }
-  trap 'rm -f -- "$listing"' EXIT
+  trap 'rm -f -- "$listing" "$tree_listing"' EXIT
   if ! git diff-tree -r -z --no-renames --raw "$base_tree" "$head_tree" > "$listing"; then
     printf 'full\tthe difference of the two trees could not be listed\n'
     return 0
@@ -138,19 +258,47 @@ classify() (
     count=$((count + 1))
     # `:<old mode> <new mode> <old blob> <new blob> <status>`
     read -r old_mode new_mode _ _ status <<< "${meta#:}"
-    if [ "$status" != M ]; then
-      printf 'full\t%q is not modified in place (status %s)\n' "$path" "$status"
-      return 0
-    fi
-    if [ "$old_mode" != 100644 ] || [ "$new_mode" != 100644 ]; then
-      printf 'full\t%q is not a regular file of mode 100644 on both sides (%s to %s)\n' \
-        "$path" "$old_mode" "$new_mode"
-      return 0
-    fi
-    if ! is_documentation_path "$path"; then
-      printf 'full\t%q is not a documentation path\n' "$path"
-      return 0
-    fi
+    case "$status" in
+      M)
+        if [ "$old_mode" != 100644 ] || [ "$new_mode" != 100644 ]; then
+          printf 'full\t%q is not a regular file of mode 100644 on both sides (%s to %s)\n' \
+            "$path" "$old_mode" "$new_mode"
+          return 0
+        fi
+        if [ "$path" = "$inventory_path" ]; then
+          inventory_changed=true
+          continue
+        fi
+        class=${inventory_class[$path]:-}
+        if ! documentation_class "$class" "$path"; then
+          if [ -n "$class" ]; then
+            printf 'full\t%q is not a documentation path (the inventory classes it `%s`)\n' "$path" "$class"
+          else
+            printf 'full\t%q is not a documentation path (the inventory does not name it)\n' "$path"
+          fi
+          return 0
+        fi
+        ;;
+      A)
+        if [ "$new_mode" != 100644 ] || ! plain_guide_path "$path"; then
+          printf 'full\t%q is not modified in place (status A): an added path is documentation only as a regular file of mode 100644 named as a Markdown file under docs/ with a plain name\n' "$path"
+          return 0
+        fi
+        added+="$path"$'\n'
+        ;;
+      D)
+        class=${inventory_class[$path]:-}
+        if [ "$old_mode" != 100644 ] || [ "$class" != guide ] || ! documentation_class guide "$path"; then
+          printf 'full\t%q is not modified in place (status D): a deleted path is documentation only as a `guide` of the inventory\n' "$path"
+          return 0
+        fi
+        deleted+="$path"$'\n'
+        ;;
+      *)
+        printf 'full\t%q is not modified in place (status %s)\n' "$path" "$status"
+        return 0
+        ;;
+    esac
   done < "$listing"
   # A truncated record or an empty listing of different trees decides nothing.
   if [ -n "$meta" ]; then
@@ -161,6 +309,57 @@ classify() (
     printf 'full\tthe difference of the two trees could not be listed\n'
     return 0
   fi
+  if [ -z "$added$deleted" ]; then
+    if [ "$inventory_changed" = true ]; then
+      printf 'full\t%s changed, and no documentation path was added or deleted\n' "$inventory_path"
+      return 0
+    fi
+    printf 'docs\n'
+    return 0
+  fi
+  # A path added or deleted: the candidate's inventory records exactly that,
+  # and nothing else of it moved.
+  if [ "$inventory_changed" != true ]; then
+    printf 'full\t%s does not record the documentation paths added or deleted\n' "$inventory_path"
+    return 0
+  fi
+  local base_rest head_rest
+  base_rest=$(inventory_without "$base_tree" "$deleted") && head_rest=$(inventory_without "$head_tree" "$added") || {
+    printf 'full\tthe inventories could not be read\n'
+    return 0
+  }
+  if [ "$base_rest" != "$head_rest" ]; then
+    printf 'full\t%s differs from the baseline'"'"'s in more than the rows of the guides added or deleted\n' "$inventory_path"
+    return 0
+  fi
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    rows=$(git cat-file blob "$head_tree:$inventory_path" | awk -F'\t' -v p="$path" '!/^#/ && $2 == p') || rows=''
+    if [ "$(printf '%s\n' "$rows" | grep -c .)" -ne 1 ] \
+      || ! printf '%s\n' "$rows" | grep -qxE "guide"$'\t'"[^"$'\t'"]+"$'\t'"[^"$'\t'"]+"; then
+      printf 'full\t%q is added without exactly one `guide` row of %s that names its readers\n' "$path" "$inventory_path"
+      return 0
+    fi
+  done <<< "$added"
+  if [ -n "$added" ]; then
+    if ! git ls-tree -r -z --name-only "$head_tree" > "$tree_listing" || docs_case_collision "$tree_listing"; then
+      printf 'full\ttwo paths under docs/ of the candidate differ only in case, or could not be listed\n'
+      return 0
+    fi
+  fi
+  # Nothing of the candidate may still name a deleted guide by its file name:
+  # a link, a manifest, a script or prose left pointing at nothing.
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    name=${path##*/}
+    if git grep -q -F -e "$name" "$head_tree" --; then
+      printf 'full\t%q is deleted, and a file of the candidate still names %s\n' "$path" "$name"
+      return 0
+    elif [ "$?" -ne 1 ]; then
+      printf 'full\tthe candidate could not be searched for %q\n' "$name"
+      return 0
+    fi
+  done <<< "$deleted"
   printf 'docs\n'
 )
 

@@ -114,8 +114,7 @@ definition{
     | CoreSyntax::ArmShape.value calculusShape => (TargetSemantics::destruct calculusShape value)
     | CoreSyntax::ArmShape.closure function captured => (match (closureParts value)
       | Option.none => (ctor Option.none [(List TargetSyntax::Value)])
-      | Option.some parts => (if ((first parts) =? function) then (if ((prim length (second parts) : Nat) =? captured) then (ctor Option.some [(List TargetSyntax::Value)] (second parts)) else (ctor Option.none [(List TargetSyntax::Value)])) else (ctor Option.none [(List TargetSyntax::Value)])))),
-  axioms: [Classical.choice, Quot.sound, propext]
+      | Option.some parts => (if ((first parts) =? function) then (if ((prim length (second parts) : Nat) =? captured) then (ctor Option.some [(List TargetSyntax::Value)] (second parts)) else (ctor Option.none [(List TargetSyntax::Value)])) else (ctor Option.none [(List TargetSyntax::Value)]))))
 }
 
 definition{

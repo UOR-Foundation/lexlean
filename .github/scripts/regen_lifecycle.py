@@ -60,6 +60,10 @@ HEADERS = {
         '      contents: write\n'
         '      actions: write\n'
         '      pull-requests: read\n'
+        "    # The link between the delivery step's `head` and the workflow's declared\n"
+        "    # output: a job passes on only the step outputs it maps.\n"
+        '    outputs:\n'
+        '      head: ${{ steps.deliver.outputs.head }}\n'
         '    steps:\n'
     ),
 }
@@ -177,7 +181,7 @@ STEPS = {
             '          set -euo pipefail\n'
             '          cargo build -q -p lexlean\n'
             '          L="$PWD/target/debug/lexlean"\n'
-            '          for p in bootstrap stdlib compiler; do (cd "$p" && "$L" lock); done\n'
+            '          for p in bootstrap stdlib compiler spec; do (cd "$p" && "$L" lock); done\n'
         ),
         (
             'name: Run the write recipes\n'
@@ -209,7 +213,7 @@ STEPS = {
             '          # Every writer refreshes the locks, because its recipes read them; one\n'
             '          # writer reports them, or `combine` sees three parts write one path.\n'
             '          if [ "${{ matrix.writer }}" != production-export ]; then\n'
-            '            git reset -q -- bootstrap/lexlean.lock stdlib/lexlean.lock compiler/lexlean.lock\n'
+            '            git reset -q -- bootstrap/lexlean.lock stdlib/lexlean.lock compiler/lexlean.lock spec/lexlean.lock\n'
             '          fi\n'
             '          # The staged change as a bounded patch set: no renames, so every\n'
             '          # path a part touches is named; NUL-delimited paths, including\n'
@@ -565,6 +569,7 @@ STEPS = {
         ),
         (
             'name: Commit the regenerated tree to the pull request and run the gate there\n'
+            '        id: deliver\n'
             '        shell: bash\n'
             '        env:\n'
             '          GH_TOKEN: ${{ github.token }}\n'
