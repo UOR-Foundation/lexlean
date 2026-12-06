@@ -24,6 +24,14 @@ and Unreleased holds what has landed since.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
+- A release cut lands again (#673). `cut.yml` waits for the gate on, merges and tags the head
+  `regenerate.yml` delivered, read as `needs.regenerate.outputs.head`; but a called workflow
+  passes on only the outputs it declares, and `regenerate.yml` declared none, so `head` was empty
+  and every cut stopped after its regeneration (cut run 47109735950 for `v0.4.6`). The delivery
+  step now has an `id`, the `deliver` job maps its `head`, and `on.workflow_call.outputs`
+  declares it. `test_cut_land.py` traces every output a workflow reads from a called local
+  workflow to the step that writes it and refuses a missing link.
+
 - `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
   order: an edit links again only the modules from the first one changed onward, their shared state
   restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`
@@ -97,6 +105,13 @@ and Unreleased holds what has landed since.
   with or without `production-data`: there `main` returns instead of calling `proc_exit` and the
   module exports `__main_void`, so a host that cannot wait on stdin enters one instance once for
   each request.
+- A core module 2 row's `eqn_info` is checked against the row it belongs to, not only for
+  range (#552): its group names the row, its type is the row's type (compared as a term, up to a
+  `let` the constant writes as a `have`), and its universe parameters are the row's, as the pinned
+  Lean's `Structural.registerEqnsInfo` records it. A record left on other in-range nodes was
+  accepted and refused only by Lean's equation generation at certification; it is now refused at
+  link (`LLI9001`). Its value is still checked for range only: a recursive call made only inside a
+  proof leaves the recorded value naming no definition of its group.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,
@@ -115,6 +130,29 @@ and Unreleased holds what has landed since.
   std differential (`RB-20`). The preservation library's `RustCorr`, `RustLemmas`, and `Primitives`
   modules gain the cases of the new constructors; the compiler-semantics ID moves, and the records
   bound to it are regenerated.
+- Conversions of a `Nat` in language 1.2 (#652, `SM-45`):
+  `to_int` takes a `Nat` to the `Int` it denotes, rendered as `Int.ofNat`, and
+  `checked_convert` takes a `Nat` to `Option` of a fixed-width type, rendered as the runtime's
+  existing checked conversion of that `Int`. This is a range check on the mathematical value,
+  never a reinterpretation of bits, and adds no runtime declaration or axiom. Production
+  refuses both (`LLT4005`): production `Nat` is 64-bit unsigned and `Int` 64-bit signed.
+  Language 1.1 refuses both (`LLT4001`). Every other conversion is unchanged. `semantic_ir`
+  moves from 17 to 18 and `lean_backend` from 23 to 24, so the language-1.2
+  compiler-semantics ID moves.
+- Every string has one canonical notation, NFC and free of the scalars §12.1 forbids (`AU-15`,
+  #653): `quote` writes the scalars of the new escape set `language/notation-1.2.toml` (what §12.1
+  forbids, and every scalar whose Unicode 17.0.0 NFC quick check is not Yes or whose canonical
+  combining class is not zero) as `\uhhhh`, or as the new `\Uhhhhhhhh` beyond the Basic
+  Multilingual Plane, and the reader takes `\U` with exactly eight digits, refusing a surrogate or
+  a value beyond U+10FFFF with `LLP2001`. The escape set is a file of the language-1.2
+  compiler-semantics tree, so the language-1.2 ID moves; the certified bootstrap roots `lexText`
+  and `quoteText` (`BS-22`) implement the same contract over the same set. A reader of language
+  1.2 from before this release (v0.4.3) refuses `\U` with `LLP2001`. Canonical JSON is unchanged.
+- `fmt` and `migrate` never change the value of a string (`LX-02`, #653): a source whose NFC
+  normalization would rewrite a scalar inside a quoted string of a module payload (a notation or
+  data-form string) is refused with `LLL1003` at that string, its help naming the `\u` and `\U`
+  escapes; prose still folds. Before, `fmt` normalized before it computed the IR it compared, so
+  it rewrote such a string (raw U+F900 to U+8C48) unseen.
 - `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
   backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
   new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`

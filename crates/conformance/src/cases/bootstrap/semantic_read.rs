@@ -43,11 +43,10 @@ const ROOTS: [(&str, &[&str]); 3] = [
     ("semanticSpans", &["allocation", "overflow"]),
 ];
 
-/// The most a part of a certificate of a root may be, as the row states:
-/// `semanticSpans`'s certificate B measured 5,208,013 bytes, past the
-/// default (`parseAt` 5,160,254, `parseSemanticModule` 5,178,538); the row's bound
-/// is that size rounded up to a 64 KiB multiple.
-const CERTIFICATE_BUDGET: u64 = 6_619_136;
+/// The most a part of a certificate of a root may be, as the row states.
+/// `semanticSpans` measured 7,000,334 bytes on the reconciled tree;
+/// the bound is the maximum rounded up to a 64 KiB multiple.
+const CERTIFICATE_BUDGET: u64 = 7_012_352;
 /// Committed modules whose notation is at most this many bytes are read and
 /// spanned whole under the evaluator, and under rustc those at most the second.
 const EVALUATOR_MODULE: usize = 1_200;

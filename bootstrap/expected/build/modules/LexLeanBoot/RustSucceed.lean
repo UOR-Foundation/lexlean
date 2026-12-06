@@ -13,7 +13,7 @@ set_option maxHeartbeats 1000000000
 set_option linter.constructorNameAsVariable false
 namespace LexLeanBoot.RustSucceed
 
-@[expose] public def overflowAt (_seed : Nat) : LexLeanBoot.RustValidate.Origin := ({ element := (LexLeanRuntime.utf8Encode ("overflow") : ByteArray), width := Option.none } : LexLeanBoot.RustValidate.Origin)
+@[expose] public def overflowAt (_seed : Nat) : LexLeanBoot.RustValidate.Origin := ({ element := (LexLeanRuntime.utf8Encode ("overflow") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) } : LexLeanBoot.RustValidate.Origin)
 
 @[expose] public def succeeded (value : LexLeanBoot.RustAst.Expr) : LexLeanBoot.RustAst.Expr := LexLeanBoot.RustAst.Expr.EWrap (LexLeanBoot.RustValidate.WrapKind.WkSucceed) (value) (overflowAt (0))
 
