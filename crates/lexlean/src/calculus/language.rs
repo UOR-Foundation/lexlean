@@ -1206,10 +1206,22 @@ impl<'a> Printer<'a> {
                 let mut items = Vec::new();
                 for (at, (field, field_ty)) in fields.iter().zip(types).enumerate() {
                     let value = self.literal(field, field_ty)?;
-                    items.push(self.language.inline(
-                        "lit/adt/field",
-                        &typed()?.t("i", at.to_string()).t("value", value),
-                    )?);
+                    // P10h: a literal boxes a boxed field as construction does.
+                    let boxed = self.indirect(*index, *constructor, at)
+                        && self.language.has("lit/adt/field/indirect");
+                    items.push(
+                        self.language.inline(
+                            if boxed {
+                                "lit/adt/field/indirect"
+                            } else {
+                                "lit/adt/field"
+                            },
+                            &typed()?
+                                .t("i", at.to_string())
+                                .t("value", value)
+                                .t("ftype", self.ty(field_ty)?),
+                        )?,
+                    );
                 }
                 self.language.inline(
                     "lit/adt",
