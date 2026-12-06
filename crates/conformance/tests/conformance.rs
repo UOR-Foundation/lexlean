@@ -1396,6 +1396,16 @@ fn conformance_cl_40() {
 }
 
 #[test]
+fn conformance_cl_51() {
+    repo_conformance::cases::run("CL-51");
+}
+
+#[test]
+fn conformance_cl_52() {
+    repo_conformance::cases::run("CL-52");
+}
+
+#[test]
 fn conformance_se_01() {
     repo_conformance::cases::run("SE-01");
 }
@@ -2833,4 +2843,34 @@ fn conformance_ns_07() {
 #[test]
 fn conformance_sl_12() {
     repo_conformance::cases::run("SL-12");
+}
+
+#[test]
+fn conformance_pd_11() {
+    repo_conformance::cases::run("PD-11");
+}
+
+#[test]
+fn conformance_cl_41() {
+    repo_conformance::cases::run("CL-41");
+}
+
+#[test]
+fn conformance_ic_01() {
+    repo_conformance::cases::run("IC-01");
+}
+
+#[test]
+fn conformance_ic_02() {
+    repo_conformance::cases::run("IC-02");
+}
+
+#[test]
+fn conformance_ic_03() {
+    repo_conformance::cases::run("IC-03");
+}
+
+#[test]
+fn conformance_ic_04() {
+    repo_conformance::cases::run("IC-04");
 }

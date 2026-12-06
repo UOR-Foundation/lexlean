@@ -4027,3 +4027,119 @@ mod tests {
         assert!(!bytes.is_empty());
     }
 }
+
+/// A production root lowered to the calculus program, with the program's
+/// canonical bytes and κ-label: what every consumer of a root reads first.
+/// `production project` and `production build` print from it, `production
+/// run` interprets it, and the imperative core is lowered from it once per
+/// program κ ([`crate::calculus::language::lowered`]).
+pub struct KeptRoot {
+    pub lowered: Lowered,
+    /// The program's canonical bytes ([`Program::to_file_bytes`]).
+    pub program_bytes: Vec<u8>,
+    /// The κ-label of `program_bytes`.
+    pub program_kappa: crate::artifact::content_id::Kappa,
+}
+
+impl KeptRoot {
+    /// What the kept root holds, counted toward a kept process's memory
+    /// budget: the canonical bytes once, and the tree the bytes encode,
+    /// counted as those bytes again.
+    #[must_use]
+    pub fn weight(&self) -> usize {
+        2 * self.program_bytes.len()
+    }
+}
+
+/// How many lowered roots a thread keeps: the most recently used.
+pub const KEPT_ROOTS: usize = 4;
+
+std::thread_local! {
+    /// The roots this thread keeps, the most recently used last.
+    static KEPT: std::cell::RefCell<Vec<(crate::artifact::content_id::Kappa, std::sync::Arc<KeptRoot>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// How many roots this thread has lowered, kept or not.
+    static LOWERED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The name a root is kept under: a function of what the lowering reads.
+/// Today that is the checked project's semantic identity, the root, and the
+/// limits; callers do not see it, so it can narrow to the root's own
+/// declaration identity without changing them.
+fn kept_root_key(
+    semantic_id: crate::artifact::content_id::Kappa,
+    root: &str,
+    limits: &Limits,
+) -> crate::artifact::content_id::Kappa {
+    crate::artifact::content_id::Kappa::of(
+        format!(
+            "lexlean.kept-root/1\n{}\n{root}\n{limits:?}",
+            semantic_id.label()
+        )
+        .as_bytes(),
+    )
+}
+
+/// The root `root` of the checked project whose semantic identity is
+/// `semantic_id`, lowered: the one this thread keeps, or the one `lower`
+/// makes, which is then kept with its canonical bytes and their κ-label.
+/// A lowering is a function of what the key names, so a kept root is the
+/// root a fresh process lowers. A refusal is returned and never kept.
+///
+/// # Errors
+///
+/// What `lower` returns.
+pub fn kept_root<E>(
+    semantic_id: crate::artifact::content_id::Kappa,
+    root: &str,
+    limits: &Limits,
+    lower: impl FnOnce() -> Result<Lowered, E>,
+) -> Result<std::sync::Arc<KeptRoot>, E> {
+    let key = kept_root_key(semantic_id, root, limits);
+    let found = KEPT.with(|kept| {
+        let mut kept = kept.borrow_mut();
+        let at = kept.iter().position(|(held, _)| *held == key)?;
+        let entry = kept.remove(at);
+        let root = std::sync::Arc::clone(&entry.1);
+        kept.push(entry);
+        Some(root)
+    });
+    if let Some(root) = found {
+        return Ok(root);
+    }
+    let lowered = lower()?;
+    LOWERED.with(|count| count.set(count.get() + 1));
+    let program_bytes = lowered.program.to_file_bytes();
+    let program_kappa = crate::artifact::content_id::Kappa::of(&program_bytes);
+    let root = std::sync::Arc::new(KeptRoot {
+        lowered,
+        program_bytes,
+        program_kappa,
+    });
+    KEPT.with(|kept| {
+        let mut kept = kept.borrow_mut();
+        if kept.len() >= KEPT_ROOTS {
+            kept.remove(0);
+        }
+        kept.push((key, std::sync::Arc::clone(&root)));
+    });
+    Ok(root)
+}
+
+/// How many roots this thread has lowered: for `timing` and tests, never
+/// for an answer.
+#[must_use]
+pub fn roots_lowered() -> u64 {
+    LOWERED.with(std::cell::Cell::get)
+}
+
+/// What the roots this thread keeps weigh ([`KeptRoot::weight`]).
+#[must_use]
+pub fn kept_roots_weight() -> usize {
+    KEPT.with(|kept| kept.borrow().iter().map(|(_, root)| root.weight()).sum())
+}
+
+/// Forget every root this thread keeps.
+pub fn forget_kept_roots() {
+    KEPT.with(|kept| kept.borrow_mut().clear());
+}
