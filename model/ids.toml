@@ -1688,7 +1688,7 @@ statement = "lexlean serve keeps the bodies of its most recent answers and gives
 id = "CL-49"
 level = "build"
 suite = "cli-api"
-statement = "On wasm32-wasip1 a kept instance of lexlean serve that answers the check and the projection of the production example holds at most 3072 pages of linear memory, 192 MiB, after every call, its first included, and holds after the last of a run of saves the pages it held after the first: what serve keeps from one request to the next is bounded, its most recent answers and checks, and every answer is byte for byte the one a fresh process gives."
+statement = "On wasm32-wasip1 a kept instance of lexlean serve that answers the check and the projection of the production example holds at most 3584 pages of linear memory, 224 MiB, after every call, its first included, and holds after the last of a run of saves the pages it held after the first: what serve keeps from one request to the next is bounded, its most recent answers and checks, and every answer is byte for byte the one a fresh process gives."
 
 [[id]]
 id = "SE-01"

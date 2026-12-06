@@ -18,7 +18,7 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
-- A kept WASI instance of `serve` answering the check and the projection holds at most 192 MiB of
+- A kept WASI instance of `serve` answering the check and the projection holds at most 224 MiB of
   linear memory and does not grow as saves repeat (`CL-49`, §23.4): the label of the embedded tree
   is taken without holding the rows read to their data form beside its message.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question

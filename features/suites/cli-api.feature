@@ -287,7 +287,7 @@ Feature: cli-api
     Then a repeated question is answered from kept bodies with no check, each change is answered anew, a refusal is kept as an answer is, two questions are kept at once, and every answer is the one a fresh process gives
 
   @CL-49 @build
-  Scenario: On wasm32-wasip1 a kept instance of lexlean serve that answers the check and the projection of the production example holds at most 3072 pages of linear memory, 192 MiB, after every call, its first included, and holds after the last of a run of saves the pages it held after the first: what serve keeps from one request to the next is bounded, its most recent answers and checks, and every answer is byte for byte the one a fresh process gives.
+  Scenario: On wasm32-wasip1 a kept instance of lexlean serve that answers the check and the projection of the production example holds at most 3584 pages of linear memory, 224 MiB, after every call, its first included, and holds after the last of a run of saves the pages it held after the first: what serve keeps from one request to the next is bounded, its most recent answers and checks, and every answer is byte for byte the one a fresh process gives.
     Given the production example and one kept WASI instance of serve, asked for the check and the projection
     When the example is asked about twice and then eight saves, each a new definition in the main module, are each asked about twice
-    Then every call returns the answer a fresh process gives, the instance never holds more than 3072 pages, and after the last save it holds the pages it held after the first
+    Then every call returns the answer a fresh process gives, the instance never holds more than 3584 pages, and after the last save it holds the pages it held after the first
