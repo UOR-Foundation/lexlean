@@ -46,7 +46,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "Compilation normalizes CRLF and lone CR to LF, then requires Unicode NFC. A non-NFC file is rejected by `check` with a fix-it; `fmt` rewrites it canonically." (nil String))
+      (cons "Compilation normalizes CRLF and lone CR to LF, then requires Unicode NFC. A non-NFC file is rejected by `check` with a fix-it; `fmt` rewrites it canonically." (cons "`fmt` never changes the value of a string: when NFC would rewrite a scalar" (cons "inside a quoted string of a module payload (a string of the authoring notation," (cons "§17.21.2, or of a data-form argument), `fmt` refuses the source with `LLL1003`" (cons "at that string, its help naming the `\\u` and `\\U` escapes, and rewrites" (cons "nothing (`LX-02`); NFC is applied to the rest of the source, prose included." (nil String)))))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []

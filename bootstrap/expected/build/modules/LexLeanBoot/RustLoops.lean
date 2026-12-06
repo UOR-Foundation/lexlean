@@ -36,7 +36,7 @@ public structure Retarget where
   state : LexLeanBoot.RustValidate.Ty
   done : LexLeanBoot.RustValidate.Ty
 
-@[expose] public def callAt (_seed : Nat) : LexLeanBoot.RustValidate.Origin := ({ element := (LexLeanRuntime.utf8Encode ("expr:call") : ByteArray), width := Option.none } : LexLeanBoot.RustValidate.Origin)
+@[expose] public def callAt (_seed : Nat) : LexLeanBoot.RustValidate.Origin := ({ element := (LexLeanRuntime.utf8Encode ("expr:call") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) } : LexLeanBoot.RustValidate.Origin)
 
 @[expose] public def occurs : (subject : LexLeanBoot.RustAst.Expr) -> (me : Nat) -> Bool
   | LexLeanBoot.RustAst.Expr.ELit _ _, _me => false

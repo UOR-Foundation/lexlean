@@ -101,7 +101,7 @@ public theorem search_decreases (target : Nat) (low : Nat) (high : Nat) : (((Nat
 termination_by (LexLeanRuntime.subtract (high) (low) : Nat)
 decreasing_by all_goals first | (have __evidence := search_decreases (target) (low) (high) (__decrease0) (__decrease1); subst_vars; exact __evidence)
 
-public theorem rose_size : (roseSize (Nat) (Recursion.Syntax.Rose.node (1) ((Recursion.Syntax.Rose.node (2) (([] : List (Recursion.Syntax.Rose (Nat)))) :: (Recursion.Syntax.Rose.node (3) (([] : List (Recursion.Syntax.Rose (Nat)))) :: ([] : List (Recursion.Syntax.Rose (Nat))))))) = 3) := by
+public theorem rose_size : (roseSize (Nat) ((Recursion.Syntax.Rose.node (1) (((Recursion.Syntax.Rose.node (2) (([] : List (Recursion.Syntax.Rose (Nat)))) : Recursion.Syntax.Rose (Nat)) :: ((Recursion.Syntax.Rose.node (3) (([] : List (Recursion.Syntax.Rose (Nat)))) : Recursion.Syntax.Rose (Nat)) :: ([] : List (Recursion.Syntax.Rose (Nat)))))) : Recursion.Syntax.Rose (Nat))) = 3) := by
   rfl
 
 public theorem expression_size : (exprSize (Recursion.Syntax.Expr.block ((Recursion.Syntax.Stmt.assign ("x") (Recursion.Syntax.Expr.literal (1)) :: ([] : List (Recursion.Syntax.Stmt)))) (Recursion.Syntax.Expr.plus (Recursion.Syntax.Expr.literal (2)) (Recursion.Syntax.Expr.literal (3)))) = 5) := by

@@ -1883,9 +1883,19 @@ impl<'a> Walk<'a> {
                 let substituted = substitute(result, site.substitution);
                 self.construct(site, primitive_key(*operation), Some(&substituted));
                 // The analysis reads elaborated declarations, in which every
-                // widening conversion is the ordinary term it means
-                // (§17.12); one reaching here was not elaborated.
-                if operation.widening() {
+                // fixed-width widening conversion is the ordinary term it
+                // means (§17.12). Linking leaves exactly one `to_int` as
+                // itself, the exact `Int` of a `Nat` (`SM-45`), and no
+                // production target realizes it: its `Nat` is 64-bit unsigned
+                // and its `Int` 64-bit signed. Any other one was not
+                // elaborated.
+                if operation.kept_by_linking() {
+                    self.violation(
+                        site,
+                        primitive_key(*operation),
+                        "`to_int` of `Nat` (also inside `checked_convert` of `Nat`) has no production realization".to_owned(),
+                    );
+                } else if operation.widening() {
                     self.violation(
                         site,
                         primitive_key(*operation),
