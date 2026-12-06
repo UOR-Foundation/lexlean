@@ -279,3 +279,15 @@ Feature: cli-api
     Given the models example and one serve process kept across the requests, with times asked for
     When the same request is sent twice, then after the last module in order is edited, the first is edited, a module is added and imported, it is removed, the configuration changes, a module is refused while it links, and the first is edited again
     Then the repeat makes no check, the last module's edit links one module, the first module's edit links every module, a new configuration is refused for its stale lock as a fresh process refuses it, an added module links with the module importing it, a refused check keeps nothing, and every answer is the one a fresh process gives
+
+  @CL-41 @build
+  Scenario: lexlean production project answers a request naming `ts-std` with each package's `lexlean-package.json` (LexLean's manifest), npm's `package.json` (an ES module, private, with no dependencies), and `src/index.ts`, one ECMAScript module of the erasable TypeScript subset printed from the imperative core, while a Rust package keeps `package.json` as LexLean's manifest; and every package manifest is the canonical manifest byte for byte whether it is written whole or with its program's canonical bytes spliced in.
+    Given the production example, whose roots declare `ts-std`
+    When lexlean production project answers a request naming `rust-std` and `ts-std`
+    Then each `ts-std` package holds its three files, each Rust package keeps its layout, and every manifest equals its canonical bytes
+
+  @CL-47 @build
+  Scenario: lexlean production project answers `kt-std`: each root's package holds `src/commonMain/kotlin/<name>.kt`, `provenance.json` (`lexlean/kt-provenance/1`), and LexLean's manifest `lexlean-package.json` (`lexlean/kt-package/1`); the file is common Kotlin that joins the package named after the root's package and uses the Kotlin standard library only, printed by the generic printer from the language module, the target's Rust module holding no Kotlin text, with the same bytes on every run; the six files of the production example compile as one module, its `decide{}` theorems hold on the JVM, a fallible export returns an absent value exactly where the calculus overflows, and an export refuses an argument outside its type; and every calculus fixture with an observable outcome, rendered on `kt-std`, compiled and run on the JVM, returns the calculus interpreter's value, or an absent value exactly where it overflows.
+    Given the production example's six roots, the committed calculus fixtures, a Kotlin compiler and a JVM
+    When production project is asked for kt-std twice, the six files are compiled as one module and run the example's theorems, and every fixture is rendered on kt-std, compiled and run
+    Then each package holds exactly its three files with their specs, both runs give the same bytes, every theorem and refusal holds, every observable fixture equals the interpreter, and kt.rs holds no Kotlin text

@@ -24,6 +24,20 @@ allocation = true
 natural_bits = 64
 integer_bits = 64
 
+[[target]]
+id = "kt-std"
+statement = "Kotlin of the closed subset the kt-std language module prints, common Kotlin of language version 1.9 or later with the Kotlin standard library only, projected uncertified: heap allocation, 64-bit natural and integer representations as ULong and Long, overflow an absent value."
+allocation = true
+natural_bits = 64
+integer_bits = 64
+
+[[target]]
+id = "ts-std"
+statement = "TypeScript of the erasable subset with the ECMAScript standard library, projected uncertified: heap allocation, 64-bit natural and integer representations as range-checked bigint."
+allocation = true
+natural_bits = 64
+integer_bits = 64
+
 [[effect]]
 id = "allocation"
 statement = "The realization allocates heap storage; allocation failure stops it with an explicit failure."

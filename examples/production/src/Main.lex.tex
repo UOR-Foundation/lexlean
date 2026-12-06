@@ -11,7 +11,7 @@ definition{
   body: (prim checked_add left right : (Option UInt32)),
   axioms: [Quot.sound, propext],
   executable: true,
-  production: {effects: [], targets: [rust-core, rust-std]}
+  production: {effects: [], targets: [kt-std, rust-core, rust-std, ts-std]}
 }
 
 definition{
@@ -20,7 +20,7 @@ definition{
   result: Nat,
   body: (Kernel::area (ctor Kernel::Shape.rectangle width height)),
   executable: true,
-  production: {effects: [overflow], targets: [rust-core, rust-std]}
+  production: {effects: [overflow], targets: [kt-std, rust-core, rust-std, ts-std]}
 }
 
 definition{
@@ -29,7 +29,7 @@ definition{
   result: Nat,
   body: (Kernel::applyTwice (fun (number : Nat) => (number + number)) value),
   executable: true,
-  production: {effects: [overflow], targets: [rust-core, rust-std]}
+  production: {effects: [overflow], targets: [kt-std, rust-core, rust-std, ts-std]}
 }
 
 definition{
@@ -39,7 +39,7 @@ definition{
   body: (Kernel::countdown number 0),
   axioms: [Quot.sound, propext],
   executable: true,
-  production: {effects: [overflow], targets: [rust-core, rust-std]}
+  production: {effects: [overflow], targets: [kt-std, rust-core, rust-std, ts-std]}
 }
 
 definition{
@@ -48,7 +48,7 @@ definition{
   result: Nat,
   body: (Kernel::total values),
   executable: true,
-  production: {effects: [allocation, overflow, recursion], targets: [rust-std]}
+  production: {effects: [allocation, overflow, recursion], targets: [kt-std, rust-std, ts-std]}
 }
 
 definition{
@@ -57,7 +57,7 @@ definition{
   result: Nat,
   body: (Kernel::firstOr [Nat] values 0),
   executable: true,
-  production: {effects: [allocation], targets: [rust-std]}
+  production: {effects: [allocation], targets: [kt-std, rust-std, ts-std]}
 }
 
 theorem{name: quadruple_three, parameters: [], statement: ((quadruple 3) = 12), proof: decide{}}

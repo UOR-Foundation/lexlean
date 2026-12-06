@@ -58,9 +58,21 @@ Feature: production
     Then every recursive package has a row, no row is stale, and every harness stack covers its bound with the headroom
     And a harness stack below a bound is refused, and the harness on a quarter of its bound aborts
 
+  @PD-11 @build
+  Scenario: The registry declares the target `ts-std`, with allocation and 64-bit natural and integer representations, whose descriptor states the κ-labels of the TypeScript runtime and renderer; a root that declares it is eligible on it exactly when it is eligible on `rust-std`, and `production build` refuses it with `LLC0203`, since no certificate B relates its rendering to the lowered program.
+    Given the embedded production registry and the target descriptors
+    When the registry and the descriptors are read and a production build is asked for `ts-std`
+    Then `ts-std` is a 64-bit target with allocation, its descriptor names the TypeScript runtime and renderer, and the build is refused with LLC0203
+
   @PD-10 @build
   Scenario: The registry holds the effects `files` and `process` and one row per constructor of `LexLeanStd.Host::Request` naming the effect it realizes, so a production root whose closure builds a request admits that request's effect, and a root that does not, or that is declared for a target without allocation, fails with `LLT4005`.
     Given the production registry, the standard library's `Host` module, and the `host-effects` fixture
     When the request rows are compared with the module's constructors and a stated table, and the fixture's roots are analysed
     Then each root realizes exactly the effects of the requests it builds, through a call in another module too, and a root that only reads a request or builds `exit` realizes neither
     And a root that does not admit the effect of a request it builds, and a root that builds one for `rust-core`, each fail with `LLT4005`, and a type named `Request` in another module realizes nothing
+
+  @PD-15 @build
+  Scenario: The production registry declares `kt-std` with heap allocation and 64-bit natural and integer representations, so a production root is eligible on it exactly as on `rust-std`; its target descriptor states the κ-label of the runtime its language module `language/kt-1.2/KtLanguage.lex.tex` carries and a renderer digest over the generic printer, the target's module, and that language module; and `production build` refuses it with `LLC0203` before any Lean runs, because no certificate relates a Kotlin rendering to its program.
+    Given the production registry, the target descriptors, and the production example declaring kt-std beside rust-std on its six roots
+    When the kt-std row and descriptor are read, the example is built, and production build is asked for kt-std
+    Then kt-std allocates with 64-bit representations, its descriptor's runtime and renderer are its language module's, every root's kt-std eligibility row equals its rust-std row, and build refuses kt-std with LLC0203
