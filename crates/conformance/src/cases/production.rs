@@ -691,7 +691,15 @@ pub fn run(id: &str) {
                 .values()
                 .map(|target| (target.id.as_str(), target.allocation))
                 .collect();
-            assert_eq!(targets, [("rust-core", false), ("rust-std", true)]);
+            assert_eq!(
+                targets,
+                [
+                    ("kt-std", true),
+                    ("rust-core", false),
+                    ("rust-std", true),
+                    ("ts-std", true)
+                ]
+            );
             assert!(registry
                 .targets
                 .values()
@@ -740,7 +748,7 @@ pub fn run(id: &str) {
                 let production = &support::schema(schema)["$defs"][definition]["properties"];
                 assert_eq!(
                     strings(&production["targets"]["items"]["enum"]),
-                    ["rust-core", "rust-std"]
+                    ["kt-std", "rust-core", "rust-std", "ts-std"]
                 );
                 assert_eq!(
                     strings(&production["effects"]["items"]["enum"]),
