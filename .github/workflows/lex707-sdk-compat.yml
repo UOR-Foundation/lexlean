@@ -1,0 +1,43 @@
+name: LexLean 707 recorded SDK compatibility
+on:
+  push:
+    branches: ['qualify/707-sdk-pf26']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Verify exact backport and toolchain pins
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lex707-evidence"
+          test "$(git rev-parse HEAD^)" = "d891f35726bc9015093574dbd53ff26f17402cd7"
+          test "$(git rev-parse HEAD^^)" = "cce7271be1d21db322ca57456ea1e973302d7c63"
+          git diff --name-only HEAD^^ HEAD | tee "$RUNNER_TEMP/lex707-evidence/paths.txt"
+          printf '%s\n' .github/workflows/lex707-sdk-compat.yml crates/conformance/src/cases/declarations.rs crates/lexlean/src/backend/semantic.rs crates/lexlean/src/ir/semantic.rs > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/lex707-evidence/paths.txt"
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.32.1
+          rustup toolchain install
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Qualify DF-17 and preserve PF-26 on recorded SDK base
+        run: |
+          set -euo pipefail
+          rustc -vV | tee "$RUNNER_TEMP/lex707-evidence/rustc.txt"
+          lean --version | tee "$RUNNER_TEMP/lex707-evidence/lean.txt"
+          git rev-parse HEAD HEAD^ HEAD^^ > "$RUNNER_TEMP/lex707-evidence/source.txt"
+          cargo test --locked -p repo-conformance --test conformance conformance_df_17 -- --exact --nocapture 2>&1 | tee "$RUNNER_TEMP/lex707-evidence/df17.log"
+          cargo test --locked -p repo-conformance --test conformance conformance_pf_26 -- --exact --nocapture 2>&1 | tee "$RUNNER_TEMP/lex707-evidence/pf26.log"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: lex707-sdk-compatibility
+          path: ${{ runner.temp }}/lex707-evidence
+          if-no-files-found: error
