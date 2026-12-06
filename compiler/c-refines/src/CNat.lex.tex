@@ -1,0 +1,115 @@
+\begin{lexlean}{CNat}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: inU64,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (0 : Int) : Bool)) && (not (prim less_than (18446744073709551615 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: cU64Add,
+  parameters: [left : Int, right : Int],
+  result: Int,
+  body: (if (prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) then (prim subtract (prim subtract left (prim negate right : Int) : Int) (18446744073709551616 : Int) : Int) else (prim subtract left (prim negate right : Int) : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: natAddOverflows,
+  parameters: [left : Int, right : Int],
+  result: Bool,
+  body: (prim less_than (if (prim less_than (18446744073709551615 : Int) right : Bool) then (prim subtract (prim subtract (18446744073709551615 : Int) right : Int) (prim negate (18446744073709551616 : Int) : Int) : Int) else (prim subtract (18446744073709551615 : Int) right : Int)) left : Bool),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: natAddGuard,
+  parameters: [right : Int],
+  result: Int,
+  body: (if (prim less_than (18446744073709551615 : Int) right : Bool) then (prim subtract (prim subtract (18446744073709551615 : Int) right : Int) (prim negate (18446744073709551616 : Int) : Int) : Int) else (prim subtract (18446744073709551615 : Int) right : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: natSubCode,
+  parameters: [left : Int, right : Int],
+  result: Int,
+  body: (if (prim less_than left right : Bool) then (0 : Int) else (if (prim less_than left right : Bool) then (prim subtract (prim subtract left right : Int) (prim negate (18446744073709551616 : Int) : Int) : Int) else (prim subtract left right : Int))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: natSubSpec,
+  parameters: [left : Int, right : Int],
+  result: Int,
+  body: (if (prim less_than left right : Bool) then (0 : Int) else (prim subtract left right : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+theorem{
+  name: nat_add_test_sound,
+  parameters: [left : Int, right : Int],
+  statement: (((inU64 left) = true) -> (((inU64 right) = true) -> (((natAddOverflows left right) = true) -> ((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = true)))),
+  proof: linear_arithmetic{definitions: [inU64, natAddOverflows]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: nat_add_test_complete,
+  parameters: [left : Int, right : Int],
+  statement: (((inU64 left) = true) -> (((inU64 right) = true) -> (((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = true) -> ((natAddOverflows left right) = true)))),
+  proof: linear_arithmetic{definitions: [inU64, natAddOverflows]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: nat_add_value_exact,
+  parameters: [left : Int, right : Int],
+  statement: (((inU64 left) = true) -> (((inU64 right) = true) -> (((natAddOverflows left right) = false) -> ((cU64Add left right) = (prim subtract left (prim negate right : Int) : Int))))),
+  proof: linear_arithmetic{definitions: [cU64Add, inU64, natAddOverflows]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: nat_add_value_in_range,
+  parameters: [left : Int, right : Int],
+  statement: (((inU64 left) = true) -> (((inU64 right) = true) -> (((natAddOverflows left right) = false) -> ((inU64 (prim subtract left (prim negate right : Int) : Int)) = true)))),
+  proof: linear_arithmetic{definitions: [inU64, natAddOverflows]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: nat_add_guard_exact,
+  parameters: [right : Int],
+  statement: (((inU64 right) = true) -> ((natAddGuard right) = (prim subtract (18446744073709551615 : Int) right : Int))),
+  proof: linear_arithmetic{definitions: [inU64, natAddGuard]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: nat_sub_refines,
+  parameters: [left : Int, right : Int],
+  statement: (((inU64 left) = true) -> (((inU64 right) = true) -> ((natSubCode left right) = (natSubSpec left right)))),
+  proof: linear_arithmetic{definitions: [inU64, natSubCode, natSubSpec]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: nat_sub_in_range,
+  parameters: [left : Int, right : Int],
+  statement: (((inU64 left) = true) -> (((inU64 right) = true) -> ((inU64 (natSubCode left right)) = true))),
+  proof: linear_arithmetic{definitions: [inU64, natSubCode]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
