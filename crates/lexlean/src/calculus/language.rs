@@ -197,6 +197,9 @@ fn push_lines(lines: &[(usize, String)], out: &mut String) {
     }
 }
 
+/// The lines that declare a record, and the lines of its functions (P10h).
+type AdtLines = (Vec<(usize, String)>, Vec<(usize, String)>);
+
 /// A function's printed result type, its printed parameters, and the lines a
 /// looped body starts with.
 type Signature = (String, Vec<String>, Vec<(usize, String)>);
@@ -1674,6 +1677,8 @@ impl<'a> Printer<'a> {
             ];
             if indirect && lang.has(&format!("read/{shape_key}/indirect")) {
                 keys.insert(0, format!("read/{shape_key}/indirect"));
+                // A boxed read names the field type, to open the box.
+                read_holes = read_holes.t("type", self.ty(ty)?);
             }
             let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
             let read = lang.inline_lines(lang.row_or(&keys)?, &read_holes)?;
@@ -1792,8 +1797,9 @@ impl<'a> Printer<'a> {
         Ok(out)
     }
 
-    /// The `adt` row of one ADT.
-    fn adt(&self, index: usize, adt: &super::Adt) -> Result<Vec<(usize, String)>, String> {
+    /// The `adt` row of one ADT, and its `adt/ops` row (P10h) when the
+    /// language states one (empty otherwise).
+    fn adt(&self, index: usize, adt: &super::Adt) -> Result<AdtLines, String> {
         let lang = self.language;
         let mut cases = Vec::new();
         for (tag, fields) in adt.constructors.iter().enumerate() {
@@ -1895,7 +1901,12 @@ impl<'a> Printer<'a> {
             }
             holes = holes.l("takes", takes);
         }
-        render(lang.row(key)?, &holes)
+        let ops = if lang.has("adt/ops") {
+            render(lang.row("adt/ops")?, &holes)?
+        } else {
+            Vec::new()
+        };
+        Ok((render(lang.row(key)?, &holes)?, ops))
     }
 
     /// Every type the program names, declared once each in dependency order:
@@ -2009,12 +2020,36 @@ impl<'a> Printer<'a> {
                     .adts
                     .get(*index as usize)
                     .map_or_else(|| fail(format!("no ADT {index}")), Ok)?;
-                for fields in &adt.constructors {
-                    for field in fields {
-                        self.declare(field, members, seen, out)?;
+                // P10h: a language that states `adt/ops` declares a record in
+                // parts, so a boxed field may hold a type built from the
+                // record: the record (its fields by box are pointers), then
+                // the types it holds by box and each box, then its functions.
+                let parts = lang.has("adt/ops");
+                let boxed = |tag: usize, at: usize| parts && self.indirect(*index, tag as u64, at);
+                for (tag, fields) in adt.constructors.iter().enumerate() {
+                    for (at, field) in fields.iter().enumerate() {
+                        if !boxed(tag, at) {
+                            self.declare(field, members, seen, out)?;
+                        }
                     }
                 }
-                out.extend(self.adt(*index as usize, adt)?);
+                let (head, ops) = self.adt(*index as usize, adt)?;
+                out.extend(head);
+                let mut boxes = BTreeSet::new();
+                for (tag, fields) in adt.constructors.iter().enumerate() {
+                    for (at, field) in fields.iter().enumerate() {
+                        if boxed(tag, at) {
+                            self.declare(field, members, seen, out)?;
+                            if boxes.insert(type_key(field)) {
+                                out.extend(render(
+                                    lang.row("adt/box")?,
+                                    &Holes::default().t("type", self.ty(field)?),
+                                )?);
+                            }
+                        }
+                    }
+                }
+                out.extend(ops);
                 return Ok(());
             }
             Ty::Unit
@@ -2289,7 +2324,9 @@ impl<'a> Printer<'a> {
                 // of that lowering alone, whatever program a caller passes.
                 let core = self.program;
                 for (index, adt) in core.adts.iter().enumerate() {
-                    lines.extend(self.adt(index, adt)?);
+                    let (head, ops) = self.adt(index, adt)?;
+                    lines.extend(head);
+                    lines.extend(ops);
                 }
             }
             let mut fresh = String::new();
