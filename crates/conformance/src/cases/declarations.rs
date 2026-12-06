@@ -1503,6 +1503,28 @@ definition{
   termination: {evidence: [lengthPayload_decreases], measure: (prim subtract number 0 : Nat)}
 }
 "#),
+                // One type is inferable from the payload; the other is
+                // only used by the result. A blanket replacement of type
+                // arguments with holes must not regress this legal shape.
+                ("resultOnlyPayload", r#"theorem{
+  name: resultOnlyPayload_decreases,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List 'K)],
+  statement: (((0 <? number) = true) -> ((prim subtract (prim subtract number 1 : Nat) 0 : Nat) < (prim subtract number 0 : Nat))),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: resultOnlyPayload,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List 'K)],
+  result: (Option 'V),
+  body: (if (0 <? number) then (resultOnlyPayload ['K, 'V] (prim subtract number 1 : Nat) payload) else (ctor Option.none ['V])),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [resultOnlyPayload_decreases], measure: (prim subtract number 0 : Nat)}
+}
+"#),
             ];
             for (name, declarations) in polymorphic_cases {
                 let make_project = |text: &str| {
