@@ -6311,6 +6311,8 @@ pub(crate) enum PlannedNode<'a> {
 }
 
 pub(crate) struct CallSite {
+    /// Borrowed recursive call node identity for backend lowering.
+    pub(crate) address: usize,
     /// The group member called.
     pub(crate) callee: String,
     pub(crate) path: Vec<Step>,
@@ -6412,6 +6414,7 @@ pub(crate) fn well_founded_plan<'a>(
                     }
                 }
                 plan.sites.push(CallSite {
+                    address: std::ptr::from_ref(term) as usize,
                     callee: callee.clone(),
                     path: state.path.clone(),
                     arguments: arguments.clone(),
