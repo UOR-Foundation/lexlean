@@ -1042,524 +1042,542 @@ fn check_project_inline(
     // The source bytes the artifact declarations of the modules so far have
     // charged: with the total counted before linking, what the store holds.
     let mut artifact_extra: u64 = 0;
-    for (index, module_name) in order.iter().enumerate() {
-        let load = &loaded[module_name];
-        let in_place = kept_order.get(index) == Some(module_name);
-        let holds = kept_steps.get(module_name).is_some_and(|step| {
-            // The imports as the kept check ordered them: the rows a module
-            // sees of them come in that order.
-            let ordered = |places: &BTreeMap<&str, usize>| {
-                let mut imports: Vec<&str> = load
-                    .import_keys
-                    .iter()
-                    .map(|(_, key)| key.as_str())
-                    .collect();
-                imports.sort_by_key(|key| places.get(key).copied());
-                imports
-            };
-            step.key == keys[index]
-                && step.local_before == alloc.next()
-                && load
-                    .import_keys
-                    .iter()
-                    .all(|(_, key)| unchanged.contains(key.as_str()))
-                && ordered(&place) == ordered(&kept_place)
-                && kept_modules
-                    .get(module_name)
-                    .is_some_and(|module| module.production.is_none() || (untouched && in_place))
-                && ir_node_count.saturating_add(step.ir_nodes) <= limits.max_ir_nodes
-                && ir_node_count.saturating_add(step.charged_nodes) <= limits.max_ir_nodes
-                && (step.charged_bytes == 0
-                    || total_bytes
-                        .saturating_add(artifact_extra)
-                        .saturating_add(step.charged_bytes)
-                        <= limits.max_total_source_bytes)
-                && (step.report_bytes == 0
-                    || report_bytes.saturating_add(step.report_bytes)
-                        <= limits.max_total_source_bytes)
-                && crate::observe::still_holds(&kept_root, &step.observed)
-        });
-        if holds {
-            if let (Some(step), Some(module)) = (
-                kept_steps.remove(module_name),
-                kept_modules.remove(module_name),
-            ) {
-                crate::observe::replay(&kept_root, &step.observed);
-                alloc = LocalAlloc::resumed(step.local_after);
-                decls.rows.extend_from_slice(&step.rows);
-                ir_node_count = ir_node_count.saturating_add(step.ir_nodes);
-                report_bytes = report_bytes.saturating_add(step.report_bytes);
-                artifact_extra = artifact_extra.saturating_add(step.charged_bytes);
-                linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&step.linked_ir));
-                visible_union.extend(module.visible.iter().cloned());
-                modules.insert(module_name.clone(), module);
-                unchanged.insert(module_name.as_str());
-                taken.insert(module_name.clone());
-                steps.insert(module_name.clone(), step);
-                untouched = untouched && in_place;
-                continue;
+    // The modules are linked in a closure, so that a module refused while it
+    // links leaves what came before it kept (`serve`, §23.4).
+    let linking: Result<(), LexLeanError> = (|| {
+        for (index, module_name) in order.iter().enumerate() {
+            let load = &loaded[module_name];
+            let in_place = kept_order.get(index) == Some(module_name);
+            let holds = kept_steps.get(module_name).is_some_and(|step| {
+                // The imports as the kept check ordered them: the rows a module
+                // sees of them come in that order.
+                let ordered = |places: &BTreeMap<&str, usize>| {
+                    let mut imports: Vec<&str> = load
+                        .import_keys
+                        .iter()
+                        .map(|(_, key)| key.as_str())
+                        .collect();
+                    imports.sort_by_key(|key| places.get(key).copied());
+                    imports
+                };
+                step.key == keys[index]
+                    && step.local_before == alloc.next()
+                    && load
+                        .import_keys
+                        .iter()
+                        .all(|(_, key)| unchanged.contains(key.as_str()))
+                    && ordered(&place) == ordered(&kept_place)
+                    && kept_modules.get(module_name).is_some_and(|module| {
+                        module.production.is_none() || (untouched && in_place)
+                    })
+                    && ir_node_count.saturating_add(step.ir_nodes) <= limits.max_ir_nodes
+                    && ir_node_count.saturating_add(step.charged_nodes) <= limits.max_ir_nodes
+                    && (step.charged_bytes == 0
+                        || total_bytes
+                            .saturating_add(artifact_extra)
+                            .saturating_add(step.charged_bytes)
+                            <= limits.max_total_source_bytes)
+                    && (step.report_bytes == 0
+                        || report_bytes.saturating_add(step.report_bytes)
+                            <= limits.max_total_source_bytes)
+                    && crate::observe::still_holds(&kept_root, &step.observed)
+            });
+            if holds {
+                if let (Some(step), Some(module)) = (
+                    kept_steps.remove(module_name),
+                    kept_modules.remove(module_name),
+                ) {
+                    crate::observe::replay(&kept_root, &step.observed);
+                    alloc = LocalAlloc::resumed(step.local_after);
+                    decls.rows.extend_from_slice(&step.rows);
+                    ir_node_count = ir_node_count.saturating_add(step.ir_nodes);
+                    report_bytes = report_bytes.saturating_add(step.report_bytes);
+                    artifact_extra = artifact_extra.saturating_add(step.charged_bytes);
+                    linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&step.linked_ir));
+                    visible_union.extend(module.visible.iter().cloned());
+                    modules.insert(module_name.clone(), module);
+                    unchanged.insert(module_name.as_str());
+                    taken.insert(module_name.clone());
+                    steps.insert(module_name.clone(), step);
+                    untouched = untouched && in_place;
+                    continue;
+                }
             }
-        }
-        untouched = false;
-        let recording = resume.as_deref_mut().map(|kept| {
-            kept.linked += 1;
-            crate::observe::open(&kept.root)
-        });
-        // What the module adds to the shared state is kept with its step.
-        let local_before = alloc.next();
-        let rows_before = decls.rows.len();
-        let ir_before = ir_node_count;
-        let report_before = report_bytes;
-        if resuming {
-            // The store as the modules before this one left it, resumed
-            // ones included.
-            artifacts.resume(ir_before, total_bytes.saturating_add(artifact_extra));
-        }
-        // Language 1.2: a module is a namespace of the project, which Lean
-        // searches before the root from every module of it, so one named
-        // like a namespace the generated code writes qualified would capture
-        // those names (§17.12 rule 10). A native core module writes no name
-        // relative to the project: its declarations carry their global names
-        // as data, so it captures none, and the proof library's modules are
-        // named for what they state (`Fixed`, `Keys`).
-        if project.config.language == crate::LANGUAGE_1_2 && load.ast.core.is_none() {
-            if let Some(segment) = crate::ir::semantic::reserved_module_segment(&load.relative_name)
-            {
-                return Err(err(vec![Diagnostic::new(
+            untouched = false;
+            let recording = resume.as_deref_mut().map(|kept| {
+                kept.linked += 1;
+                crate::observe::open(&kept.root)
+            });
+            // What the module adds to the shared state is kept with its step.
+            let local_before = alloc.next();
+            let rows_before = decls.rows.len();
+            let ir_before = ir_node_count;
+            let report_before = report_bytes;
+            if resuming {
+                // The store as the modules before this one left it, resumed
+                // ones included.
+                artifacts.resume(ir_before, total_bytes.saturating_add(artifact_extra));
+            }
+            // Language 1.2: a module is a namespace of the project, which Lean
+            // searches before the root from every module of it, so one named
+            // like a namespace the generated code writes qualified would capture
+            // those names (§17.12 rule 10). A native core module writes no name
+            // relative to the project: its declarations carry their global names
+            // as data, so it captures none, and the proof library's modules are
+            // named for what they state (`Fixed`, `Keys`).
+            if project.config.language == crate::LANGUAGE_1_2 && load.ast.core.is_none() {
+                if let Some(segment) =
+                    crate::ir::semantic::reserved_module_segment(&load.relative_name)
+                {
+                    return Err(err(vec![Diagnostic::new(
                     code!("LLT4001"),
                     format!(
                         "phase link: module name `{module_name}` has the segment `{segment}`, which is spelled like a Lean namespace the generated code writes qualified, or a root this compiler ships, and would capture its names in every module of the project"
                     ),
                 )
                 .with_span(crate::Span::whole_file(&load.path))]));
+                }
             }
-        }
-        let mut budget = Budget::new(
-            limits.max_token_lattice_edges,
-            limits.max_parse_states,
-            limits.max_scope_depth,
-            limits.max_ir_nodes,
-        );
+            let mut budget = Budget::new(
+                limits.max_token_lattice_edges,
+                limits.max_parse_states,
+                limits.max_scope_depth,
+                limits.max_ir_nodes,
+            );
 
-        // Glossary uses: exact `package@version` rows matching the lock and
-        // the loaded closure (§15.1, LLR3001).
-        let mut used_ids: Vec<String> = Vec::new();
-        let mut glossary: Vec<String> = Vec::new();
-        for use_arg in &load.ast.uses {
-            let reference = PackageRef::parse(&use_arg.text)
-                .map_err(|reason| err(vec![Diagnostic::new(code!("LLR3001"), reason)]))?;
-            match closure.package(&reference.package) {
-                Some(package) if package.version == reference.version => {}
-                Some(package) => {
+            // Glossary uses: exact `package@version` rows matching the lock and
+            // the loaded closure (§15.1, LLR3001).
+            let mut used_ids: Vec<String> = Vec::new();
+            let mut glossary: Vec<String> = Vec::new();
+            for use_arg in &load.ast.uses {
+                let reference = PackageRef::parse(&use_arg.text)
+                    .map_err(|reason| err(vec![Diagnostic::new(code!("LLR3001"), reason)]))?;
+                match closure.package(&reference.package) {
+                    Some(package) if package.version == reference.version => {}
+                    Some(package) => {
+                        return Err(err(vec![Diagnostic::new(
+                            code!("LLR3001"),
+                            format!(
+                                "`{reference}` does not match the locked version {}",
+                                package.version
+                            ),
+                        )]));
+                    }
+                    None => {
+                        return Err(err(vec![Diagnostic::new(
+                            code!("LLR3001"),
+                            format!("`{reference}` is not in the locked closure"),
+                        )]));
+                    }
+                }
+                if glossary.contains(&use_arg.text) {
                     return Err(err(vec![Diagnostic::new(
-                        code!("LLR3001"),
-                        format!(
-                            "`{reference}` does not match the locked version {}",
-                            package.version
-                        ),
-                    )]));
+                        code!("LLP2003"),
+                        format!("duplicate \\useglossary{{{}}}", use_arg.text),
+                    )
+                    .with_span(span_of_range(
+                        &load.path,
+                        &load.atoms,
+                        use_arg.range,
+                    ))]));
                 }
-                None => {
+                glossary.push(use_arg.text.clone());
+                used_ids.push(reference.package.clone());
+            }
+            glossary.sort();
+            let visible = closure.visible_set(&used_ids);
+            visible_union.extend(visible.iter().cloned());
+
+            // Module imports: sorted, unique, direct-availability (§15.1, §17.7).
+            let mut imports: Vec<String> = Vec::new();
+            let mut written_imports: Vec<String> = Vec::new();
+            for (import, (_, key)) in load.ast.imports.iter().zip(&load.import_keys) {
+                if written_imports.contains(&import.text) {
                     return Err(err(vec![Diagnostic::new(
-                        code!("LLR3001"),
-                        format!("`{reference}` is not in the locked closure"),
-                    )]));
+                        code!("LLP2003"),
+                        format!("duplicate \\importmodule{{{}}}", import.text),
+                    )
+                    .with_span(span_of_range(
+                        &load.path,
+                        &load.atoms,
+                        import.range,
+                    ))]));
+                }
+                written_imports.push(import.text.clone());
+                imports.push(key.clone());
+            }
+            imports.sort();
+            // Inside a package a module writes its references to a sibling by the
+            // sibling's own name; the linked project names the sibling by its key.
+            // The declarations a module sees carry the name the module writes.
+            let renamed: BTreeMap<String, String> = load
+                .import_keys
+                .iter()
+                .filter(|(written, key)| written != key)
+                .map(|(written, key)| (key.clone(), written.clone()))
+                .collect();
+
+            // The declarations visible to this module: its direct imports'
+            // declarations, in availability order; its own grow as blocks link.
+            let mut module_decls = DeclTable::default();
+            for row in &decls.rows {
+                if imports.contains(&row.module) {
+                    let mut visible_row = row.clone();
+                    if let Some(written) = renamed.get(&row.module) {
+                        visible_row.module = written.clone();
+                    }
+                    module_decls.rows.push(visible_row);
                 }
             }
-            if glossary.contains(&use_arg.text) {
-                return Err(err(vec![Diagnostic::new(
-                    code!("LLP2003"),
-                    format!("duplicate \\useglossary{{{}}}", use_arg.text),
-                )
-                .with_span(span_of_range(&load.path, &load.atoms, use_arg.range))]));
-            }
-            glossary.push(use_arg.text.clone());
-            used_ids.push(reference.package.clone());
-        }
-        glossary.sort();
-        let visible = closure.visible_set(&used_ids);
-        visible_union.extend(visible.iter().cloned());
 
-        // Module imports: sorted, unique, direct-availability (§15.1, §17.7).
-        let mut imports: Vec<String> = Vec::new();
-        let mut written_imports: Vec<String> = Vec::new();
-        for (import, (_, key)) in load.ast.imports.iter().zip(&load.import_keys) {
-            if written_imports.contains(&import.text) {
-                return Err(err(vec![Diagnostic::new(
-                    code!("LLP2003"),
-                    format!("duplicate \\importmodule{{{}}}", import.text),
-                )
-                .with_span(span_of_range(&load.path, &load.atoms, import.range))]));
-            }
-            written_imports.push(import.text.clone());
-            imports.push(key.clone());
-        }
-        imports.sort();
-        // Inside a package a module writes its references to a sibling by the
-        // sibling's own name; the linked project names the sibling by its key.
-        // The declarations a module sees carry the name the module writes.
-        let renamed: BTreeMap<String, String> = load
-            .import_keys
-            .iter()
-            .filter(|(written, key)| written != key)
-            .map(|(written, key)| (key.clone(), written.clone()))
-            .collect();
-
-        // The declarations visible to this module: its direct imports'
-        // declarations, in availability order; its own grow as blocks link.
-        let mut module_decls = DeclTable::default();
-        for row in &decls.rows {
-            if imports.contains(&row.module) {
-                let mut visible_row = row.clone();
-                if let Some(written) = renamed.get(&row.module) {
-                    visible_row.module = written.clone();
-                }
-                module_decls.rows.push(visible_row);
-            }
-        }
-
-        // A package module is named by its Lean name throughout the linked
-        // project; the project's own are named under the project's prefix.
-        let lean_module = if load.package.is_some() {
-            module_name.clone()
-        } else {
-            format!("{}.{}", project.config.module_prefix, module_name)
-        };
-        let mut rows: Vec<SourceRow> = load.ast.structural_rows.clone();
-        let mut scopes = ScopeStack::default();
-        scopes.push_frame();
-        let mut components: BTreeSet<String> = BTreeSet::new();
-        let mut lean_names: BTreeSet<String> = BTreeSet::new();
-        let mut decl_origins: BTreeMap<String, DeclOrigin> = BTreeMap::new();
-        let mut proof_spellings: BTreeMap<LocalId, String> = BTreeMap::new();
-
-        // The title phrase (§15.3).
-        let (title, title_rows) = {
-            let shared = Shared {
-                path: &load.path,
-                atoms: &load.atoms,
-                closure: &closure,
-                visible: &visible,
-                decls: &module_decls,
-                module: module_name,
-                module_prefix: &load.prefix,
+            // A package module is named by its Lean name throughout the linked
+            // project; the project's own are named under the project's prefix.
+            let lean_module = if load.package.is_some() {
+                module_name.clone()
+            } else {
+                format!("{}.{}", project.config.module_prefix, module_name)
             };
-            elab_phrase(
-                &shared,
-                &mut scopes,
-                &mut alloc,
-                &mut budget,
-                load.ast.title,
-            )
-            .map_err(|diagnostic| err(vec![diagnostic]))?
-        };
-        rows.extend(title_rows);
+            let mut rows: Vec<SourceRow> = load.ast.structural_rows.clone();
+            let mut scopes = ScopeStack::default();
+            scopes.push_frame();
+            let mut components: BTreeSet<String> = BTreeSet::new();
+            let mut lean_names: BTreeSet<String> = BTreeSet::new();
+            let mut decl_origins: BTreeMap<String, DeclOrigin> = BTreeMap::new();
+            let mut proof_spellings: BTreeMap<LocalId, String> = BTreeMap::new();
 
-        // Blocks.
-        let mut blocks: Vec<Block> = Vec::new();
-        for block in &load.ast.blocks {
-            let linked = link_block(
-                &closure,
-                &visible,
-                &mut module_decls,
-                &mut decls,
-                module_name,
-                &lean_module,
-                load,
-                &mut scopes,
-                &mut alloc,
-                &mut budget,
-                &mut rows,
-                &mut components,
-                &mut lean_names,
-                &mut decl_origins,
-                &mut proof_spellings,
-                block,
-            )
-            .map_err(|diagnostic| err(vec![diagnostic]))?;
-            blocks.push(linked);
-        }
-        scopes.pop_frame();
+            // The title phrase (§15.3).
+            let (title, title_rows) = {
+                let shared = Shared {
+                    path: &load.path,
+                    atoms: &load.atoms,
+                    closure: &closure,
+                    visible: &visible,
+                    decls: &module_decls,
+                    module: module_name,
+                    module_prefix: &load.prefix,
+                };
+                elab_phrase(
+                    &shared,
+                    &mut scopes,
+                    &mut alloc,
+                    &mut budget,
+                    load.ast.title,
+                )
+                .map_err(|diagnostic| err(vec![diagnostic]))?
+            };
+            rows.extend(title_rows);
 
-        let core = if let Some(ast) = &load.ast.core {
-            // The notation is read to the module the decoder checks, so that
-            // what a module means is decided in one place (§17.21.8).
-            let parsed = if ast.surface {
-                if project.config.language != crate::LANGUAGE_1_2 {
-                    return Err(err(vec![Diagnostic::new(
+            // Blocks.
+            let mut blocks: Vec<Block> = Vec::new();
+            for block in &load.ast.blocks {
+                let linked = link_block(
+                    &closure,
+                    &visible,
+                    &mut module_decls,
+                    &mut decls,
+                    module_name,
+                    &lean_module,
+                    load,
+                    &mut scopes,
+                    &mut alloc,
+                    &mut budget,
+                    &mut rows,
+                    &mut components,
+                    &mut lean_names,
+                    &mut decl_origins,
+                    &mut proof_spellings,
+                    block,
+                )
+                .map_err(|diagnostic| err(vec![diagnostic]))?;
+                blocks.push(linked);
+            }
+            scopes.pop_frame();
+
+            let core = if let Some(ast) = &load.ast.core {
+                // The notation is read to the module the decoder checks, so that
+                // what a module means is decided in one place (§17.21.8).
+                let parsed = if ast.surface {
+                    if project.config.language != crate::LANGUAGE_1_2 {
+                        return Err(err(vec![Diagnostic::new(
                         code!("LLP2003"),
                         "phase link: the authoring notation of a coremodule is language 1.2; write `\\coredata` under language 1.0 and 1.1",
                     )
                     .with_span(span_of_range(&load.path, &load.atoms, ast.data.range))]));
-                }
-                match crate::surface::core::parse_module(&ast.data.text) {
-                    Ok(module) => module.validate(&project.config.language).map(|()| module),
-                    Err(error) => {
-                        return Err(err(vec![Diagnostic::new(
-                            code!("LLP2001"),
-                            format!("phase link: core notation: {}", error.message),
-                        )
-                        .with_span(notation_span(
-                            &load.path,
-                            &load.atoms,
-                            ast.data.range,
-                            ast.begin,
-                            error.offset,
-                        ))]));
                     }
-                }
-            } else {
-                if project.config.language == crate::LANGUAGE_1_2 {
-                    return Err(err(vec![data_form_refusal(
-                        &load.path,
-                        &load.atoms,
-                        &ast.data,
-                        "\\coredata",
-                    )]));
-                }
-                CoreModule::parse(&ast.data.text, &project.config.language)
-            };
-            let core = parsed.map_err(|reason| {
-                err(vec![Diagnostic::new(
-                    code!("LLI9001"),
-                    format!("phase link: {reason}"),
-                )
-                .with_span(span_of_range(
-                    &load.path,
-                    &load.atoms,
-                    ast.data.range,
-                ))])
-            })?;
-            // Rendering walks an expression by recursion, so the depth of a
-            // native module is bounded like any other nesting (§25.5).
-            crate::grammar::chart::depth_check(
-                core.expression_depth(),
-                limits.max_scope_depth,
-                "link (native core module)",
-            )
-            .map_err(|diagnostic| {
-                err(vec![diagnostic.with_span(span_of_range(
-                    &load.path,
-                    &load.atoms,
-                    ast.data.range,
-                ))])
-            })?;
-            Some(core)
-        } else {
-            None
-        };
-        let semantic = if let Some(ast) = &load.ast.semantic {
-            if project.config.language != "1.1" && project.config.language != "1.2" {
-                return Err(err(vec![Diagnostic::new(
-                    code!("LLP2003"),
-                    "semanticmodule requires language 1.1 or 1.2",
-                )
-                .with_span(span_of_range(&load.path, &load.atoms, ast.data.range))]));
-            }
-            let imported_semantic: BTreeMap<String, &SemanticModule> = imports
-                .iter()
-                .filter_map(|import| {
-                    modules
-                        .get(import)
-                        .and_then(|module| module.document.semantic.as_ref())
-                        .map(|semantic| (import.clone(), semantic))
-                })
-                .collect();
-            // Artifact declarations are charged before they decode, against
-            // the nodes every earlier module linked (§17.12 rule 2).
-            artifacts.begin_module(ir_node_count, total_bytes);
-            // The notation and the data nest as deeply as the compile thread's
-            // stack hosts `max_scope_depth` (§25.5), and no deeper.
-            let max_depth = project
-                .config
-                .limits
-                .compile_stack_plan()
-                .effective_max_scope_depth;
-            // The notation is read to the canonical JSON the decoder reads, so
-            // that what a module means is decided in one place (§17.21).
-            let data: std::borrow::Cow<'_, str> = if ast.surface {
-                if project.config.language != crate::LANGUAGE_1_2 {
-                    return Err(err(vec![Diagnostic::new(
-                        code!("LLP2003"),
-                        "phase link: the authoring notation of a semanticmodule is language 1.2; write `\\semanticdata` under language 1.1",
-                    )
-                    .with_span(span_of_range(&load.path, &load.atoms, ast.data.range))]));
-                }
-                let spec = crate::ir::semantic::semantic_module_spec(&project.config.language)
-                    .expect("language 1.2 has a semantic-module schema");
-                match crate::surface::semantic::parse_module_bounded(
-                    &ast.data.text,
-                    spec,
-                    usize::try_from(max_depth).unwrap_or(usize::MAX),
-                ) {
-                    Ok(json) => std::borrow::Cow::Owned(json.to_canonical_string()),
-                    Err(error) => {
-                        let bound = if error.message == crate::surface::generic::TOO_DEEP {
-                            format!(
-                                " ({max_depth} levels, the project's max_scope_depth as its compile stack hosts it; a list of n elements nests about n levels)"
-                            )
-                        } else {
-                            String::new()
-                        };
-                        return Err(err(vec![Diagnostic::new(
-                            code!("LLP2001"),
-                            format!("phase link: semantic notation: {}{bound}", error.message),
-                        )
-                        .with_span(notation_span(
-                            &load.path,
-                            &load.atoms,
-                            ast.data.range,
-                            ast.begin,
-                            error.offset,
-                        ))]));
-                    }
-                }
-            } else {
-                if project.config.language == crate::LANGUAGE_1_2 {
-                    return Err(err(vec![data_form_refusal(
-                        &load.path,
-                        &load.atoms,
-                        &ast.data,
-                        "\\semanticdata",
-                    )]));
-                }
-                std::borrow::Cow::Borrowed(ast.data.text.as_str())
-            };
-            // A package's source writes a sibling module by its own name; the
-            // linked project names it by its key, so the references are read
-            // under the key and every later phase finds the module (§10.5).
-            // Data deeper than the compile thread hosts is left as written, for
-            // the semantic reader to refuse by its depth.
-            let too_deep = u64::try_from(crate::production::lower::json_depth(&data))
-                .map_or(true, |depth| depth > max_depth);
-            let data: std::borrow::Cow<'_, str> = if renamed.is_empty() || too_deep {
-                data
-            } else {
-                let to_key: BTreeMap<String, String> = renamed
-                    .iter()
-                    .map(|(key, written)| (written.clone(), key.clone()))
-                    .collect();
-                let mut json =
-                    crate::artifact::canonical_json::Json::parse_unbounded(data.as_bytes())
-                        .map_err(|reason| {
-                            err(vec![Diagnostic::new(
+                    match crate::surface::core::parse_module(&ast.data.text) {
+                        Ok(module) => module.validate(&project.config.language).map(|()| module),
+                        Err(error) => {
+                            return Err(err(vec![Diagnostic::new(
                                 code!("LLP2001"),
-                                format!("phase link: semantic data: {reason}"),
+                                format!("phase link: core notation: {}", error.message),
                             )
-                            .with_span(span_of_range(
+                            .with_span(notation_span(
                                 &load.path,
                                 &load.atoms,
                                 ast.data.range,
-                            ))])
-                        })?;
-                rename_member_modules(&mut json, &to_key);
-                std::borrow::Cow::Owned(json.to_canonical_string())
-            };
-            Some(
-                SemanticModule::parse_bounded(
-                    &data,
-                    &project.config.language,
-                    &load.prefix,
-                    &imports,
-                    &imported_semantic,
-                    &artifacts,
-                    max_depth,
-                )
-                .map_err(|failure| {
+                                ast.begin,
+                                error.offset,
+                            ))]));
+                        }
+                    }
+                } else {
+                    if project.config.language == crate::LANGUAGE_1_2 {
+                        return Err(err(vec![data_form_refusal(
+                            &load.path,
+                            &load.atoms,
+                            &ast.data,
+                            "\\coredata",
+                        )]));
+                    }
+                    CoreModule::parse(&ast.data.text, &project.config.language)
+                };
+                let core = parsed.map_err(|reason| {
                     err(vec![Diagnostic::new(
-                        failure.code,
-                        format!("phase link: {}", failure.reason),
+                        code!("LLI9001"),
+                        format!("phase link: {reason}"),
                     )
                     .with_span(span_of_range(
                         &load.path,
                         &load.atoms,
                         ast.data.range,
                     ))])
-                })?,
-            )
-        } else {
-            None
-        };
-        let tooling = if let Some(ast) = &load.ast.tooling {
-            let span = || span_of_range(&load.path, &load.atoms, ast.data.range);
-            if !project.tooling {
-                return Err(err(vec![Diagnostic::new(
+                })?;
+                // Rendering walks an expression by recursion, so the depth of a
+                // native module is bounded like any other nesting (§25.5).
+                crate::grammar::chart::depth_check(
+                    core.expression_depth(),
+                    limits.max_scope_depth,
+                    "link (native core module)",
+                )
+                .map_err(|diagnostic| {
+                    err(vec![diagnostic.with_span(span_of_range(
+                        &load.path,
+                        &load.atoms,
+                        ast.data.range,
+                    ))])
+                })?;
+                Some(core)
+            } else {
+                None
+            };
+            let semantic = if let Some(ast) = &load.ast.semantic {
+                if project.config.language != "1.1" && project.config.language != "1.2" {
+                    return Err(err(vec![Diagnostic::new(
+                        code!("LLP2003"),
+                        "semanticmodule requires language 1.1 or 1.2",
+                    )
+                    .with_span(span_of_range(
+                        &load.path,
+                        &load.atoms,
+                        ast.data.range,
+                    ))]));
+                }
+                let imported_semantic: BTreeMap<String, &SemanticModule> = imports
+                    .iter()
+                    .filter_map(|import| {
+                        modules
+                            .get(import)
+                            .and_then(|module| module.document.semantic.as_ref())
+                            .map(|semantic| (import.clone(), semantic))
+                    })
+                    .collect();
+                // Artifact declarations are charged before they decode, against
+                // the nodes every earlier module linked (§17.12 rule 2).
+                artifacts.begin_module(ir_node_count, total_bytes);
+                // The notation and the data nest as deeply as the compile thread's
+                // stack hosts `max_scope_depth` (§25.5), and no deeper.
+                let max_depth = project
+                    .config
+                    .limits
+                    .compile_stack_plan()
+                    .effective_max_scope_depth;
+                // The notation is read to the canonical JSON the decoder reads, so
+                // that what a module means is decided in one place (§17.21).
+                let data: std::borrow::Cow<'_, str> = if ast.surface {
+                    if project.config.language != crate::LANGUAGE_1_2 {
+                        return Err(err(vec![Diagnostic::new(
+                        code!("LLP2003"),
+                        "phase link: the authoring notation of a semanticmodule is language 1.2; write `\\semanticdata` under language 1.1",
+                    )
+                    .with_span(span_of_range(&load.path, &load.atoms, ast.data.range))]));
+                    }
+                    let spec = crate::ir::semantic::semantic_module_spec(&project.config.language)
+                        .expect("language 1.2 has a semantic-module schema");
+                    match crate::surface::semantic::parse_module_bounded(
+                        &ast.data.text,
+                        spec,
+                        usize::try_from(max_depth).unwrap_or(usize::MAX),
+                    ) {
+                        Ok(json) => std::borrow::Cow::Owned(json.to_canonical_string()),
+                        Err(error) => {
+                            let bound = if error.message == crate::surface::generic::TOO_DEEP {
+                                format!(
+                                " ({max_depth} levels, the project's max_scope_depth as its compile stack hosts it; a list of n elements nests about n levels)"
+                            )
+                            } else {
+                                String::new()
+                            };
+                            return Err(err(vec![Diagnostic::new(
+                                code!("LLP2001"),
+                                format!("phase link: semantic notation: {}{bound}", error.message),
+                            )
+                            .with_span(notation_span(
+                                &load.path,
+                                &load.atoms,
+                                ast.data.range,
+                                ast.begin,
+                                error.offset,
+                            ))]));
+                        }
+                    }
+                } else {
+                    if project.config.language == crate::LANGUAGE_1_2 {
+                        return Err(err(vec![data_form_refusal(
+                            &load.path,
+                            &load.atoms,
+                            &ast.data,
+                            "\\semanticdata",
+                        )]));
+                    }
+                    std::borrow::Cow::Borrowed(ast.data.text.as_str())
+                };
+                // A package's source writes a sibling module by its own name; the
+                // linked project names it by its key, so the references are read
+                // under the key and every later phase finds the module (§10.5).
+                // Data deeper than the compile thread hosts is left as written, for
+                // the semantic reader to refuse by its depth.
+                let too_deep = u64::try_from(crate::production::lower::json_depth(&data))
+                    .map_or(true, |depth| depth > max_depth);
+                let data: std::borrow::Cow<'_, str> = if renamed.is_empty() || too_deep {
+                    data
+                } else {
+                    let to_key: BTreeMap<String, String> = renamed
+                        .iter()
+                        .map(|(key, written)| (written.clone(), key.clone()))
+                        .collect();
+                    let mut json =
+                        crate::artifact::canonical_json::Json::parse_unbounded(data.as_bytes())
+                            .map_err(|reason| {
+                                err(vec![Diagnostic::new(
+                                    code!("LLP2001"),
+                                    format!("phase link: semantic data: {reason}"),
+                                )
+                                .with_span(span_of_range(
+                                    &load.path,
+                                    &load.atoms,
+                                    ast.data.range,
+                                ))])
+                            })?;
+                    rename_member_modules(&mut json, &to_key);
+                    std::borrow::Cow::Owned(json.to_canonical_string())
+                };
+                Some(
+                    SemanticModule::parse_bounded(
+                        &data,
+                        &project.config.language,
+                        &load.prefix,
+                        &imports,
+                        &imported_semantic,
+                        &artifacts,
+                        max_depth,
+                    )
+                    .map_err(|failure| {
+                        err(vec![Diagnostic::new(
+                            failure.code,
+                            format!("phase link: {}", failure.reason),
+                        )
+                        .with_span(span_of_range(
+                            &load.path,
+                            &load.atoms,
+                            ast.data.range,
+                        ))])
+                    })?,
+                )
+            } else {
+                None
+            };
+            let tooling = if let Some(ast) = &load.ast.tooling {
+                let span = || span_of_range(&load.path, &load.atoms, ast.data.range);
+                if !project.tooling {
+                    return Err(err(vec![Diagnostic::new(
                     code!("LLT4013"),
                     "phase link: a tooling module is accepted only in the tooling projects the compiler embeds, not in a user project",
                 )
                 .with_span(span())]));
-            }
-            // The notation is read to the canonical JSON the decoder reads
-            // (§17.21), as for a semantic module.
-            let data: std::borrow::Cow<'_, str> = if ast.surface {
-                if project.config.language != crate::LANGUAGE_1_2 {
-                    return Err(err(vec![Diagnostic::new(
-                        code!("LLT4013"),
-                        "phase link: a tooling module requires language 1.2",
-                    )
-                    .with_span(span())]));
                 }
-                match crate::surface::tooling::parse_module(
-                    &ast.data.text,
-                    crate::ir::tooling::TOOLING_SPEC,
-                ) {
-                    Ok(json) => std::borrow::Cow::Owned(json.to_canonical_string()),
-                    Err(error) => {
+                // The notation is read to the canonical JSON the decoder reads
+                // (§17.21), as for a semantic module.
+                let data: std::borrow::Cow<'_, str> = if ast.surface {
+                    if project.config.language != crate::LANGUAGE_1_2 {
                         return Err(err(vec![Diagnostic::new(
-                            code!("LLP2001"),
-                            format!("phase link: tooling notation: {}", error.message),
+                            code!("LLT4013"),
+                            "phase link: a tooling module requires language 1.2",
                         )
-                        .with_span(notation_span(
+                        .with_span(span())]));
+                    }
+                    match crate::surface::tooling::parse_module(
+                        &ast.data.text,
+                        crate::ir::tooling::TOOLING_SPEC,
+                    ) {
+                        Ok(json) => std::borrow::Cow::Owned(json.to_canonical_string()),
+                        Err(error) => {
+                            return Err(err(vec![Diagnostic::new(
+                                code!("LLP2001"),
+                                format!("phase link: tooling notation: {}", error.message),
+                            )
+                            .with_span(notation_span(
+                                &load.path,
+                                &load.atoms,
+                                ast.data.range,
+                                ast.begin,
+                                error.offset,
+                            ))]));
+                        }
+                    }
+                } else {
+                    if project.config.language == crate::LANGUAGE_1_2 {
+                        return Err(err(vec![data_form_refusal(
                             &load.path,
                             &load.atoms,
-                            ast.data.range,
-                            ast.begin,
-                            error.offset,
-                        ))]));
+                            &ast.data,
+                            "\\toolingdata",
+                        )]));
                     }
-                }
-            } else {
-                if project.config.language == crate::LANGUAGE_1_2 {
-                    return Err(err(vec![data_form_refusal(
-                        &load.path,
-                        &load.atoms,
-                        &ast.data,
-                        "\\toolingdata",
-                    )]));
-                }
-                std::borrow::Cow::Borrowed(ast.data.text.as_str())
-            };
-            Some(
-                ToolingModule::parse(
-                    &data,
-                    &project.config.language,
-                    AuthorityPin {
-                        lean_version: crate::LEAN_VERSION,
-                        lean_githash: crate::LEAN_GITHASH,
-                    },
-                )
-                .map_err(|failure| {
-                    err(vec![Diagnostic::new(
-                        failure.code,
-                        format!("phase link: {}", failure.reason),
+                    std::borrow::Cow::Borrowed(ast.data.text.as_str())
+                };
+                Some(
+                    ToolingModule::parse(
+                        &data,
+                        &project.config.language,
+                        AuthorityPin {
+                            lean_version: crate::LEAN_VERSION,
+                            lean_githash: crate::LEAN_GITHASH,
+                        },
                     )
-                    .with_span(span())])
-                })?,
-            )
-        } else {
-            None
-        };
-        // §17.13: every production root is analysed over the linked
-        // closure of this module and its imports before any backend runs.
-        let production = match &semantic {
-            // A package's own production roots are roots of its project, built
-            // when it is built; imported, its definitions are ordinary ones
-            // (§10.5), so no module of a package is analysed here.
-            Some(semantic)
-                if project.config.language == crate::LANGUAGE_1_2 && load.package.is_none() =>
-            {
-                let mut linked: BTreeMap<String, crate::production::eligibility::LinkedModule<'_>> =
-                    modules
+                    .map_err(|failure| {
+                        err(vec![Diagnostic::new(
+                            failure.code,
+                            format!("phase link: {}", failure.reason),
+                        )
+                        .with_span(span())])
+                    })?,
+                )
+            } else {
+                None
+            };
+            // §17.13: every production root is analysed over the linked
+            // closure of this module and its imports before any backend runs.
+            let production = match &semantic {
+                // A package's own production roots are roots of its project, built
+                // when it is built; imported, its definitions are ordinary ones
+                // (§10.5), so no module of a package is analysed here.
+                Some(semantic)
+                    if project.config.language == crate::LANGUAGE_1_2 && load.package.is_none() =>
+                {
+                    let mut linked: BTreeMap<
+                        String,
+                        crate::production::eligibility::LinkedModule<'_>,
+                    > = modules
                         .iter()
                         .filter_map(|(name, module)| {
                             module.document.semantic.as_ref().map(|semantic| {
@@ -1573,60 +1591,64 @@ fn check_project_inline(
                             })
                         })
                         .collect();
-                linked.insert(
-                    module_name.clone(),
-                    crate::production::eligibility::LinkedModule {
-                        lean_module: &lean_module,
-                        semantic,
-                    },
-                );
-                crate::production::eligibility::analyse_module(
-                    module_name,
-                    &linked,
-                    limits.max_total_source_bytes,
-                    report_bytes,
-                    &limits,
-                )
-                .map_err(|failure| {
-                    let range = load
-                        .ast
-                        .semantic
-                        .as_ref()
-                        .map_or((0, load.atoms.len()), |ast| ast.data.range);
-                    let (code, reason) = match failure {
-                        crate::production::eligibility::AnalysisError::Ineligible(reason) => {
-                            (code!("LLT4005"), reason)
-                        }
-                        crate::production::eligibility::AnalysisError::Internal(reason) => {
-                            (code!("LLI9001"), reason)
-                        }
-                        crate::production::eligibility::AnalysisError::Limit(reason) => {
-                            (code!("LLS8002"), reason)
-                        }
-                    };
-                    err(vec![Diagnostic::new(
-                        code,
-                        format!("phase production: {reason}"),
+                    linked.insert(
+                        module_name.clone(),
+                        crate::production::eligibility::LinkedModule {
+                            lean_module: &lean_module,
+                            semantic,
+                        },
+                    );
+                    crate::production::eligibility::analyse_module(
+                        module_name,
+                        &linked,
+                        limits.max_total_source_bytes,
+                        report_bytes,
+                        &limits,
                     )
-                    .with_span(span_of_range(&load.path, &load.atoms, range))])
-                })?
-            }
-            Some(_) | None => None,
-        };
-        if let Some(root) = production.as_ref().and_then(|_| {
-            project
-                .config
-                .module_prefix
-                .split('.')
-                .next()
-                .filter(|root| crate::config::is_library_root(root))
-        }) {
-            let range = load
-                .ast
-                .semantic
-                .as_ref()
-                .map_or((0, load.atoms.len()), |ast| ast.data.range);
-            return Err(err(vec![Diagnostic::new(
+                    .map_err(|failure| {
+                        let range = load
+                            .ast
+                            .semantic
+                            .as_ref()
+                            .map_or((0, load.atoms.len()), |ast| ast.data.range);
+                        let (code, reason) = match failure {
+                            crate::production::eligibility::AnalysisError::Ineligible(reason) => {
+                                (code!("LLT4005"), reason)
+                            }
+                            crate::production::eligibility::AnalysisError::Internal(reason) => {
+                                (code!("LLI9001"), reason)
+                            }
+                            crate::production::eligibility::AnalysisError::Limit(reason) => {
+                                (code!("LLS8002"), reason)
+                            }
+                        };
+                        err(vec![Diagnostic::new(
+                            code,
+                            format!("phase production: {reason}"),
+                        )
+                        .with_span(span_of_range(
+                            &load.path,
+                            &load.atoms,
+                            range,
+                        ))])
+                    })?
+                }
+                Some(_) | None => None,
+            };
+            if let Some(root) = production.as_ref().and_then(|_| {
+                project
+                    .config
+                    .module_prefix
+                    .split('.')
+                    .next()
+                    .filter(|root| crate::config::is_library_root(root))
+            }) {
+                let range = load
+                    .ast
+                    .semantic
+                    .as_ref()
+                    .map_or((0, load.atoms.len()), |ast| ast.data.range);
+                return Err(err(vec![Diagnostic::new(
                 code!("LLT4005"),
                 format!(
                     "phase production: module `{module_name}` has a production root, and the module prefix `{}` begins with `{root}`, the root of the calculus modules or of the proof library that the certificates import: its certificates would import the library's module for the project's",
@@ -1634,102 +1656,117 @@ fn check_project_inline(
                 ),
             )
             .with_span(span_of_range(&load.path, &load.atoms, range))]));
-        }
-        report_bytes =
-            report_bytes.saturating_add(production.as_ref().map_or(0, |report| report.bytes));
-        let import_lean: BTreeMap<String, String> = imports
-            .iter()
-            .filter_map(|key| {
-                modules
-                    .get(key)
-                    .map(|module| (key.clone(), module.document.lean_module.clone()))
-            })
-            .collect();
-        let document = DocumentModule {
-            name: module_name.clone(),
-            lean_module,
-            source_path: load.path.clone(),
-            source_kappa: Kappa::of(load.normalized.as_bytes()),
-            origin: load.package.clone(),
-            glossary,
-            import_lean,
-            imports,
-            title,
-            blocks,
-            core,
-            semantic,
-            tooling,
-        };
-        ir_node_count = ir_node_count.saturating_add(count_ir_nodes(&document));
-        if ir_node_count > limits.max_ir_nodes {
-            return Err(err(vec![Diagnostic::new(
+            }
+            report_bytes =
+                report_bytes.saturating_add(production.as_ref().map_or(0, |report| report.bytes));
+            let import_lean: BTreeMap<String, String> = imports
+                .iter()
+                .filter_map(|key| {
+                    modules
+                        .get(key)
+                        .map(|module| (key.clone(), module.document.lean_module.clone()))
+                })
+                .collect();
+            let document = DocumentModule {
+                name: module_name.clone(),
+                lean_module,
+                source_path: load.path.clone(),
+                source_kappa: Kappa::of(load.normalized.as_bytes()),
+                origin: load.package.clone(),
+                glossary,
+                import_lean,
+                imports,
+                title,
+                blocks,
+                core,
+                semantic,
+                tooling,
+            };
+            ir_node_count = ir_node_count.saturating_add(count_ir_nodes(&document));
+            if ir_node_count > limits.max_ir_nodes {
+                return Err(err(vec![Diagnostic::new(
                 code!("LLS8002"),
                 format!(
                     "max_ir_nodes exceeded in phase link: configured {}, observed {ir_node_count} linked IR nodes through module `{module_name}`",
                     limits.max_ir_nodes
                 ),
             )]));
-        }
-
-        // Coverage closure: every non-whitespace atom exactly once (I1).
-        rows.sort_by_key(|a| (a.byte_start, a.byte_end));
-        let coverage = Coverage {
-            module: module_name.clone(),
-            source: rows.clone(),
-            latex: Vec::new(),
-            lean: Vec::new(),
-        };
-        if let Err(reason) = coverage.check_source_closure(&load.path, &load.atoms) {
-            return Err(err(vec![Diagnostic::new(code!("LLL1005"), reason)]));
-        }
-
-        let fragment: std::sync::Arc<str> = document.to_json().to_canonical_string().into();
-        linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&fragment));
-        let interface = resuming.then(|| interface_key(&decls.rows[rows_before..], &document));
-        modules.insert(
-            module_name.clone(),
-            CheckedModule {
-                document,
-                normalized: load.normalized.clone(),
-                atoms: load.atoms.clone(),
-                coverage_source: rows,
-                decl_origins,
-                visible,
-                proof_spellings,
-                production,
-            },
-        );
-        if let (Some(recording), Some(interface)) = (recording, interface) {
-            let (charged_nodes, charged_source) = artifacts.charged();
-            let charged_bytes =
-                charged_source.saturating_sub(total_bytes.saturating_add(artifact_extra));
-            artifact_extra = artifact_extra.saturating_add(charged_bytes);
-            // Linked again to the interface it had: its importers read of it
-            // what they read in the kept check.
-            if kept_steps
-                .get(module_name)
-                .is_some_and(|step| step.interface == interface)
-            {
-                unchanged.insert(module_name.as_str());
             }
-            steps.insert(
+
+            // Coverage closure: every non-whitespace atom exactly once (I1).
+            rows.sort_by_key(|a| (a.byte_start, a.byte_end));
+            let coverage = Coverage {
+                module: module_name.clone(),
+                source: rows.clone(),
+                latex: Vec::new(),
+                lean: Vec::new(),
+            };
+            if let Err(reason) = coverage.check_source_closure(&load.path, &load.atoms) {
+                return Err(err(vec![Diagnostic::new(code!("LLL1005"), reason)]));
+            }
+
+            let fragment: std::sync::Arc<str> = document.to_json().to_canonical_string().into();
+            linked_ir.insert(module_name.clone(), std::sync::Arc::clone(&fragment));
+            let interface = resuming.then(|| interface_key(&decls.rows[rows_before..], &document));
+            modules.insert(
                 module_name.clone(),
-                Step {
-                    key: keys[index],
-                    observed: recording.finish(),
-                    local_before,
-                    local_after: alloc.next(),
-                    rows: decls.rows[rows_before..].to_vec(),
-                    ir_nodes: ir_node_count.saturating_sub(ir_before),
-                    charged_nodes: charged_nodes.saturating_sub(ir_before),
-                    charged_bytes,
-                    report_bytes: report_bytes.saturating_sub(report_before),
-                    interface,
-                    linked_ir: fragment,
-                    declarations: ModuleDeclarations::default(),
+                CheckedModule {
+                    document,
+                    normalized: load.normalized.clone(),
+                    atoms: load.atoms.clone(),
+                    coverage_source: rows,
+                    decl_origins,
+                    visible,
+                    proof_spellings,
+                    production,
                 },
             );
+            if let (Some(recording), Some(interface)) = (recording, interface) {
+                let (charged_nodes, charged_source) = artifacts.charged();
+                let charged_bytes =
+                    charged_source.saturating_sub(total_bytes.saturating_add(artifact_extra));
+                artifact_extra = artifact_extra.saturating_add(charged_bytes);
+                // Linked again to the interface it had: its importers read of it
+                // what they read in the kept check.
+                if kept_steps
+                    .get(module_name)
+                    .is_some_and(|step| step.interface == interface)
+                {
+                    unchanged.insert(module_name.as_str());
+                }
+                steps.insert(
+                    module_name.clone(),
+                    Step {
+                        key: keys[index],
+                        observed: recording.finish(),
+                        local_before,
+                        local_after: alloc.next(),
+                        rows: decls.rows[rows_before..].to_vec(),
+                        ir_nodes: ir_node_count.saturating_sub(ir_before),
+                        charged_nodes: charged_nodes.saturating_sub(ir_before),
+                        charged_bytes,
+                        report_bytes: report_bytes.saturating_sub(report_before),
+                        interface,
+                        linked_ir: fragment,
+                        declarations: ModuleDeclarations::default(),
+                    },
+                );
+            }
         }
+        Ok(())
+    })();
+    if let Err(refusal) = linking {
+        // A refused check keeps the modules linked or resumed before the
+        // module it refused, in this check's order: they and the state they
+        // leave are what a check of the same modules gives, so the next
+        // check of the project resumes them as it resumes any kept check.
+        // What the kept check held of later modules is dropped.
+        if let Some(kept) = resume {
+            kept.steps = steps;
+            kept.order.clone_from(&order);
+            kept.modules = modules;
+        }
+        return Err(refusal);
     }
     if let Some(kept) = resume {
         // The declaration IDs of the project (§21.9), as `build` computes

@@ -57,12 +57,27 @@ struct KeptCheck {
 /// How many checks `serve` keeps across requests: the most recent ones.
 const KEPT_CHECKS: usize = 8;
 
+/// A check refused while it linked: what it linked before the module it
+/// refused, kept so that the next check of the same project and selection
+/// resumes it (§23.4). It answers nothing by itself: a refusal is always
+/// checked again.
+struct RefusedCheck {
+    key: CheckKey,
+    resume: crate::link::Resume,
+}
+
+/// How many refused checks `serve` keeps: the most recent ones.
+const REFUSED_CHECKS: usize = 2;
+
 std::thread_local! {
     /// The checks shared within one `serve` request, when one is open.
     static SHARED: std::cell::RefCell<Option<Vec<SharedCheck>>> =
         const { std::cell::RefCell::new(None) };
     /// The checks kept across `serve` requests, the most recent last.
     static KEPT: std::cell::RefCell<Vec<KeptCheck>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The refused checks kept across `serve` requests, the most recent last.
+    static REFUSED: std::cell::RefCell<Vec<RefusedCheck>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// How many times this thread has checked a project.
     static CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many checks this thread's answers asked for, kept or made.
@@ -1717,23 +1732,48 @@ impl Engine {
             // longest prefix of its module order that is unchanged; its
             // modules are moved out of its project, which nothing else
             // holds once the request that asked for it is answered.
-            let mut resume = match stale {
-                Some(entry) => {
+            // A refused check of the same project and selection is the kept
+            // state when it is more recent than any accepted one.
+            let refused = REFUSED.with(|refused| {
+                let mut refused = refused.borrow_mut();
+                let at = refused.iter().position(|entry| entry.key == key)?;
+                Some(refused.remove(at))
+            });
+            let mut resume = match (refused, stale) {
+                (Some(entry), _) => entry.resume,
+                (None, Some(entry)) => {
                     let mut resume = entry.resume;
                     resume.modules = std::rc::Rc::try_unwrap(entry.checked)
                         .map(|(checked, _lock)| checked.modules)
                         .unwrap_or_default();
                     resume
                 }
-                None => crate::link::Resume::new(root.clone()),
+                (None, None) => crate::link::Resume::new(root.clone()),
             };
             let (result, observed) = crate::observe::record(&root, || {
                 self.checked_resuming(selection, &BTreeMap::new(), Some(&mut resume))
             });
             LINKED.with(|linked| linked.set(linked.get() + resume.linked));
-            // On an error nothing is kept, so the next check links every
-            // module.
-            let checked = std::rc::Rc::new(result?);
+            // A refused check keeps what it linked before the module it
+            // refused; the refusal itself is not kept, so the next request
+            // checks again and resumes from there (CL-53).
+            let checked = match result {
+                Ok(checked) => std::rc::Rc::new(checked),
+                Err(refusal) => {
+                    REFUSED.with(|refused| {
+                        let mut refused = refused.borrow_mut();
+                        refused.push(RefusedCheck {
+                            key: key.clone(),
+                            resume,
+                        });
+                        if refused.len() > REFUSED_CHECKS {
+                            refused.remove(0);
+                        }
+                    });
+                    return Err(refusal);
+                }
+            };
+            REFUSED.with(|refused| refused.borrow_mut().retain(|entry| entry.key != key));
             KEPT.with(|kept| {
                 let mut kept = kept.borrow_mut();
                 kept.push(KeptCheck {
