@@ -1648,7 +1648,7 @@ pub(crate) fn serve() {
         &["--diagnostic-format", "json", "check"],
     );
     assert_ne!(diagnostics.0, 0, "CL-30: check refuses the broken module");
-    for (media_types, elaborations) in [(&[SNAPSHOT][..], 2), (&[RESULT, SNAPSHOT][..], 2)] {
+    for (media_types, elaborations) in [(&[SNAPSHOT][..], 1), (&[RESULT, SNAPSHOT][..], 1)] {
         let line = serve_one(
             &refused_project.root,
             &serve_request(&refused_files, media_types, &entrypoints, "r"),
@@ -4318,12 +4318,11 @@ pub(crate) fn serve_prefix_reuse() {
             answer, fresh[state],
             "CL-40: state {state}: a kept process answers as a process of its own does"
         );
-        // A refused check is not shared, so each facet asks it again, as
-        // in a process of its own.
+        // A refused check is shared as an accepted one is: one check for
+        // the request (CL-55).
         let refused = state == 6 || state == 7;
         assert_eq!(
-            answer["elaborations"],
-            if refused { 2 } else { 1 },
+            answer["elaborations"], 1,
             "CL-40: state {state}: the answer counts the checks it is computed from"
         );
         let timing = timing.expect("times were asked for");
@@ -4336,7 +4335,6 @@ pub(crate) fn serve_prefix_reuse() {
             checks,
             match state {
                 1 | 6 => 0,
-                7 => 2,
                 _ => 1,
             },
             "CL-40: state {state}: one check, none for the repeat or the stale lock"
@@ -4351,10 +4349,9 @@ pub(crate) fn serve_prefix_reuse() {
             3 => 3,
             // A module added before the last: it and the last link.
             4 => 2,
-            // `Main` links and is refused; the refused check keeps every
-            // module before `Main`, so the second facet links `Main` alone
-            // (CL-53).
-            7 => 2,
+            // `Main` links and is refused, and the second facet shares the
+            // refusal (CL-55).
+            7 => 1,
             // `Main` restored after its refusal: it alone links (CL-53).
             8 => 1,
             // Nothing kept: every module links.
@@ -4860,12 +4857,12 @@ fn cutoff_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
 /// `Ledger`, `Flows`, which imports it, and `Main`; `Ledger` and `Flows`
 /// for the definition that went, `Glyphs`, and `Main`; `Glyphs`, the two
 /// modules that import it, and `Main`; the modules up to `Policy`, which is
-/// refused, that changed, then `Policy` alone for the second facet, as the
-/// refused check keeps every module before it (CL-53); `Ledger`, `Triage`,
+/// refused, that changed, and none for the second facet, which shares the
+/// refusal (CL-55); `Ledger`, `Triage`,
 /// and `Policy` and the modules after it, `Pipeline` and `Main`, which the
 /// refused check did not keep; and `Ledger`, `Session`, `Pipeline`, which
 /// imports it, and `Main`.
-const CUTOFF_LINKED: [u64; 9] = [9, 0, 2, 3, 4, 4, 5, 5, 4];
+const CUTOFF_LINKED: [u64; 9] = [9, 0, 2, 3, 4, 4, 4, 5, 4];
 
 /// CL-50.
 #[allow(clippy::too_many_lines)]
@@ -5173,12 +5170,12 @@ pub(crate) fn serve_refusal_resume() {
         );
         let rows = linked(&timing);
         match state {
-            // `Main` is refused: the second facet checks again and links only
-            // `Main`, every module before it resumed from the refused check.
+            // `Main` is refused: the second facet shares the refusal and
+            // links nothing (CL-55).
             1 => assert_eq!(
                 rows.get(1),
-                Some(&1),
-                "CL-53: the second facet resumes the refused check: {timing}"
+                Some(&0),
+                "CL-53: the second facet shares the refused check: {timing}"
             ),
             // `Main` restored: only `Main` links.
             2 => assert_eq!(
@@ -5186,11 +5183,11 @@ pub(crate) fn serve_refusal_resume() {
                 1,
                 "CL-53: the fix links only the module that was refused: {timing}"
             ),
-            // `Glyphs` is refused: the second facet links only `Glyphs`.
+            // `Glyphs` is refused: the second facet shares the refusal.
             3 => assert_eq!(
                 rows.get(1),
-                Some(&1),
-                "CL-53: the second facet resumes the refused check: {timing}"
+                Some(&0),
+                "CL-53: the second facet shares the refused check: {timing}"
             ),
             _ => {}
         }
@@ -5272,4 +5269,177 @@ pub(crate) fn serve_refusal_resume() {
     eprintln!(
         "CL-53: a refused check keeps the modules before the one it refused, and the next check resumes them"
     );
+}
+
+/// CL-55.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn serve_refusal_shared() {
+    let example = support::repo_root().join("examples/models");
+    // The example with `Main` refused for a name it does not have, asked
+    // twice, then the example again.
+    let main = std::fs::read_to_string(example.join("src/Main.lex.tex").as_std_path())
+        .expect("an example file");
+    let refused_main = main.replacen(
+        "\\end{semanticmodule}",
+        "\ndefinition{name: MainRefused, parameters: [s : Nat], result: Prop, body: (s <= absent)}\n\\end{semanticmodule}",
+        1,
+    );
+    assert_ne!(refused_main, main, "CL-55: `Main` is a semantic module");
+    let state_main = |state: usize| {
+        if state < 2 {
+            refused_main.clone()
+        } else {
+            main.clone()
+        }
+    };
+    let states = 3;
+    let timed = |files: &std::collections::BTreeMap<String, String>| {
+        let mut line: serde_json::Value = serde_json::from_str(&serve_request(
+            files,
+            &[RESULT, SNAPSHOT],
+            &serde_json::json!({}),
+            "s",
+        ))
+        .expect("a request");
+        line["timing"] = serde_json::json!(true);
+        format!("{line}\n")
+    };
+    let without_timing = |line: &str| {
+        let mut answer = serve_answer("CL-55", line);
+        let timing = answer
+            .as_object_mut()
+            .expect("an answer")
+            .remove("timing")
+            .expect("times were asked for");
+        (answer, timing)
+    };
+    let shared =
+        |state: usize, answer: &serde_json::Value, timing: &serde_json::Value, host: &str| {
+            assert_eq!(
+                answer["elaborations"], 1,
+                "CL-55: state {state}: a {host} computes the answer from one check"
+            );
+            if state < 2 {
+                let rows = timing.as_array().expect("a row for each facet");
+                assert_eq!(
+                (&rows[1]["checks"], &rows[1]["modules_checked"]),
+                (&serde_json::json!(0), &serde_json::json!(0)),
+                "CL-55: state {state}: in a {host} the second facet shares the refusal: {timing}"
+            );
+            }
+        };
+
+    // Each state asked of a process of its own.
+    let mut lines = Vec::new();
+    let mut fresh = Vec::new();
+    for state in 0..states {
+        let project = copy(&example);
+        std::fs::write(
+            project.root.join("src/Main.lex.tex").as_std_path(),
+            state_main(state),
+        )
+        .expect("write");
+        let line = timed(&labels(&project.root));
+        let (answer, timing) = without_timing(&serve_one(&project.root, &line));
+        let result: serde_json::Value =
+            serde_json::from_str(answer["facets"][0]["body"].as_str().expect("a body"))
+                .expect("a command result");
+        assert_eq!(
+            result["success"],
+            state == 2,
+            "CL-55: state {state}: the check is refused for the missing name, then succeeds"
+        );
+        if state < 2 {
+            assert_eq!(
+                answer["facets"][1],
+                serde_json::json!({"media_type": SNAPSHOT, "refused": true}),
+                "CL-55: state {state}: the snapshot facet is refused"
+            );
+        }
+        shared(state, &answer, &timing, "process of its own");
+        fresh.push(answer);
+        lines.push(line);
+    }
+    let held = |state: usize, line: &str, host: &str| {
+        let (answer, timing) = without_timing(line);
+        assert_eq!(
+            answer, fresh[state],
+            "CL-55: state {state}: a kept {host} answers as a process of its own does"
+        );
+        shared(state, &answer, &timing, host);
+    };
+    let edit = |state: usize| vec![("src/Main.lex.tex".to_owned(), state_main(state))];
+
+    // One process kept across the states.
+    let kept_project = copy(&example);
+    let root = kept_project.root.clone();
+    std::fs::write(root.join("src/Main.lex.tex").as_std_path(), state_main(0)).expect("write");
+    let steps: Vec<(usize, Box<dyn FnOnce() + '_>)> = (1..states)
+        .map(|state| {
+            let root = root.clone();
+            let edits = edit(state);
+            let step: Box<dyn FnOnce() + '_> = Box::new(move || {
+                for (path, text) in &edits {
+                    std::fs::write(root.join(path).as_std_path(), text).expect("write");
+                }
+            });
+            (state, step)
+        })
+        .collect();
+    let (exit, kept) = serve_native(&kept_project.root, lines.clone(), steps);
+    assert_eq!(exit, 0, "CL-55: the kept process ends with 0");
+    assert_eq!(kept.len(), states, "CL-55: one answer for each request");
+    for (state, line) in kept.iter().enumerate() {
+        held(state, line, "process");
+    }
+
+    // One kept WASI instance, entered once for each request.
+    if !wasi_backed("CL-55") {
+        return;
+    }
+    let wasm = build();
+    let (scratch, _host) = serve_host("lexlean-wasi-refusal-shared-");
+    let kept_host = Utf8PathBuf::from_path_buf(scratch.path().join("kept.mjs")).expect("utf8 path");
+    std::fs::write(kept_host.as_std_path(), KEPT_HOST).expect("write the kept host");
+    let steps_path =
+        Utf8PathBuf::from_path_buf(scratch.path().join("steps.json")).expect("utf8 path");
+    let run: Vec<serde_json::Value> = lines
+        .iter()
+        .enumerate()
+        .map(|(state, request)| serde_json::json!({"edits": edit(state), "request": request}))
+        .collect();
+    std::fs::write(
+        steps_path.as_std_path(),
+        serde_json::Value::from(run).to_string(),
+    )
+    .expect("write the steps");
+    let on_wasi = copy(&example);
+    let output = Command::new("node")
+        .args(["--no-warnings", "--no-turbo-fast-api-calls"])
+        .arg(kept_host.as_str())
+        .arg(wasm.as_str())
+        .arg(on_wasi.root.as_str())
+        .arg(scratch.path())
+        .arg(steps_path.as_str())
+        .output()
+        .expect("node runs");
+    assert!(
+        output.status.success(),
+        "CL-55: the kept instance runs: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("the report");
+    let calls = report["calls"].as_array().expect("the calls");
+    assert_eq!(calls.len(), states, "CL-55: one call for each request");
+    for (state, call) in calls.iter().enumerate() {
+        assert_eq!(
+            (&call["returned"], &call["exits"]),
+            (&serde_json::json!(0), &serde_json::json!(0)),
+            "CL-55: call {state} returns 0, and does not exit or trap"
+        );
+        let written = call["lines"].as_array().expect("the lines");
+        assert_eq!(written.len(), 1, "CL-55: call {state} writes one answer");
+        held(state, written[0].as_str().expect("a line"), "WASI instance");
+    }
+    eprintln!("CL-55: the facets of a refused request share one check");
 }

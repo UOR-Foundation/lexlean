@@ -299,7 +299,13 @@ Feature: cli-api
     Then the repeat links nothing, a body edit links its module and the module with production roots, an added definition links also the modules that import its module, the renamed definition is refused as a fresh process refuses it and nothing is kept, and every answer is the one a fresh process gives
 
   @CL-53 @build
-  Scenario: lexlean serve keeps, from a check refused while it links, the modules it linked or took from a kept check before the module it refused, and the next check of the same project and selection takes them as it takes those of an accepted kept check: a second facet of the request links only the refused module, the edit that fixes it links only that module and what reads it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing.
+  Scenario: lexlean serve keeps, from a check refused while it links, the modules it linked or took from a kept check before the module it refused, and the next check of the same project and selection takes them as it takes those of an accepted kept check: the edit that fixes it links only that module and what reads it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing.
     Given the models example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
     When a body is changed and the last module is refused for a missing name, it is restored, then a module early in the order is refused, and it is restored
-    Then the second facet of a refused request links only the refused module, the fix links only that module and what reads it, and every answer is the one a fresh process gives
+    Then the fix links only that module and what reads it, and every answer is the one a fresh process gives
+
+  @CL-55 @build
+  Scenario: The facets of one lexlean serve request share a check refused for its project and selection as they share an accepted one: the answer to a refused request is computed from one check, so its elaborations reads 1 where it read one for each facet that asked, the second facet makes no check and links no module, and every other member of every answer is byte for byte what it was, the same in a kept process, a kept WASI instance and a process of its own.
+    Given the models example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
+    When the check and the snapshot are asked of the example with `Main` refused for a missing name, twice, and then of the example
+    Then each answer is the one a process of its own gives, each states one elaboration, and in a refused request the second facet makes no check and links no module

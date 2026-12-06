@@ -37,8 +37,22 @@ pub struct Engine {
 /// project (its configuration and workspace as read), and the selection.
 type CheckKey = (Utf8PathBuf, Kappa, Selection);
 
-/// One shared check: what it is a check of, with what checking gave.
-type SharedCheck = (CheckKey, std::rc::Rc<(CheckedProject, Lock)>);
+/// One shared check: what it is a check of, with what checking gave, a
+/// refusal included (CL-55).
+type SharedCheck = (
+    CheckKey,
+    Result<std::rc::Rc<(CheckedProject, Lock)>, LexLeanError>,
+);
+
+/// A refusal again, for the next reader of a check shared within one
+/// request: its class and diagnostics, which are all an answer states of it.
+fn refusal_again(refusal: &LexLeanError) -> LexLeanError {
+    LexLeanError {
+        class: refusal.class,
+        diagnostics: refusal.diagnostics.clone(),
+        source: None,
+    }
+}
 
 /// A check kept from one `serve` request to the next: what it was computed
 /// over, and the result. It is used again only while every file it read
@@ -1671,7 +1685,8 @@ impl Engine {
     /// The checked project for reading only. Inside [`share_checks`] one
     /// check of a project and selection is shared by every reader: the
     /// files cannot change between the facets of one `serve` request
-    /// (§23.4), so the second reader gets what the first computed.
+    /// (§23.4), so the second reader gets what the first computed, a
+    /// refusal included.
     pub(crate) fn checked_shared(
         &self,
         selection: &Selection,
@@ -1681,11 +1696,14 @@ impl Engine {
             shared.borrow().as_ref().and_then(|rows| {
                 rows.iter()
                     .find(|(row, _)| *row == key)
-                    .map(|(_, checked)| std::rc::Rc::clone(checked))
+                    .map(|(_, checked)| match checked {
+                        Ok(checked) => Ok(std::rc::Rc::clone(checked)),
+                        Err(refusal) => Err(refusal_again(refusal)),
+                    })
             })
         });
         if let Some(checked) = held {
-            return Ok(checked);
+            return checked;
         }
         ASKED.with(|asked| asked.set(asked.get() + 1));
         let sharing = SHARED.with(|shared| shared.borrow().is_some());
@@ -1770,6 +1788,14 @@ impl Engine {
                             refused.remove(0);
                         }
                     });
+                    // The other facets of the request read the same files,
+                    // so they share the refusal as they share an accepted
+                    // check: one elaboration for the request (CL-55).
+                    SHARED.with(|shared| {
+                        if let Some(rows) = shared.borrow_mut().as_mut() {
+                            rows.push((key, Err(refusal_again(&refusal))));
+                        }
+                    });
                     return Err(refusal);
                 }
             };
@@ -1791,7 +1817,7 @@ impl Engine {
         };
         SHARED.with(|shared| {
             if let Some(rows) = shared.borrow_mut().as_mut() {
-                rows.push((key, std::rc::Rc::clone(&checked)));
+                rows.push((key, Ok(std::rc::Rc::clone(&checked))));
             }
         });
         Ok(checked)

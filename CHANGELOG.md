@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- The facets of one `serve` request share a refused check as they share an accepted one, so a
+  refused request is computed from one check and its `elaborations` reads 1 where it read one for
+  each facet that asked (`CL-55`, §23.4). That member is the only change to an answer; `timing`
+  shows the second facet making no check.
 - A check `serve` refuses while it links keeps the modules before the one it refused, so the second
   facet of the request and the edit that fixes the refusal link only that module and what reads it,
   not every module (`CL-53`, §23.4). Answers are unchanged byte for byte.

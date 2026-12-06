@@ -1700,7 +1700,13 @@ statement = "lexlean serve does not link again a module of a kept check that has
 id = "CL-53"
 level = "build"
 suite = "cli-api"
-statement = "lexlean serve keeps, from a check refused while it links, the modules it linked or took from a kept check before the module it refused, and the next check of the same project and selection takes them as it takes those of an accepted kept check: a second facet of the request links only the refused module, the edit that fixes it links only that module and what reads it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing."
+statement = "lexlean serve keeps, from a check refused while it links, the modules it linked or took from a kept check before the module it refused, and the next check of the same project and selection takes them as it takes those of an accepted kept check: the edit that fixes it links only that module and what reads it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing."
+
+[[id]]
+id = "CL-55"
+level = "build"
+suite = "cli-api"
+statement = "The facets of one lexlean serve request share a check refused for its project and selection as they share an accepted one: the answer to a refused request is computed from one check, so its elaborations reads 1 where it read one for each facet that asked, the second facet makes no check and links no module, and every other member of every answer is byte for byte what it was, the same in a kept process, a kept WASI instance and a process of its own."
 
 [[id]]
 id = "SE-01"
