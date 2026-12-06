@@ -4856,10 +4856,12 @@ fn cutoff_state(example: &Utf8Path, state: usize) -> Vec<(String, String)> {
 /// `Ledger`, `Flows`, which imports it, and `Main`; `Ledger` and `Flows`
 /// for the definition that went, `Glyphs`, and `Main`; `Glyphs`, the two
 /// modules that import it, and `Main`; the modules up to `Policy`, which is
-/// refused, that changed, then every module up to it for the second facet,
-/// as a refused check keeps nothing; every module; and `Ledger`, `Session`,
-/// `Pipeline`, which imports it, and `Main`.
-const CUTOFF_LINKED: [u64; 9] = [9, 0, 2, 3, 4, 4, 11, 9, 4];
+/// refused, that changed, then `Policy` alone for the second facet, as the
+/// refused check keeps every module before it (CL-53); `Ledger`, `Triage`,
+/// and `Policy` and the modules after it, `Pipeline` and `Main`, which the
+/// refused check did not keep; and `Ledger`, `Session`, `Pipeline`, which
+/// imports it, and `Main`.
+const CUTOFF_LINKED: [u64; 9] = [9, 0, 2, 3, 4, 4, 5, 5, 4];
 
 /// CL-50.
 #[allow(clippy::too_many_lines)]
