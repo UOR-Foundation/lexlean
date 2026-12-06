@@ -1,0 +1,16 @@
+theorem{
+  name: wfClosed_decreases,
+  parameters: [number : Nat, payload : Nat],
+  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: wfClosed,
+  parameters: [number : Nat, payload : Nat],
+  result: Nat,
+  body: (if (number <? 2) then payload else (wfClosed (prim subtract number 2 : Nat) payload)),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [wfClosed_decreases], measure: number}
+}

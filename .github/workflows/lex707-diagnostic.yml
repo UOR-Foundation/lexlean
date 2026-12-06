@@ -1,0 +1,62 @@
+name: LexLean 707 diagnostic
+on:
+  push:
+    branches: ['qualify/707-polymorphic-measured-recursion']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify exact source and install pinned toolchains
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "9c8bd2de2bf94626253c1cb38eab20f12e536abd"
+          test "$(git diff --name-only HEAD^ HEAD | grep -vcE '^\.github/(diagnostics/lex707/|workflows/lex707-diagnostic\.yml$)' || true)" = 0
+          mkdir -p "$RUNNER_TEMP/lex707-evidence"
+          git rev-parse HEAD HEAD^ > "$RUNNER_TEMP/lex707-evidence/source.txt"
+          bash .github/retry.sh rustup toolchain install
+          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Reproduce current emitter
+        run: |
+          set -euo pipefail
+          rustc -vV | tee "$RUNNER_TEMP/lex707-evidence/rustc.txt"
+          lean --version | tee "$RUNNER_TEMP/lex707-evidence/lean.txt"
+          cargo build --locked -p lexlean --bin lexlean
+          sha256sum target/debug/lexlean > "$RUNNER_TEMP/lex707-evidence/baseline-binary.sha256"
+          python3 .github/diagnostics/lex707/run.py baseline
+      - name: Test minimal type argument inference hypothesis
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, os
+          e=pathlib.Path(os.environ["RUNNER_TEMP"])/"lex707-evidence"
+          r=json.loads((e/"baseline.json").read_text())
+          assert r["closed"].get("verify")==0, "closed control failed"
+          for name in ["one","two"]:
+              assert r[name].get("check")==0 and r[name].get("build")==0 and r[name].get("verify",0)!=0, "not the expected verification-stage refusal"
+              log=(e/("baseline-"+name)/"verify.log").read_text()
+              assert "unknownIdentifier" in log or "unknown identifier" in log.lower(), "not the expected identifier refusal"
+          p=pathlib.Path("crates/lexlean/src/backend/semantic.rs")
+          s=p.read_text()
+          old="        for parameter in type_parameters {\n            application.push_str(&format!(\" ({})\", identifier(parameter)));\n        }"
+          new='        for _ in type_parameters {\n            application.push_str(" _");\n        }'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PY
+          git diff -- crates/lexlean/src/backend/semantic.rs > "$RUNNER_TEMP/lex707-evidence/experimental-emitter.patch"
+          cargo build --locked -p lexlean --bin lexlean
+          sha256sum target/debug/lexlean > "$RUNNER_TEMP/lex707-evidence/experimental-binary.sha256"
+          python3 .github/diagnostics/lex707/run.py experiment
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: lex707-diagnostic-evidence
+          path: ${{ runner.temp }}/lex707-evidence
+          if-no-files-found: error

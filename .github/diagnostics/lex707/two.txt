@@ -1,0 +1,18 @@
+theorem{
+  name: wfTwo_decreases,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List ('K * 'V))],
+  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: wfTwo,
+  type_parameters: [K, V],
+  parameters: [number : Nat, payload : (List ('K * 'V))],
+  result: (List ('K * 'V)),
+  body: (if (number <? 2) then payload else (wfTwo ['K, 'V] (prim subtract number 2 : Nat) payload)),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [wfTwo_decreases], measure: number}
+}

@@ -1,0 +1,18 @@
+theorem{
+  name: wfOne_decreases,
+  type_parameters: [Item],
+  parameters: [number : Nat, payload : (List 'Item)],
+  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: wfOne,
+  type_parameters: [Item],
+  parameters: [number : Nat, payload : (List 'Item)],
+  result: (List 'Item),
+  body: (if (number <? 2) then payload else (wfOne ['Item] (prim subtract number 2 : Nat) payload)),
+  axioms: [Quot.sound, propext],
+  termination: {evidence: [wfOne_decreases], measure: number}
+}
