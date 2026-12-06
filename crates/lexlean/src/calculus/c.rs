@@ -361,9 +361,34 @@ fn self_holding_closure(core: &imperative::CoreProgram, lists_by_pointer: bool) 
             | Ty::Ordering => false,
         }
     }
+    // In c-std a capture that holds its closure's own type directly, or
+    // through an option, result or pair, is boxed (P10j), so it is no cycle.
+    fn boxed(ty: &Ty, target: &str) -> bool {
+        if serde_json::to_string(ty).unwrap_or_default() == target {
+            return true;
+        }
+        match ty {
+            Ty::Option { value } => boxed(value, target),
+            Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
+                boxed(a, target) || boxed(b, target)
+            }
+            Ty::Unit
+            | Ty::Bool
+            | Ty::Nat
+            | Ty::Int
+            | Ty::Fixed { .. }
+            | Ty::String
+            | Ty::Bytes
+            | Ty::Ordering
+            | Ty::List { .. }
+            | Ty::Adt { .. }
+            | Ty::Fn { .. } => false,
+        }
+    }
     captures.iter().find_map(|(target, (ty, held))| {
         let mut seen = BTreeSet::new();
         held.iter()
+            .filter(|capture| !(lists_by_pointer && boxed(capture, target)))
             .any(|capture| {
                 holds(
                     capture,

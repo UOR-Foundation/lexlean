@@ -1010,6 +1010,54 @@ impl<'a> Printer<'a> {
             .unwrap_or(false)
     }
 
+    /// Whether capture `at` of a closure of `function` that captures
+    /// `captured` values holds the closure's own function type by value
+    /// (directly, or through an option, result or pair), for a language that
+    /// boxes such a capture (P10j).
+    fn capture_boxed(&self, function: u64, captured: usize, at: usize) -> bool {
+        fn holds(ty: &Ty, target: &str) -> bool {
+            if type_key(ty) == target {
+                return true;
+            }
+            match ty {
+                Ty::Option { value } => holds(value, target),
+                Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
+                    holds(a, target) || holds(b, target)
+                }
+                Ty::Unit
+                | Ty::Bool
+                | Ty::Nat
+                | Ty::Int
+                | Ty::Fixed { .. }
+                | Ty::String
+                | Ty::Bytes
+                | Ty::Ordering
+                | Ty::List { .. }
+                | Ty::Adt { .. }
+                | Ty::Fn { .. } => false,
+            }
+        }
+        if !self.language.has("decl/fn/capture/indirect") {
+            return false;
+        }
+        let Some(callee) = self.program.functions.get(function as usize) else {
+            return false;
+        };
+        let own = Ty::Fn {
+            parameters: callee
+                .parameters
+                .iter()
+                .skip(captured)
+                .map(|(_, ty)| ty.clone())
+                .collect(),
+            result: Box::new(callee.result.clone()),
+        };
+        callee
+            .parameters
+            .get(at)
+            .is_some_and(|(_, ty)| holds(ty, &type_key(&own)))
+    }
+
     /// The heap type of a local, when the core says it holds heap storage.
     fn heap_local(&self, name: u64) -> Option<&Ty> {
         self.locals.get(&name).filter(|ty| self.program.heap(ty))
@@ -1316,12 +1364,36 @@ impl<'a> Printer<'a> {
                     .t("function", function.to_string())
                     .l("args", self.atoms(operands)?),
             ),
-            Rhs::Closure { function, captures } => self.language.inline(
-                "rhs/closure",
-                &a(&[])
-                    .t("function", function.to_string())
-                    .l("captures", self.atoms(captures)?),
-            ),
+            Rhs::Closure { function, captures } => {
+                let count = captures.len();
+                let mut values = Vec::new();
+                for (at, atom) in captures.iter().enumerate() {
+                    let value = self.atom(atom)?;
+                    values.push(if self.capture_boxed(*function, count, at) {
+                        let ctype = self
+                            .program
+                            .functions
+                            .get(*function as usize)
+                            .and_then(|callee| callee.parameters.get(at))
+                            .map_or_else(
+                                || fail(format!("no capture {at} of {function}")),
+                                |(_, ty)| self.ty(ty),
+                            )?;
+                        self.language.inline(
+                            "rhs/closure/capture/indirect",
+                            &Holes::default().t("value", value).t("ctype", ctype),
+                        )?
+                    } else {
+                        value
+                    });
+                }
+                self.language.inline(
+                    "rhs/closure",
+                    &a(&[])
+                        .t("function", function.to_string())
+                        .l("captures", values),
+                )
+            }
             Rhs::First { value } => self.component("rhs/first", value, a(&[])),
             Rhs::Second { value } => self.component("rhs/second", value, a(&[])),
             Rhs::Field { value, index } => {
@@ -1681,7 +1753,10 @@ impl<'a> Printer<'a> {
                         shape: Shape::Adt { constructor },
                     },
                 ) => self.indirect(index, constructor, at),
-                (Some(_) | None, ArmShape::Value { .. } | ArmShape::Closure { .. }) => false,
+                (Some(_) | None, ArmShape::Closure { function, captured }) => {
+                    self.capture_boxed(function, captured, at)
+                }
+                (Some(_) | None, ArmShape::Value { .. }) => false,
             };
             let mut keys = vec![
                 format!("read/{shape_key}/{at}"),
@@ -2098,12 +2173,17 @@ impl<'a> Printer<'a> {
                     .map(Vec::as_slice)
                     .unwrap_or_default()
                 {
+                    let count = captures.len();
                     let captures = captures
                         .iter()
                         .enumerate()
                         .map(|(at, capture)| {
                             lang.inline(
-                                "decl/fn/capture",
+                                if self.capture_boxed(*function, count, at) {
+                                    "decl/fn/capture/indirect"
+                                } else {
+                                    "decl/fn/capture"
+                                },
                                 &Holes::default()
                                     .t("i", at.to_string())
                                     .t("type", self.ty(capture)?),
@@ -2135,12 +2215,19 @@ impl<'a> Printer<'a> {
                         .map(Vec::as_slice)
                         .unwrap_or_default()
                     {
+                        let count = captures.len();
                         let captures = captures
                             .iter()
                             .enumerate()
                             .map(|(at, capture)| {
+                                let boxed = format!("{capture_row}/indirect");
                                 lang.inline(
-                                    capture_row,
+                                    if self.capture_boxed(*function, count, at) && lang.has(&boxed)
+                                    {
+                                        boxed.as_str()
+                                    } else {
+                                        capture_row
+                                    },
                                     &Holes::default()
                                         .t("i", at.to_string())
                                         .t("type", self.ty(capture)?)
