@@ -2469,6 +2469,7 @@
 'LexLeanBoot.SurfaceGeneric.zerosEnd' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.Failure' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.Lx' does not depend on any axioms
+'LexLeanBoot.SurfaceLex.Probe' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.Quoting' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.Scanned' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.Spanned' does not depend on any axioms
@@ -2480,6 +2481,7 @@
 'LexLeanBoot.SurfaceLex.colonAt' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.escapeAt' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.escapePiece' does not depend on any axioms
+'LexLeanBoot.SurfaceLex.escapeTable' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.failed' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.fourHex' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.halted' does not depend on any axioms
@@ -2491,10 +2493,15 @@
 'LexLeanBoot.SurfaceLex.hexOf' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.isDelimiter' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.isDelimiterByte' does not depend on any axioms
+'LexLeanBoot.SurfaceLex.isEscaped' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.joined' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.lexStep' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.lexText' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.lit' does not depend on any axioms
+'LexLeanBoot.SurfaceLex.plainByte' does not depend on any axioms
+'LexLeanBoot.SurfaceLex.plainEnd' depends on axioms: [propext, Quot.sound]
+'LexLeanBoot.SurfaceLex.plainStep' depends on axioms: [propext, Quot.sound]
+'LexLeanBoot.SurfaceLex.probeStep' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.pushed' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.quoteStep' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.quoteText' depends on axioms: [propext, Quot.sound]
@@ -2503,10 +2510,15 @@
 'LexLeanBoot.SurfaceLex.rawStep' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.readString' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.reverseSpans' does not depend on any axioms
+'LexLeanBoot.SurfaceLex.scalarAt' depends on axioms: [propext, Quot.sound]
+'LexLeanBoot.SurfaceLex.scalarEscape' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.scanStep' depends on axioms: [propext, Quot.sound]
+'LexLeanBoot.SurfaceLex.tableAt' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.taken' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.unicodeEscape' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.utf8Of' does not depend on any axioms
+'LexLeanBoot.SurfaceLex.wideEscape' depends on axioms: [propext, Quot.sound]
+'LexLeanBoot.SurfaceLex.wideMessage' does not depend on any axioms
 'LexLeanBoot.SurfaceLex.widthAt' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.wordAt' depends on axioms: [propext, Quot.sound]
 'LexLeanBoot.SurfaceLex.wordEnd' depends on axioms: [propext, Quot.sound]

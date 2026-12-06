@@ -7,6 +7,7 @@
 mod artifacts;
 mod authoring;
 mod authoring_core;
+mod authoring_notation;
 mod binder_arm;
 mod bootstrap;
 mod imperative_core;

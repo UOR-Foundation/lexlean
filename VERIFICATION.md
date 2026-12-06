@@ -192,6 +192,156 @@ merge is not regenerated. These are projections; no hosted run of the route has 
 and applies the real `--jq` filters; the route starts only once a qualified commit of a line
 carries the classifier, and is sound only on a line whose rules require `qualification`.
 
+### The documentation classes can be wrong (RP-14, #598: inventory, classes, latency)
+
+The README route of #647 named its paths in the classifier's code. The route now reads them
+from a committed inventory, `.github/documentation-inventory.tsv`, as the qualified baseline
+commits it, and admits a guide added or deleted under `docs/` under explicit controls
+(SPEC.md §9.4).
+
+*The inventory* classes every path Git tracks that looks like documentation, an asset, a
+license or a site configuration (by extension: `md`, `markdown`, `mdx`, `rst`, `adoc`, `txt`,
+`html`, `htm`, `pdf`, `png`, `svg`, `jpg`, `jpeg`, `gif`, `webp`, `ico`; by name: `LICENSE*`,
+`LICENCE*`, `COPYING`, `NOTICE`, `CHANGELOG`, `CHANGES`, `AUTHORS`, `CONTRIBUTING`, `SECURITY`,
+`CODEOWNERS`; by place: under `docs/` or `assets/`; by a site configuration's name), each with
+its readers. At this commit it holds 107 paths:
+
+| Class | Paths | Route | Readers that decide it |
+| --- | --- | --- | --- |
+| `readme` | 1 (`README.md`) | documentation, in place | audit-documentation, audit-deferral, audit-source-authority, the R2 vocabulary (honesty); RP-11, RP-12 (crate `readme`), RP-03 (`documentation`) |
+| `guide` | 5 (`docs/LEAN-CONSUMER.md`, the four `docs/proposals/*.md`) | documentation, in place, added or deleted under the controls | audit-documentation (every tracked Markdown file under `docs/`), audit-deferral, audit-source-authority (honesty); RP-03 (`documentation`) |
+| `logo` | 2 (`assets/lexlean-logo.png`, `.svg`) | documentation, in place | audit-documentation (README's image, each logo's type) (honesty); RP-03 (`documentation`) |
+| `generated` | 3 (`SPEC.md`, `CONFORMANCE.md`, `ERRORS.md`) | full | written from `spec/src` (NS-02, NS-05); validate-model, check-freshness |
+| `contract` | 2 (`AGENTS.md`, `VERIFICATION.md`) | full | the rule table and pinned template commit; cases and the release stage read them |
+| `release` | 1 (`CHANGELOG.md`) | full | `xtask bump` (the cut), `tag.yml`, `crates/model/src/release.rs` |
+| `license` | 4 (root and `crates/lexlean/` copies) | full | the crate package (RP-12, audit-shipped, `just deny`) |
+| `ci` | 3 (`.github/CODEOWNERS`, the two `.github/CI-*.md`) | full | CI governance; every `.github/` path is the full gate |
+| `authority` | 3 (`model/authorities/*`) | full | pinned by digest (R6), rehashed by validate-model |
+| `compiled` | 7 (`language/runtime-1.2/frozen/*.txt`, `tests/golden/{axiom-parser,canonical-json}/*`, `rust_std_harness.txt`) | full | `crates/lexlean/build.rs` (compiler-semantics ID, RP-10), `include_str!` in `rust_std.rs` |
+| `fixture` | 76 (`examples/**`, `tests/**`, `bootstrap/*.md`, every `expected/verify` oracle) | full | the examples recipe, check-golden, reproducibility, cases (`packages.rs`, `perf.rs`), audit-errors |
+
+The classifier confines each documentation class to one shape of path whatever a row says
+(`documentation_class`), so a row that classes `src/lib.rs` or `CHANGELOG.md` as a guide changes
+nothing. `.github/scripts/check_documentation_inventory.py`, in the `documentation` job of every
+whole gate and every run on the route, refuses an unclassed documentation-shaped path, a row
+of an untracked path, a class that does not fit its path or a §9.4 path left out of its class,
+a documentation path that is not a regular file of mode 100644, a manifest `readme` or
+`license-file` that reads a documentation path (but `README.md` as the `readme` of
+`crates/lexlean`, which RP-12 runs on the route), an `include_str!`, `include_bytes!` or
+`include!` naming a documentation path's file name, and an `xtask/src/audit.rs` whose link-audit
+lists do not read every documentation path. So the inventory a later classification reads as
+its baseline's is one a qualified run checked.
+
+*Portability (review 7355087317).* The documentation route does not run the Windows host, so a
+documentation path it admits must be one every supported host can check out. Both the classifier
+(`portable_path`, called by `plain_path`) and the checker (`portable`) refuse two kinds of component:
+- a component ending in `.`, because Windows drops the dot and `dir.` collides with `dir`;
+- a component whose stem, the part before its first `.`, is a reserved device name in any case: `CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`. So `docs/CON.md`, `docs/aux/guide.md` and `docs/con.notes.md` are all refused.
+
+Plain ASCII already excludes the reserved characters and trailing spaces. Names that only resemble
+a device are admitted (`console`, `com10`, `lpt`, `auxiliary`, `nul-handling`), and the tests check
+both directions. The case-fold, mode, inventory and reader controls are unchanged.
+
+*The consumer scan is bounded.* The checker recognizes a fixed set of reader forms:
+- Cargo `readme` and `license-file`;
+- `include_str!`, `include_bytes!` and `include!` with a literal argument;
+- the link-audit lists of `xtask/src/audit.rs`.
+
+It does not see a generated, computed or dynamic reader (a path built at run time, or read by a
+build script through `std::fs`). Such readers are covered by the `compiled` class, whose paths are
+listed by hand, and by the full gate. A change that introduces a new class of reader must be
+re-audited on a trusted full gate before any documentation path it reads can be admitted to the
+route; the route does not detect that case by itself.
+
+*Additions, deletions, renames.* An addition is documentation only as a regular file of mode
+100644 named as a Markdown file under `docs/` with plain ASCII components (no leading `.` or
+`-`, no space, newline, tab, backslash or non-ASCII byte), equal to no other path under `docs/`
+but for case (a case-folding checkout would lose one), and added to the candidate's inventory
+as exactly one `guide` row. A deletion is documentation only of a baseline `guide` that no file
+of the candidate names by its file name (`git grep -F` on the candidate tree; an error of the
+search is `full`), with its row dropped. The candidate's inventory may differ from the
+baseline's by those rows and nothing else; an inventory edit alone is `full`. A rename is a
+deletion and an addition and needs both. New documentation remains readable by the gate only
+because audit-documentation, audit-deferral and audit-source-authority read every tracked
+Markdown file under `docs/`, and those run in honesty on the route.
+
+*Adversarial cases* (`.github/scripts/test_documentation_inventory.py`, 33 tests, in honesty;
+real `git`, the real classifier and checker, no network): README-only, guide-only (shallow and
+deep), logo-only, a guide added with its row, a guide deleted that nothing names, a guide
+renamed: `docs`. `full`: CHANGELOG-only (`release`), SPEC.md and CONFORMANCE.md edited
+(`generated`), docs and code, an example's and the bootstrap README (`fixture`), the
+`include_str!`ed text (`compiled`), the Cargo manifest that names the README, `.github/ci-plan.sh`
+and `.github/ci-impact.sh` (as executables and as plain files), a workflow added, CODEOWNERS
+(`ci`), an inventory edit alone, an inventory that widens itself (by `classify` and
+`classify-as`; once a baseline carried it, the shape still refuses), wrong-shape rows, a
+missing or malformed baseline inventory (a path twice, an unknown class, a fourth field, no
+readers, a name with a space, no row), an executable renamed to `docs/tool.md` and over
+`README.md`, a README made executable, a guide made a link, a link added as a guide, eleven
+malicious names (space, leading dash, newline, `é`, leading dot, a newline before `src`,
+`.MD`, `.md.sh`, a trailing space, a tab, a backslash), a guide added without its row, as a
+`fixture` row, with two rows, with a row reclassed beside it, Markdown added outside `docs/`, a
+text file added under `docs/`, an asset added, a guide equal to another but for case (file and
+directory), a guide deleted that README still names (also renamed), a guide deleted with its row
+kept, the README, a logo and CHANGELOG deleted, and an identical tree. The checker's cases: the
+planted repository and this repository's `HEAD` pass; eight unclassed documents (Markdown,
+a guide, a license, an image, `mkdocs.yml`, an extensionless CHANGELOG, `.rst`, a JSON file
+under `docs/`), a row of no path, a guide classed `fixture`, code classed `guide`, an executable
+guide, four malformed rows, five outside readers (`include_str!`, `include_bytes!` through
+`concat!`, a guide as `readme`, a second crate packaging README, a workspace `license-file`),
+and three link-audit lists that miss a documentation path are refused. The two encodings of the
+class shapes (bash and Python) agree on twelve paths in five classes.
+
+*Plants, each refused* (the suite above unless RP-14 is named; each restored after):
+
+| Plant | Refused by |
+| --- | --- |
+| `guide` admits any Markdown file | `test_added_guide_controls`, `test_inventory_never_widens_itself`, the encodings agree; RP-14 (the class shapes) |
+| the classifier reads the candidate's inventory | five cases, among them `test_malicious_names` and the deleted-guide controls |
+| an added guide needs no plain name | `test_malicious_names` |
+| an added guide may have any mode | the renamed executable; the link added as a guide |
+| no case-fold control | `test_added_guide_controls` |
+| no reference control on a deletion | `test_deleted_guide_controls` |
+| the inventory may change beside an addition | `test_added_guide_controls` |
+| an addition needs no inventory row | the added- and deleted-guide controls |
+| a deletion of any class | `test_deleted_guide_controls` |
+| a malformed inventory row is skipped | `test_baseline_inventory_missing_or_malformed` |
+| the checker misses unclassed documents | `test_a_new_document_must_be_classed` |
+| the checker ignores `include_str!` | `test_readers_outside_the_route` |
+| the checker ignores manifests | `test_readers_outside_the_route` |
+| the checker ignores rows of untracked paths | `test_rows_name_tracked_paths` |
+| the checker accepts any class shape | `test_classes_fit_their_paths` |
+| the checker ignores the link audit | `test_the_link_audit_reads_every_documentation_path` |
+| the `documentation` job without the inventory check | RP-14 (the job checks the inventory) |
+| honesty needs the `documentation` job | RP-14 (honesty follows the plan alone; the existing honesty-dependency check fires first) |
+| the classes' suite dropped from honesty | RP-14 (regression controls cannot be bypassed) |
+| an added guide may have a Windows device stem or a component ending in `.` (`portable_path` not called) | `test_windows_reserved_names` |
+| the checker accepts a documentation row that Windows cannot check out (`portable` not applied) | `test_documentation_paths_are_portable` |
+
+The qualification side (`qualify-run.sh`, the receipts) is unchanged, so its existing plants
+(absent, pending, skipped, failed and forged results, above) still stand and none was added.
+
+*Latency: measured, and what changes.* #656's gate (ci 46905635377) read from GitHub's job
+records: `plan` queued 79 s and ran 2.0 min; `documentation` and `honesty` were both created at
+14:45:20 when the plan ended (each `needs: [plan]` already); `documentation` waited 81 s for a
+runner and ran 4.9 min; `honesty` waited 6 min 16 s and started 2 s after `documentation`
+finished, then ran 5.6 min (3.4 of them `check-freshness`); `qualification` waited 2 min 49 s and
+ran 1.4 min: 19.5 min from creation to verdict, about 11.5 of them waiting for runners. The two
+jobs were serialized by runner availability at that moment, not by a dependency, so there is no
+`needs` to remove. RP-14 now pins that honesty and `documentation` each need only the plan
+(a plant making honesty need `documentation` is refused). The route adds one Python step of
+about 4 s locally (it reads each tracked Rust source once) to `documentation`; with runners free its critical path is expected to be
+plan, then the longer of honesty and `documentation` (about 5.6 min), then the qualification:
+roughly 9 to 10 minutes. That is expected, not measured: no hosted run of this change exists.
+Shortening honesty itself on the route (its `check-freshness` and probe steps read no
+documentation path) would change what the `honesty` receipt means and is left to the owner.
+
+*What was run.* Locally on Linux: the 33 tests above; `bash -n` on the classifier; the checker
+on this commit; `cargo fmt --all -- --check`; `conformance_rp_14` (pass, and each RP-14 plant
+above refused); `cargo xtask validate-model` after `validate-model --write`;
+`cargo xtask validate-spec-links`; `cargo xtask check-freshness`; `lexlean fmt --check` in
+`spec/`. The route with these classes starts only once a qualified commit of a line carries
+this classifier and inventory.
+
 ### Regression shell execution is not command presence (RP-14, #609/#607)
 
 Independent offline review of the combined tree `96f35dce` found a
@@ -2899,6 +3049,62 @@ Nat, List, or a document inductive` at the accepted project); the language gate 
 language-1.1 project is accepted and the case fails at `check fails`); the induction refusal removed
 (the same).
 
+
+### a conversion of a Nat can fail (SM-45)
+
+`to_int` and `checked_convert` of a `Nat` operand in language 1.2 (`SM-45`, §17.11, §17.12
+*Widening conversions* rule 3, LexLean#652, option C1). The case is
+`cases/semantic_ir/nat_convert.rs`. Its accepted project has these parts:
+
+- definitions `exact n := to_int n` and `narrow n := checked_convert n : Option UInt8`;
+- one closed `reflexivity` theorem per vector. `checked_convert` of 0 is some 0 at every width,
+  of each width's greatest value it is some of that value, and of the value after it, none.
+  `to_int` of 0, of each of those values, and of 2^100 is the same value as an `Int`;
+- a theorem `from_int` that converts an `Int` 255 under the same policy as the `Nat` vectors.
+
+The case checks the following:
+
+- The module satisfies `semantic-module-v2`.
+- The generated Lean states `(Int.ofNat (n) : Int)`, the runtime's `checkedConvert` of that
+  `Int`, and `Int.ofNat` of 2^100. It contains no `__widen`, `toInt` or `toNat`.
+- The canonical LaTeX states `toInt`.
+- The pinned Lean verifies the project. Each `to_int` theorem has policy `[]`; each
+  `checked_convert` theorem, `from_int` included, has policy `[Quot.sound, propext]`. A `Nat`
+  source therefore observes exactly what an `Int` source does.
+- Three planted false equations each fail with `LLV7002`: wrapping (256 to some 0 : UInt8),
+  reinterpretation (128 to some -128 : Int8) and truncation (2^100 to 2^100 - 1).
+- The production-coverage example, relocked, still elaborates its fixed-width conversions to
+  bit sums and names no `Int.ofNat`.
+- These planted projects each fail `check` and `build` with `LLT4001`: a `Nat` converted to
+  `Option Nat` or `Option Int`, a result that is not an `Option`, two operands to either
+  operation, and `to_int` with result `Nat`.
+- A production root over `to_int` of a `Nat` and one over `checked_convert` of a `Nat` each fail
+  with `LLT4005` naming `` `to_int` of `Nat` ``.
+- In the 1.1 example, `checked_convert` of a `Nat` literal fails with `LLT4001`. It is planted in
+  `convertInt64`, where it is otherwise well typed, so only the language gate can refuse it.
+  `to_int` of a `Nat` also fails with `LLT4001`.
+
+Plants, each run with `cargo test -p repo-conformance --test conformance conformance_sm_45 --
+--exact` on the change (before the identity bump) and each restored afterwards:
+
+- P1. The Lean backend's `Int.ofNat` spelling made `toInt`. The case fails at the generated-Lean
+  assertion, `missing "(Int.ofNat (n) : Int)"`.
+- P2. The eligibility refusal for `to_int` of a `Nat` made `if false`. The generic
+  widening violation still refuses the root, but with "a widening conversion is realized only
+  through its elaboration", and the case fails at the message assertion.
+- P3. The language-1.1 gate in `infer_term` made `&& false`. The 1.1 project links, and the case
+  fails at `check fails`. A first version planted the conversion in place of `format_decimal`,
+  where the body's type mismatch refused it anyway. The case was moved to `convertInt64`
+  because of that.
+- P4. `checked_convert` of a `Nat` left unelaborated. The case fails at the generated-Lean
+  assertion for `LexLeanRuntime.checkedConvert ((Int.ofNat (n) : Int))`.
+- P5. `Int.ofNat` spelled `Int.negSucc`. The case fails at the same generated-Lean assertion as
+  P1.
+
+The unit tests `nat_sources_of_to_int_and_checked_convert` and
+`checked_convert_of_nat_is_language_1_2_only` cover the typing matrix and the 1.1 gate, in
+`ir/semantic.rs`. `a_natural_source_is_converted_through_its_exact_int` covers the elaboration,
+in `ir/semantic/widen.rs`. `parse_decimal` and `format_decimal` still refuse `Nat`.
 
 ### an equality proved by evaluation can fail (SM-44)
 
@@ -23847,6 +24053,43 @@ the removal plants. The delivery behaviour tests of
 `test_check_regen_writers.py` need coreutils and were skipped on the Windows
 host that wrote this. They run in honesty.
 
+**Handing the delivered head to the cut (#673).** `cut.yml`'s `gate`, `gate-more`,
+`land` and `tag` jobs run only when `needs.regenerate.outputs.head` is not empty.
+`regenerate.yml` is called as a reusable workflow, and such a workflow gives its
+caller only the outputs its `on.workflow_call.outputs` declares. It declared none,
+its `deliver` job mapped none, and the delivery step had no `id`, although
+`deliver-regenerated.sh` writes `head` to that step's `GITHUB_OUTPUT`. So `head`
+was always empty and every cut stopped after the regeneration: cut run 47109735950
+for `v0.4.6` delivered the regenerated head and skipped its gate, landing and tag.
+The delivery step now has `id: deliver`, the job maps
+`head: ${{ steps.deliver.outputs.head }}`, and the workflow declares
+`head` with `value: ${{ jobs.deliver.outputs.head }}`; `regen_lifecycle.py` pins
+the new job header and step text.
+
+`test_cut_land.py`'s `ReusableOutputs` traces every `needs.<job>.outputs.<key>` of
+every workflow where `<job>` calls a local reusable workflow (today
+`cut.yml` → `regenerate.yml` for `head` and `release.yml` → `crate.yml` for
+`sha256`): the callee must declare the key with a value naming
+`jobs.<J>.outputs.<key2>`, job `J` must map `key2` to `steps.<id>.outputs.<k>`, a
+step of `J` must carry that `id`, and that step, or a `.github/scripts/` file it
+names, must `echo "<k>=..." >>` either `$GITHUB_OUTPUT` or a variable assigned from
+it in the same text. Each plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| `regenerate.yml` as the cut ran it (no declared output, no job mapping, no step `id`), planted in the working tree | `test_every_output_read_from_a_called_workflow_is_wired` (`on.workflow_call.outputs.head does not name jobs.<job>.outputs.<key>`) |
+| the declared output removed alone; the job mapping removed alone; the step `id` removed alone | `test_each_missing_link_is_refused` |
+| the declared output naming another job (`finish`); the job mapping naming another step key | `test_each_missing_link_is_refused` |
+| `deliver-regenerated.sh` writing `tip=` where it wrote `head=` | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
+| `deliver-regenerated.sh` redirecting its `head=` writes to `/dev/null`, or to another variable; its `output` alias assigned `/dev/null` instead of `${GITHUB_OUTPUT:-/dev/null}` (each refused by the destination check that review 6175139071 on #679 showed the first version lacked) | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
+
+The check reads text, because the honesty job has no YAML library: it understands
+block mappings at the indentation GitHub's own examples use, which every workflow
+here follows, and a workflow written otherwise reads as a missing link and is
+refused, never passed.
+It checks the supported syntax only; it is not proof that the output is delivered
+at run time.
+
 ## One admission policy for the relocker on release/v0.5 (#629, #644, #648; 2026-11-30)
 
 #629 (carried by #644) and #648 fixed the same defect in `relock-identity.sh`
@@ -23999,3 +24242,332 @@ measured. `conformance_bs_36` alone exceeded the 192-minute warning
 (11,520 s) in the last run while contended; whether it stays under it with
 only `conformance_bs_07` and the light cases beside it is what the first
 Intel push run after this lands measures, lane by lane.
+
+## `fmt` and `migrate` never fold a string (`LX-02`, #653, release/v0.5, 2026-12-02)
+
+Before this change `Engine::format` NFC-normalized every staged module
+(`normalize(…, true)`) before it computed the "before" IR that the LLI9001
+comparison reads, so the comparison saw only the folded text. A language-1.2
+module with the definition `body: "\u{F900}"` written raw (the CJK
+compatibility ideograph, NFC quick check No, which NFC maps to U+8C48) was
+rewritten by `fmt` to the different string U+8C48 and reported as a
+formatting; `migrate` reads its sources through the same normalization and
+folded a data-form string the same way.
+
+`normalize` in fmt mode now splits the unfolded text at NFC boundaries
+(a starter whose NFC quick check is Yes), and when a run NFC rewrites holds a
+byte of a quoted string of a module payload (`scan::payload_string_bytes`, the
+scanner's own string tracking, which covers notation and data-form strings)
+refuses with `LLL1003` at the first such byte, its help naming the `\u` and
+`\U` escapes. Prose and notation words still fold. A text the scanner refuses
+is refused with the scanner's diagnostic rather than folded.
+
+Falsified, on this commit's tree, with the refusal disabled
+(`if false && folded && …` in `normalize`):
+
+```text
+$ cargo test -p repo-conformance --test conformance conformance_lx_02 -- --exact
+thread 'conformance_lx_02' panicked at crates/conformance/src/cases/lexical_closure.rs:109:9:
+fmt folded a string
+test result: FAILED. 0 passed; 1 failed
+```
+
+With the refusal: `test result: ok. 1 passed`. The unit test
+`source::normalize::tests::fmt_never_changes_the_value_of_a_string` covers a
+CJK compatibility ideograph, the angstrom sign, a supplementary compatibility
+ideograph, a decomposed letter, marks out of canonical order, and a fold after
+an escape, and that prose, a notation word after a closed string, a data-form
+string, and a quotation mark in prose are treated as stated.
+
+## The canonical notation of a string (`AU-15`, `BS-22`, #653, release/v0.5, 2026-12-02)
+
+`surface::lex::quote` wrote every scalar but `"`, `\` and the controls raw, so
+a string whose value held `%`, U+007F, a non-ASCII white-space scalar, or a
+scalar NFC changes printed as a source that §12.1 or the NFC check refuses, and
+a scalar beyond the Basic Multilingual Plane had no escape at all (`\u` takes
+four digits, and a surrogate is refused). The escape set is now the committed
+file `language/notation-1.2.toml` (Unicode 17.0.0: 2,229 scalars in 306
+merged ranges, 13 `forbidden` entries and 295 `unstable` ones), compiled into
+`quote` by `crates/lexlean/build.rs`, and the reader takes `\U` with exactly
+eight digits. The file is part of the language-1.2 compiler-semantics tree and
+is excluded from the 1.1 and 1.0 trees as a file introduced for 1.2, so the
+1.2 ID moves and the older two do not.
+
+Falsified: with the entry `"0300..034e"` deleted from the file, the unit test
+that recomputes the set over every scalar fails at its first scalar:
+
+```text
+$ cargo test -p lexlean --lib surface::lex
+thread 'surface::lex::tests::every_scalar_has_a_canonical_notation' panicked at crates/lexlean/src/surface/lex.rs:435:13:
+assertion `left == right` failed: U+0300
+test result: FAILED. 4 passed; 2 failed
+```
+
+`conformance_au_15` recomputes both lists over every scalar value from the
+`toml` crate's read of the file and the pinned `unicode-normalization`
+0.1.25 tables (`UNICODE_VERSION` is `(17, 0, 0)`), compares the compiled
+tables and the bootstrap's `escapeTable` with them, and quotes and reads back
+every one-scalar string. Run here with the example's lock relocked locally
+for the moved ID (the relocked lock is not committed):
+`AU-15: 2229 scalars escaped in 306 ranges, every scalar value read back`,
+six malformed escapes refused with `LLP2001`, `test result: ok`.
+
+`BS-22`: `quoteText` writes plain ASCII runs as they are and each other scalar
+one at a time, deciding by a binary search over `escapeTable`, the same set as
+one byte string of three-byte bounds; `lexText` reads `\U`. Nineteen plants
+were added, one for each new decision. Run here with `bootstrap/lexlean.lock`
+relocked locally (not committed):
+
+```text
+BS-22: 273 vectors (205 lexed, 134 accepted, 68 quoted), 1513 committed sources, 600 and 2400 seeded runs
+BS-22: lexText: the evaluator agrees on 2318 runs
+BS-22: quoteText: the evaluator agrees on 1847 runs
+BS-22: plant detected: … (65 of 65)
+BS-22: 6713 rustc runs agree
+```
+
+Not established here: the export step of `BS-22` (the certificate budget of
+3,145,728 bytes per part and the committed packages). The bootstrap
+production export was stopped when the session's disk fell below 1 GB free
+with the test at 12.9 GB resident; no certificate of the new `quoteText` was
+measured. The committed packages under `bootstrap/expected/` are those of the
+old source and are regenerated by `regenerate.yml`.
+
+## BS-07 moves from the Intel `lower` lane to `core` (release/v0.5, 2026-12-02)
+
+The first push run after the five-lane split was CI run 46809447481 on `de7ee1af`, which concluded success. Its walls:
+
+| Lane | Wall (s) |
+|---|---:|
+| `lower` | 11,568 |
+| `validate` | 7,827 |
+| `print` | 7,204 |
+| `moves` | 5,259 |
+| `core` | 2,563 |
+
+`lower` was under the 240-minute bound but 48 s over the 192-minute warning of 11,520 s.
+
+The lane log shows why. The cases run four at a time, and `conformance_bs_36` started only when `conformance_bs_07` finished (07:09 → 08:13). It then ran 08:14 → 10:17. Those two cases in series were the lane's critical path.
+
+The part `bootstrap-lower` (BS-07) therefore moves to `core`, which had 8,957 s of room under the warning. That lets BS-36 start with the lane's first cases.
+
+The partition still covers every part exactly once, and the matrices keep the same five lanes, so RP-14's equality of matrix and partition is unchanged. The expected `lower` wall is about 2.1–2.3 h. That is an expectation; the first push run after this lands measures it against 192/240 (#637, CI-26).
+
+## Release-assembly provenance (#583)
+
+A release tag's `publish` job attests the assembled release with
+`actions/attest` (`1e69f48acb82d1966a394da916b4c1698aa569d6`, the commit the
+upstream tag `v4.2.2` names). The job's permissions are `contents: write`,
+`id-token: write` and `attestations: write`; no other job has
+`attestations`. The attestation is made after `release-check` has been read,
+the binaries archive and `checksums.txt` written and the crate identity
+checked. It comes before the crates.io token, the crate upload and
+`gh release create`.
+
+`.github/scripts/release_provenance.py subjects` lists 23 subjects and
+refuses a missing, empty, symbolic-link or non-regular subject. It also
+refuses a file in `release/` that is not a subject, and a host directory
+holding more than its one binary. The 23 are the 18 files `gh release create`
+attaches and the five host binaries inside the archive. The container image's
+multi-architecture digest is attested in a second step. The crates.io crate
+is the attested `lexlean.crate` by digest; RP-18 already checks that the two
+are byte-identical. The per-architecture image tags and the workflow's
+intermediate run artifacts are not attested on their own. The index digest
+covers the image tags, and the run artifacts are not release assets.
+
+Before anything below it runs, the job checks every bundle as a consumer
+would. Each subject goes through `gh attestation verify --bundle` with
+`--repo`, `--signer-workflow`, `--source-ref`, `--source-digest` and
+`--deny-self-hosted-runners`. Then `release_provenance.py check-verified` compares the
+statement's subject digest, repository, workflow path, ref, commit, builder
+and runner with the run. The step refuses unless exactly 23 subjects were
+verified. The file and index checks now consume the successful GitHub CLI
+JSON verification result directly: the signing certificate's
+`runInvocationURI` and that same verified statement's SLSA
+`invocationId` must both equal this repository, run ID and attempt. This
+prevents a matching but unverified bundle record from satisfying the
+invocation check. Same-source/digest attestations from other runs or
+attempts are refused for release-assembly custody. The bounded provider
+probe must confirm the real certificate and statement field encoding
+before release; the synthetic tests do not establish provider behavior.
+Consumer source-origin commands remain separate from exact assembly-run
+admission. The release notes name the assembly invocation, and the README
+provides exact-invocation commands for a downloaded file and the digest-
+addressed index. The expected run/attempt must be independently confirmed
+against repository Actions history. The release regression also checks that
+a cryptographic verifier which emits matching JSON and then fails cannot
+pass the pipeline. Full candidate qualification and provider validation
+remain pending.
+
+`test_release_provenance.py` reads these steps out of `release.yml` and runs
+them in bash against a fixture release, with a stub `gh`. The previously
+qualified RP-21 suite ran at least 30 tests; the invocation-binding
+candidate adds three test methods (including multiple same-source swap
+controls and a failed-verifier-after-output control). Its full suite and provider validation are pending. They cover:
+
+- a missing, empty, symbolic-link, directory or unlisted subject;
+- a tampered artifact (digest mismatch);
+- an attestation of another repository, workflow, tag, branch, commit,
+  builder, runner or predicate type, each refused with its own reason;
+- a failed `gh attestation verify`;
+- a different run or attempt for the same artifact and source, mismatched
+  certificate/statement invocations, and a matching unverified record;
+- an artifact changed after attestation;
+- fewer than 23 subjects;
+- the order, permissions and pins of the job;
+- the absence of any step that would still run after a failed provenance
+  step;
+- the equality of the attached and attested sets;
+- the release notes' commands, run against a stubbed `git ls-remote` for an
+  annotated tag, a lightweight tag and a missing tag.
+
+Every plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| the attestation moved after `Publish` | `test_provenance_follows_acceptance_and_precedes_publication`, `test_a_failed_provenance_step_runs_no_publication_step` |
+| `sbom.json` dropped from the subjects | `test_the_published_assets_are_exactly_the_attested_ones`, `test_the_release_attaches_what_it_attested_and_says_how_to_verify_it` (and the fixture tests that read it) |
+| `attestations: write` removed | `test_the_publish_job_has_exactly_the_permissions_it_uses` |
+| `continue-on-error: true` on the attestation | `test_a_failed_provenance_step_runs_no_publication_step` |
+| `if: always()` on `Publish` | `test_a_failed_provenance_step_runs_no_publication_step` |
+| the attestation given a literal list in place of the checked subjects | `test_every_action_is_pinned_by_full_commit` |
+| symbolic links followed (`lstat` to `stat`) | `test_a_symbolic_link_is_not_a_subject` |
+| the ref not compared | `test_a_swapped_attestation_fails_naming_what_differs`, `test_a_swapped_bundle_stops_the_release_even_past_the_signature_check` |
+| `--source-digest` dropped from the verification | `test_every_subject_is_verified_against_repository_workflow_tag_and_commit` |
+| the subject count check removed | `test_fewer_subjects_than_the_release_attests_stop_the_release` |
+| the notes' empty-commit guard removed | `test_the_printed_commands_verify_every_asset_against_the_pinned_commit` |
+
+The test runs in honesty. RP-14 pins it in the honesty program and among
+the removal plants.
+
+Some things only a real tagged release shows, and none has run:
+
+- that `actions/attest` gets a Sigstore certificate for the run and stores
+  the attestation;
+- that `gh attestation verify` accepts that certificate under the policy
+  above;
+- that a consumer can fetch the attestation by digest, including the image's
+  through `oci://`;
+- that a swapped or tampered bundle fails the real signature check.
+
+Signing, the certificate and the attestation API are stubbed in every test
+above. This is release-assembly provenance on a GitHub-hosted runner. It is
+not a signature from each native builder, not Authenticode or notarization
+(platform code signing is not supported and not tracked), and not evidence
+that any Lean proof is valid.
+
+### Release provenance can be skipped, moved, or weakened (RP-21)
+
+SPEC.md §30.3 makes the provenance above normative as `RP-21`, at level
+`build`. `conformance_rp_21` reads `release.yml` and
+`release_provenance.py` and refuses the workflow unless:
+
+- the workflow's default permissions are `contents: read` alone, and
+  `attestations` appears once, on the `publish` job, whose permissions are
+  exactly `contents: write`, `id-token: write` and `attestations: write`;
+- the release criterion, the checksums, the crate identity, the subject
+  check, the attestation of the checked list, the image attestation and the
+  verification come in that order, and no step that runs `gh release create`,
+  `cargo publish` without `--dry-run`, the crates.io auth action or the
+  `CARGO_REGISTRY_TOKEN` secret comes before the verification;
+- no provenance step has an `if:` or `continue-on-error`, no step of the job
+  runs on `always()`, `failure()` or `cancelled()`, and every action of the
+  job is pinned by a 40-hex commit;
+- the attestation takes `subject-path` from the subject step's output, and
+  the image attestation takes the index digest;
+- the one `gh attestation verify` command carries `--bundle`, `--repo`,
+  `--signer-workflow`, `--source-ref`, `--source-digest` and
+  `--deny-self-hosted-runners` bound to the run, `release_provenance.py
+  check` is held to the run's repository, workflow, ref and commit for the
+  files and the image, and the count the step requires is the length of the
+  script's `ATTACHED` plus `HOST_TARGETS`;
+- the files `gh release create` attaches are the script's `ATTACHED` list, in
+  order.
+
+It then runs `test_release_provenance.py` (Linux, the normative host) and
+requires it to pass with at least its 27 tests. The case carries 17 workflow
+plants and 2 script plants of its own, each of which must be refused. It
+passed in 8.8 s on Linux x86-64.
+
+Planted in the committed files, one at a time, with the test binary built
+from this tree:
+
+| Plant | `conformance_rp_21` refused it with |
+| --- | --- |
+| `--deny-self-hosted-runners` dropped from `release.yml` | `` `gh attestation verify` has no `--deny-self-hosted-runners` `` |
+| `"sbom.json"` dropped from `ATTACHED` in `release_provenance.py` | ``the verification step has no `if [ "$verified" -ne 22 ]; then` `` |
+| `continue-on-error: true` on the verification step | `a provenance step is conditional or continues on error: name: Verify the attestations as a consumer would` |
+| `lstat` changed to `stat` in `release_provenance.py` (symbolic links followed) | `RP-21: test_release_provenance.py fails` |
+| `attestations: write` removed from `publish` | ``a job other than `publish` holds `attestations`, or none does`` |
+
+With each file restored the case passed again. This is `build` evidence of
+the repository's own checks with signing stubbed. It does not show that
+GitHub's provider issues an attestation these checks accept; nothing here
+claims that.
+
+### A bounded provider probe, not run (#583)
+
+`.github/workflows/provenance-probe.yml` is the one run that would show what
+the stubs cannot, without a tag, a release or any publication. It is written
+and checked; it has not been dispatched, and dispatching it is the owner's
+decision.
+
+- **Trigger and bounds.** `workflow_dispatch` only, with a required input
+  that must read `public-and-permanent`; the job is skipped on a tag ref. One
+  job on `ubuntu-24.04`, `timeout-minutes: 10`, a `concurrency` group that
+  never cancels a run in progress, no matrix. Expected cost: one small hosted
+  job of a few minutes.
+- **Permissions.** Workflow default `{}`; the job holds `contents: read`
+  (checkout, no persisted credentials), `id-token: write` (the OIDC token
+  Fulcio exchanges for the signing certificate) and `attestations: write`
+  (storing the attestation and reading it back). No secret, no environment,
+  no `contents: write`, no `packages: write`, no `artifact-metadata`, no
+  registry push.
+- **What it does.** It writes a throwaway file under `$RUNNER_TEMP`, attests
+  it with the `actions/attest` commit `release.yml` pins, and verifies it with
+  `gh attestation verify` under the release's policy (`--repo`,
+  `--signer-workflow`, `--source-ref`, `--source-digest`,
+  `--deny-self-hosted-runners`), once from the bundle and once from the
+  attestation API. It requires a refusal of a tampered file, of
+  `release.yml` as the signer workflow, of another source ref, of another
+  source commit and of another repository. It then reads the real bundle with
+  `release_provenance.py`'s `records`, `statement` and `judge` (its
+  command-line form admits only a release tag) and requires the subject to be
+  bound to the run and each swap to be named by its digest or ref.
+- **Disclosure.** The repository is public, so `actions/attest` signs with
+  the public-good Sigstore instance. The certificate, which names the
+  repository, the workflow, the branch, the commit and the run, goes into the
+  public Rekor transparency log, and the attestation, which names the file
+  and its SHA-256, is stored with the repository. Both are permanent and
+  cannot be withdrawn. Nothing in them is secret.
+- **Where it can run.** GitHub starts `workflow_dispatch` only for a workflow
+  present on the default branch, so the probe cannot be dispatched until the
+  file reaches `main`.
+
+One authorized run would establish what no test here can: that the hosted
+runner's OIDC token yields a Fulcio certificate for this repository, that
+`actions/attest` at that commit stores an attestation the API serves back,
+that the runner's `gh` accepts it under these exact flags from both the
+bundle and the API, that the real signature check refuses each swap above,
+and that the provenance `actions/attest` actually writes has the fields
+`release_provenance.py` expects (workflow path and ref, source URI and
+commit, builder ID, `github-hosted` runner), which the stubbed tests assume.
+It would not establish anything about a tag ref, `oci://` image attestations,
+or the release job itself, which only a release shows.
+
+`test_provenance_probe.py` checks the probe offline. It has 10 tests: the
+trigger, the permissions, the bounds, the absence of any publishing command
+or secret, and the pins equal to `release.yml`'s; then the verification step
+run in bash with a stub `gh` and a synthetic bundle, which passes when the
+provider behaves and fails when the stub accepts any one of the five swaps,
+when the bundle is of another ref, or when `--deny-self-hosted-runners` is
+dropped. It runs in honesty, and RP-14 pins it in the honesty program and
+among the removal plants. Planted in the probe, one at a time:
+
+| Plant | Refused by |
+| --- | --- |
+| a `push:` trigger | `test_only_a_dispatch_with_the_disclosure_typed_starts_it` |
+| `contents: write` | `test_it_holds_exactly_the_permissions_an_attestation_needs`, `test_it_publishes_nothing_and_reads_no_secret` |
+| the tag-ref guard removed | `test_only_a_dispatch_with_the_disclosure_typed_starts_it` |
+| `timeout-minutes: 60` | `test_it_is_one_bounded_hosted_job_that_never_overlaps_itself` |
+| the source-ref negative case dropped | `test_it_verifies_under_the_release_policy_and_names_every_swap`, `test_a_provider_that_accepts_any_one_swap_fails_the_probe`, `test_a_provider_that_behaves_passes` |
