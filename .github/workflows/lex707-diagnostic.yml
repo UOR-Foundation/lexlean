@@ -12,13 +12,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 3
       - name: Verify exact source and install pinned toolchains
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "9c8bd2de2bf94626253c1cb38eab20f12e536abd"
-          test "$(git diff --name-only HEAD^ HEAD | grep -vcE '^\.github/(diagnostics/lex707/|workflows/lex707-diagnostic\.yml$)' || true)" = 0
           mkdir -p "$RUNNER_TEMP/lex707-evidence"
-          git rev-parse HEAD HEAD^ > "$RUNNER_TEMP/lex707-evidence/source.txt"
+          base=9c8bd2de2bf94626253c1cb38eab20f12e536abd
+          git rev-parse HEAD "$base" > "$RUNNER_TEMP/lex707-evidence/source.txt"
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --name-only "$base" HEAD > "$RUNNER_TEMP/lex707-evidence/changed-paths.txt"
+          printf '%s\n' .github/diagnostics/lex707/{closed.txt,one.txt,run.py,two.txt} .github/workflows/lex707-diagnostic.yml > "$RUNNER_TEMP/lex707-expected.txt"
+          diff -u "$RUNNER_TEMP/lex707-expected.txt" "$RUNNER_TEMP/lex707-evidence/changed-paths.txt"
           bash .github/retry.sh rustup toolchain install
           bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
