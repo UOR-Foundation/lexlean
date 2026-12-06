@@ -2072,13 +2072,10 @@ mod tests {
         assert!(compared > 100, "too few fixtures compared: {compared}");
     }
 
-    /// The liveness data: every local an exit reads is its last read, every
-    /// local is read last at most once on any path through a block, and a
-    /// heap local that dies unread is in a drop set.
-    #[test]
     /// A function type that may hold a value of its own type is heap: a
     /// closure capturing its own type, two function types capturing each
     /// other, and a function type capturing a record that holds it.
+    #[test]
     fn self_holding_function_types_are_heap() {
         use super::type_key;
         use crate::calculus::Ty;
@@ -2143,6 +2140,9 @@ mod tests {
         assert!(!heap_of(&plain, &a), "no cycle, no heap");
     }
 
+    /// The liveness data: every local an exit reads is its last read, every
+    /// local is read last at most once on any path through a block, and a
+    /// heap local that dies unread is in a drop set.
     #[test]
     fn liveness_marks_last_reads_and_drops() {
         use super::{Atom, Stmt};
