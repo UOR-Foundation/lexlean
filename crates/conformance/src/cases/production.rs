@@ -793,6 +793,7 @@ pub fn run(id: &str) {
                 targets,
                 [
                     ("c-core", false),
+                    ("c-std", true),
                     ("rust-core", false),
                     ("rust-std", true),
                     ("ts-std", true)
@@ -846,7 +847,7 @@ pub fn run(id: &str) {
                 let production = &support::schema(schema)["$defs"][definition]["properties"];
                 assert_eq!(
                     strings(&production["targets"]["items"]["enum"]),
-                    ["c-core", "rust-core", "rust-std", "ts-std"]
+                    ["c-core", "c-std", "rust-core", "rust-std", "ts-std"]
                 );
                 assert_eq!(
                     strings(&production["effects"]["items"]["enum"]),
