@@ -16,7 +16,7 @@ namespace Coverage.Colls
 
 @[expose] public def folds (xs : List (Nat)) (s : List (Int)) : (Prod (Nat) (Int)) := ((LexLeanCollections.listFold ((fun (a : Nat) (x : Nat) => (a + x))) (0) (xs) : Nat), (LexLeanCollections.setFold ((fun (a : Int) (x : Int) => (LexLeanRuntime.subtract (a) (x) : Int))) ((5 : Int)) (s) : Int))
 
-@[expose] public def iterations (n : Nat) (start : Nat) : (Prod (Nat) ((Prod (Nat) (Bool)))) := ((LexLeanCollections.iterate ((fun (x : Nat) => (x + 1))) (n) (start) : Nat), (LexLeanCollections.iterateUntil ((fun (x : Nat) => (if (Nat.blt (x) (10)) then Option.some ((x + 2)) else Option.none))) (n) (start) : (Prod (Nat) (Bool))))
+@[expose] public def iterations (n : Nat) (start : Nat) : (Prod (Nat) ((Prod (Nat) (Bool)))) := ((LexLeanCollections.iterate ((fun (x : Nat) => (x + 1))) (n) (start) : Nat), (LexLeanCollections.iterateUntil ((fun (x : Nat) => (if (Nat.blt (x) (10)) then (Option.some ((x + 2)) : Option (Nat)) else (Option.none : Option (Nat))))) (n) (start) : (Prod (Nat) (Bool))))
 
 @[expose] public def graphs (g : List (Prod (Nat) (List (Nat)))) (start : Nat) : (Prod (List (Nat)) ((Prod (List (Nat)) (Option (List (Nat)))))) := ((LexLeanCollections.graphSuccessors (g) (start) : List (Nat)), ((LexLeanCollections.graphReachable (g) (start) : List (Nat)), (LexLeanCollections.graphTopological (g) : Option (List (Nat)))))
 

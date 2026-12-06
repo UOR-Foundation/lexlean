@@ -61,6 +61,89 @@ features = []
 math = "(operator-name z)"
 "#;
 
+/// Every file of a project copy with its bytes, the build root left out.
+fn project_bytes(project: &P) -> std::collections::BTreeMap<String, Vec<u8>> {
+    support::file_set(&project.root)
+        .into_iter()
+        .filter(|relative| !relative.starts_with(".lexlean/"))
+        .map(|relative| {
+            let bytes = std::fs::read(project.root.join(&relative).as_std_path()).expect("read");
+            (relative, bytes)
+        })
+        .collect()
+}
+
+/// A definition whose body is the string literal `literal`, as notation.
+fn string_definition(literal: &str) -> String {
+    format!(
+        "definition{{\n  name: compatibilityIdeograph,\n  parameters: [],\n  result: String,\n  body: {literal}\n}}\n\n"
+    )
+}
+
+/// `LX-02`: `fmt` and `migrate` fold prose and never a string. The raw
+/// compatibility ideograph U+F900 is not NFC, and NFC folds it to U+8C48, a
+/// different string: in a string of the notation `fmt` refuses it with
+/// `LLL1003` at the string and writes nothing, and in a data-form string of a
+/// language-1.1 module `migrate` does the same. Before the refusal existed,
+/// `fmt` NFC-normalized the source before it computed the IR it compared, so
+/// it rewrote the value unseen.
+fn string_values_survive_formatting() {
+    let project = P::language_1_2_example();
+    let main = project.read_raw("src/Main.lex.tex");
+    let planted = main.replacen(
+        "definition{\n  name: doubledSuccessor,",
+        &format!(
+            "{}definition{{\n  name: doubledSuccessor,",
+            string_definition("\"\u{F900}\"")
+        ),
+        1,
+    );
+    assert_ne!(planted, main, "the definition is planted");
+    project.write_raw("src/Main.lex.tex", &planted);
+    project.check_fails_with("LLL1003");
+    let before = project_bytes(&project);
+    let Err(error) = project.engine().format(lexlean::FormatRequest {
+        selection: lexlean::Selection::Entrypoints,
+        check_only: false,
+    }) else {
+        panic!("fmt folded a string");
+    };
+    support::expect_code(&error, "LLL1003");
+    let diagnostic = error
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code.as_str() == "LLL1003")
+        .expect("the refusal");
+    let span = diagnostic.primary.as_ref().expect("a span");
+    assert!(
+        planted[span.byte_start..].starts_with('\u{F900}'),
+        "the refusal points at the string's scalar"
+    );
+    assert!(
+        diagnostic.help.iter().any(|help| help.contains("`\\u`")),
+        "the refusal names the escape"
+    );
+    assert_eq!(before, project_bytes(&project), "fmt wrote nothing");
+
+    // The same scalar in a data-form string of a language-1.1 module.
+    let legacy = P::semantic_example();
+    let relative = "src/Support.lex.tex";
+    let support_text = legacy.read_raw(relative);
+    let at = support_text.find("\"name\":\"").expect("a name member") + "\"name\":\"".len();
+    let planted = format!("{}\u{F900}{}", &support_text[..at], &support_text[at..]);
+    legacy.write_raw(relative, &planted);
+    let before = project_bytes(&legacy);
+    let error = match lexlean::api::migrate::migrate(
+        &legacy.engine(),
+        &lexlean::api::migrate::MigrateRequest { check_only: false },
+    ) {
+        Ok(_) => panic!("migrate folded a data-form string"),
+        Err(error) => error,
+    };
+    support::expect_code(&error, "LLL1003");
+    assert_eq!(before, project_bytes(&legacy), "migrate wrote nothing");
+}
+
 pub(crate) fn run(id: &str) {
     match id {
         // §12.1: UTF-8, LF, final LF, forbidden scalars.
@@ -138,6 +221,7 @@ pub(crate) fn run(id: &str) {
                 normalized.text.contains('\u{00F1}'),
                 "the formatter output is NFC-composed"
             );
+            string_values_survive_formatting();
         }
         // §12.1: percent, tabs, trailing spaces, non-ASCII whitespace.
         "LX-03" => {
