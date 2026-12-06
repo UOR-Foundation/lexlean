@@ -1520,6 +1520,72 @@ impl Liveness<'_> {
     }
 }
 
+/// The function types that may hold a value of their own type: those on a
+/// cycle of the may-contain graph, where a function type contains the
+/// function types its closures capture, directly or inside an option, result,
+/// pair or list. Such a type is held behind an indirection by every
+/// realization, so it holds heap storage, as a record that holds itself does.
+/// A cycle through a record needs nothing here: a record holding a function
+/// value is heap already (`type_heap`), so a closure capturing it is too.
+fn fn_cycles(program: &CoreProgram) -> BTreeSet<String> {
+    fn fns_in(ty: &Ty, out: &mut BTreeSet<String>) {
+        match ty {
+            Ty::Fn { .. } => {
+                out.insert(type_key(ty));
+            }
+            Ty::Option { value } | Ty::List { element: value } => fns_in(value, out),
+            Ty::Result { ok: a, error: b } | Ty::Pair { left: a, right: b } => {
+                fns_in(a, out);
+                fns_in(b, out);
+            }
+            Ty::Unit
+            | Ty::Bool
+            | Ty::Nat
+            | Ty::Int
+            | Ty::Fixed { .. }
+            | Ty::String
+            | Ty::Bytes
+            | Ty::Ordering
+            | Ty::Adt { .. } => {}
+        }
+    }
+    let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for dispatcher in &program.functions[program.calculus.min(program.functions.len())..] {
+        let Some((_, closure_ty)) = dispatcher.parameters.first() else {
+            continue;
+        };
+        let out = edges.entry(type_key(closure_ty)).or_default();
+        visit_stmts(&dispatcher.body, &mut |stmt| {
+            if let Stmt::Switch { arms, .. } = stmt {
+                for arm in arms {
+                    for (_, ty) in &arm.binders {
+                        fns_in(ty, out);
+                    }
+                }
+            }
+        });
+    }
+    edges
+        .keys()
+        .filter(|from| {
+            let mut seen = BTreeSet::new();
+            let mut stack: Vec<&String> = edges[*from].iter().collect();
+            while let Some(at) = stack.pop() {
+                if at == *from {
+                    return true;
+                }
+                if seen.insert(at) {
+                    if let Some(next) = edges.get(at) {
+                        stack.extend(next);
+                    }
+                }
+            }
+            false
+        })
+        .cloned()
+        .collect()
+}
+
 /// Fills the core data every language reads: the records, each function's
 /// heap bit and entry drops, the last-read bits, and the drop sets.
 fn annotate(program: &mut CoreProgram) {
@@ -1529,7 +1595,12 @@ fn annotate(program: &mut CoreProgram) {
     // it captures some: its dispatcher's arm binders are those captures.
     // The least fixed point, so a closure capturing a closure that holds heap
     // storage holds heap storage too.
-    let mut fn_heap: BTreeMap<String, bool> = BTreeMap::new();
+    // A function type on a cycle of the may-contain graph holds itself and is
+    // heap too, as a record that holds itself is (`records`).
+    let mut fn_heap: BTreeMap<String, bool> = fn_cycles(program)
+        .into_iter()
+        .map(|key| (key, true))
+        .collect();
     loop {
         let mut changed = false;
         for dispatcher in &program.functions[program.calculus..] {
@@ -2004,6 +2075,74 @@ mod tests {
     /// The liveness data: every local an exit reads is its last read, every
     /// local is read last at most once on any path through a block, and a
     /// heap local that dies unread is in a drop set.
+    #[test]
+    /// A function type that may hold a value of its own type is heap: a
+    /// closure capturing its own type, two function types capturing each
+    /// other, and a function type capturing a record that holds it.
+    fn self_holding_function_types_are_heap() {
+        use super::type_key;
+        use crate::calculus::Ty;
+        let nat = r#"{"kind":"nat"}"#;
+        let a = format!(r#"{{"kind":"fn","parameters":[{nat}],"result":{nat}}}"#);
+        let b = format!(r#"{{"kind":"fn","parameters":[{{"kind":"bool"}}],"result":{nat}}}"#);
+        let five = r#"{"kind":"value","type":{"kind":"nat"},"value":{"kind":"nat","value":"5"}}"#;
+        let yes = r#"{"kind":"value","type":{"kind":"bool"},"value":{"kind":"bool","value":true}}"#;
+        let program = |json: String| -> super::Program {
+            serde_json::from_str(&json).expect("a test program")
+        };
+        let heap_of = |program: &super::Program, ty: &str| -> bool {
+            let core = lower(program).expect("lowers");
+            let ty: Ty = serde_json::from_str(ty).expect("a type");
+            core.fn_heap.get(&type_key(&ty)).copied().unwrap_or(false)
+        };
+        // A captures A (closure-recursive's shape).
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let fixtures = crate::calculus::fixtures(&dir).expect("fixtures");
+        assert!(
+            heap_of(&fixtures["closure-recursive"].program, &a),
+            "a self capture"
+        );
+        // A captures B and B captures A.
+        let mutual = program(format!(
+            r#"{{"spec":"lexlean/target-program/1","adts":[],"functions":[
+              {{"parameters":[0],"types":[{a}],"result":{nat},"body":
+                {{"kind":"let","name":1,"type":{b},"bound":{{"kind":"closure","function":2,"captures":[{{"kind":"var","name":0}}]}},
+                  "body":{{"kind":"let","name":2,"type":{a},"bound":{{"kind":"closure","function":1,"captures":[{{"kind":"var","name":1}}]}},
+                    "body":{{"kind":"apply","target":{{"kind":"var","name":2}},"operands":[{five}]}}}}}}}},
+              {{"parameters":[0,1],"types":[{b},{nat}],"result":{nat},"body":{{"kind":"apply","target":{{"kind":"var","name":0}},"operands":[{yes}]}}}},
+              {{"parameters":[0,1],"types":[{a},{{"kind":"bool"}}],"result":{nat},"body":{{"kind":"apply","target":{{"kind":"var","name":0}},"operands":[{five}]}}}}
+            ]}}"#
+        ));
+        assert!(
+            heap_of(&mutual, &a) && heap_of(&mutual, &b),
+            "a mutual pair"
+        );
+        // A captures a record R whose field is an A.
+        let through = program(format!(
+            r#"{{"spec":"lexlean/target-program/1","adts":[{{"constructors":[[{a}]]}}],"functions":[
+              {{"parameters":[0],"types":[{{"kind":"adt","index":0}}],"result":{nat},"body":
+                {{"kind":"let","name":1,"type":{a},"bound":{{"kind":"closure","function":1,"captures":[{{"kind":"var","name":0}}]}},
+                  "body":{{"kind":"apply","target":{{"kind":"var","name":1}},"operands":[{five}]}}}}}},
+              {{"parameters":[0,1],"types":[{{"kind":"adt","index":0}},{nat}],"result":{nat},"body":{{"kind":"var","name":1}}}}
+            ]}}"#
+        ));
+        assert!(heap_of(&through, &a), "a cycle through a record");
+        assert!(
+            lower(&through).expect("lowers").records[0].heap,
+            "the record on it"
+        );
+        // A function type with no cycle and no heap capture stays without heap.
+        let plain = program(format!(
+            r#"{{"spec":"lexlean/target-program/1","adts":[],"functions":[
+              {{"parameters":[0],"types":[{nat}],"result":{nat},"body":
+                {{"kind":"let","name":1,"type":{a},"bound":{{"kind":"closure","function":1,"captures":[{{"kind":"var","name":0}}]}},
+                  "body":{{"kind":"apply","target":{{"kind":"var","name":1}},"operands":[{five}]}}}}}},
+              {{"parameters":[0,1],"types":[{nat},{nat}],"result":{nat},"body":{{"kind":"var","name":1}}}}
+            ]}}"#
+        ));
+        assert!(!heap_of(&plain, &a), "no cycle, no heap");
+    }
+
     #[test]
     fn liveness_marks_last_reads_and_drops() {
         use super::{Atom, Stmt};
