@@ -1445,7 +1445,9 @@ pub(crate) fn run(id: &str) {
             // depending on the UORust SDK or its generated output. Keep
             // the measure and its evidence theorem statement-exact.
             let polymorphic_cases = [
-                ("keepPayload", r#"theorem{
+                (
+                    "keepPayload",
+                    r#"theorem{
   name: keepPayload_decreases,
   type_parameters: [K, V],
   parameters: [number : Nat, payload : (List ('K * 'V))],
@@ -1463,8 +1465,11 @@ definition{
   axioms: [Quot.sound, propext],
   termination: {evidence: [keepPayload_decreases], measure: (prim subtract number 0 : Nat)}
 }
-"#),
-                ("getPayload", r#"theorem{
+"#,
+                ),
+                (
+                    "getPayload",
+                    r#"theorem{
   name: getPayload_decreases,
   type_parameters: [V],
   parameters: [number : Nat, payload : (List (Nat * 'V)), wanted : Nat],
@@ -1482,8 +1487,11 @@ definition{
   axioms: [Quot.sound, propext],
   termination: {evidence: [getPayload_decreases], measure: (prim subtract number 0 : Nat)}
 }
-"#),
-                ("lengthPayload", r#"theorem{
+"#,
+                ),
+                (
+                    "lengthPayload",
+                    r#"theorem{
   name: lengthPayload_decreases,
   type_parameters: [K, V],
   parameters: [number : Nat, payload : (List ('K * 'V))],
@@ -1501,11 +1509,14 @@ definition{
   axioms: [Quot.sound, propext],
   termination: {evidence: [lengthPayload_decreases], measure: (prim subtract number 0 : Nat)}
 }
-"#),
+"#,
+                ),
                 // One type is inferable from the payload; the other is
                 // only used by the result. A blanket replacement of type
                 // arguments with holes must not regress this legal shape.
-                ("resultOnlyPayload", r#"theorem{
+                (
+                    "resultOnlyPayload",
+                    r#"theorem{
   name: resultOnlyPayload_decreases,
   type_parameters: [K, V],
   parameters: [number : Nat, payload : (List 'K)],
@@ -1523,7 +1534,8 @@ definition{
   axioms: [Quot.sound, propext],
   termination: {evidence: [resultOnlyPayload_decreases], measure: (prim subtract number 0 : Nat)}
 }
-"#),
+"#,
+                ),
             ];
             for (name, declarations) in polymorphic_cases {
                 let make_project = |text: &str| {
@@ -1552,7 +1564,9 @@ definition{
                     "{name}: {lean}"
                 );
                 assert!(
-                    lean.contains("decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)"),
+                    lean.contains(
+                        "decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)"
+                    ),
                     "{name}: {lean}"
                 );
                 let _ = support::verify_ok_backed("DF-17", &positive);
@@ -1562,14 +1576,13 @@ definition{
                 let call_argument = "(prim subtract number 1 : Nat) payload";
                 assert_eq!(declarations.matches(call_argument).count(), 1);
                 for replacement in ["(prim subtract number 2 : Nat) payload", "number payload"] {
-                    let negative = make_project(&declarations.replacen(
-                        call_argument,
-                        replacement,
-                        1,
-                    ));
+                    let negative =
+                        make_project(&declarations.replacen(call_argument, replacement, 1));
                     let error = negative.check_fails_with("LLT4001");
                     assert!(
-                        error.to_string().contains("does not state its decrease obligation exactly"),
+                        error
+                            .to_string()
+                            .contains("does not state its decrease obligation exactly"),
                         "{name}: {error}"
                     );
                     negative.assert_no_backend_output();

@@ -1177,8 +1177,13 @@ impl Render<'_> {
                     out.push_str(&self.term(argument));
                     out.push(')');
                 }
-                match self.decrease_proofs.get(&(std::ptr::from_ref(term) as usize)) {
-                    Some((index, proof)) => format!("(have __decreaseEvidence{index} := {proof}; {out})"),
+                match self
+                    .decrease_proofs
+                    .get(&(std::ptr::from_ref(term) as usize))
+                {
+                    Some((index, proof)) => {
+                        format!("(have __decreaseEvidence{index} := {proof}; {out})")
+                    }
                     None => out,
                 }
             }
@@ -1854,7 +1859,9 @@ fn well_founded_definition(
         for step in &site.path {
             application.push_str(&format!(" ({})", hypothesis(step.node())));
         }
-        render.decrease_proofs.insert(site.address, (index, application));
+        render
+            .decrease_proofs
+            .insert(site.address, (index, application));
     }
     let mut text = format!(
         "@[expose, semireducible] public def {}{}{} : {} := {}\ntermination_by {}\ndecreasing_by all_goals first",
