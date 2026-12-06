@@ -27,6 +27,8 @@ struct Render<'a> {
     /// §17.12: in a well-founded definition, each `if` (by node address)
     /// lowers to a dependent match binding its numbered hypothesis.
     hypotheses: std::collections::BTreeMap<usize, usize>,
+    /// Statement-exact decrease proof applied at the recursive call site.
+    decrease_proofs: std::collections::BTreeMap<usize, (usize, String)>,
     /// Whether this renders the canonical document, which names a map and
     /// a set by their own type constructors rather than by the list
     /// encoding Lean receives (§17.12).
@@ -745,6 +747,7 @@ impl Render<'_> {
             prefix: self.prefix,
             lean_imports: self.lean_imports,
             hypotheses: std::collections::BTreeMap::new(),
+            decrease_proofs: std::collections::BTreeMap::new(),
             document: false,
             qualify: Some(module),
         };
@@ -1005,7 +1008,15 @@ impl Render<'_> {
                     out.push_str(&self.term(argument));
                     out.push(')');
                 }
-                out
+                match self
+                    .decrease_proofs
+                    .get(&(std::ptr::from_ref(term) as usize))
+                {
+                    Some((index, proof)) => {
+                        format!("(have __decreaseEvidence{index} := {proof}; {out})")
+                    }
+                    None => out,
+                }
             }
             SemanticTerm::If {
                 condition,
@@ -1502,7 +1513,7 @@ fn well_founded_definition(
                     format!("phase lean-backend: unplanned well-founded definition: {reason}"),
                 )
             })?;
-    let render = Render {
+    let mut render = Render {
         prefix: base.prefix,
         lean_imports: base.lean_imports,
         hypotheses: plan
@@ -1511,23 +1522,15 @@ fn well_founded_definition(
             .enumerate()
             .map(|(index, address)| (*address, index))
             .collect(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: false,
         qualify: base.qualify,
     };
     // A parameter the measure alone mentions is used: `termination_by`
     // references it.
     let used = |local: &str| term_uses(body, local) || term_uses(&termination.measure, local);
-    let mut text = format!(
-        "@[expose, semireducible] public def {}{}{} : {} := {}\ntermination_by {}\ndecreasing_by all_goals first",
-        identifier(name),
-        render.type_parameters(type_parameters),
-        render.scoped_parameters(parameters, used),
-        render.ty(result),
-        render.term(body),
-        render.term(&termination.measure)
-    );
-    for (site, evidence) in plan.sites.iter().zip(&termination.evidence) {
-        let mut application = format!(" | (have __evidence := {}", render.member(evidence));
+    for (index, (site, evidence)) in plan.sites.iter().zip(&termination.evidence).enumerate() {
+        let mut application = render.member(evidence);
         for parameter in type_parameters {
             application.push_str(&format!(" ({})", identifier(parameter)));
         }
@@ -1546,8 +1549,21 @@ fn well_founded_definition(
         for step in &site.path {
             application.push_str(&format!(" ({})", hypothesis(step.node())));
         }
-        application.push_str("; subst_vars; exact __evidence)");
-        text.push_str(&application);
+        render
+            .decrease_proofs
+            .insert(site.address, (index, application));
+    }
+    let mut text = format!(
+        "@[expose, semireducible] public def {}{}{} : {} := {}\ntermination_by {}\ndecreasing_by all_goals first",
+        identifier(name),
+        render.type_parameters(type_parameters),
+        render.scoped_parameters(parameters, used),
+        render.ty(result),
+        render.term(body),
+        render.term(&termination.measure)
+    );
+    for index in 0..plan.sites.len() {
+        text.push_str(&format!(" | (subst_vars; exact __decreaseEvidence{index})"));
     }
     text.push('\n');
     Ok(text)
@@ -1911,6 +1927,7 @@ pub fn render_lean(
         prefix: module_prefix,
         lean_imports: &document.import_lean,
         hypotheses: std::collections::BTreeMap::new(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: false,
         qualify: None,
     };
@@ -1921,6 +1938,7 @@ pub fn render_lean(
         prefix: module_prefix,
         lean_imports: &document.import_lean,
         hypotheses: std::collections::BTreeMap::new(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: false,
         qualify: Some(&document.lean_module),
     };
@@ -3077,6 +3095,7 @@ pub fn render_latex(
         prefix: module_prefix,
         lean_imports: &checked.document.import_lean,
         hypotheses: std::collections::BTreeMap::new(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: true,
         qualify: None,
     };
@@ -3315,6 +3334,7 @@ mod byte_literal_tests {
             prefix: "ByteFixture",
             lean_imports: &imports,
             hypotheses: std::collections::BTreeMap::new(),
+            decrease_proofs: std::collections::BTreeMap::new(),
             document,
             qualify: None,
         }
