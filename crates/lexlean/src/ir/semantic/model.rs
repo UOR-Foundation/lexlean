@@ -1221,7 +1221,11 @@ pub(super) fn register_import(module: &str, elaboration: &Elaboration, models: &
 // Failures.
 
 pub(super) fn fail(code: DiagnosticCode, reason: String) -> SemanticFailure {
-    SemanticFailure { code, reason }
+    SemanticFailure {
+        code,
+        reason,
+        declaration: None,
+    }
 }
 
 fn interface(reason: String) -> SemanticFailure {
