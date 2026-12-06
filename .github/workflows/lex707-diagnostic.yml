@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 8
+          fetch-depth: 10
       - name: Verify exact source and install pinned toolchains
         run: |
           set -euo pipefail
@@ -27,18 +27,22 @@ jobs:
           bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
-      - name: Verify unchanged compiler from successful diagnostic
+      - name: Format and lint the qualified source
         run: |
           set -euo pipefail
-          prior=d55a6b2db10a3a8f9a331a4f96146ed0adb758ce
-          git diff --exit-code "$prior" HEAD -- . ':!.github/workflows/lex707-diagnostic.yml' ':!crates/conformance/src/cases/declarations.rs'
-          printf '%s\n' "Prior run 47704144032: 3 positive verifies, 4 negative check refusals" "Artifact 16009934264 sha256:ba38ee6a1b544c447c7b5790e9cecf0f3ba91a4d58415c2e08a4ab57a4573de0" > "$RUNNER_TEMP/lex707-evidence/reused-diagnostic.txt"
-          rustc -vV | tee "$RUNNER_TEMP/lex707-evidence/rustc.txt"
-          lean --version | tee "$RUNNER_TEMP/lex707-evidence/lean.txt"
-      - name: Execute permanent DF-17 regressions
-        run: |
-          set -euo pipefail
-          cargo test --locked -p repo-conformance --test conformance conformance_df_17 -- --exact --nocapture 2>&1 | tee "$RUNNER_TEMP/lex707-evidence/df17.log"
+          git diff --exit-code 0a81fa191e52766fd0830d2077fc828ae77167c9 HEAD -- . ':!.github/workflows/lex707-diagnostic.yml'
+          printf '%s\n' "fb9ccea86e0e5fd5ac21b0d8d97d405eaa45b4b4" > "$RUNNER_TEMP/lex707-evidence/production-base.txt"
+          cargo fmt --all
+          git diff --name-only > "$RUNNER_TEMP/lex707-evidence/formatted-paths.txt"
+          python3 - <<'PY'
+          import subprocess
+          allowed={"crates/lexlean/src/backend/semantic.rs","crates/lexlean/src/ir/semantic.rs","crates/conformance/src/cases/declarations.rs"}
+          changed=set(subprocess.check_output(["git","diff","--name-only"],text=True).splitlines())
+          assert changed <= allowed, changed-allowed
+          PY
+          git diff -- crates/lexlean/src/backend/semantic.rs crates/lexlean/src/ir/semantic.rs crates/conformance/src/cases/declarations.rs > "$RUNNER_TEMP/lex707-evidence/rustfmt.patch"
+          cargo fmt --all -- --check
+          cargo clippy --locked -p lexlean -p repo-conformance --all-targets --all-features -- -D warnings 2>&1 | tee "$RUNNER_TEMP/lex707-evidence/clippy.log"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
