@@ -1,4 +1,4 @@
-//! The `repository` suite: RP-01..RP-16 and RP-18.
+//! The `repository` suite: RP-01..RP-16 and RP-18..RP-21.
 
 use std::collections::BTreeSet;
 
@@ -3119,6 +3119,9 @@ pub(crate) fn run(id: &str) {
                 "test_ci_read_trace.py",
                 "test_release_gate_partial_read.py",
                 "test_cut_land.py",
+                "test_documentation_inventory.py",
+                "test_release_provenance.py",
+                "test_provenance_probe.py",
             ] {
                 let command =
                     format!("python3 -m unittest discover -s .github/scripts -p '{script}'");
@@ -3358,6 +3361,9 @@ pub(crate) fn run(id: &str) {
         // §30.3: the browser prover's assets: the runtime as a Lake package
         // that builds to the same bytes twice, and the driver that builds.
         "RP-20" => rp_20(),
+        // §30.3: every published asset carries release-assembly provenance,
+        // verified as a consumer would before anything is published.
+        "RP-21" => rp_21(),
         other => panic!("no repository case is wired for {other}"),
     }
 }
@@ -5492,7 +5498,10 @@ fn regression_honesty(ci: &str) -> Result<(), String> {
         "          python3 -m unittest discover -s .github/scripts -p 'test_summarize_host_samples.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_ci_read_trace.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'\n",
-        "          python3 -m unittest discover -s .github/scripts -p 'test_cut_land.py'",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_cut_land.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_documentation_inventory.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_release_provenance.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_provenance_probe.py'",
     );
     // Pin this small shell program, not mere command presence: earlier exits,
     // masked failures, shell overrides and omitted tests must all be refused.
@@ -6256,5 +6265,483 @@ fn rp_20() {
     }
     eprintln!(
         "RP-20: {compared} runtime build files agree between two directories, and the driver builds"
+    );
+}
+
+/// The `actions/attest` release the publish job pins (v4.2.2), checked against
+/// the upstream tag when the pin was chosen (#583).
+const ATTEST_PIN: &str = "uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2";
+
+/// The quoted strings of the Python tuple `name = (...)` in `script`.
+fn python_tuple(script: &str, name: &str) -> Result<Vec<String>, String> {
+    let header = format!("\n{name} = (\n");
+    let start = script
+        .find(&header)
+        .ok_or_else(|| format!("release_provenance.py has no `{name}`"))?
+        + header.len();
+    let body = &script[start..];
+    let end = body
+        .find("\n)\n")
+        .ok_or_else(|| format!("release_provenance.py: `{name}` is not closed"))?;
+    Ok(body[..end]
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with('"'))
+        .map(|line| line.trim_end_matches(',').trim_matches('"').to_owned())
+        .collect())
+}
+
+/// The shell command that starts at `needle` in `text`, its `\` line
+/// continuations joined, so that a flag is held to the command it belongs to.
+fn shell_command(text: &str, needle: &str) -> Result<String, String> {
+    let start = text.find(needle).ok_or_else(|| format!("no `{needle}`"))?;
+    let mut command = String::new();
+    for line in text[start..].lines() {
+        let line = line.trim();
+        match line.strip_suffix('\\') {
+            Some(continued) => {
+                command.push_str(continued);
+                command.push(' ');
+            }
+            None => {
+                command.push_str(line);
+                break;
+            }
+        }
+    }
+    Ok(command)
+}
+
+/// RP-21 (§30.3, #583): the release-assembly provenance of `release.yml`. The
+/// publish job alone may write attestations; it checks the subject list with
+/// `.github/scripts/release_provenance.py`, attests that list and the image
+/// index after the release criterion, the checksums, and the crate identity,
+/// verifies every attestation as a consumer would under the repository,
+/// workflow, tag and commit of the run, and only then reaches a step that
+/// publishes; nothing lets a publication step run past a failed provenance
+/// step; and what `gh release create` attaches is the list the script attests.
+fn release_provenance_workflow(release: &str, script: &str) -> Result<(), String> {
+    let context = "release.yml job `publish`";
+    if !release.contains("\npermissions:\n  contents: read\n\n") {
+        return Err(
+            "release.yml: the workflow's default permissions are not `contents: read` alone"
+                .to_owned(),
+        );
+    }
+    if release.matches("attestations:").count() != 1 {
+        return Err(
+            "release.yml: a job other than `publish` holds `attestations`, or none does".to_owned(),
+        );
+    }
+    let publish = workflow_job(release, "publish")?;
+    let mut parts = publish.split("\n      - ");
+    let preamble = parts.next().unwrap_or_default();
+    let steps: Vec<&str> = parts.collect();
+    let permissions: Vec<&str> = preamble
+        .lines()
+        .skip_while(|line| *line != "    permissions:")
+        .skip(1)
+        .take_while(|line| line.starts_with("      "))
+        .map(str::trim)
+        .collect();
+    if permissions != ["contents: write", "id-token: write", "attestations: write"] {
+        return Err(format!(
+            "{context}: permissions are {permissions:?}, not contents: write, id-token: write, attestations: write"
+        ));
+    }
+    if preamble.contains("continue-on-error") {
+        return Err(format!("{context} continues on error"));
+    }
+    let index = |name: &str| -> Result<usize, String> {
+        let header = format!("name: {name}\n");
+        let found: Vec<usize> = steps
+            .iter()
+            .enumerate()
+            .filter(|(_, step)| step.starts_with(&header))
+            .map(|(at, _)| at)
+            .collect();
+        match found.as_slice() {
+            [one] => Ok(*one),
+            _ => Err(format!(
+                "{context} has {} steps named `{name}`",
+                found.len()
+            )),
+        }
+    };
+    let key = |step: &str, key: &str| -> Vec<String> {
+        step.lines()
+            .filter_map(|line| line.strip_prefix("        "))
+            .filter(|line| !line.starts_with(' '))
+            .filter_map(|line| line.strip_prefix(&format!("{key}:")))
+            .map(|value| value.trim().to_owned())
+            .collect()
+    };
+
+    let order = [
+        "Read the release criterion over the assembled set",
+        "Checksum every assembled file",
+        "The crate cargo would upload is the crate this release attaches",
+        "Require every provenance subject",
+        "Attest release assembly and qualification evidence",
+        "Attest the container image",
+        "Verify the attestations as a consumer would",
+    ];
+    let mut previous = None;
+    for name in order {
+        let at = index(name)?;
+        if previous.is_some_and(|before| at <= before) {
+            return Err(format!(
+                "{context}: `{name}` comes before the step it must follow"
+            ));
+        }
+        previous = Some(at);
+    }
+    let subjects = steps[index("Require every provenance subject")?];
+    let attest = steps[index("Attest release assembly and qualification evidence")?];
+    let attest_image = steps[index("Attest the container image")?];
+    let verify_at = index("Verify the attestations as a consumer would")?;
+    let verify = steps[verify_at];
+
+    // Nothing that publishes, or reads a publication credential, runs before
+    // the verification.
+    for (at, step) in steps.iter().enumerate() {
+        let publishes = step.contains("gh release create")
+            || step.contains("crates-io-auth-action")
+            || step.contains("secrets.CARGO_REGISTRY_TOKEN")
+            || step
+                .lines()
+                .any(|line| line.contains("cargo publish ") && !line.contains("--dry-run"));
+        if publishes && at <= verify_at {
+            return Err(format!(
+                "{context}: step {at} publishes before the attestations are verified"
+            ));
+        }
+        for condition in key(step, "if") {
+            if ["always()", "failure()", "cancelled()"]
+                .iter()
+                .any(|escape| condition.contains(escape))
+            {
+                return Err(format!(
+                    "{context}: step {at} runs past a failed step (`if: {condition}`)"
+                ));
+            }
+        }
+    }
+    for step in [subjects, attest, attest_image, verify] {
+        if !key(step, "if").is_empty() || !key(step, "continue-on-error").is_empty() {
+            return Err(format!(
+                "{context}: a provenance step is conditional or continues on error: {}",
+                step.lines().next().unwrap_or_default()
+            ));
+        }
+    }
+    for line in publish.lines() {
+        let line = line.trim_start().trim_start_matches("- ");
+        if let Some(action) = line.strip_prefix("uses: ") {
+            let pinned = action
+                .split_once('@')
+                .map(|(_, reference)| reference.split(' ').next().unwrap_or_default())
+                .is_some_and(|reference| {
+                    reference.len() == 40 && reference.bytes().all(|byte| byte.is_ascii_hexdigit())
+                });
+            if !pinned {
+                return Err(format!("{context}: `{action}` is not pinned by commit"));
+            }
+        }
+    }
+
+    // The subject list is the one the script checks; the attestations use it.
+    for needle in [
+        "id: subjects\n",
+        "set -euo pipefail",
+        "python3 .github/scripts/release_provenance.py image \"$IMAGE\" \"$DIGEST\"",
+        "subjects=\"$(python3 .github/scripts/release_provenance.py subjects release \"$VERSION\")\"",
+    ] {
+        position_of(subjects, needle, "the subject step")?;
+    }
+    for needle in [
+        "id: attest\n",
+        ATTEST_PIN,
+        "subject-path: ${{ steps.subjects.outputs.paths }}",
+    ] {
+        position_of(attest, needle, "the attestation step")?;
+    }
+    for needle in [
+        "id: attest-image\n",
+        ATTEST_PIN,
+        "subject-name: ${{ needs.identity.outputs.image }}",
+        "subject-digest: ${{ needs.manifest.outputs.digest }}",
+    ] {
+        position_of(attest_image, needle, "the image attestation step")?;
+    }
+
+    // Both the file subjects and exact image index bytes must pass signature verification.
+    let attached = python_tuple(script, "ATTACHED")?;
+    let hosts = python_tuple(script, "HOST_TARGETS")?;
+    let count = attached.len() + hosts.len();
+    let counted = format!("if [ \"$verified\" -ne {count} ]; then");
+    for needle in [
+        "set -euo pipefail",
+        "workflow=.github/workflows/release.yml",
+        "SUBJECTS: ${{ steps.subjects.outputs.paths }}",
+        "BUNDLE: ${{ steps.attest.outputs.bundle-path }}",
+        "IMAGE_BUNDLE: ${{ steps.attest-image.outputs.bundle-path }}",
+        "python3 .github/scripts/release_provenance.py check-verified --file \"$subject\"",
+        "python3 .github/scripts/release_provenance.py check-verified --sha256 \"${DIGEST#sha256:}\"",
+        counted.as_str(),
+    ] {
+        position_of(verify, needle, "the verification step")?;
+    }
+    let gh = shell_command(verify, "gh attestation verify \"$subject\"")
+        .map_err(|error| format!("the verification step: {error}"))?;
+    let image_gh = shell_command(verify, "gh attestation verify \"$image_index\"")
+        .map_err(|error| format!("the image verification step: {error}"))?;
+    position_of(&gh, "--bundle \"$BUNDLE\"", "file signature verification")?;
+    position_of(
+        &image_gh,
+        "--bundle \"$IMAGE_BUNDLE\"",
+        "image signature verification",
+    )?;
+    for flag in [
+        "--repo \"$GITHUB_REPOSITORY\"",
+        "--signer-workflow \"$GITHUB_REPOSITORY/$workflow\"",
+        "--source-ref \"$GITHUB_REF\"",
+        "--source-digest \"$GITHUB_SHA\"",
+        "--deny-self-hosted-runners",
+    ] {
+        position_of(&gh, flag, "`gh attestation verify`")?;
+        position_of(&image_gh, flag, "image `gh attestation verify`")?;
+    }
+    for needle in [
+        "image_index=downloaded/image-index/index.json",
+        "if [ ! -f \"$image_index\" ] || [ -L \"$image_index\" ] || [ ! -s \"$image_index\" ]; then",
+        "sha256sum \"$image_index\"",
+        "if [ \"$actual\" != \"$DIGEST\" ]; then",
+    ] {
+        position_of(verify, needle, "image index custody")?;
+    }
+    let manifest = workflow_job(release, "manifest")?;
+    for needle in [
+        "imagetools inspect --raw \"${IMAGE}@${digest}\"",
+        "hashlib.sha256(candidate).hexdigest() == expected",
+        "name: image-index",
+        "path: ${{ runner.temp }}/image-index/index.json",
+        "if-no-files-found: error",
+    ] {
+        position_of(&manifest, needle, "image index capture")?;
+    }
+    for needle in [
+        "--deny-self-hosted-runners --format json |",
+        "--run \"$GITHUB_RUN_ID\" --attempt \"$GITHUB_RUN_ATTEMPT\"",
+    ] {
+        if verify.matches(needle).count() != 2 {
+            return Err(format!(
+                "the verification step: both subjects require {needle}"
+            ));
+        }
+    }
+    let policy = "--repo \"$GITHUB_REPOSITORY\" --workflow \"$workflow\" --ref \"$GITHUB_REF\" --commit \"$GITHUB_SHA\"";
+    if verify.matches(policy).count() != 2 {
+        return Err("the verification step: `release_provenance.py check` is not held to the run's repository, workflow, ref, and commit for the files and the image".to_owned());
+    }
+
+    // What the release attaches is what the script attests.
+    let publish_step = steps[index("Publish")?];
+    let create = shell_command(publish_step, "gh release create")
+        .map_err(|error| format!("the Publish step: {error}"))?;
+    let assets: Vec<String> = create
+        .split_whitespace()
+        .map(|token| token.trim_matches('"'))
+        .filter_map(|token| token.strip_prefix("release/"))
+        .map(|asset| asset.replace("${VERSION}", "{version}"))
+        .collect();
+    if assets != attached {
+        return Err(format!(
+            "the Publish step attaches {assets:?}; release_provenance.py attests {attached:?}"
+        ));
+    }
+    Ok(())
+}
+
+/// The script and the workflow's own verification steps, run against planted
+/// release directories and bundles with `gh` stubbed (RP-21):
+/// `test_release_provenance.py`. It is bash and coreutils with Python, run
+/// where the gate runs (§8.3, §9.4: the normative host is Linux).
+fn release_provenance_decisions() {
+    use std::process::Command;
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let output = Command::new("python3")
+        .args([
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            ".github/scripts",
+            "-p",
+            "test_release_provenance.py",
+        ])
+        .current_dir(support::repo_root().as_std_path())
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .output()
+        .expect("RP-21: python3 runs");
+    let report = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "RP-21: test_release_provenance.py fails:\n{}{report}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    // Discovery that finds nothing passes on older Pythons, so the count of
+    // the suite's tests is read back: a renamed file or class is refused.
+    let ran = report
+        .lines()
+        .find_map(|line| line.strip_prefix("Ran "))
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|count| count.parse::<usize>().ok())
+        .unwrap_or(0);
+    assert!(
+        ran >= 33,
+        "RP-21: test_release_provenance.py ran {ran} tests, fewer than its 33:\n{report}"
+    );
+}
+
+/// RP-21: see [`release_provenance_workflow`] and
+/// [`release_provenance_decisions`]. The workflow and the script are read as
+/// committed and then with one check removed, moved, or weakened at a time; a
+/// plant that changes nothing is itself a failure, because it would plant
+/// nothing.
+fn rp_21() {
+    let release = root_file(".github/workflows/release.yml");
+    let script = root_file(".github/scripts/release_provenance.py");
+    release_provenance_workflow(&release, &script)
+        .expect("RP-21: the committed release workflow attests and verifies before it publishes");
+
+    let replaced = |text: &str, from: &str, to: &str| -> String {
+        assert!(
+            text.contains(from),
+            "RP-21: the plant `{from}` is in the file"
+        );
+        text.replacen(from, to, 1)
+    };
+    let release_plants: Vec<(&str, String)> = vec![
+        (
+            "the GitHub Release created before the attestations are verified",
+            replaced(
+                &release,
+                "      - name: Require every provenance subject\n",
+                "      - name: Release early\n        run: gh release create \"${GITHUB_REF_NAME}\"\n      - name: Require every provenance subject\n",
+            ),
+        ),
+        (
+            "the verification moved after the publication",
+            {
+                let verify_start = release
+                    .find("      - name: Verify the attestations as a consumer would\n")
+                    .expect("the verification step");
+                let verify_end = release
+                    .find("      - name: Decide how the upload is authorised\n")
+                    .expect("the step after it");
+                let step = &release[verify_start..verify_end];
+                let without = release.replacen(step, "", 1);
+                format!("{without}{step}")
+            },
+        ),
+        (
+            "no attestations: write on the publish job",
+            replaced(&release, "      id-token: write\n      attestations: write\n", "      id-token: write\n"),
+        ),
+        (
+            "attestations: write granted to another job",
+            replaced(&release, "      contents: read\n      actions: read\n", "      contents: read\n      actions: read\n      attestations: write\n"),
+        ),
+        (
+            "the workflow's default permissions widened",
+            replaced(&release, "\npermissions:\n  contents: read\n\n", "\npermissions:\n  contents: write\n\n"),
+        ),
+        (
+            "self-hosted runners admitted",
+            replaced(&release, " --deny-self-hosted-runners", ""),
+        ),
+        (
+            "the source commit not bound",
+            replaced(&release, " --source-digest \"$GITHUB_SHA\"", ""),
+        ),
+        (
+            "the tag ref not bound",
+            replaced(&release, "--source-ref \"$GITHUB_REF\"", "--source-ref \"refs/heads/main\""),
+        ),
+        (
+            "another signer workflow accepted",
+            replaced(&release, "--signer-workflow \"$GITHUB_REPOSITORY/$workflow\"", "--signer-workflow \"$GITHUB_REPOSITORY/.github/workflows/ci.yml\""),
+        ),
+        (
+            "the image signature not checked",
+            replaced(&release, "gh attestation verify \"$image_index\"", "echo image signature skipped"),
+        ),
+        (
+            "the statement check not held to the ref",
+            replaced(&release, "--workflow \"$workflow\" --ref \"$GITHUB_REF\" --commit \"$GITHUB_SHA\"", "--workflow \"$workflow\" --commit \"$GITHUB_SHA\""),
+        ),
+        (
+            "the verified invocation is not held to the current attempt",
+            replaced(&release, "--run \"$GITHUB_RUN_ID\" --attempt \"$GITHUB_RUN_ATTEMPT\"", "--run \"$GITHUB_RUN_ID\" --attempt 1"),
+        ),
+        (
+            "an attestation that may fail",
+            replaced(&release, "        id: attest\n", "        id: attest\n        continue-on-error: true\n"),
+        ),
+        (
+            "a publication that runs after a failure",
+            replaced(&release, "      - name: Publish\n", "      - name: Publish\n        if: always()\n"),
+        ),
+        (
+            "a literal subject list in place of the checked one",
+            replaced(&release, "subject-path: ${{ steps.subjects.outputs.paths }}", "subject-path: release/*"),
+        ),
+        (
+            "the image index not attested",
+            replaced(&release, "subject-digest: ${{ needs.manifest.outputs.digest }}", "subject-path: release/sbom.json"),
+        ),
+        (
+            "an attestation action that is not pinned by commit",
+            replaced(&release, "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2\n        with:\n          subject-path", "actions/attest@v4\n        with:\n          subject-path"),
+        ),
+        (
+            "a count of verified subjects that is not the attested count",
+            replaced(&release, "-ne 23 ]", "-ne 22 ]"),
+        ),
+        (
+            "an attached file that is not attested",
+            replaced(&release, "            release/sbom.json \\\n", "            release/sbom.json release/extra.txt \\\n"),
+        ),
+    ];
+    for (why, text) in &release_plants {
+        assert!(
+            release_provenance_workflow(text, &script).is_err(),
+            "RP-21: release.yml with {why} is refused"
+        );
+    }
+    let script_plants: Vec<(&str, String)> = vec![
+        (
+            "an attached file dropped from the subjects",
+            replaced(&script, "    \"sbom.json\",\n", ""),
+        ),
+        (
+            "a host binary dropped from the subjects",
+            replaced(&script, "    \"x86_64-apple-darwin\",\n", ""),
+        ),
+    ];
+    for (why, text) in &script_plants {
+        assert!(
+            release_provenance_workflow(&release, text).is_err(),
+            "RP-21: release_provenance.py with {why} is refused"
+        );
+    }
+    release_provenance_decisions();
+    eprintln!(
+        "RP-21: the publish job attests and verifies before it publishes; {} workflow and {} script plants refused",
+        release_plants.len(),
+        script_plants.len()
     );
 }

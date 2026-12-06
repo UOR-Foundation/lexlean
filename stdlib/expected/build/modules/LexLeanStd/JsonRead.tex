@@ -22,7 +22,7 @@
 \noindent Parameters: \texttt{(text : ByteArray) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(let value : Nat := byteOf (text) (position); (if ((Nat.blt (47) (value)) \&\& (Nat.blt (value) (58))) then Option.some ((position + 1)) else Option.none))}.\par
+\noindent Definition: \texttt{(let value : Nat := byteOf (text) (position); (if ((Nat.blt (47) (value)) \&\& (Nat.blt (value) (58))) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{digitsEnd}}
 \noindent Kind: \texttt{definition}.\par
@@ -44,7 +44,7 @@
 \noindent Parameters: \texttt{(text : ByteArray) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (LexLeanStd.Json.Json)))}.\par
-\noindent Definition: \texttt{(let negative : Bool := (Nat.beq (byteOf (text) (position)) (45)); (let start : Nat := (if negative then (position + 1) else position); (let stop : Nat := digitsEnd (text) (start); (if (Nat.blt (19) ((LexLeanRuntime.subtract (stop) (start) : Nat))) then Option.none else (match LexLeanStd.Numeral.parseDecimal (LexLeanStd.Text.sliceOr (text) (start) ((LexLeanRuntime.subtract (stop) (start) : Nat))) with | Option.some magnitude => (if inRange (negative) (magnitude) then Option.some ((stop, LexLeanStd.Json.Json.JInt (negative) (magnitude))) else Option.none) | Option.none => Option.none)))))}.\par
+\noindent Definition: \texttt{(let negative : Bool := (Nat.beq (byteOf (text) (position)) (45)); (let start : Nat := (if negative then (position + 1) else position); (let stop : Nat := digitsEnd (text) (start); (if (Nat.blt (19) ((LexLeanRuntime.subtract (stop) (start) : Nat))) then (Option.none : Option ((Prod (Nat) (LexLeanStd.Json.Json)))) else (match LexLeanStd.Numeral.parseDecimal (LexLeanStd.Text.sliceOr (text) (start) ((LexLeanRuntime.subtract (stop) (start) : Nat))) with | Option.some magnitude => (if inRange (negative) (magnitude) then (Option.some ((stop, LexLeanStd.Json.Json.JInt (negative) (magnitude))) : Option ((Prod (Nat) (LexLeanStd.Json.Json)))) else (Option.none : Option ((Prod (Nat) (LexLeanStd.Json.Json))))) | Option.none => (Option.none : Option ((Prod (Nat) (LexLeanStd.Json.Json)))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{simpleEscape}}
 \noindent Kind: \texttt{definition}.\par
@@ -72,14 +72,14 @@
 \noindent Parameters: \texttt{(text : ByteArray) (position : Nat) (out : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))}.\par
-\noindent Definition: \texttt{(let letter : Nat := byteOf (text) ((position + 1)); (let piece : ByteArray := (if (Nat.beq (letter) (117)) then controlEscape (text) (position) else simpleEscape (letter)); (if (LexLeanRuntime.equal (piece) (ByteArray.mk \#[]) : Bool) then Option.some ((position, (out, 2))) else Option.some (((if (Nat.beq (letter) (117)) then (position + 6) else (position + 2)), ((LexLeanRuntime.append (out) (piece) : ByteArray), 0))))))}.\par
+\noindent Definition: \texttt{(let letter : Nat := byteOf (text) ((position + 1)); (let piece : ByteArray := (if (Nat.beq (letter) (117)) then controlEscape (text) (position) else simpleEscape (letter)); (if (LexLeanRuntime.equal (piece) (ByteArray.mk \#[]) : Bool) then (Option.some ((position, (out, 2))) : Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))) else (Option.some (((if (Nat.beq (letter) (117)) then (position + 6) else (position + 2)), ((LexLeanRuntime.append (out) (piece) : ByteArray), 0))) : Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{stringStep}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(text : ByteArray) (state : (Prod (Nat) ((Prod (ByteArray) (Nat)))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))}.\par
-\noindent Definition: \texttt{(let position : Nat := (state).1; (let out : ByteArray := ((state).2).1; (if (Nat.beq (((state).2).2) (0)) then (let byte : Nat := byteOf (text) (position); (if (Nat.beq (byte) (34)) then Option.some (((position + 1), (out, 1))) else (if (Nat.beq (byte) (92)) then escapeStep (text) (position) (out) else (if ((Nat.blt (byte) (32)) || (Nat.beq (byte) (256))) then Option.some ((position, (out, 2))) else Option.some (((position + 1), ((LexLeanRuntime.append (out) (LexLeanStd.Text.sliceOr (text) (position) (1)) : ByteArray), 0))))))) else Option.none)))}.\par
+\noindent Definition: \texttt{(let position : Nat := (state).1; (let out : ByteArray := ((state).2).1; (if (Nat.beq (((state).2).2) (0)) then (let byte : Nat := byteOf (text) (position); (if (Nat.beq (byte) (34)) then (Option.some (((position + 1), (out, 1))) : Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))) else (if (Nat.beq (byte) (92)) then escapeStep (text) (position) (out) else (if ((Nat.blt (byte) (32)) || (Nat.beq (byte) (256))) then (Option.some ((position, (out, 2))) : Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))) else (Option.some (((position + 1), ((LexLeanRuntime.append (out) (LexLeanStd.Text.sliceOr (text) (position) (1)) : ByteArray), 0))) : Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))))))) else (Option.none : Option ((Prod (Nat) ((Prod (ByteArray) (Nat)))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{scanString}}
 \noindent Kind: \texttt{definition}.\par
@@ -87,14 +87,14 @@
 \noindent Closure 1: binds \texttt{(state)}, captures \texttt{(text)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (ByteArray)))}.\par
-\noindent Definition: \texttt{(let done : (Prod ((Prod (Nat) ((Prod (ByteArray) (Nat))))) (Bool)) := (LexLeanCollections.iterateUntil ((fun (state : (Prod (Nat) ((Prod (ByteArray) (Nat))))) => stringStep (text) (state))) (((LexLeanRuntime.length (text) : Nat) + 1)) ((start, (ByteArray.mk \#[], 0))) : (Prod ((Prod (Nat) ((Prod (ByteArray) (Nat))))) (Bool))); (if (Nat.beq ((((done).1).2).2) (1)) then Option.some ((((done).1).1, (((done).1).2).1)) else Option.none))}.\par
+\noindent Definition: \texttt{(let done : (Prod ((Prod (Nat) ((Prod (ByteArray) (Nat))))) (Bool)) := (LexLeanCollections.iterateUntil ((fun (state : (Prod (Nat) ((Prod (ByteArray) (Nat))))) => stringStep (text) (state))) (((LexLeanRuntime.length (text) : Nat) + 1)) ((start, (ByteArray.mk \#[], 0))) : (Prod ((Prod (Nat) ((Prod (ByteArray) (Nat))))) (Bool))); (if (Nat.beq ((((done).1).2).2) (1)) then (Option.some ((((done).1).1, (((done).1).2).1)) : Option ((Prod (Nat) (ByteArray)))) else (Option.none : Option ((Prod (Nat) (ByteArray))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{reverseStep}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(state : (Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))}.\par
-\noindent Definition: \texttt{(match (state).1 with | LexLeanStd.Json.Json.JBool \_ => Option.none | LexLeanStd.Json.Json.JInt \_ \_ => Option.none | LexLeanStd.Json.Json.JStr \_ => Option.none | LexLeanStd.Json.Json.JArr \_ => Option.none | LexLeanStd.Json.Json.JObj \_ => Option.none | LexLeanStd.Json.Json.JNil => Option.none | LexLeanStd.Json.Json.JItem element rest => Option.some ((rest, LexLeanStd.Json.Json.JItem (element) ((state).2))) | LexLeanStd.Json.Json.JMember key inner rest => Option.some ((rest, LexLeanStd.Json.Json.JMember (key) (inner) ((state).2))))}.\par
+\noindent Definition: \texttt{(match (state).1 with | LexLeanStd.Json.Json.JBool \_ => (Option.none : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))) | LexLeanStd.Json.Json.JInt \_ \_ => (Option.none : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))) | LexLeanStd.Json.Json.JStr \_ => (Option.none : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))) | LexLeanStd.Json.Json.JArr \_ => (Option.none : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))) | LexLeanStd.Json.Json.JObj \_ => (Option.none : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))) | LexLeanStd.Json.Json.JNil => (Option.none : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))) | LexLeanStd.Json.Json.JItem element rest => (Option.some ((rest, LexLeanStd.Json.Json.JItem (element) ((state).2))) : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))) | LexLeanStd.Json.Json.JMember key inner rest => (Option.some ((rest, LexLeanStd.Json.Json.JMember (key) (inner) ((state).2))) : Option ((Prod (LexLeanStd.Json.Json) (LexLeanStd.Json.Json)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{reverseSpine}}
 \noindent Kind: \texttt{definition}.\par
@@ -165,7 +165,7 @@
 \noindent Parameters: \texttt{(text : ByteArray) (state : Reading)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Reading)}.\par
-\noindent Definition: \texttt{(match state with | Reading.Read position mode stack done => (if (Nat.ble (8) (mode)) then Option.none else Option.some (advance (text) (position) (mode) (stack) (done))))}.\par
+\noindent Definition: \texttt{(match state with | Reading.Read position mode stack done => (if (Nat.ble (8) (mode)) then (Option.none : Option (Reading)) else (Option.some (advance (text) (position) (mode) (stack) (done)) : Option (Reading))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{readValue}}
 \noindent Kind: \texttt{definition}.\par
@@ -173,7 +173,7 @@
 \noindent Closure 1: binds \texttt{(state)}, captures \texttt{(text)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (LexLeanStd.Json.Json)}.\par
-\noindent Definition: \texttt{(match ((LexLeanCollections.iterateUntil ((fun (state : Reading) => readStep (text) (state))) (((LexLeanRuntime.length (text) : Nat) + 3)) (Reading.Read (0) (0) (([] : List (Frame))) (LexLeanStd.Json.Json.JNil)) : (Prod (Reading) (Bool)))).1 with | Reading.Read \_ mode \_ done => (if (Nat.beq (mode) (8)) then Option.some (done) else Option.none))}.\par
+\noindent Definition: \texttt{(match ((LexLeanCollections.iterateUntil ((fun (state : Reading) => readStep (text) (state))) (((LexLeanRuntime.length (text) : Nat) + 3)) (Reading.Read (0) (0) (([] : List (Frame))) (LexLeanStd.Json.Json.JNil)) : (Prod (Reading) (Bool)))).1 with | Reading.Read \_ mode \_ done => (if (Nat.beq (mode) (8)) then (Option.some (done) : Option (LexLeanStd.Json.Json)) else (Option.none : Option (LexLeanStd.Json.Json))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{readJson}}
 \noindent Kind: \texttt{definition}.\par
@@ -189,6 +189,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (LexLeanStd.Json.Json)}.\par
-\noindent Definition: \texttt{(let size : Nat := (LexLeanRuntime.length (text) : Nat); (if (Nat.beq (byteOf (text) ((LexLeanRuntime.subtract (size) (1) : Nat))) (10)) then readValue (LexLeanStd.Text.sliceOr (text) (0) ((LexLeanRuntime.subtract (size) (1) : Nat))) else Option.none))}.\par
+\noindent Definition: \texttt{(let size : Nat := (LexLeanRuntime.length (text) : Nat); (if (Nat.beq (byteOf (text) ((LexLeanRuntime.subtract (size) (1) : Nat))) (10)) then readValue (LexLeanStd.Text.sliceOr (text) (0) ((LexLeanRuntime.subtract (size) (1) : Nat))) else (Option.none : Option (LexLeanStd.Json.Json))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}

@@ -10,6 +10,11 @@
 //! the elaboration, so every one of them meets constructs it already
 //! realizes and proves, and no decimal text is involved.
 //!
+//! `to_int` of a `Nat` (`SM-45`) is the one conversion left as itself: it is
+//! exact for every `Nat`, which no finite bit sum is, so it reaches the Lean
+//! backend as `Int.ofNat`, and production eligibility refuses it. A
+//! `checked_convert` of a `Nat` becomes `checked_convert` of that `to_int`.
+//!
 //! The conversion could instead be a primitive of its own all the way down;
 //! the calculus has no fixed-width-to-`Int` primitive, though, and adding one
 //! would need its own lemmas in the preservation library. Elaborating keeps
@@ -345,10 +350,13 @@ fn term(
             for argument in arguments.iter_mut() {
                 self::term(argument, locals, env, counter)?;
             }
+            let operation = *operation;
+            if operation == SemanticPrimitive::CheckedConvert {
+                return natural_convert(arguments, locals, env);
+            }
             if !operation.widening() {
                 return Ok(());
             }
-            let operation = *operation;
             let [operand] = arguments.as_mut_slice() else {
                 return Err(format!(
                     "internal: primitive {operation:?} reached its elaboration with {} operands",
@@ -359,6 +367,12 @@ fn term(
             let source = infer_term(operand, locals, env)?.ok_or_else(|| {
                 format!("primitive {operation:?} requires a statically typed operand")
             })?;
+            // The exact `Int` of a `Nat` stays the primitive: no finite bit
+            // sum is exact for every `Nat`, and the Lean backend spells it
+            // `Int.ofNat`. Production eligibility refuses it (§17.12).
+            if operation == SemanticPrimitive::ToInt && source == SemanticType::Nat {
+                return Ok(());
+            }
             let value = std::mem::replace(operand, SemanticTerm::Unit);
             *term = widen(operation, &source, value, counter)?;
             Ok(())
@@ -591,6 +605,27 @@ fn widen(
         value: Box::new(value),
         body: Box::new(sum),
     })
+}
+
+/// Elaborate `checked_convert` of a `Nat` operand (language 1.2) to
+/// `checked_convert` of that operand's exact `Int`, which the runtime already
+/// converts through its `Int` instance; a conversion of any other source is
+/// left as it is. Range is decided on the mathematical value, so this is a
+/// range check and never a reinterpretation of bits.
+fn natural_convert(
+    arguments: &mut [SemanticTerm],
+    locals: &Locals,
+    env: &Environment<'_>,
+) -> Result<(), SemanticFailure> {
+    let [operand] = arguments else {
+        return Ok(());
+    };
+    if infer_term(operand, locals, env)? != Some(SemanticType::Nat) {
+        return Ok(());
+    }
+    let value = std::mem::replace(operand, SemanticTerm::Unit);
+    *operand = primitive(SemanticPrimitive::ToInt, vec![value], SemanticType::Int);
+    Ok(())
 }
 
 /// The representation, signedness, and width of a fixed-width type.
@@ -850,5 +885,46 @@ mod tests {
             &mut counter
         )
         .is_err());
+    }
+
+    /// `SM-45`: `to_int` of a `Nat` stays itself and records no widening,
+    /// `checked_convert` of a `Nat` converts that `to_int`, and a conversion
+    /// of any other source is untouched.
+    #[test]
+    fn a_natural_source_is_converted_through_its_exact_int() {
+        let env = Environment {
+            language_1_2: true,
+            ..Environment::default()
+        };
+        let locals: Locals = [
+            ("n".to_owned(), SemanticType::Nat),
+            ("i".to_owned(), SemanticType::Int),
+        ]
+        .into_iter()
+        .collect();
+        let var = |name: &str| SemanticTerm::Var {
+            name: name.to_owned(),
+        };
+        let to_int = |value| primitive(SemanticPrimitive::ToInt, vec![value], SemanticType::Int);
+        let convert = |value| {
+            primitive(
+                SemanticPrimitive::CheckedConvert,
+                vec![value],
+                SemanticType::Option {
+                    value: Box::new(SemanticType::UInt8),
+                },
+            )
+        };
+        let mut counter = State::default();
+        let mut exact = to_int(var("n"));
+        term(&mut exact, &locals, &env, &mut counter).expect("elaborates");
+        assert_eq!(exact, to_int(var("n")));
+        let mut checked = convert(var("n"));
+        term(&mut checked, &locals, &env, &mut counter).expect("elaborates");
+        assert_eq!(checked, convert(to_int(var("n"))));
+        assert!(counter.found.is_empty() && counter.binders == 0);
+        let mut unchanged = convert(var("i"));
+        term(&mut unchanged, &locals, &env, &mut counter).expect("elaborates");
+        assert_eq!(unchanged, convert(var("i")));
     }
 }
