@@ -1282,6 +1282,8 @@ pub(crate) fn run(id: &str) {
         "CL-27" => super::wasi::lean_modules(),
         "CL-28" => super::wasi::lean_module_policies(),
         "CL-29" => super::wasi::production_project(),
+        // §17.24, §24.7: the ts-std projection and the manifests.
+        "CL-41" => super::imperative_core::ts_std_projection(),
         "CL-30" => super::wasi::serve(),
         "CL-31" => super::wasi::fmt_stdout(),
         "CL-32" => super::wasi::build_stdout(),
@@ -1293,6 +1295,7 @@ pub(crate) fn run(id: &str) {
         "CL-38" => super::wasi::serve_kept_check(),
         "CL-39" => super::wasi::serve_generated(),
         "CL-40" => super::wasi::serve_prefix_reuse(),
+        "CL-43" => super::c_target::c_core_projection(),
         other => panic!("no cli-api case is wired for {other}"),
     }
 }
