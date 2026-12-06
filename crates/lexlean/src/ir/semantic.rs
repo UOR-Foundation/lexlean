@@ -3560,7 +3560,10 @@ fn declaration_binders(declaration: &SemanticDeclaration, visit: &mut impl FnMut
 /// through the project's module prefix without qualification, so no local
 /// binder may be spelled like any of them. Lean would otherwise resolve the
 /// reference to the binder after linking has accepted the module.
-fn check_binder_hygiene(module: &SemanticModule, module_prefix: &str) -> Result<(), String> {
+fn check_binder_hygiene(
+    module: &SemanticModule,
+    module_prefix: &str,
+) -> Result<(), SemanticFailure> {
     let declared: BTreeSet<&str> = module
         .declarations
         .iter()
@@ -3568,7 +3571,7 @@ fn check_binder_hygiene(module: &SemanticModule, module_prefix: &str) -> Result<
         .collect();
     let prefix_root = module_prefix.split('.').next().unwrap_or(module_prefix);
     let mut failure = None;
-    for declaration in &module.declarations {
+    for (index, declaration) in module.declarations.iter().enumerate() {
         declaration_binders(declaration, &mut |binder| {
             if failure.is_some() {
                 return;
@@ -3583,10 +3586,16 @@ fn check_binder_hygiene(module: &SemanticModule, module_prefix: &str) -> Result<
                 None
             };
             if let Some(what) = captured {
-                failure = Some(format!(
-                    "binder `{binder}` in `{}` is spelled like the {what} `{binder}` and would capture it in generated Lean",
-                    declaration.name()
-                ));
+                // The message names the declaration already; the index places
+                // the diagnostic on it.
+                failure = Some(SemanticFailure {
+                    code: crate::code!("LLT4001"),
+                    reason: format!(
+                        "binder `{binder}` in `{}` is spelled like the {what} `{binder}` and would capture it in generated Lean",
+                        declaration.name()
+                    ),
+                    declaration: Some(index),
+                });
             }
         });
     }
