@@ -35,9 +35,9 @@ public theorem bisect_decreases (target : Nat) (low : Nat) (high : Nat) : (((Nat
        all_goals (repeat' split)
        all_goals omega)
 
-@[expose, semireducible] public def bisect (target : Nat) (low : Nat) (high : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (low) (high)) with | true => (match (generalizing := false) __decrease1 : (Nat.ble (target) ((low + low))) with | true => low | false => bisect (target) ((low + 1)) (high)) | false => high)
+@[expose, semireducible] public def bisect (target : Nat) (low : Nat) (high : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (low) (high)) with | true => (match (generalizing := false) __decrease1 : (Nat.ble (target) ((low + low))) with | true => low | false => (have __decreaseEvidence0 := bisect_decreases (target) (low) (high) (__decrease0) (__decrease1); bisect (target) ((low + 1)) (high))) | false => high)
 termination_by (LexLeanRuntime.subtract (high) (low) : Nat)
-decreasing_by all_goals first | (have __evidence := bisect_decreases (target) (low) (high) (__decrease0) (__decrease1); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)
 
 public theorem tree_stats_example : (treeStats (Tree.node (Tree.node (Tree.leaf) (1) (Tree.leaf)) (2) (Tree.leaf)) = (3, 2)) := by
   decide +kernel
