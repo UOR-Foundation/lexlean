@@ -18,6 +18,9 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `serve` keeps the bodies of its most recent answers and gives them again for the same question
+  while everything the answer read holds, so a save that changes nothing computes no facet again
+  (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
 - A release cut lands again (#673). `cut.yml` waits for the gate on, merges and tags the head
   `regenerate.yml` delivered, read as `needs.regenerate.outputs.head`; but a called workflow
   passes on only the outputs it declares, and `regenerate.yml` declared none, so `head` was empty

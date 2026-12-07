@@ -285,3 +285,9 @@ Feature: cli-api
     Given the production example, whose roots declare `ts-std`
     When lexlean production project answers a request naming `rust-std` and `ts-std`
     Then each `ts-std` package holds its three files, each Rust package keeps its layout, and every manifest equals its canonical bytes
+
+  @CL-48 @build
+  Scenario: lexlean serve keeps the bodies of its most recent answers and gives them again for the same media types and params only while every file the answer read, beneath the working directory or above it, holds the same κ-label, every path it looked for is still there or still absent, and the source roots list the same modules: a repeated question makes no check and computes no body, a refusal is kept as an answer is, and a changed file, a module that appears, another question and a configuration changed above the working directory are answered as a fresh process answers them, so every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as kept in timing.
+    Given the production example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
+    When the same question is asked twice, a module is broken and asked about twice, it is restored, another question is asked and then the first again, a module appears, the configuration changes, and a configuration above the working directory changes
+    Then a repeated question is answered from kept bodies with no check, each change is answered anew, a refusal is kept as an answer is, two questions are kept at once, and every answer is the one a fresh process gives
