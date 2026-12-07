@@ -1798,7 +1798,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     // route that runs it, or the path taken off the route, before it lands.
     // A reader that selects files by extension rather than by name is not
     // found this way; the audit records each.
-    let readers: [(&str, &str, &str); 31] = [
+    let readers: &[(&str, &str, &str)] = &[
         (
             "lexlean-logo",
             "xtask/src/audit/tests.rs",
