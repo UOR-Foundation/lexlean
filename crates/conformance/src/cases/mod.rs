@@ -10,6 +10,7 @@ mod authoring_core;
 mod authoring_notation;
 mod binder_arm;
 mod bootstrap;
+mod imperative_core;
 pub(crate) use bootstrap::check_bs07_certificate_budget;
 /// The performance of the certified components against their oracles (#277).
 pub use bootstrap::perf as bootstrap_perf;
@@ -259,6 +260,7 @@ pub fn run(id: &str) {
         "BS" => bootstrap::run(id),
         "PK" => packages::run(id),
         "NS" => normative_source::run(id),
+        "IC" => imperative_core::run(id),
         _ => panic!("no conformance case is wired for {id}"),
     }
 }

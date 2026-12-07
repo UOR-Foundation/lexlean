@@ -7,7 +7,7 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(left : UInt32) (right : UInt32)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
-\noindent Production root for targets \texttt{rust-core, rust-std}; admitted effects: \texttt{none}.\par
+\noindent Production root for targets \texttt{rust-core, rust-std, ts-std}; admitted effects: \texttt{none}.\par
 \noindent Type: \texttt{Option (UInt32)}.\par
 \noindent Definition: \texttt{(LexLeanRuntime.checkedAdd (left) (right) : Option (UInt32))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
@@ -15,7 +15,7 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(width : Nat) (height : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
-\noindent Production root for targets \texttt{rust-core, rust-std}; admitted effects: \texttt{overflow}.\par
+\noindent Production root for targets \texttt{rust-core, rust-std, ts-std}; admitted effects: \texttt{overflow}.\par
 \noindent Type: \texttt{Nat}.\par
 \noindent Definition: \texttt{Production.Kernel.area (Production.Kernel.Shape.rectangle (width) (height))}.\par
 \noindent Axiom policy: \texttt{none}.\par
@@ -24,7 +24,7 @@
 \noindent Parameters: \texttt{(value : Nat)}.\par
 \noindent Closure 1: binds \texttt{(number)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
-\noindent Production root for targets \texttt{rust-core, rust-std}; admitted effects: \texttt{overflow}.\par
+\noindent Production root for targets \texttt{rust-core, rust-std, ts-std}; admitted effects: \texttt{overflow}.\par
 \noindent Type: \texttt{Nat}.\par
 \noindent Definition: \texttt{Production.Kernel.applyTwice ((fun (number : Nat) => (number + number))) (value)}.\par
 \noindent Axiom policy: \texttt{none}.\par
@@ -32,7 +32,7 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(number : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
-\noindent Production root for targets \texttt{rust-core, rust-std}; admitted effects: \texttt{overflow}.\par
+\noindent Production root for targets \texttt{rust-core, rust-std, ts-std}; admitted effects: \texttt{overflow}.\par
 \noindent Type: \texttt{Nat}.\par
 \noindent Definition: \texttt{Production.Kernel.countdown (number) (0)}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
@@ -40,7 +40,7 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(values : List (Nat))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
-\noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow, recursion}.\par
+\noindent Production root for targets \texttt{rust-std, ts-std}; admitted effects: \texttt{allocation, overflow, recursion}.\par
 \noindent Type: \texttt{Nat}.\par
 \noindent Definition: \texttt{Production.Kernel.total (values)}.\par
 \noindent Axiom policy: \texttt{none}.\par
@@ -48,7 +48,7 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(values : List (Nat))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
-\noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation}.\par
+\noindent Production root for targets \texttt{rust-std, ts-std}; admitted effects: \texttt{allocation}.\par
 \noindent Type: \texttt{Nat}.\par
 \noindent Definition: \texttt{Production.Kernel.firstOr (Nat) (values) (0)}.\par
 \noindent Axiom policy: \texttt{none}.\par
