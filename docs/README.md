@@ -23,6 +23,17 @@ owner confirmation. SPEC.md remains the normative implementation contract.
 
 [Recovered campaign inventory and consolidation plan](architecture/campaign-reconciliation.md) maps all 41 open contributor PRs to proposed domains, binds their exact heads and identifies unresolved decision evidence. This inventory is not an accepted owner assignment.
 
+## Recovered decisions and conflicts
+
+[Decision reconciliation](architecture/decision-reconciliation.md) records
+effective contracts, explicit but undelivered decisions, historical proposals
+and unresolved contradictions. The following recovered ADRs cite their
+authority; none appoints an owner or creates a new approval.
+
+- [Content identity and external digest boundaries](adr/ADR-0002-content-identity.md)
+- [Release-line Lean pin and import compatibility](adr/ADR-0003-lean-toolchain.md)
+- [Pinned Lean imports and proof trust boundary](adr/ADR-0004-proof-import-boundary.md)
+
 ## Existing decision evidence to reconcile
 
 - [CI architecture decision](../.github/CI-ARCHITECTURE-DECISION-603.md)

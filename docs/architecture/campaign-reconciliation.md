@@ -25,7 +25,7 @@ Proposed domains: compiler, language-contract, verification.
 
 Proposed domains: compiler, language-contract, qualification.
 
-Merged #690 is predecessor; keep declaration identity, cache invalidation, memory ceilings, refusal consistency and request schema contracts distinct. #705 contains ancestry of #700, #702, #704; #703 current head diverges by one commit and cannot be called included. Candidate for one integrated stack after verifying the divergent change and every scenario.
+Merged #690 is predecessor; keep declaration identity, cache invalidation, memory ceilings, refusal consistency and request schema contracts distinct. #705 contains ancestry of #700, #702, #704; #703's divergent commit was recovered in isolated candidate `164e21b56626644dca945036fb07c957bac38dba` (23 verification lines, no implementation changes). Current release reconciliation and qualification are still required. See [decision reconciliation](decision-reconciliation.md).
 
 | Pull request | Exact head | Target | State |
 | --- | --- | --- | --- |
