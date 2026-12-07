@@ -210,6 +210,8 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cut_land.py'
           python3 -m unittest discover -s .github/scripts -p 'test_documentation_inventory.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_architecture_coverage.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_architecture_intake.py'
           python3 -m unittest discover -s .github/scripts -p 'test_release_provenance.py'
           python3 -m unittest discover -s .github/scripts -p 'test_provenance_probe.py'
       # The recorder's kernel path needs root (fanotify). Advisory like the

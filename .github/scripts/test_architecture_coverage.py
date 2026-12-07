@@ -31,6 +31,10 @@ class Tests(unittest.TestCase):
         self.assertIn("protected_policy", r["reasons"])
         self.assertIn("mode_or_presence_changed", r["reasons"])
 
+    def test_architecture_record_case_alias(self):
+        r = m.classify("docs/Architecture/core.md", "100644", "100644", self.rows)
+        self.assertIn("protected_policy", r["reasons"])
+
     def test_symlink(self):
         self.assertIn("nonregular_file", m.classify("spec/a", "100644", "120000", self.rows)["reasons"])
 

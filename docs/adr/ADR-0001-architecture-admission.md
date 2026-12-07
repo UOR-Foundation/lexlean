@@ -31,6 +31,34 @@ execute untrusted candidate code with credentials. Existing qualification
 and reproducibility are mandatory. No ruleset, owner or security policy change
 is activated by this proposal.
 
+## Proposed WIP ratchet and intake control
+
+The direct open PR inventory on 2026-12-07 contains 56 PRs, 44 drafts;
+repository metadata reports 164 combined open items and the issue-only
+inventory contains 108 issues. Search and the mixed issue listing omit
+eight PRs; use complete direct PR pagination and reconcile counts, not search
+counts as admission evidence. The proposed exact-ID baseline is
+[the intake baseline](../../.github/architecture-intake-baseline.json).
+
+All contributors are subject to the same downward-only intake policy. Existing
+work remains eligible for completion. No discretionary new implementation PR
+or dependent architectural stack is promoted without explicit reviewed
+scope and a bounded exception or consolidation plan. New defect, security and
+safety reports remain welcome and create a recovery obligation, not permission
+to grow discretionary scope. Prioritize one coherent delivery candidate per
+campaign; do not silently discard independent acceptance criteria.
+
+The report-only evaluator flags new IDs even when another PR has closed,
+reopened retired IDs, and issue-ceiling drift. Only confirmed provider closure
+and an approved protected baseline update retire IDs; absence alone does not.
+Never automatically close or restrict a contributor. The proposed ceiling
+cannot increase because work closed. Emergency remediation and needed
+consolidation require explicitly scoped approval, recorded before promotion.
+The trusted provider adapter must distinguish incomplete or contradictory
+reads, authenticated exceptions and ordinary observations. GitHub branch
+protection can govern admission, not prevent all draft PR creation. This
+proposal does not activate a ruleset or authorize its own exceptions.
+
 ## Acceptance and rollout
 
 1. Confirm scoped owners, decision revisions and existing governance authority.

@@ -8,7 +8,7 @@ import subprocess
 HEADER = "| Domain | Owner | Status | Paths | Record |"
 SEPARATOR = "| --- | --- | --- | --- | --- |"
 PROTECTED = ("ARCHITECTURE_INDEX.md", "GOVERNANCE.md", "SECURITY.md",
-             "AGENTS.md", "docs/README.md", "docs/adr/", ".github/")
+             "AGENTS.md", "docs/README.md", "docs/adr/", "docs/architecture/", ".github/")
 
 def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True).stdout
@@ -61,7 +61,7 @@ def classify(path, old, new, rows):
         reasons.append("overlapping_domains")
     if any(rows[d][0] == "NOT_ESTABLISHED" or rows[d][1] != "accepted" for d in domains):
         reasons.append("authority_not_established")
-    if any(matches(path, p) for p in PROTECTED):
+    if any(matches(path.lower(), p.lower()) for p in PROTECTED):
         reasons.append("protected_policy")
     if old != new:
         reasons.append("mode_or_presence_changed")
