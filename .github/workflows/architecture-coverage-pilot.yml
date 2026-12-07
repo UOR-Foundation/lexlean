@@ -1,0 +1,38 @@
+name: Architecture coverage pilot tests
+on:
+  push:
+    branches: [qualify/architecture-coverage-pilot]
+    paths: [.github/workflows/architecture-coverage-pilot.yml]
+permissions:
+  contents: read
+jobs:
+  report-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3a875199166559f8d9c43af8f3f5732687002254
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact candidate and focused tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3a875199166559f8d9c43af8f3f5732687002254
+          python3 -m unittest discover -s .github/scripts -p test_architecture_coverage.py -v
+          python3 .github/scripts/check_documentation_inventory.py HEAD
+          mkdir -p "$RUNNER_TEMP/architecture-pilot"
+          python3 .github/scripts/architecture_coverage.py --base 6816de878c66fa52c2eb5ee579d24deff8bf60d8 --head 3a875199166559f8d9c43af8f3f5732687002254 --index 3a875199166559f8d9c43af8f3f5732687002254 >"$RUNNER_TEMP/architecture-pilot/report.json"
+          python3 - "$RUNNER_TEMP/architecture-pilot/report.json" <<'PY'
+          import json, sys
+          r=json.load(open(sys.argv[1]))
+          assert r["mode"]=="report-only" and r["admission"] is False
+          assert len(r["changes"])==8 and all("owner_decision_review_required" in c["reasons"] for c in r["changes"])
+          assert all("protected_policy" in c["reasons"] for c in r["changes"])
+          print("Exact candidate: 8 changes, no admission")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: architecture-coverage-report
+          path: ${{ runner.temp }}/architecture-pilot/report.json
+          if-no-files-found: error
