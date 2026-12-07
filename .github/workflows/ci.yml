@@ -126,6 +126,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       full: ${{ steps.plan.outputs.full }}
       rows: ${{ steps.plan.outputs.rows }}
@@ -141,6 +142,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
+      - name: Protected admission preflight
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          trusted=$(mktemp -d)
+          trap 'rm -rf "$trusted"' EXIT
+          for file in architecture_gate architecture_admission architecture_provider architecture_impact; do
+            git show "$BASE_SHA:.github/scripts/$file.py" > "$trusted/$file.py"
+          done
+          git show "$BASE_SHA:.github/architecture-intake-baseline.json" > "$trusted/policy.json"
+          python3 "$trusted/architecture_gate.py" --policy "$trusted/policy.json" --repo "$GITHUB_REPOSITORY" --pr "$PR" --base "$BASE_SHA" --head "$HEAD_SHA"
       - name: Decide what this run is
         id: plan
         shell: bash
