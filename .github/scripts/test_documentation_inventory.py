@@ -180,6 +180,44 @@ class Classes(unittest.TestCase):
             r.inventory_edit(add=["docs/proposals/roadmap.md"], drop=["docs/proposals/plan.md"])
         self.assert_docs(change, "a guide nothing names, renamed with its rows")
 
+    def test_architecture_records_cannot_take_docs_route(self):
+        for name in ("docs/README.md", "docs/adr/ADR-1.md",
+                     "docs/architecture/core.md", "docs/ADR/alias.md"):
+            def added(r, name=name):
+                r.write(name, "# Policy\n")
+                r.inventory_edit(add=[name])
+            self.assert_full(added, "status A", name)
+            head = self.candidate(added)
+            checked = self.repo.check(head)
+            self.assertNotEqual(checked.returncode, 0)
+            self.assertIn("architecture record requires contract class", checked.stderr)
+
+    def test_architecture_record_modified_deleted_and_renamed(self):
+        name = "docs/adr/ADR-1.md"
+        def old_guide(r):
+            r.write(name, "# Prior\n")
+            r.inventory_edit(add=[name])
+        parent = self.candidate(old_guide)
+        for edit in (
+            lambda r: r.write(name, "# Changed\n"),
+            lambda r: (r.remove(name), r.inventory_edit(drop=[name])),
+            lambda r: (r.git("mv", name, "docs/general.md"),
+                       r.inventory_edit(add=["docs/general.md"], drop=[name])),
+        ):
+            head = self.repo.commit_on(parent, edit)
+            self.assertTrue(self.repo.classify(parent, head).startswith("full\t"))
+
+    def test_architecture_inventory_contract(self):
+        def change(r):
+            name = "docs/README.md"
+            r.write(name, "# Owner register\n")
+            path = ".github/documentation-inventory.tsv"
+            r.write(path, (r.root / path).read_text() +
+                    f"contract\t{name}\tarchitecture policy\n")
+        head = self.candidate(change)
+        checked = self.repo.check(head)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+
     # Higher-impact classes and paths the inventory does not admit.
     def test_changelog_only(self):
         self.assert_full(lambda r: r.write("CHANGELOG.md", "# Changes\n\n## Unreleased\n\n- one\n"),

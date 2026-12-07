@@ -49,8 +49,8 @@ compiled	crates/conformance/src/cases/rust_std_harness.txt	include_str! of crate
 license	crates/lexlean/LICENSE-APACHE	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
 license	crates/lexlean/LICENSE-MIT	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
 guide	docs/LEAN-CONSUMER.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
-guide	docs/README.md	provisional owner register; audit-documentation; policy routing requires separate reviewed classifier amendment
-guide	docs/adr/ADR-0001-architecture-admission.md	proposal only; audit-documentation; policy routing requires separate reviewed classifier amendment
+contract	docs/README.md	architecture owner register; full gate; architecture coverage report
+contract	docs/adr/ADR-0001-architecture-admission.md	architecture decision record; full gate; proposed decision
 guide	docs/proposals/external-contracts.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 guide	docs/proposals/floating-point.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 guide	docs/proposals/verification-memo.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose

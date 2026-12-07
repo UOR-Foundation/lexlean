@@ -113,7 +113,11 @@ documentation_class() {
   case "$1" in
     readme) [ "$2" = README.md ] ;;
     # Git names no path with a `.` or `..` component, so a prefix is a tree.
-    guide) case "$2" in docs/*.md) return 0 ;; esac; return 1 ;;
+    guide)
+      # Architecture records are policy, not descriptive guides; case aliases
+      # cannot turn a policy record into a documentation-only change.
+      case "${2,,}" in docs/readme.md|docs/adr|docs/adr/*|docs/architecture|docs/architecture/*) return 1 ;; esac
+      case "$2" in docs/*.md) return 0 ;; esac; return 1 ;;
     logo) [ "$2" = assets/lexlean-logo.png ] || [ "$2" = assets/lexlean-logo.svg ] ;;
     *) return 1 ;;
   esac

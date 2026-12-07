@@ -1944,6 +1944,21 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
             ".github/scripts/test_documentation_inventory.py",
             "honesty: the classes' plants, in a temporary repository",
         ),
+        (
+            "README.md",
+            ".github/scripts/architecture_coverage.py",
+            "architecture coverage: report-only policy reader or synthetic test; not a docs-route authority",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_coverage.py",
+            "architecture coverage: report-only policy reader or synthetic test; not a docs-route authority",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_coverage.py",
+            "architecture coverage: report-only policy reader or synthetic test; not a docs-route authority",
+        ),
         // #629's relocker test (#644) writes a tracked `README.md` of its own
         // temporary repository to see the relocker put it back; it never
         // reads this repository's.
