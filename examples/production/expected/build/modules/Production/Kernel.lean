@@ -35,9 +35,9 @@ public theorem countdown_decreases (number : Nat) (_steps : Nat) : (((Nat.blt (n
        all_goals (repeat' split)
        all_goals omega)
 
-@[expose, semireducible] public def countdown (number : Nat) (steps : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (number) (2)) with | true => steps | false => countdown ((LexLeanRuntime.subtract (number) (2) : Nat)) ((steps + 1)))
+@[expose, semireducible] public def countdown (number : Nat) (steps : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (number) (2)) with | true => steps | false => (have __decreaseEvidence0 := countdown_decreases (number) (steps) (__decrease0); countdown ((LexLeanRuntime.subtract (number) (2) : Nat)) ((steps + 1))))
 termination_by number
-decreasing_by all_goals first | (have __evidence := countdown_decreases (number) (steps) (__decrease0); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)
 
 @[expose, reducible] public def positive (value : Nat) : Prop := (0 < value)
 
