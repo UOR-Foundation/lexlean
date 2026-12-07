@@ -150,6 +150,11 @@ documentation_baseline() {
   return 1
 }
 
+# Disabled until protected baseline explicitly enables the new route.
+governance_baseline() {
+  return 1
+}
+
 # The documentation route, with its summary.
 documentation_route() {
   emit false "$(jq -c '[.[] | select(.part == "honesty")]' "$rows_file")" false docs "$1"
@@ -177,6 +182,9 @@ pull_request_plan() {
       main | release/* | '')
         if routable "$base" && documentation_baseline; then
           documentation_route "$impact_baseline"
+        elif routable "$base" && governance_baseline; then
+          emit false '[]' false governance "$impact_baseline"
+          printf '%s\n' 'Governance scope admitted; focused qualification required.' >> "$summary"
         elif intel_pull_request; then
           whole_gate 'Pull request ready for review: the whole gate.'
         else

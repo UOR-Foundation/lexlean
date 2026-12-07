@@ -128,6 +128,9 @@ case "$route" in
     receipt=DOCS_ROUTE
     expected=(plan honesty docs)
     ;;
+  governance)
+    refuse 'governance route is not activated; focused receipt and reproducibility required'
+    ;;
   stacked)
     [ "$full" = false ] && [ "$intel" = false ] && [ "$docs" = false ] || refuse 'route `stacked` with full, intel or docs'
     receipt=DEVELOPMENT_SIGNAL
