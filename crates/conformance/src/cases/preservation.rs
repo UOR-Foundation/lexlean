@@ -3508,12 +3508,15 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.hex()[..32].to_owned();
                 for (index, root) in roots(&checked).expect("the reports").iter().enumerate() {
                     let lowered =
                         lower_root(&linked, &root.module, &root.name, root.report, &limits)
                             .expect("the root lowers");
-                    let module = format!("LexLeanPreserve.C{hex}.R{index}");
+                    let module = lexlean::production::lower::certificate_module(
+                        &root.module,
+                        &root.name,
+                        &lowered.program.to_file_bytes(),
+                    );
                     let fallible = lexlean::calculus::rust::fallible_functions(&lowered.program)
                         .expect("the fallible functions")[lowered.entry() as usize];
                     for row in &root.report.targets {
@@ -3812,7 +3815,6 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.hex()[..32].to_owned();
                 let environment: BTreeSet<String> =
                     lexlean::production::certificate::LIBRARY_MODULES
                         .iter()
@@ -3823,9 +3825,17 @@ pub fn run(id: &str) {
                     let lowered =
                         lower_root(&linked, &root.module, &root.name, root.report, &limits)
                             .expect("the root lowers");
-                    let module = format!("LexLeanPreserve.C{hex}.R{index}");
+                    let module = lexlean::production::lower::certificate_module(
+                        &root.module,
+                        &root.name,
+                        &lowered.program.to_file_bytes(),
+                    );
                     let certificate = match lexlean::production::certificate::certificate(
-                        &linked,
+                        &lexlean::production::lower::certificate_modules(
+                            &checked,
+                            &linked,
+                            &root.module,
+                        ),
                         &root.module,
                         &root.name,
                         root.report,
@@ -4341,7 +4351,6 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.hex()[..32].to_owned();
                 let environment: BTreeSet<String> =
                     [lexlean::production::rust_cert::SOUNDNESS_MODULE.to_owned()]
                         .into_iter()
@@ -4350,7 +4359,11 @@ pub fn run(id: &str) {
                     let lowered =
                         lower_root(&linked, &root.module, &root.name, root.report, &limits)
                             .expect("the root lowers");
-                    let module = format!("LexLeanPreserve.C{hex}.R{index}");
+                    let module = lexlean::production::lower::certificate_module(
+                        &root.module,
+                        &root.name,
+                        &lowered.program.to_file_bytes(),
+                    );
                     for row in &root.report.targets {
                         let profile = lexlean::calculus::rust::Profile::named(&row.target)
                             .expect("a Rust profile");
@@ -4945,6 +4958,8 @@ pub fn run(id: &str) {
         "SP-33" => super::binder_arm::run(id),
         // §17.12, §17.17: a definition Lean's search would not recurse structurally.
         "SP-34" => super::wide_recursion::run(id),
+        // §17.17, §22.13: certificates named by what they are about.
+        "SP-35" => super::certificate_names::run(id),
         "SP-23" => {
             let syntax = support::module_json(
                 &std::fs::read_to_string(

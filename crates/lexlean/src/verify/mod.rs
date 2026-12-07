@@ -886,10 +886,14 @@ pub fn run_part(
         use crate::production::rust_cert;
         for (index, root) in roots(checked).map_err(fail)?.iter().enumerate() {
             let (lowered, program) = lowered_roots[index].clone();
-            // SPEC §17.17: certificates are named by the project's semantic ID.
-            // The operational process store (§22.13) must not rename proof
-            // modules or change the committed verification identity.
-            let module = format!("LexLeanPreserve.C{semantic_hex32}.R{index}");
+            // SPEC §17.17: a certificate is named by what it is about, the
+            // root and its lowered program, so an edit that leaves the program
+            // unchanged leaves the name, and the process store (§22.13) can
+            // answer its compilation.
+            let module =
+                crate::production::lower::certificate_module(&root.module, &root.name, &program);
+            let certificate_modules =
+                crate::production::lower::certificate_modules(checked, &linked, &root.module);
             // Certificate A and the renderings (B and E) are made from the
             // lowered program and the linked modules alone, and neither reads
             // the other: A is generated beside them, and its result is judged
@@ -897,7 +901,7 @@ pub fn run_part(
             let (generated, renderings) = std::thread::scope(|scope| {
                 let generated_a = scope.spawn(|| {
                     certificate(
-                        &linked,
+                        &certificate_modules,
                         &root.module,
                         &root.name,
                         root.report,
@@ -2584,6 +2588,10 @@ pub fn run_part(
                 &record.to_json().to_file_bytes(),
             )?;
             tail_records.push(record);
+            // A certificate's replay never comes from the store (§22.13): the
+            // store may answer its compilation, and the kernel then checks the
+            // restored module again, in this run, against every module it
+            // imports, so no certificate is taken on a stored verdict.
             let replay = leanchecker::run_leanchecker(
                 &toolchain,
                 &file.module,
@@ -2591,7 +2599,7 @@ pub fn run_part(
                 &workspace_root,
                 &limits,
                 &normalizer,
-                store_session,
+                None,
             )
             .map_err(fail)?;
             if replay.exit_code != 0 {

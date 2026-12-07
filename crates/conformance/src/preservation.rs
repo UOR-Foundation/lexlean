@@ -62,20 +62,22 @@ impl Certified {
 pub fn certificates(project: &P) -> Vec<Certified> {
     let checked = support::checked_project(project);
     let modules = linked_modules(&checked);
-    let hex32: String = checked.semantic_id.hex()[..32].to_owned();
     let limits = support::limits(project);
     roots(&checked)
         .expect("the eligibility reports")
         .iter()
-        .enumerate()
-        .map(|(index, root)| {
+        .map(|root| {
             let lowered = lower_root(&modules, &root.module, &root.name, root.report, &limits)
                 .unwrap_or_else(|diagnostic| {
                     panic!("{}: lowering failed: {diagnostic:?}", root.report.root)
                 });
-            let module = format!("LexLeanPreserve.C{hex32}.R{index}");
+            let module = lexlean::production::lower::certificate_module(
+                &root.module,
+                &root.name,
+                &lowered.program.to_file_bytes(),
+            );
             let certificate = certificate(
-                &modules,
+                &lexlean::production::lower::certificate_modules(&checked, &modules, &root.module),
                 &root.module,
                 &root.name,
                 root.report,
@@ -173,7 +175,6 @@ pub fn certificates(project: &P) -> Vec<Certified> {
 pub fn halved(project: &P, certified: &[Certified]) -> Vec<(String, String, Vec<String>)> {
     let checked = support::checked_project(project);
     let modules = linked_modules(&checked);
-    let hex32: String = checked.semantic_id.hex()[..32].to_owned();
     let limits = support::limits(project);
     let code = |result: Result<Certificate, lexlean::diagnostic::Diagnostic>| match result {
         Ok(_) => "accepted".to_owned(),
@@ -188,10 +189,14 @@ pub fn halved(project: &P, certified: &[Certified]) -> Vec<(String, String, Vec<
                 .unwrap_or_else(|diagnostic| {
                     panic!("{}: lowering failed: {diagnostic:?}", root.report.root)
                 });
-            let module = format!("LexLeanPreserve.C{hex32}.R{index}");
+            let module = lexlean::production::lower::certificate_module(
+                &root.module,
+                &root.name,
+                &lowered.program.to_file_bytes(),
+            );
             let held = &certified[index];
             let a = code(certificate(
-                &modules,
+                &lexlean::production::lower::certificate_modules(&checked, &modules, &root.module),
                 &root.module,
                 &root.name,
                 root.report,

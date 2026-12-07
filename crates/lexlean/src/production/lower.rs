@@ -4027,3 +4027,49 @@ mod tests {
         assert!(!bytes.is_empty());
     }
 }
+
+/// The modules certificate A of a root imports (§17.17): the root's module
+/// and every module its imports reach, and no other. A certificate reads only
+/// what its root reaches, so an edit outside that closure leaves the
+/// certificate's text and imports, and so its process identity (§22.13), as
+/// they were.
+#[must_use]
+pub fn certificate_modules<'a>(
+    checked: &crate::link::CheckedProject,
+    linked: &BTreeMap<String, LinkedModule<'a>>,
+    root_module: &str,
+) -> BTreeMap<String, LinkedModule<'a>> {
+    let mut reached: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut pending = vec![root_module.to_owned()];
+    while let Some(module) = pending.pop() {
+        if !reached.insert(module.clone()) {
+            continue;
+        }
+        if let Some(found) = checked.modules.get(&module) {
+            pending.extend(found.document.imports.iter().cloned());
+        }
+    }
+    linked
+        .iter()
+        .filter(|(name, _)| reached.contains(*name))
+        .map(|(name, module)| (name.clone(), *module))
+        .collect()
+}
+
+/// The module of a root's certificate A (§17.17):
+/// `LexLeanPreserve.K<first 32 hex>` of the framed κ-label of the root's
+/// qualified name and its lowered program's κ. It names what the
+/// certificate is about, so a root whose program an edit leaves unchanged
+/// keeps its certificate's name; the semantic ID and the root's position
+/// enter no name. B and E are named below it (`rust_cert::module_for`).
+#[must_use]
+pub fn certificate_module(root_module: &str, root_name: &str, program_bytes: &[u8]) -> String {
+    let mut hasher = crate::artifact::content_id::FramedHasher::new("lexlean-certificate-name-v1");
+    hasher.frame("root", format!("{root_module}.{root_name}").as_bytes());
+    hasher.frame_kappa(
+        "program",
+        crate::artifact::content_id::Kappa::of(program_bytes),
+    );
+    let name = hasher.finish();
+    format!("LexLeanPreserve.K{}", &name.hex()[..32])
+}
