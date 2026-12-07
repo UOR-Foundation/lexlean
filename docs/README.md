@@ -34,6 +34,11 @@ authority; none appoints an owner or creates a new approval.
 - [Release-line Lean pin and import compatibility](adr/ADR-0003-lean-toolchain.md)
 - [Pinned Lean imports and proof trust boundary](adr/ADR-0004-proof-import-boundary.md)
 
+- [Proof blocks and reusable certificates](adr/ADR-0005-proof-blocks.md) (proposed reconciliation)
+
+[Repository-wide outstanding work](architecture/outstanding-work.md) maps all 108 issues and the remaining 15 PRs, complementing the 41-PR campaign record.
+[Foundation governance alignment](architecture/foundation-governance-alignment.md) binds the active organizational policy and identifies local discrepancies through #530.
+
 ## Existing decision evidence to reconcile
 
 - [CI architecture decision](../.github/CI-ARCHITECTURE-DECISION-603.md)

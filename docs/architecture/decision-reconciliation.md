@@ -31,6 +31,12 @@ A merge receipt proves integration, not unlimited architectural authorization.
 | AR-C07 | #705 serve stack vs #703 verification evidence and current release | recovered exact evidence in review candidate 164e21b56626644dca945036fb07c957bac38dba; still 17 commits behind current v0.5 and three observed overlap paths (README.md, semantic.rs, link.rs); reconcile semantics before promotion |
 | AR-C08 | Main-only historical MAINTAINERS.md versus release-line CODEOWNERS and missing owner appointments | recover actual scoped authority and preserve historical roster; no self-appointed authority or automatic cross-line copy |
 
+| AR-C09 | #342 and #343 explicitly overlap phases 3–6; supersession not authorized | [ADR-0005](../adr/ADR-0005-proof-blocks.md): choose one tracker and preserve independent import/block obligations |
+| AR-C10 | #438 future SHA-256 cache prerequisite versus current κ contract and dual-digest external design | reconcile external format vs internal identity before any implementation; no algorithm substitution |
+| AR-C11 | #353 certificate naming and #558/#568 process-store overlaps | verify current §17.17 and actual source/qualification; process store alone does not establish cross-project binding |
+| AR-C12 | #530 historical two-review proposal versus active v2.2 zero-review baseline and main's empty required contexts | [Foundation alignment](foundation-governance-alignment.md): resolve actual local decision and file/status-check gaps, retain existing #530 |
+| AR-C13 | #440 asks for BLAKE3, SHA-512 and Ed25519; certified BLAKE3 already exists | preserve remaining signature and SHA-512 acceptance, no full issue closure based on partial delivery |
+
 ## Owner-review boundary
 
 The main maintainer directory at
