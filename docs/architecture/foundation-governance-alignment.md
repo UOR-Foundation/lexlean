@@ -64,3 +64,14 @@ records with the current Foundation policy. Preserve dual licensing and
 document any Foundation-approved license-file exception, rather than
 inventing a new license. Establish required contribution/conduct links or
 files through #530. The current pilot does not claim Tier 1 conformance.
+
+## Candidate alignment increment
+
+The proposed root files now link the existing Foundation governance, security,
+contribution and conduct policies without claiming new authority. The root
+LICENSE indexes the unchanged dual license texts. This is candidate work,
+not evidence that protected branches satisfy §6.1. The private Foundation
+reporting channel is established; local incident ownership and supported
+versions remain unconfirmed. The generic main/squash contribution workflow
+and LexLean's release-line merge workflow require explicit reconciliation;
+no release workflow or rule is changed here.

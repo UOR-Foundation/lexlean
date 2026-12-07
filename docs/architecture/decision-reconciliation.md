@@ -51,7 +51,8 @@ scope before this reconciliation and owner acceptance. Genuine defect
 reporting and existing qualified delivery remain permitted.
 
 The current open-PR inventory is complete for the 41 mapped contributor PRs;
-historical closed/merged work and remaining issue inventory still need
-further reconciliation. These eight findings are not an exhaustive conflict
+historical closed/merged work and per-issue decision/acceptance evidence still need
+further reconciliation. The complete outstanding inventory is mapped in
+[outstanding work](outstanding-work.md). These thirteen findings are not an exhaustive conflict
 audit. New evidence must update these records rather than silently replace
 decision history.

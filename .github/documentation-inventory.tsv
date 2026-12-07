@@ -29,9 +29,12 @@ ci	.github/CODEOWNERS	CI governance under .github/ (CODEOWNERS review, CI decisi
 contract	AGENTS.md	the rule table and the pinned template commit; repository cases read it; audit-source-authority, audit-deferral
 contract	ARCHITECTURE_INDEX.md	architecture entry point; proposed governance, full gate
 release	CHANGELOG.md	the cut (xtask bump rewrites its Unreleased heading), tag.yml and the release check (crates/model/src/release.rs) read its version entries; audit-source-authority
+contract	CODE_OF_CONDUCT.md	Foundation conduct policy reference
 generated	CONFORMANCE.md	written from spec/src by validate-model --write (NS-02, NS-05); check-freshness and validate-model compare it; cases read SPEC.md
+contract	CONTRIBUTING.md	Foundation contribution reference and local release-workflow boundary
 generated	ERRORS.md	written from spec/src by validate-model --write (NS-02, NS-05); check-freshness and validate-model compare it; cases read SPEC.md
 contract	GOVERNANCE.md	owner authority draft; full gate
+license	LICENSE	index of existing dual license texts; no terms changed
 license	LICENSE-APACHE	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
 license	LICENSE-MIT	the dual license; the copies under crates/lexlean/ ship in the crate package (RP-12, audit-shipped, just deny); cases stage the root copies
 readme	README.md	honesty: audit-documentation (links, anchors, the logo image), audit-deferral, audit-source-authority, the R2 vocabulary; documentation: RP-11 (capability claims), RP-12 (crates/lexlean/Cargo.toml packages it as readme), RP-03
