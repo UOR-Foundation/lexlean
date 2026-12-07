@@ -1,0 +1,54 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\begin{document}
+\section*{Semantic declarations}
+\subsection*{\texttt{Atom}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Constructor \texttt{var}: \texttt{(Nat)}.\par
+\noindent Constructor \texttt{lit}: \texttt{(LexLeanTarget.TargetSyntax.Ty, LexLeanTarget.TargetSyntax.Value)}.\par
+\subsection*{\texttt{Rhs}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Constructor \texttt{atom}: \texttt{(Atom)}.\par
+\noindent Constructor \texttt{prim}: \texttt{(LexLeanTarget.TargetSyntax.Prim, List (LexLeanTarget.TargetSyntax.Ty), List (Atom))}.\par
+\noindent Constructor \texttt{call}: \texttt{(Nat, List (Atom))}.\par
+\noindent Constructor \texttt{make}: \texttt{(LexLeanTarget.TargetSyntax.Ty, LexLeanTarget.TargetSyntax.Shape, List (Atom))}.\par
+\noindent Constructor \texttt{closure}: \texttt{(Nat, List (Atom))}.\par
+\noindent Constructor \texttt{first}: \texttt{(Atom)}.\par
+\noindent Constructor \texttt{second}: \texttt{(Atom)}.\par
+\noindent Constructor \texttt{field}: \texttt{(Atom, Nat)}.\par
+\subsection*{\texttt{ArmShape}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Constructor \texttt{value}: \texttt{(LexLeanTarget.TargetSyntax.Shape)}.\par
+\noindent Constructor \texttt{closure}: \texttt{(Nat, Nat)}.\par
+\subsection*{\texttt{Stmt}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Mutual group: \texttt{Block}.\par
+\noindent Constructor \texttt{let}: \texttt{(Nat, LexLeanTarget.TargetSyntax.Ty, Rhs, Bool)}.\par
+\noindent Constructor \texttt{cond}: \texttt{(Atom, List (Stmt), List (Stmt))}.\par
+\noindent Constructor \texttt{condJoin}: \texttt{(Nat, LexLeanTarget.TargetSyntax.Ty, Atom, List (Stmt), List (Stmt))}.\par
+\noindent Constructor \texttt{switch}: \texttt{(Atom, LexLeanTarget.TargetSyntax.Ty, List (Arm))}.\par
+\noindent Constructor \texttt{switchJoin}: \texttt{(Nat, LexLeanTarget.TargetSyntax.Ty, Atom, LexLeanTarget.TargetSyntax.Ty, List (Arm))}.\par
+\noindent Constructor \texttt{next}: \texttt{(List (Atom))}.\par
+\noindent Constructor \texttt{ret}: \texttt{(Atom)}.\par
+\noindent Constructor \texttt{give}: \texttt{(Nat, Atom)}.\par
+\noindent Constructor \texttt{unreachable}: \texttt{()}.\par
+\subsection*{\texttt{Arm}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Mutual group: \texttt{Block}.\par
+\noindent Constructor \texttt{arm}: \texttt{(ArmShape, List (Nat), List (LexLeanTarget.TargetSyntax.Ty), List (Stmt))}.\par
+\subsection*{\texttt{Function}}
+\noindent Kind: \texttt{structure}.\par
+\noindent Field \texttt{parameters}: \texttt{List (Nat)}.\par
+\noindent Field \texttt{types}: \texttt{List (LexLeanTarget.TargetSyntax.Ty)}.\par
+\noindent Field \texttt{result}: \texttt{LexLeanTarget.TargetSyntax.Ty}.\par
+\noindent Field \texttt{fallible}: \texttt{Bool}.\par
+\noindent Field \texttt{looped}: \texttt{Bool}.\par
+\noindent Field \texttt{recursive}: \texttt{Bool}.\par
+\noindent Field \texttt{body}: \texttt{List (Stmt)}.\par
+\subsection*{\texttt{Program}}
+\noindent Kind: \texttt{structure}.\par
+\noindent Field \texttt{adts}: \texttt{List (LexLeanTarget.TargetSyntax.Adt)}.\par
+\noindent Field \texttt{functions}: \texttt{List (Function)}.\par
+\noindent Field \texttt{calculus}: \texttt{Nat}.\par
+\end{document}

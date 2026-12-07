@@ -95,8 +95,8 @@ pub fn certificates(project: &P) -> Vec<Certified> {
                 .report
                 .targets
                 .iter()
-                .map(|row| {
-                    let profile = Profile::named(&row.target).expect("a Rust profile");
+                .filter_map(|row| Profile::named(&row.target).map(|profile| (row, profile)))
+                .map(|(row, profile)| {
                     let krate = lower(&lowered.program, profile).unwrap_or_else(|reason| {
                         panic!(
                             "{} has no {} rendering: {reason}",
@@ -121,6 +121,7 @@ pub fn certificates(project: &P) -> Vec<Certified> {
                 .report
                 .targets
                 .iter()
+                .filter(|row| Profile::named(&row.target).is_some())
                 .map(|row| {
                     let module_b = module_for(&module, &row.target).expect("a Rust target");
                     let module_e =
@@ -151,6 +152,7 @@ pub fn certificates(project: &P) -> Vec<Certified> {
                     .report
                     .targets
                     .iter()
+                    .filter(|row| Profile::named(&row.target).is_some())
                     .map(|row| row.target.clone())
                     .collect(),
                 certificate,
@@ -264,8 +266,12 @@ pub fn aligned(project: &P, limit: u64) -> Result<Vec<usize>, String> {
     {
         let lowered = lower_root(&modules, &root.module, &root.name, root.report, &limits)
             .unwrap_or_else(|diagnostic| panic!("lowering failed: {diagnostic:?}"));
-        for row in &root.report.targets {
-            let profile = Profile::named(&row.target).expect("a Rust profile");
+        for (row, profile) in root
+            .report
+            .targets
+            .iter()
+            .filter_map(|row| Profile::named(&row.target).map(|profile| (row, profile)))
+        {
             let krate = lower(&lowered.program, profile).expect("a rendering");
             let module = module_for(&format!("LexLeanPreserve.Aligned.R{index}"), &row.target)
                 .expect("a Rust target");
