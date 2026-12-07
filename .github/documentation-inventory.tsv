@@ -51,6 +51,7 @@ license	crates/lexlean/LICENSE-MIT	the dual license; the copies under crates/lex
 guide	docs/LEAN-CONSUMER.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 contract	docs/README.md	architecture owner register; full gate; architecture coverage report
 contract	docs/adr/ADR-0001-architecture-admission.md	architecture decision record; full gate; proposed decision
+contract	docs/architecture/campaign-reconciliation.md	architecture recovery evidence and proposed campaign disposition; full gate
 guide	docs/proposals/external-contracts.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 guide	docs/proposals/floating-point.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 guide	docs/proposals/verification-memo.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose

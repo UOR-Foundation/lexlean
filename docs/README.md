@@ -19,6 +19,10 @@ owner confirmation. SPEC.md remains the normative implementation contract.
 | qualification | NOT_ESTABLISHED | proposed | .github/, xtask/, crates/conformance/, features/, tests/, oracle/, examples/, VERIFICATION.md | [proposal](adr/ADR-0001-architecture-admission.md) |
 | governance | NOT_ESTABLISHED | proposed | ARCHITECTURE_INDEX.md, GOVERNANCE.md, SECURITY.md, AGENTS.md, docs/, README.md | [proposal](adr/ADR-0001-architecture-admission.md) |
 
+## Architecture campaign reconciliation
+
+[Recovered campaign inventory and consolidation plan](architecture/campaign-reconciliation.md) maps all 41 open contributor PRs to proposed domains, binds their exact heads and identifies unresolved decision evidence. This inventory is not an accepted owner assignment.
+
 ## Existing decision evidence to reconcile
 
 - [CI architecture decision](../.github/CI-ARCHITECTURE-DECISION-603.md)
