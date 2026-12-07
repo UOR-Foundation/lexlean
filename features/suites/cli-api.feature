@@ -280,6 +280,12 @@ Feature: cli-api
     When the same request is sent twice, then after the last module in order is edited, the first is edited, a module is added and imported, it is removed, the configuration changes, a module is refused while it links, and the first is edited again
     Then the repeat makes no check, the last module's edit links one module, the first module's edit links every module, a new configuration is refused for its stale lock as a fresh process refuses it, an added module links with the module importing it, a refused check keeps nothing, and every answer is the one a fresh process gives
 
+  @CL-41 @build
+  Scenario: lexlean production project answers a request naming `ts-std` with each package's `lexlean-package.json` (LexLean's manifest), npm's `package.json` (an ES module, private, with no dependencies), and `src/index.ts`, one ECMAScript module of the erasable TypeScript subset printed from the imperative core, while a Rust package keeps `package.json` as LexLean's manifest; and every package manifest is the canonical manifest byte for byte whether it is written whole or with its program's canonical bytes spliced in.
+    Given the production example, whose roots declare `ts-std`
+    When lexlean production project answers a request naming `rust-std` and `ts-std`
+    Then each `ts-std` package holds its three files, each Rust package keeps its layout, and every manifest equals its canonical bytes
+
   @CL-48 @build
   Scenario: lexlean serve keeps the bodies of its most recent answers and gives them again for the same media types and params only while every file the answer read, beneath the working directory or above it, holds the same κ-label, every path it looked for is still there or still absent, and the source roots list the same modules: a repeated question makes no check and computes no body, a refusal is kept as an answer is, and a changed file, a module that appears, another question and a configuration changed above the working directory are answered as a fresh process answers them, so every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as kept in timing.
     Given the production example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance

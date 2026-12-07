@@ -1679,6 +1679,12 @@ suite = "cli-api"
 statement = "lexlean serve resumes a kept check that no longer holds after the longest prefix of its module order whose steps are unchanged, a step being keyed by the language, configuration, lock, lexicon closure, model artifacts, limits and selection and, chained over every step before it, by its module's name, normalized source, import keys and glossary uses: an edit to the last module in order links one module again, an edit to the first links every module, a module added or removed and a changed configuration link what a fresh check would, a refused check keeps nothing, and every answer is byte for byte the one a fresh process gives, the reuse showing only as modules_checked in timing."
 
 [[id]]
+id = "CL-41"
+level = "build"
+suite = "cli-api"
+statement = "lexlean production project answers a request naming `ts-std` with each package's `lexlean-package.json` (LexLean's manifest), npm's `package.json` (an ES module, private, with no dependencies), and `src/index.ts`, one ECMAScript module of the erasable TypeScript subset printed from the imperative core, while a Rust package keeps `package.json` as LexLean's manifest; and every package manifest is the canonical manifest byte for byte whether it is written whole or with its program's canonical bytes spliced in."
+
+[[id]]
 id = "CL-48"
 level = "build"
 suite = "cli-api"
@@ -1881,6 +1887,12 @@ id = "PD-10"
 level = "build"
 suite = "production"
 statement = "The registry holds the effects `files` and `process` and one row per constructor of `LexLeanStd.Host::Request` naming the effect it realizes, so a production root whose closure builds a request admits that request's effect, and a root that does not, or that is declared for a target without allocation, fails with `LLT4005`."
+
+[[id]]
+id = "PD-11"
+level = "build"
+suite = "production"
+statement = "The registry declares the target `ts-std`, with allocation and 64-bit natural and integer representations, whose descriptor states the κ-labels of the TypeScript runtime and renderer; a root that declares it is eligible on it exactly when it is eligible on `rust-std`, and `production build` refuses it with `LLC0203`, since no certificate B relates its rendering to the lowered program."
 
 [[id]]
 id = "NE-01"
@@ -3417,3 +3429,27 @@ id = "NS-07"
 level = "build"
 suite = "normative-source"
 statement = "`cargo xtask spec` changes the chapter modules of the specification project by item: it replaces a block, inserts one after a block, and ports the hunks of a merged SPEC.md that lie outside derived regions, each through the authoring SDK, and it writes nothing unless the regenerated SPEC.md equals the intended text outside derived regions, refusing a first line that matches no block or two and a hunk that spans two blocks."
+
+[[id]]
+id = "IC-01"
+level = "build"
+suite = "imperative-core"
+statement = "The imperative core lowers every committed target fixture, and its checker holds the lowering to its shape: every branch of a joined condition or switch ends in a give to its join, a next stands only in the tail of a looped function with one operand per parameter, and a let is marked fallible exactly when its right-hand side can overflow; on every fixture whose calculus outcome is a value or overflow, the core's reference interpreter observes the same outcome."
+
+[[id]]
+id = "IC-02"
+level = "build"
+suite = "imperative-core"
+statement = "The core states the liveness and storage facts every language reads: for every committed fixture, each local an exit returns is marked as its last read, each drop set names only heap locals, and each ADT of the program has a record with its constructors' field counts, its heap bit, and, per field, whether the field can hold its own ADT."
+
+[[id]]
+id = "IC-03"
+level = "build"
+suite = "imperative-core"
+statement = "The generic printer prints a core program from a language module's rows alone: over the `ts-std` module it reproduces the hand-written `ts-std` printer byte for byte on every committed fixture that printer renders."
+
+[[id]]
+id = "IC-04"
+level = "build"
+suite = "imperative-core"
+statement = "A printed core function is cached under the κ-label of its language module, of the program's records and function-type heap bits, of its index, and of the core function: printing a program twice gives the same bytes and the same provenance, each provenance range is exactly its function's text, and changing a record's heap bit changes every key."
