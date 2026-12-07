@@ -37,6 +37,8 @@ A merge receipt proves integration, not unlimited architectural authorization.
 | AR-C12 | #530 historical two-review proposal versus active v2.2 zero-review baseline and main's empty required contexts | [Foundation alignment](foundation-governance-alignment.md): resolve actual local decision and file/status-check gaps, retain existing #530 |
 | AR-C13 | #440 asks for BLAKE3, SHA-512 and Ed25519; certified BLAKE3 already exists | preserve remaining signature and SHA-512 acceptance, no full issue closure based on partial delivery |
 
+| AR-C14 | Generic Foundation main/squash contribution guide versus LexLean release-line merge-only workflow | reconcile local release policy and Foundation applicability through #530; no silent override |
+
 ## Owner-review boundary
 
 The main maintainer directory at
@@ -53,6 +55,6 @@ reporting and existing qualified delivery remain permitted.
 The current open-PR inventory is complete for the 41 mapped contributor PRs;
 historical closed/merged work and per-issue decision/acceptance evidence still need
 further reconciliation. The complete outstanding inventory is mapped in
-[outstanding work](outstanding-work.md). These thirteen findings are not an exhaustive conflict
+[outstanding work](outstanding-work.md). These fourteen findings are not an exhaustive conflict
 audit. New evidence must update these records rather than silently replace
 decision history.

@@ -35,6 +35,12 @@ class Tests(unittest.TestCase):
         r = m.classify("docs/Architecture/core.md", "100644", "100644", self.rows)
         self.assertIn("protected_policy", r["reasons"])
 
+    def test_root_governance_contracts(self):
+        for name in ("MAINTAINERS.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
+                     "LICENSE", "LICENSE-APACHE", "LICENSE-MIT"):
+            self.assertIn("protected_policy",
+                          m.classify(name, "100644", "100644", self.rows)["reasons"])
+
     def test_symlink(self):
         self.assertIn("nonregular_file", m.classify("spec/a", "100644", "120000", self.rows)["reasons"])
 

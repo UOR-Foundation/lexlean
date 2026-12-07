@@ -17,7 +17,7 @@ owner confirmation. SPEC.md remains the normative implementation contract.
 | language-contract | NOT_ESTABLISHED | proposed | spec/, model/, language/, schemas/, api/, tooling/, SPEC.md, CONFORMANCE.md, ERRORS.md | [proposal](adr/ADR-0001-architecture-admission.md) |
 | bootstrap | NOT_ESTABLISHED | proposed | bootstrap/, kappa/, stdlib/, std-models/, std-reasoning/ | [proposal](adr/ADR-0001-architecture-admission.md) |
 | qualification | NOT_ESTABLISHED | proposed | .github/, xtask/, crates/conformance/, features/, tests/, oracle/, examples/, VERIFICATION.md | [proposal](adr/ADR-0001-architecture-admission.md) |
-| governance | NOT_ESTABLISHED | proposed | ARCHITECTURE_INDEX.md, GOVERNANCE.md, SECURITY.md, AGENTS.md, docs/, README.md | [proposal](adr/ADR-0001-architecture-admission.md) |
+| governance | NOT_ESTABLISHED | proposed | ARCHITECTURE_INDEX.md, GOVERNANCE.md, SECURITY.md, AGENTS.md, MAINTAINERS.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, LICENSE, LICENSE-APACHE, LICENSE-MIT, docs/, README.md | [proposal](adr/ADR-0001-architecture-admission.md) |
 
 ## Architecture campaign reconciliation
 

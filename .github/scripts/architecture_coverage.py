@@ -8,7 +8,8 @@ import subprocess
 HEADER = "| Domain | Owner | Status | Paths | Record |"
 SEPARATOR = "| --- | --- | --- | --- | --- |"
 PROTECTED = ("ARCHITECTURE_INDEX.md", "GOVERNANCE.md", "SECURITY.md",
-             "AGENTS.md", "docs/README.md", "docs/adr/", "docs/architecture/", ".github/")
+             "AGENTS.md", "MAINTAINERS.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
+             "LICENSE", "LICENSE-APACHE", "LICENSE-MIT", "docs/README.md", "docs/adr/", "docs/architecture/", ".github/")
 
 def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True).stdout
