@@ -5,6 +5,8 @@ on:
     paths: [.github/workflows/architecture-routing-reconciliation.yml]
 permissions:
   contents: read
+  pull-requests: read
+  issues: read
 jobs:
   focused:
     runs-on: ubuntu-24.04
@@ -12,19 +14,66 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 344c60f3929c9144e66cad3f49a285da63904f01
+          ref: 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8
           fetch-depth: 0
           persist-credentials: false
+      - name: Read live provider inventory without executing candidate code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/architecture"
+          root="repos/$GITHUB_REPOSITORY"
+          gh api "$root" > "$RUNNER_TEMP/repo-before.json"
+          gh api --paginate --slurp "$root/pulls?state=open&per_page=100" > "$RUNNER_TEMP/prs.json"
+          gh api --paginate --slurp "$root/issues?state=open&per_page=100" > "$RUNNER_TEMP/issues.json"
+          gh api --paginate --slurp "$root/pulls?state=open&per_page=100" > "$RUNNER_TEMP/prs-after.json"
+          gh api "$root" > "$RUNNER_TEMP/repo-after.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          def load(name):
+              return json.loads((p/name).read_text())
+          def flatten(name):
+              pages=load(name)
+              assert isinstance(pages,list) and all(isinstance(x,list) for x in pages)
+              return [i for page in pages for i in page]
+          before=load("repo-before.json")
+          after=load("repo-after.json")
+          prs=flatten("prs.json")
+          prs2=flatten("prs-after.json")
+          mixed=flatten("issues.json")
+          assert all(x["state"]=="open" for x in prs+prs2+mixed)
+          ids=[x["number"] for x in prs]
+          ids2=[x["number"] for x in prs2]
+          assert len(ids)==len(set(ids)) and len(ids2)==len(set(ids2))
+          assert set(ids)==set(ids2)
+          assert len({x["number"] for x in mixed})==len(mixed)
+          issues=[x["number"] for x in mixed if "pull_request" not in x]
+          assert before["open_issues_count"]==after["open_issues_count"]==len(ids)+len(issues)
+          snapshot=dict(schema="lexlean/intake-snapshot/1", repository=after["full_name"],
+                        complete=True, open_prs=sorted(ids), open_issues=sorted(issues),
+                        combined_open_count=after["open_issues_count"])
+          # GitHub repository spelling is case insensitive, but policy names are exact.
+          assert snapshot["repository"].lower()=="uor-foundation/lexlean"
+          snapshot["repository"]="UOR-Foundation/lexlean"
+          (p/"architecture"/"snapshot.json").write_text(json.dumps(snapshot,sort_keys=True))
+          print("Live inventory reconciled:",len(ids),"PRs and",len(issues),"issues")
+          PY
       - name: Exact-tree tests
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 344c60f3929c9144e66cad3f49a285da63904f01
+          test "$(git rev-parse HEAD)" = 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8
           bash -n .github/ci-impact.sh
           python3 -m unittest discover -s .github/scripts -p test_architecture_coverage.py -v
           python3 -m unittest discover -s .github/scripts -p test_documentation_inventory.py -v
+          python3 -m unittest discover -s .github/scripts -p test_architecture_intake.py -v
+          python3 .github/scripts/architecture_intake.py --policy .github/architecture-intake-baseline.json --snapshot "$RUNNER_TEMP/architecture/snapshot.json" > "$RUNNER_TEMP/architecture/intake.json"
+          cat "$RUNNER_TEMP/architecture/intake.json"
           python3 .github/scripts/check_documentation_inventory.py HEAD
           mkdir -p "$RUNNER_TEMP/architecture"
-          python3 .github/scripts/architecture_coverage.py --base 6816de878c66fa52c2eb5ee579d24deff8bf60d8 --head 344c60f3929c9144e66cad3f49a285da63904f01 --index 344c60f3929c9144e66cad3f49a285da63904f01 >"$RUNNER_TEMP/architecture/report.json"
+          python3 .github/scripts/architecture_coverage.py --base c405068521613a7bddadb7cdbf6138794c5aa332 --head 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8 --index 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8 >"$RUNNER_TEMP/architecture/report.json"
           python3 - "$RUNNER_TEMP/architecture/report.json" <<'PY'
           import json, re, sys
           from pathlib import Path
@@ -39,6 +88,6 @@ jobs:
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: architecture-routing-reconciliation-report
-          path: ${{ runner.temp }}/architecture/report.json
+          name: architecture-routing-intake-report
+          path: ${{ runner.temp }}/architecture/
           if-no-files-found: error
