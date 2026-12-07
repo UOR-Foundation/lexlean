@@ -1,7 +1,7 @@
 name: architecture-enforcement-focused
 on:
   push:
-    branches: [stage/712-enforcement]
+    branches: [governance/architecture-admission-pilot]
 permissions:
   contents: read
 jobs:
