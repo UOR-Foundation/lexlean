@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8
+          ref: a62665a1076075bbb31e90bb01c60dc904686c9e
           fetch-depth: 0
           persist-credentials: false
       - name: Read live provider inventory without executing candidate code
@@ -64,7 +64,7 @@ jobs:
       - name: Exact-tree tests
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8
+          test "$(git rev-parse HEAD)" = a62665a1076075bbb31e90bb01c60dc904686c9e
           bash -n .github/ci-impact.sh
           python3 -m unittest discover -s .github/scripts -p test_architecture_coverage.py -v
           python3 -m unittest discover -s .github/scripts -p test_documentation_inventory.py -v
@@ -73,7 +73,7 @@ jobs:
           cat "$RUNNER_TEMP/architecture/intake.json"
           python3 .github/scripts/check_documentation_inventory.py HEAD
           mkdir -p "$RUNNER_TEMP/architecture"
-          python3 .github/scripts/architecture_coverage.py --base c405068521613a7bddadb7cdbf6138794c5aa332 --head 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8 --index 743c9b19720f7b9007bf3d3ebf2186cb36b5a7b8 >"$RUNNER_TEMP/architecture/report.json"
+          python3 .github/scripts/architecture_coverage.py --base c405068521613a7bddadb7cdbf6138794c5aa332 --head a62665a1076075bbb31e90bb01c60dc904686c9e --index a62665a1076075bbb31e90bb01c60dc904686c9e >"$RUNNER_TEMP/architecture/report.json"
           python3 - "$RUNNER_TEMP/architecture/report.json" <<'PY'
           import json, re, sys
           from pathlib import Path
@@ -84,7 +84,22 @@ jobs:
           assert len(rows)==41 and len({n for n,h in rows})==41
           assert len(re.findall(r"^## (?!Consolidation gates)",p,re.M))==7
           assert "docs/architecture/campaign-reconciliation.md" in {c["path"] for c in r["changes"]}
-          print("41 unique PR rows, seven campaigns; report only")
+          full=Path("docs/architecture/outstanding-work.md").read_text()
+          issue_ids=re.findall(r"^\| \[#(\d+)\]\(https://github.com/UOR-Foundation/lexlean/issues/\d+\)",full,re.M)
+          other_ids=re.findall(r"^\| \[#(\d+)\]\(https://github.com/UOR-Foundation/lexlean/pull/\d+\) \| `[0-9a-f]{40}`",full,re.M)
+          assert len(issue_ids)==len(set(issue_ids))==108
+          assert len(other_ids)==len(set(other_ids))==15
+          pr_ids=[n for n,h in rows]+other_ids
+          assert len(pr_ids)==len(set(pr_ids))==56
+          assert not set(pr_ids)&set(issue_ids)
+          policy=json.loads(Path(".github/architecture-intake-baseline.json").read_text())
+          assert set(map(int,pr_ids))==set(policy["existing_prs"])
+          decision=Path("docs/architecture/decision-reconciliation.md").read_text()
+          assert re.findall(r"^\| AR-C(\d+) \|",decision,re.M)==[f"{i:02d}" for i in range(1,15)]
+          assert "\n\n| AR-C" not in decision
+          for path in ("GOVERNANCE.md","SECURITY.md","CONTRIBUTING.md","CODE_OF_CONDUCT.md","LICENSE"):
+              assert any(c["path"]==path and "protected_policy" in c["reasons"] for c in r["changes"])
+          print("56 PRs, 108 issues, 14 conflict rows, protected root records; report only")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
