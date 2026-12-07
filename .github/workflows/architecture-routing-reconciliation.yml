@@ -1,0 +1,44 @@
+name: Architecture routing and reconciliation qualification
+on:
+  push:
+    branches: [qualify/architecture-routing-reconciliation]
+    paths: [.github/workflows/architecture-routing-reconciliation.yml]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 344c60f3929c9144e66cad3f49a285da63904f01
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact-tree tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 344c60f3929c9144e66cad3f49a285da63904f01
+          bash -n .github/ci-impact.sh
+          python3 -m unittest discover -s .github/scripts -p test_architecture_coverage.py -v
+          python3 -m unittest discover -s .github/scripts -p test_documentation_inventory.py -v
+          python3 .github/scripts/check_documentation_inventory.py HEAD
+          mkdir -p "$RUNNER_TEMP/architecture"
+          python3 .github/scripts/architecture_coverage.py --base 6816de878c66fa52c2eb5ee579d24deff8bf60d8 --head 344c60f3929c9144e66cad3f49a285da63904f01 --index 344c60f3929c9144e66cad3f49a285da63904f01 >"$RUNNER_TEMP/architecture/report.json"
+          python3 - "$RUNNER_TEMP/architecture/report.json" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          r=json.load(open(sys.argv[1]))
+          assert r["admission"] is False and r["mode"]=="report-only"
+          p=Path("docs/architecture/campaign-reconciliation.md").read_text()
+          rows=re.findall(r"^\| \[#(\d+)\]\(https://github.com/UOR-Foundation/lexlean/pull/\d+\) \| `([0-9a-f]{40})`",p,re.M)
+          assert len(rows)==41 and len({n for n,h in rows})==41
+          assert len(re.findall(r"^## (?!Consolidation gates)",p,re.M))==7
+          assert "docs/architecture/campaign-reconciliation.md" in {c["path"] for c in r["changes"]}
+          print("41 unique PR rows, seven campaigns; report only")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: architecture-routing-reconciliation-report
+          path: ${{ runner.temp }}/architecture/report.json
+          if-no-files-found: error
