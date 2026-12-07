@@ -1,0 +1,177 @@
+\begin{lexlean}{WasmWord}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Flag,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: yes, fields: []}, {name: no, fields: []}]
+}
+
+inductive{
+  name: Outcome,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: value, fields: [Int]},
+    {name: overflow, fields: []},
+    {name: exhausted, fields: []},
+    {name: stuck, fields: []},
+    {name: trap, fields: []}
+  ]
+}
+
+definition{
+  name: pick,
+  type_parameters: [Item],
+  parameters: [flag : Flag, whenYes : 'Item, whenNo : 'Item],
+  result: 'Item,
+  body: (match flag | Flag.yes => whenYes | Flag.no => whenNo)
+}
+
+definition{
+  name: norm,
+  parameters: [x : Int],
+  result: Int,
+  body: (if (prim less_than x (-9223372036854775808 : Int) : Bool) then (-9223372036854775808 : Int) else (if (prim less_than (9223372036854775807 : Int) x : Bool) then (9223372036854775807 : Int) else x)),
+  axioms: [propext]
+}
+
+definition{
+  name: isZero,
+  parameters: [x : Int],
+  result: Flag,
+  body: (if (prim less_than x (0 : Int) : Bool) then (ctor Flag.no) else (if (prim less_than (0 : Int) x : Bool) then (ctor Flag.no) else (ctor Flag.yes))),
+  axioms: [propext]
+}
+
+definition{
+  name: ltI,
+  parameters: [x : Int, y : Int],
+  result: Int,
+  body: (if (prim less_than x y : Bool) then (1 : Int) else (0 : Int)),
+  axioms: [propext]
+}
+
+definition{
+  name: neI,
+  parameters: [x : Int, y : Int],
+  result: Int,
+  body: (if (prim less_than x y : Bool) then (1 : Int) else (if (prim less_than y x : Bool) then (1 : Int) else (0 : Int))),
+  axioms: [propext]
+}
+
+definition{
+  name: wsum,
+  parameters: [x : Int, y : Int],
+  result: Int,
+  body: (if (prim less_than (9223372036854775807 : Int) (prim subtract x (prim negate y : Int) : Int) : Bool) then (prim subtract (prim subtract x (prim negate y : Int) : Int) (18446744073709551616 : Int) : Int) else (if (prim less_than (prim subtract x (prim negate y : Int) : Int) (-9223372036854775808 : Int) : Bool) then (prim subtract (prim subtract x (prim negate y : Int) : Int) (prim negate (18446744073709551616 : Int) : Int) : Int) else (prim subtract x (prim negate y : Int) : Int))),
+  axioms: [propext]
+}
+
+definition{
+  name: wdiff,
+  parameters: [x : Int, y : Int],
+  result: Int,
+  body: (if (prim less_than (9223372036854775807 : Int) (prim subtract x y : Int) : Bool) then (prim subtract (prim subtract x y : Int) (18446744073709551616 : Int) : Int) else (if (prim less_than (prim subtract x y : Int) (-9223372036854775808 : Int) : Bool) then (prim subtract (prim subtract x y : Int) (prim negate (18446744073709551616 : Int) : Int) : Int) else (prim subtract x y : Int))),
+  axioms: [propext]
+}
+
+definition{
+  name: ovfAdd,
+  parameters: [x : Int, y : Int],
+  result: Int,
+  body: (if (prim less_than (9223372036854775807 : Int) (prim subtract x (prim negate y : Int) : Int) : Bool) then (1 : Int) else (if (prim less_than (prim subtract x (prim negate y : Int) : Int) (-9223372036854775808 : Int) : Bool) then (1 : Int) else (0 : Int))),
+  axioms: [propext]
+}
+
+definition{
+  name: ovfSub,
+  parameters: [x : Int, y : Int],
+  result: Int,
+  body: (if (prim less_than (9223372036854775807 : Int) (prim subtract x y : Int) : Bool) then (1 : Int) else (if (prim less_than (prim subtract x y : Int) (-9223372036854775808 : Int) : Bool) then (1 : Int) else (0 : Int))),
+  axioms: [propext]
+}
+
+definition{
+  name: getLocal,
+  parameters: [locals : (List Int), index : Nat],
+  result: Int,
+  body: (match locals
+    | List.nil => (0 : Int)
+    | List.cons head tail => (match index
+      | Nat.zero => head
+      | Nat.succ lower => (getLocal tail lower))),
+  recursive_argument: locals
+}
+
+definition{
+  name: setLocal,
+  parameters: [locals : (List Int), index : Nat, value : Int],
+  result: (List Int),
+  body: (match locals
+    | List.nil => (nil Int)
+    | List.cons head tail => (match index
+      | Nat.zero => (cons value tail)
+      | Nat.succ lower => (cons head (setLocal tail lower value)))),
+  recursive_argument: locals
+}
+
+theorem{
+  name: add_flag,
+  parameters: [x : Int, y : Int],
+  statement: ((neI (ltI (wsum (norm x) (norm y)) (norm x)) (ltI (norm y) (norm (0 : Int)))) = (ovfAdd (norm x) (norm y))),
+  proof: linear_arithmetic{definitions: [ltI, neI, norm, ovfAdd, wsum]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: sub_flag,
+  parameters: [x : Int, y : Int],
+  statement: ((neI (ltI (norm x) (wdiff (norm x) (norm y))) (ltI (norm y) (norm (0 : Int)))) = (ovfSub (norm x) (norm y))),
+  proof: linear_arithmetic{definitions: [ltI, neI, norm, ovfSub, wdiff]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: wsum_exact,
+  parameters: [x : Int, y : Int],
+  statement: (((ovfAdd x y) = (0 : Int)) -> ((wsum x y) = (prim subtract x (prim negate y : Int) : Int))),
+  proof: linear_arithmetic{definitions: [ovfAdd, wsum]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: wdiff_exact,
+  parameters: [x : Int, y : Int],
+  statement: (((ovfSub x y) = (0 : Int)) -> ((wdiff x y) = (prim subtract x y : Int))),
+  proof: linear_arithmetic{definitions: [ovfSub, wdiff]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: norm_fixed,
+  parameters: [x : Int],
+  statement: (((-9223372036854775808 : Int) <= x) -> ((x <= (9223372036854775807 : Int)) -> ((norm x) = x))),
+  proof: linear_arithmetic{definitions: [norm]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: zero_is_zero,
+  parameters: [],
+  statement: ((isZero (0 : Int)) = (ctor Flag.yes)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: one_is_not_zero,
+  parameters: [],
+  statement: ((isZero (1 : Int)) = (ctor Flag.no)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+\end{semanticmodule}
+\end{lexlean}

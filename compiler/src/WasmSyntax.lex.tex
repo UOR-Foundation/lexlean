@@ -1,0 +1,26 @@
+\begin{lexlean}{WasmSyntax}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Instr,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: const, fields: [Int]},
+    {name: i32const, fields: [Int]},
+    {name: localGet, fields: [Nat]},
+    {name: localSet, fields: [Nat]},
+    {name: add, fields: []},
+    {name: sub, fields: []},
+    {name: ltS, fields: []},
+    {name: i32ne, fields: []},
+    {name: drop, fields: []},
+    {name: br, fields: [Nat]},
+    {name: brIf, fields: [Nat]},
+    {name: ifElse, fields: [(List Instr), (List Instr)]},
+    {name: loop, fields: [(List Instr)]}
+  ]
+}
+\end{semanticmodule}
+\end{lexlean}

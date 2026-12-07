@@ -1,0 +1,661 @@
+\begin{lexlean}{WasmRender}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{WasmWord}
+\importmodule{WasmSyntax}
+\importmodule{WasmSemantics}
+\importmodule{WasmCore}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: atomI,
+  parameters: [atom : WasmCore::Atom],
+  result: WasmSyntax::Instr,
+  body: (match atom
+    | WasmCore::Atom.lit value => (ctor WasmSyntax::Instr.const value)
+    | WasmCore::Atom.var index => (ctor WasmSyntax::Instr.localGet index))
+}
+
+definition{
+  name: renderS,
+  parameters: [depth : Nat, again : Nat, stmt : WasmCore::Stmt, tail : (List WasmSyntax::Instr)],
+  result: (List WasmSyntax::Instr),
+  body: (match stmt
+    | WasmCore::Stmt.assign target source => (cons (atomI source) (cons (ctor WasmSyntax::Instr.localSet target) tail))
+    | WasmCore::Stmt.add target left right => (cons (ctor WasmSyntax::Instr.i32const (1 : Int)) (cons (ctor WasmSyntax::Instr.const (0 : Int)) (cons (atomI left) (cons (atomI right) (cons (ctor WasmSyntax::Instr.add) (cons (atomI left) (cons (ctor WasmSyntax::Instr.ltS) (cons (atomI right) (cons (ctor WasmSyntax::Instr.const (0 : Int)) (cons (ctor WasmSyntax::Instr.ltS) (cons (ctor WasmSyntax::Instr.i32ne) (cons (ctor WasmSyntax::Instr.brIf depth) (cons (ctor WasmSyntax::Instr.drop) (cons (ctor WasmSyntax::Instr.drop) (cons (atomI left) (cons (atomI right) (cons (ctor WasmSyntax::Instr.add) (cons (ctor WasmSyntax::Instr.localSet target) tail))))))))))))))))))
+    | WasmCore::Stmt.sub target left right => (cons (ctor WasmSyntax::Instr.i32const (1 : Int)) (cons (ctor WasmSyntax::Instr.const (0 : Int)) (cons (atomI left) (cons (atomI left) (cons (atomI right) (cons (ctor WasmSyntax::Instr.sub) (cons (ctor WasmSyntax::Instr.ltS) (cons (atomI right) (cons (ctor WasmSyntax::Instr.const (0 : Int)) (cons (ctor WasmSyntax::Instr.ltS) (cons (ctor WasmSyntax::Instr.i32ne) (cons (ctor WasmSyntax::Instr.brIf depth) (cons (ctor WasmSyntax::Instr.drop) (cons (ctor WasmSyntax::Instr.drop) (cons (atomI left) (cons (atomI right) (cons (ctor WasmSyntax::Instr.sub) (cons (ctor WasmSyntax::Instr.localSet target) tail))))))))))))))))))
+    | WasmCore::Stmt.ifLt left right thenBody elseBody => (cons (atomI left) (cons (atomI right) (cons (ctor WasmSyntax::Instr.ltS) (cons (ctor WasmSyntax::Instr.ifElse (renderL (depth + 1) (again + 1) thenBody) (renderL (depth + 1) (again + 1) elseBody)) tail))))
+    | WasmCore::Stmt.loop body => (cons (ctor WasmSyntax::Instr.loop (renderL (depth + 1) 0 body)) tail)
+    | WasmCore::Stmt.again => (cons (ctor WasmSyntax::Instr.br again) tail)
+    | WasmCore::Stmt.ret source => (cons (ctor WasmSyntax::Instr.i32const (0 : Int)) (cons (atomI source) (cons (ctor WasmSyntax::Instr.br depth) tail)))),
+  mutual: Render,
+  recursive_argument: stmt
+}
+
+definition{
+  name: renderL,
+  parameters: [depth : Nat, again : Nat, program : (List WasmCore::Stmt)],
+  result: (List WasmSyntax::Instr),
+  body: (match program
+    | List.nil => (nil WasmSyntax::Instr)
+    | List.cons stmt rest => (renderS depth again stmt (renderL depth again rest))),
+  mutual: Render,
+  recursive_argument: program
+}
+
+definition{
+  name: dOf,
+  parameters: [frames : (List WasmCore::SFrame)],
+  result: Nat,
+  body: (match frames | List.nil => 0 | List.cons frame below => ((dOf below) + 1)),
+  recursive_argument: frames
+}
+
+definition{
+  name: kOf,
+  parameters: [frames : (List WasmCore::SFrame)],
+  result: Nat,
+  body: (match frames
+    | List.nil => 0
+    | List.cons frame below => (match frame
+      | WasmCore::SFrame.sblk rest => ((kOf below) + 1)
+      | WasmCore::SFrame.slp body rest => 0)),
+  recursive_argument: frames
+}
+
+definition{
+  name: renderK,
+  parameters: [stack : (List Int), frames : (List WasmCore::SFrame)],
+  result: (List WasmSemantics::Frame),
+  body: (match frames
+    | List.nil => (nil WasmSemantics::Frame)
+    | List.cons frame below => (match frame
+      | WasmCore::SFrame.sblk rest => (cons (ctor WasmSemantics::Frame.blk (renderL (dOf below) (kOf below) rest) stack) (renderK stack below))
+      | WasmCore::SFrame.slp body rest => (cons (ctor WasmSemantics::Frame.lp (renderL ((dOf below) + 1) 0 body) (renderL (dOf below) (kOf below) rest) stack) (renderK stack below)))),
+  recursive_argument: frames
+}
+
+definition{
+  name: lift,
+  parameters: [stack : (List Int), outcome : WasmCore::SFinal],
+  result: WasmSemantics::Final,
+  body: (match outcome
+    | WasmCore::SFinal.done locals => (ctor WasmSemantics::Final.done stack locals)
+    | WasmCore::SFinal.returned value locals => (ctor WasmSemantics::Final.returned (cons value (cons (0 : Int) stack)) locals)
+    | WasmCore::SFinal.overflow locals => (ctor WasmSemantics::Final.returned (cons (WasmWord::norm (0 : Int)) (cons (1 : Int) stack)) locals)
+    | WasmCore::SFinal.stuck locals => (ctor WasmSemantics::Final.returned stack locals)
+    | WasmCore::SFinal.exhausted => (ctor WasmSemantics::Final.exhausted)),
+  axioms: [propext]
+}
+
+definition{
+  name: liftStep,
+  parameters: [stack : (List Int), step : WasmCore::SStep],
+  result: WasmSemantics::Step,
+  body: (match step
+    | WasmCore::SStep.final outcome => (ctor WasmSemantics::Step.final (lift stack outcome))
+    | WasmCore::SStep.go program frames locals => (ctor WasmSemantics::Step.go (renderL (dOf frames) (kOf frames) program) (renderK stack frames) stack locals)),
+  axioms: [propext]
+}
+
+definition{
+  name: liftT,
+  parameters: [stack : (List Int), target : WasmCore::STarget],
+  result: WasmSemantics::Target,
+  body: (match target
+    | WasmCore::STarget.outside => (ctor WasmSemantics::Target.out)
+    | WasmCore::STarget.toLoop body rest below => (ctor WasmSemantics::Target.toLp (renderL ((dOf below) + 1) 0 body) (renderL (dOf below) (kOf below) rest) stack (renderK stack below)))
+}
+
+theorem{
+  name: liftStep_final,
+  parameters: [stack : (List Int), outcome : WasmCore::SFinal],
+  statement: ((liftStep stack (ctor WasmCore::SStep.final outcome)) = (ctor WasmSemantics::Step.final (lift stack outcome))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: liftStep_go,
+  parameters: [
+    stack : (List Int),
+    program : (List WasmCore::Stmt),
+    frames : (List WasmCore::SFrame),
+    locals : (List Int)
+  ],
+  statement: ((liftStep stack (ctor WasmCore::SStep.go program frames locals)) = (ctor WasmSemantics::Step.go (renderL (dOf frames) (kOf frames) program) (renderK stack frames) stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: liftStep_pick,
+  parameters: [
+    stack : (List Int),
+    flag : WasmWord::Flag,
+    left : WasmCore::SStep,
+    right : WasmCore::SStep
+  ],
+  statement: ((liftStep stack (WasmWord::pick [WasmCore::SStep] flag left right)) = (WasmWord::pick [WasmSemantics::Step] flag (liftStep stack left) (liftStep stack right))),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: yes},
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: no}
+    ],
+    scrutinee: flag
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_atom,
+  parameters: [
+    atom : WasmCore::Atom,
+    code : (List WasmSyntax::Instr),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((WasmSemantics::pre (cons (atomI atom) code) stack locals) = (WasmSemantics::pre code (cons (WasmWord::norm (WasmCore::araw locals atom)) stack) locals)),
+  proof: cases{
+    branches: [
+      {
+        proof: simplify{definitions: [atomI, WasmCore::araw, WasmSemantics::pre]},
+        binders: [value],
+        constructor: lit
+      },
+      {
+        proof: simplify{definitions: [atomI, WasmCore::araw, WasmSemantics::pre]},
+        binders: [index],
+        constructor: var
+      }
+    ],
+    scrutinee: atom
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: unwind_again,
+  parameters: [stack : (List Int), frames : (List WasmCore::SFrame)],
+  statement: ((WasmSemantics::unwind (kOf frames) (renderK stack frames)) = (liftT stack (WasmCore::sunwind frames))),
+  proof: induction{
+    branches: [
+      {
+        proof: simplify{
+          definitions: [kOf, liftT, renderK, WasmCore::sunwind, WasmSemantics::unwind]
+        },
+        binders: [],
+        constructor: nil
+      },
+      {
+        proof: cases{
+          branches: [
+            {
+              proof: simplify{
+                definitions: [hypothesis, kOf, renderK, WasmCore::sunwind, WasmSemantics::unwind]
+              },
+              binders: [rest],
+              constructor: sblk
+            },
+            {
+              proof: simplify{
+                definitions: [kOf, liftT, renderK, WasmCore::sunwind, WasmSemantics::unwind]
+              },
+              binders: [body, rest],
+              constructor: slp
+            }
+          ],
+          scrutinee: frame
+        },
+        binders: [frame, below, hypothesis],
+        constructor: cons
+      }
+    ],
+    scrutinee: frames
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: unwind_out,
+  parameters: [stack : (List Int), frames : (List WasmCore::SFrame)],
+  statement: ((WasmSemantics::unwind (dOf frames) (renderK stack frames)) = (ctor WasmSemantics::Target.out)),
+  proof: induction{
+    branches: [
+      {
+        proof: simplify{definitions: [dOf, renderK, WasmSemantics::unwind]},
+        binders: [],
+        constructor: nil
+      },
+      {
+        proof: cases{
+          branches: [
+            {
+              proof: simplify{definitions: [dOf, hypothesis, renderK, WasmSemantics::unwind]},
+              binders: [rest],
+              constructor: sblk
+            },
+            {
+              proof: simplify{definitions: [dOf, hypothesis, renderK, WasmSemantics::unwind]},
+              binders: [body, rest],
+              constructor: slp
+            }
+          ],
+          scrutinee: frame
+        },
+        binders: [frame, below, hypothesis],
+        constructor: cons
+      }
+    ],
+    scrutinee: frames
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: jump_lift,
+  parameters: [target : WasmCore::STarget, stack : (List Int), locals : (List Int)],
+  statement: ((WasmSemantics::jump (liftT stack target) stack locals) = (liftStep stack (WasmCore::sjump target locals))),
+  proof: cases{
+    branches: [
+      {
+        proof: simplify{
+          definitions: [lift, liftStep_final, liftT, WasmCore::sjump, WasmSemantics::jump]
+        },
+        binders: [],
+        constructor: outside
+      },
+      {
+        proof: simplify{
+          definitions: [dOf, kOf, liftStep_go, liftT, renderK, WasmCore::sjump, WasmSemantics::jump]
+        },
+        binders: [body, rest, below],
+        constructor: toLoop
+      }
+    ],
+    scrutinee: target
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: end_lift,
+  parameters: [frames : (List WasmCore::SFrame), stack : (List Int), locals : (List Int)],
+  statement: ((WasmSemantics::endOf (renderK stack frames) stack locals) = (liftStep stack (WasmCore::sendOf frames locals))),
+  proof: cases{
+    branches: [
+      {
+        proof: simplify{
+          definitions: [lift, liftStep_final, renderK, WasmCore::sendOf, WasmSemantics::endOf]
+        },
+        binders: [],
+        constructor: nil
+      },
+      {
+        proof: cases{
+          branches: [
+            {
+              proof: simplify{
+                definitions: [liftStep_go, renderK, WasmCore::sendOf, WasmSemantics::endOf]
+              },
+              binders: [rest],
+              constructor: sblk
+            },
+            {
+              proof: simplify{
+                definitions: [liftStep_go, renderK, WasmCore::sendOf, WasmSemantics::endOf]
+              },
+              binders: [body, rest],
+              constructor: slp
+            }
+          ],
+          scrutinee: frame
+        },
+        binders: [frame, below],
+        constructor: cons
+      }
+    ],
+    scrutinee: frames
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: step_sim,
+  parameters: [
+    program : (List WasmCore::Stmt),
+    frames : (List WasmCore::SFrame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((WasmSemantics::next (WasmSemantics::pre (renderL (dOf frames) (kOf frames) program) stack locals) (renderK stack frames)) = (liftStep stack (WasmCore::snext (WasmCore::spre program locals) frames))),
+  proof: induction{
+    branches: [
+      {
+        proof: simplify{
+          definitions: [
+            end_lift,
+            renderL,
+            WasmCore::snext_ended,
+            WasmCore::spre,
+            WasmSemantics::next_ended,
+            WasmSemantics::pre_nil
+          ]
+        },
+        binders: [],
+        constructor: nil
+      },
+      {
+        proof: cases{
+          branches: [
+            {
+              proof: simplify{
+                definitions: [
+                  hypothesis,
+                  pre_atom,
+                  renderL,
+                  renderS,
+                  WasmCore::spre,
+                  WasmSemantics::pre_local_set
+                ]
+              },
+              binders: [target, source],
+              constructor: assign
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  hypothesis,
+                  lift,
+                  liftStep_final,
+                  liftStep_pick,
+                  pre_atom,
+                  renderL,
+                  renderS,
+                  unwind_out,
+                  WasmCore::snext_overflowed,
+                  WasmCore::snext_pick,
+                  WasmCore::spre,
+                  WasmSemantics::jump,
+                  WasmSemantics::next_branch,
+                  WasmSemantics::next_pick,
+                  WasmSemantics::pre_add,
+                  WasmSemantics::pre_br_if,
+                  WasmSemantics::pre_const,
+                  WasmSemantics::pre_drop,
+                  WasmSemantics::pre_i32const,
+                  WasmSemantics::pre_local_set,
+                  WasmSemantics::pre_lt,
+                  WasmSemantics::pre_ne,
+                  WasmWord::add_flag
+                ]
+              },
+              binders: [target, left, right],
+              constructor: add
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  hypothesis,
+                  lift,
+                  liftStep_final,
+                  liftStep_pick,
+                  pre_atom,
+                  renderL,
+                  renderS,
+                  unwind_out,
+                  WasmCore::snext_overflowed,
+                  WasmCore::snext_pick,
+                  WasmCore::spre,
+                  WasmSemantics::jump,
+                  WasmSemantics::next_branch,
+                  WasmSemantics::next_pick,
+                  WasmSemantics::pre_br_if,
+                  WasmSemantics::pre_const,
+                  WasmSemantics::pre_drop,
+                  WasmSemantics::pre_i32const,
+                  WasmSemantics::pre_local_set,
+                  WasmSemantics::pre_lt,
+                  WasmSemantics::pre_ne,
+                  WasmSemantics::pre_sub,
+                  WasmWord::sub_flag
+                ]
+              },
+              binders: [target, left, right],
+              constructor: sub
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  dOf,
+                  kOf,
+                  liftStep_go,
+                  liftStep_pick,
+                  pre_atom,
+                  renderK,
+                  renderL,
+                  renderS,
+                  WasmCore::snext_at_if,
+                  WasmCore::spre,
+                  WasmSemantics::enterIf,
+                  WasmSemantics::next_at_if,
+                  WasmSemantics::pre_if,
+                  WasmSemantics::pre_lt
+                ]
+              },
+              binders: [left, right, thenBody, elseBody],
+              constructor: ifLt
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  dOf,
+                  kOf,
+                  liftStep_go,
+                  renderK,
+                  renderL,
+                  renderS,
+                  WasmCore::snext_at_loop,
+                  WasmCore::spre,
+                  WasmSemantics::next_at_loop,
+                  WasmSemantics::pre_loop
+                ]
+              },
+              binders: [body],
+              constructor: loop
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  jump_lift,
+                  renderL,
+                  renderS,
+                  unwind_again,
+                  WasmCore::snext_continued,
+                  WasmCore::spre,
+                  WasmSemantics::next_branch,
+                  WasmSemantics::pre_br
+                ]
+              },
+              binders: [],
+              constructor: again
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  lift,
+                  liftStep_final,
+                  pre_atom,
+                  renderL,
+                  renderS,
+                  unwind_out,
+                  WasmCore::snext_returning,
+                  WasmCore::spre,
+                  WasmSemantics::jump,
+                  WasmSemantics::next_branch,
+                  WasmSemantics::pre_br,
+                  WasmSemantics::pre_i32const
+                ]
+              },
+              binders: [source],
+              constructor: ret
+            }
+          ],
+          scrutinee: stmt
+        },
+        binders: [stmt, rest, hypothesis],
+        constructor: cons
+      }
+    ],
+    generalizing: [locals],
+    scrutinee: program
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: sim,
+  parameters: [fuel : Nat, step : WasmCore::SStep, stack : (List Int)],
+  statement: ((WasmSemantics::resume fuel (liftStep stack step)) = (lift stack (WasmCore::sresume fuel step))),
+  proof: induction{
+    branches: [
+      {
+        proof: cases{
+          branches: [
+            {
+              proof: simplify{
+                definitions: [liftStep_final, WasmCore::sresume_final, WasmSemantics::resume_final]
+              },
+              binders: [outcome],
+              constructor: final
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  lift,
+                  liftStep_go,
+                  WasmCore::eval_zero,
+                  WasmCore::sresume_go,
+                  WasmSemantics::exec_zero,
+                  WasmSemantics::resume_go
+                ]
+              },
+              binders: [program, frames, locals],
+              constructor: go
+            }
+          ],
+          scrutinee: step
+        },
+        binders: [],
+        constructor: zero
+      },
+      {
+        proof: cases{
+          branches: [
+            {
+              proof: simplify{
+                definitions: [liftStep_final, WasmCore::sresume_final, WasmSemantics::resume_final]
+              },
+              binders: [outcome],
+              constructor: final
+            },
+            {
+              proof: simplify{
+                definitions: [
+                  hypothesis,
+                  liftStep_go,
+                  step_sim,
+                  WasmCore::eval_succ,
+                  WasmCore::sresume_go,
+                  WasmSemantics::exec_succ,
+                  WasmSemantics::resume_go
+                ]
+              },
+              binders: [program, frames, locals],
+              constructor: go
+            }
+          ],
+          scrutinee: step
+        },
+        binders: [less, hypothesis],
+        constructor: succ
+      }
+    ],
+    generalizing: [step],
+    scrutinee: fuel
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: exec_render,
+  parameters: [fuel : Nat, program : (List WasmCore::Stmt), locals : (List Int)],
+  statement: ((WasmSemantics::exec fuel (renderL 0 0 program) (nil WasmSemantics::Frame) (nil Int) locals) = (lift (nil Int) (WasmCore::eval fuel program (nil WasmCore::SFrame) locals))),
+  proof: apply{
+    arguments: [fuel, (ctor WasmCore::SStep.go program (nil WasmCore::SFrame) locals), (nil Int)],
+    theorem: sim
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: observe_lift,
+  parameters: [outcome : WasmCore::SFinal],
+  statement: ((WasmSemantics::observe (lift (nil Int) outcome)) = (WasmCore::sobserve outcome)),
+  proof: cases{
+    branches: [
+      {
+        proof: simplify{definitions: [lift, WasmCore::sobserve, WasmSemantics::observe]},
+        binders: [locals],
+        constructor: done
+      },
+      {
+        proof: simplify{
+          definitions: [
+            lift,
+            WasmCore::sobserve,
+            WasmSemantics::observe,
+            WasmWord::pick,
+            WasmWord::zero_is_zero
+          ]
+        },
+        binders: [value, locals],
+        constructor: returned
+      },
+      {
+        proof: simplify{
+          definitions: [
+            lift,
+            WasmCore::sobserve,
+            WasmSemantics::observe,
+            WasmWord::one_is_not_zero,
+            WasmWord::pick
+          ]
+        },
+        binders: [locals],
+        constructor: overflow
+      },
+      {
+        proof: simplify{definitions: [lift, WasmCore::sobserve, WasmSemantics::observe]},
+        binders: [locals],
+        constructor: stuck
+      },
+      {
+        proof: simplify{definitions: [lift, WasmCore::sobserve, WasmSemantics::observe]},
+        binders: [],
+        constructor: exhausted
+      }
+    ],
+    scrutinee: outcome
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: render_correct,
+  parameters: [fuel : Nat, program : (List WasmCore::Stmt), locals : (List Int)],
+  statement: ((WasmSemantics::observe (WasmSemantics::exec fuel (renderL 0 0 program) (nil WasmSemantics::Frame) (nil Int) locals)) = (WasmCore::sobserve (WasmCore::eval fuel program (nil WasmCore::SFrame) locals))),
+  proof: simplify{definitions: [exec_render, observe_lift]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

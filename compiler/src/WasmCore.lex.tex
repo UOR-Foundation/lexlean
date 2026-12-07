@@ -1,0 +1,293 @@
+\begin{lexlean}{WasmCore}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{WasmWord}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Atom,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: lit, fields: [Int]}, {name: var, fields: [Nat]}]
+}
+
+inductive{
+  name: Stmt,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: assign, fields: [Nat, Atom]},
+    {name: add, fields: [Nat, Atom, Atom]},
+    {name: sub, fields: [Nat, Atom, Atom]},
+    {name: ifLt, fields: [Atom, Atom, (List Stmt), (List Stmt)]},
+    {name: loop, fields: [(List Stmt)]},
+    {name: again, fields: []},
+    {name: ret, fields: [Atom]}
+  ]
+}
+
+inductive{
+  name: SStop,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: ended, fields: [(List Int)]},
+    {name: continued, fields: [(List Int)]},
+    {name: returning, fields: [Int, (List Int)]},
+    {name: overflowed, fields: [(List Int)]},
+    {name: atIf, fields: [Atom, Atom, (List Stmt), (List Stmt), (List Stmt), (List Int)]},
+    {name: atLoop, fields: [(List Stmt), (List Stmt), (List Int)]}
+  ]
+}
+
+inductive{
+  name: SFrame,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: sblk, fields: [(List Stmt)]},
+    {name: slp, fields: [(List Stmt), (List Stmt)]}
+  ]
+}
+
+inductive{
+  name: STarget,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: outside, fields: []},
+    {name: toLoop, fields: [(List Stmt), (List Stmt), (List SFrame)]}
+  ]
+}
+
+inductive{
+  name: SFinal,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: done, fields: [(List Int)]},
+    {name: returned, fields: [Int, (List Int)]},
+    {name: overflow, fields: [(List Int)]},
+    {name: stuck, fields: [(List Int)]},
+    {name: exhausted, fields: []}
+  ]
+}
+
+inductive{
+  name: SStep,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: final, fields: [SFinal]},
+    {name: go, fields: [(List Stmt), (List SFrame), (List Int)]}
+  ]
+}
+
+definition{
+  name: araw,
+  parameters: [locals : (List Int), atom : Atom],
+  result: Int,
+  body: (match atom | Atom.lit value => value | Atom.var index => (WasmWord::getLocal locals index))
+}
+
+definition{
+  name: spre,
+  parameters: [program : (List Stmt), locals : (List Int)],
+  result: SStop,
+  body: (match program
+    | List.nil => (ctor SStop.ended locals)
+    | List.cons stmt rest => (match stmt
+      | Stmt.assign target source => (spre rest (WasmWord::setLocal locals target (WasmWord::norm (araw locals source))))
+      | Stmt.add target left right => (WasmWord::pick [SStop] (WasmWord::isZero (WasmWord::ovfAdd (WasmWord::norm (araw locals left)) (WasmWord::norm (araw locals right)))) (spre rest (WasmWord::setLocal locals target (WasmWord::wsum (WasmWord::norm (araw locals left)) (WasmWord::norm (araw locals right))))) (ctor SStop.overflowed locals))
+      | Stmt.sub target left right => (WasmWord::pick [SStop] (WasmWord::isZero (WasmWord::ovfSub (WasmWord::norm (araw locals left)) (WasmWord::norm (araw locals right)))) (spre rest (WasmWord::setLocal locals target (WasmWord::wdiff (WasmWord::norm (araw locals left)) (WasmWord::norm (araw locals right))))) (ctor SStop.overflowed locals))
+      | Stmt.ifLt left right thenBody elseBody => (ctor SStop.atIf left right thenBody elseBody rest locals)
+      | Stmt.loop body => (ctor SStop.atLoop body rest locals)
+      | Stmt.again => (ctor SStop.continued locals)
+      | Stmt.ret source => (ctor SStop.returning (WasmWord::norm (araw locals source)) locals))),
+  axioms: [propext],
+  recursive_argument: program
+}
+
+definition{
+  name: sunwind,
+  parameters: [frames : (List SFrame)],
+  result: STarget,
+  body: (match frames
+    | List.nil => (ctor STarget.outside)
+    | List.cons frame below => (match frame
+      | SFrame.sblk rest => (sunwind below)
+      | SFrame.slp body rest => (ctor STarget.toLoop body rest below))),
+  recursive_argument: frames
+}
+
+definition{
+  name: sjump,
+  parameters: [target : STarget, locals : (List Int)],
+  result: SStep,
+  body: (match target
+    | STarget.outside => (ctor SStep.final (ctor SFinal.stuck locals))
+    | STarget.toLoop body rest below => (ctor SStep.go body (cons (ctor SFrame.slp body rest) below) locals))
+}
+
+definition{
+  name: sendOf,
+  parameters: [frames : (List SFrame), locals : (List Int)],
+  result: SStep,
+  body: (match frames
+    | List.nil => (ctor SStep.final (ctor SFinal.done locals))
+    | List.cons frame below => (match frame
+      | SFrame.sblk rest => (ctor SStep.go rest below locals)
+      | SFrame.slp body rest => (ctor SStep.go rest below locals)))
+}
+
+definition{
+  name: snext,
+  parameters: [stop : SStop, frames : (List SFrame)],
+  result: SStep,
+  body: (match stop
+    | SStop.ended locals => (sendOf frames locals)
+    | SStop.continued locals => (sjump (sunwind frames) locals)
+    | SStop.returning value locals => (ctor SStep.final (ctor SFinal.returned value locals))
+    | SStop.overflowed locals => (ctor SStep.final (ctor SFinal.overflow locals))
+    | SStop.atIf left right thenBody elseBody rest locals => (WasmWord::pick [SStep] (WasmWord::isZero (WasmWord::ltI (WasmWord::norm (araw locals left)) (WasmWord::norm (araw locals right)))) (ctor SStep.go elseBody (cons (ctor SFrame.sblk rest) frames) locals) (ctor SStep.go thenBody (cons (ctor SFrame.sblk rest) frames) locals))
+    | SStop.atLoop body rest locals => (ctor SStep.go body (cons (ctor SFrame.slp body rest) frames) locals)),
+  axioms: [propext]
+}
+
+definition{
+  name: eval,
+  parameters: [fuel : Nat, program : (List Stmt), frames : (List SFrame), locals : (List Int)],
+  result: SFinal,
+  body: (match fuel
+    | Nat.zero => (ctor SFinal.exhausted)
+    | Nat.succ less => (match (snext (spre program locals) frames)
+      | SStep.final outcome => outcome
+      | SStep.go nextProgram nextFrames nextLocals => (eval less nextProgram nextFrames nextLocals))),
+  axioms: [propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: sresume,
+  parameters: [fuel : Nat, step : SStep],
+  result: SFinal,
+  body: (match step
+    | SStep.final outcome => outcome
+    | SStep.go program frames locals => (eval fuel program frames locals)),
+  axioms: [propext]
+}
+
+definition{
+  name: sobserve,
+  parameters: [outcome : SFinal],
+  result: WasmWord::Outcome,
+  body: (match outcome
+    | SFinal.done locals => (ctor WasmWord::Outcome.stuck)
+    | SFinal.returned value locals => (ctor WasmWord::Outcome.value value)
+    | SFinal.overflow locals => (ctor WasmWord::Outcome.overflow)
+    | SFinal.stuck locals => (ctor WasmWord::Outcome.stuck)
+    | SFinal.exhausted => (ctor WasmWord::Outcome.exhausted))
+}
+
+theorem{
+  name: eval_zero,
+  parameters: [program : (List Stmt), frames : (List SFrame), locals : (List Int)],
+  statement: ((eval 0 program frames locals) = (ctor SFinal.exhausted)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: eval_succ,
+  parameters: [fuel : Nat, program : (List Stmt), frames : (List SFrame), locals : (List Int)],
+  statement: ((eval (fuel + 1) program frames locals) = (sresume fuel (snext (spre program locals) frames))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: snext_ended,
+  parameters: [frames : (List SFrame), locals : (List Int)],
+  statement: ((snext (ctor SStop.ended locals) frames) = (sendOf frames locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: snext_continued,
+  parameters: [frames : (List SFrame), locals : (List Int)],
+  statement: ((snext (ctor SStop.continued locals) frames) = (sjump (sunwind frames) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: snext_returning,
+  parameters: [value : Int, frames : (List SFrame), locals : (List Int)],
+  statement: ((snext (ctor SStop.returning value locals) frames) = (ctor SStep.final (ctor SFinal.returned value locals))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: snext_overflowed,
+  parameters: [frames : (List SFrame), locals : (List Int)],
+  statement: ((snext (ctor SStop.overflowed locals) frames) = (ctor SStep.final (ctor SFinal.overflow locals))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: snext_at_if,
+  parameters: [
+    left : Atom,
+    right : Atom,
+    thenBody : (List Stmt),
+    elseBody : (List Stmt),
+    rest : (List Stmt),
+    frames : (List SFrame),
+    locals : (List Int)
+  ],
+  statement: ((snext (ctor SStop.atIf left right thenBody elseBody rest locals) frames) = (WasmWord::pick [SStep] (WasmWord::isZero (WasmWord::ltI (WasmWord::norm (araw locals left)) (WasmWord::norm (araw locals right)))) (ctor SStep.go elseBody (cons (ctor SFrame.sblk rest) frames) locals) (ctor SStep.go thenBody (cons (ctor SFrame.sblk rest) frames) locals))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: snext_at_loop,
+  parameters: [body : (List Stmt), rest : (List Stmt), frames : (List SFrame), locals : (List Int)],
+  statement: ((snext (ctor SStop.atLoop body rest locals) frames) = (ctor SStep.go body (cons (ctor SFrame.slp body rest) frames) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: snext_pick,
+  parameters: [flag : WasmWord::Flag, left : SStop, right : SStop, frames : (List SFrame)],
+  statement: ((snext (WasmWord::pick [SStop] flag left right) frames) = (WasmWord::pick [SStep] flag (snext left frames) (snext right frames))),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: yes},
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: no}
+    ],
+    scrutinee: flag
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: sresume_final,
+  parameters: [fuel : Nat, outcome : SFinal],
+  statement: ((sresume fuel (ctor SStep.final outcome)) = outcome),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: sresume_go,
+  parameters: [fuel : Nat, program : (List Stmt), frames : (List SFrame), locals : (List Int)],
+  statement: ((sresume fuel (ctor SStep.go program frames locals)) = (eval fuel program frames locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+\end{semanticmodule}
+\end{lexlean}

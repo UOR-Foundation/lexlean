@@ -1,0 +1,522 @@
+\begin{lexlean}{WasmSemantics}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{WasmWord}
+\importmodule{WasmSyntax}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Stop,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: ended, fields: [(List Int), (List Int)]},
+    {name: branch, fields: [Nat, (List Int), (List Int)]},
+    {name: trapped, fields: []},
+    {
+      name: atIf,
+      fields: [
+        (List WasmSyntax::Instr),
+        (List WasmSyntax::Instr),
+        (List WasmSyntax::Instr),
+        (List Int),
+        (List Int)
+      ]
+    },
+    {
+      name: atLoop,
+      fields: [(List WasmSyntax::Instr), (List WasmSyntax::Instr), (List Int), (List Int)]
+    }
+  ]
+}
+
+inductive{
+  name: Frame,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: blk, fields: [(List WasmSyntax::Instr), (List Int)]},
+    {name: lp, fields: [(List WasmSyntax::Instr), (List WasmSyntax::Instr), (List Int)]}
+  ]
+}
+
+inductive{
+  name: Target,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: out, fields: []},
+    {name: toBlk, fields: [(List WasmSyntax::Instr), (List Int), (List Frame)]},
+    {
+      name: toLp,
+      fields: [(List WasmSyntax::Instr), (List WasmSyntax::Instr), (List Int), (List Frame)]
+    }
+  ]
+}
+
+inductive{
+  name: Final,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: done, fields: [(List Int), (List Int)]},
+    {name: returned, fields: [(List Int), (List Int)]},
+    {name: exhausted, fields: []},
+    {name: trap, fields: []}
+  ]
+}
+
+inductive{
+  name: Step,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: final, fields: [Final]},
+    {name: go, fields: [(List WasmSyntax::Instr), (List Frame), (List Int), (List Int)]}
+  ]
+}
+
+definition{
+  name: pre,
+  parameters: [code : (List WasmSyntax::Instr), stack : (List Int), locals : (List Int)],
+  result: Stop,
+  body: (match code
+    | List.nil => (ctor Stop.ended stack locals)
+    | List.cons instr rest => (match instr
+      | WasmSyntax::Instr.const value => (pre rest (cons (WasmWord::norm value) stack) locals)
+      | WasmSyntax::Instr.i32const value => (pre rest (cons value stack) locals)
+      | WasmSyntax::Instr.localGet index => (pre rest (cons (WasmWord::norm (WasmWord::getLocal locals index)) stack) locals)
+      | WasmSyntax::Instr.localSet index => (match stack
+        | List.nil => (ctor Stop.trapped)
+        | List.cons top below => (pre rest below (WasmWord::setLocal locals index top)))
+      | WasmSyntax::Instr.add => (match stack
+        | List.nil => (ctor Stop.trapped)
+        | List.cons top below => (match below
+          | List.nil => (ctor Stop.trapped)
+          | List.cons under base => (pre rest (cons (WasmWord::wsum under top) base) locals)))
+      | WasmSyntax::Instr.sub => (match stack
+        | List.nil => (ctor Stop.trapped)
+        | List.cons top below => (match below
+          | List.nil => (ctor Stop.trapped)
+          | List.cons under base => (pre rest (cons (WasmWord::wdiff under top) base) locals)))
+      | WasmSyntax::Instr.ltS => (match stack
+        | List.nil => (ctor Stop.trapped)
+        | List.cons top below => (match below
+          | List.nil => (ctor Stop.trapped)
+          | List.cons under base => (pre rest (cons (WasmWord::ltI under top) base) locals)))
+      | WasmSyntax::Instr.i32ne => (match stack
+        | List.nil => (ctor Stop.trapped)
+        | List.cons top below => (match below
+          | List.nil => (ctor Stop.trapped)
+          | List.cons under base => (pre rest (cons (WasmWord::neI under top) base) locals)))
+      | WasmSyntax::Instr.drop => (match stack
+        | List.nil => (ctor Stop.trapped)
+        | List.cons top below => (pre rest below locals))
+      | WasmSyntax::Instr.br depth => (ctor Stop.branch depth stack locals)
+      | WasmSyntax::Instr.brIf depth => (match stack
+        | List.nil => (ctor Stop.trapped)
+        | List.cons top below => (WasmWord::pick [Stop] (WasmWord::isZero top) (pre rest below locals) (ctor Stop.branch depth below locals)))
+      | WasmSyntax::Instr.ifElse thenCode elseCode => (ctor Stop.atIf thenCode elseCode rest stack locals)
+      | WasmSyntax::Instr.loop body => (ctor Stop.atLoop body rest stack locals))),
+  axioms: [propext],
+  recursive_argument: code
+}
+
+definition{
+  name: unwind,
+  parameters: [depth : Nat, frames : (List Frame)],
+  result: Target,
+  body: (match frames
+    | List.nil => (ctor Target.out)
+    | List.cons frame below => (match depth
+      | Nat.zero => (match frame
+        | Frame.blk rest saved => (ctor Target.toBlk rest saved below)
+        | Frame.lp body rest saved => (ctor Target.toLp body rest saved below))
+      | Nat.succ less => (unwind less below))),
+  recursive_argument: frames
+}
+
+definition{
+  name: jump,
+  parameters: [target : Target, stack : (List Int), locals : (List Int)],
+  result: Step,
+  body: (match target
+    | Target.out => (ctor Step.final (ctor Final.returned stack locals))
+    | Target.toBlk rest saved below => (ctor Step.go rest below saved locals)
+    | Target.toLp body rest saved below => (ctor Step.go body (cons (ctor Frame.lp body rest saved) below) saved locals))
+}
+
+definition{
+  name: endOf,
+  parameters: [frames : (List Frame), stack : (List Int), locals : (List Int)],
+  result: Step,
+  body: (match frames
+    | List.nil => (ctor Step.final (ctor Final.done stack locals))
+    | List.cons frame below => (match frame
+      | Frame.blk rest saved => (ctor Step.go rest below stack locals)
+      | Frame.lp body rest saved => (ctor Step.go rest below stack locals)))
+}
+
+definition{
+  name: enterIf,
+  parameters: [
+    thenCode : (List WasmSyntax::Instr),
+    elseCode : (List WasmSyntax::Instr),
+    rest : (List WasmSyntax::Instr),
+    frames : (List Frame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  result: Step,
+  body: (match stack
+    | List.nil => (ctor Step.final (ctor Final.trap))
+    | List.cons top below => (WasmWord::pick [Step] (WasmWord::isZero top) (ctor Step.go elseCode (cons (ctor Frame.blk rest below) frames) below locals) (ctor Step.go thenCode (cons (ctor Frame.blk rest below) frames) below locals))),
+  axioms: [propext]
+}
+
+definition{
+  name: next,
+  parameters: [stop : Stop, frames : (List Frame)],
+  result: Step,
+  body: (match stop
+    | Stop.ended stack locals => (endOf frames stack locals)
+    | Stop.branch depth stack locals => (jump (unwind depth frames) stack locals)
+    | Stop.trapped => (ctor Step.final (ctor Final.trap))
+    | Stop.atIf thenCode elseCode rest stack locals => (enterIf thenCode elseCode rest frames stack locals)
+    | Stop.atLoop body rest stack locals => (ctor Step.go body (cons (ctor Frame.lp body rest stack) frames) stack locals)),
+  axioms: [propext]
+}
+
+definition{
+  name: exec,
+  parameters: [
+    fuel : Nat,
+    code : (List WasmSyntax::Instr),
+    frames : (List Frame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  result: Final,
+  body: (match fuel
+    | Nat.zero => (ctor Final.exhausted)
+    | Nat.succ less => (match (next (pre code stack locals) frames)
+      | Step.final outcome => outcome
+      | Step.go nextCode nextFrames nextStack nextLocals => (exec less nextCode nextFrames nextStack nextLocals))),
+  axioms: [propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: resume,
+  parameters: [fuel : Nat, step : Step],
+  result: Final,
+  body: (match step
+    | Step.final outcome => outcome
+    | Step.go code frames stack locals => (exec fuel code frames stack locals)),
+  axioms: [propext]
+}
+
+theorem{
+  name: exec_zero,
+  parameters: [
+    code : (List WasmSyntax::Instr),
+    frames : (List Frame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((exec 0 code frames stack locals) = (ctor Final.exhausted)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: exec_succ,
+  parameters: [
+    fuel : Nat,
+    code : (List WasmSyntax::Instr),
+    frames : (List Frame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((exec (fuel + 1) code frames stack locals) = (resume fuel (next (pre code stack locals) frames))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: next_pick,
+  parameters: [flag : WasmWord::Flag, left : Stop, right : Stop, frames : (List Frame)],
+  statement: ((next (WasmWord::pick [Stop] flag left right) frames) = (WasmWord::pick [Step] flag (next left frames) (next right frames))),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: yes},
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: no}
+    ],
+    scrutinee: flag
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: resume_pick,
+  parameters: [fuel : Nat, flag : WasmWord::Flag, left : Step, right : Step],
+  statement: ((resume fuel (WasmWord::pick [Step] flag left right)) = (WasmWord::pick [Final] flag (resume fuel left) (resume fuel right))),
+  proof: cases{
+    branches: [
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: yes},
+      {proof: simplify{definitions: [WasmWord::pick]}, binders: [], constructor: no}
+    ],
+    scrutinee: flag
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: next_ended,
+  parameters: [frames : (List Frame), stack : (List Int), locals : (List Int)],
+  statement: ((next (ctor Stop.ended stack locals) frames) = (endOf frames stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: next_branch,
+  parameters: [depth : Nat, frames : (List Frame), stack : (List Int), locals : (List Int)],
+  statement: ((next (ctor Stop.branch depth stack locals) frames) = (jump (unwind depth frames) stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: next_at_if,
+  parameters: [
+    thenCode : (List WasmSyntax::Instr),
+    elseCode : (List WasmSyntax::Instr),
+    rest : (List WasmSyntax::Instr),
+    frames : (List Frame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((next (ctor Stop.atIf thenCode elseCode rest stack locals) frames) = (enterIf thenCode elseCode rest frames stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: next_at_loop,
+  parameters: [
+    body : (List WasmSyntax::Instr),
+    rest : (List WasmSyntax::Instr),
+    frames : (List Frame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((next (ctor Stop.atLoop body rest stack locals) frames) = (ctor Step.go body (cons (ctor Frame.lp body rest stack) frames) stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: resume_final,
+  parameters: [fuel : Nat, outcome : Final],
+  statement: ((resume fuel (ctor Step.final outcome)) = outcome),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: resume_go,
+  parameters: [
+    fuel : Nat,
+    code : (List WasmSyntax::Instr),
+    frames : (List Frame),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((resume fuel (ctor Step.go code frames stack locals)) = (exec fuel code frames stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_nil,
+  parameters: [stack : (List Int), locals : (List Int)],
+  statement: ((pre (nil WasmSyntax::Instr) stack locals) = (ctor Stop.ended stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_const,
+  parameters: [
+    value : Int,
+    rest : (List WasmSyntax::Instr),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.const value) rest) stack locals) = (pre rest (cons (WasmWord::norm value) stack) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_i32const,
+  parameters: [
+    value : Int,
+    rest : (List WasmSyntax::Instr),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.i32const value) rest) stack locals) = (pre rest (cons value stack) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_local_set,
+  parameters: [
+    index : Nat,
+    rest : (List WasmSyntax::Instr),
+    top : Int,
+    below : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.localSet index) rest) (cons top below) locals) = (pre rest below (WasmWord::setLocal locals index top))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_add,
+  parameters: [
+    rest : (List WasmSyntax::Instr),
+    top : Int,
+    under : Int,
+    base : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.add) rest) (cons top (cons under base)) locals) = (pre rest (cons (WasmWord::wsum under top) base) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_sub,
+  parameters: [
+    rest : (List WasmSyntax::Instr),
+    top : Int,
+    under : Int,
+    base : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.sub) rest) (cons top (cons under base)) locals) = (pre rest (cons (WasmWord::wdiff under top) base) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_lt,
+  parameters: [
+    rest : (List WasmSyntax::Instr),
+    top : Int,
+    under : Int,
+    base : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.ltS) rest) (cons top (cons under base)) locals) = (pre rest (cons (WasmWord::ltI under top) base) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_ne,
+  parameters: [
+    rest : (List WasmSyntax::Instr),
+    top : Int,
+    under : Int,
+    base : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.i32ne) rest) (cons top (cons under base)) locals) = (pre rest (cons (WasmWord::neI under top) base) locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_drop,
+  parameters: [rest : (List WasmSyntax::Instr), top : Int, below : (List Int), locals : (List Int)],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.drop) rest) (cons top below) locals) = (pre rest below locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_br,
+  parameters: [
+    depth : Nat,
+    rest : (List WasmSyntax::Instr),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.br depth) rest) stack locals) = (ctor Stop.branch depth stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_br_if,
+  parameters: [
+    depth : Nat,
+    rest : (List WasmSyntax::Instr),
+    top : Int,
+    below : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.brIf depth) rest) (cons top below) locals) = (WasmWord::pick [Stop] (WasmWord::isZero top) (pre rest below locals) (ctor Stop.branch depth below locals))),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_if,
+  parameters: [
+    thenCode : (List WasmSyntax::Instr),
+    elseCode : (List WasmSyntax::Instr),
+    rest : (List WasmSyntax::Instr),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.ifElse thenCode elseCode) rest) stack locals) = (ctor Stop.atIf thenCode elseCode rest stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+theorem{
+  name: pre_loop,
+  parameters: [
+    body : (List WasmSyntax::Instr),
+    rest : (List WasmSyntax::Instr),
+    stack : (List Int),
+    locals : (List Int)
+  ],
+  statement: ((pre (cons (ctor WasmSyntax::Instr.loop body) rest) stack locals) = (ctor Stop.atLoop body rest stack locals)),
+  proof: reflexivity{},
+  axioms: [propext]
+}
+
+definition{
+  name: observe,
+  parameters: [outcome : Final],
+  result: WasmWord::Outcome,
+  body: (match outcome
+    | Final.done stack locals => (ctor WasmWord::Outcome.stuck)
+    | Final.returned stack locals => (match stack
+      | List.nil => (ctor WasmWord::Outcome.stuck)
+      | List.cons top below => (match below
+        | List.nil => (ctor WasmWord::Outcome.stuck)
+        | List.cons status base => (WasmWord::pick [WasmWord::Outcome] (WasmWord::isZero status) (ctor WasmWord::Outcome.value top) (ctor WasmWord::Outcome.overflow))))
+    | Final.exhausted => (ctor WasmWord::Outcome.exhausted)
+    | Final.trap => (ctor WasmWord::Outcome.trap)),
+  axioms: [propext]
+}
+\end{semanticmodule}
+\end{lexlean}
