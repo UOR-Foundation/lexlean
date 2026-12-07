@@ -2588,10 +2588,6 @@ pub fn run_part(
                 &record.to_json().to_file_bytes(),
             )?;
             tail_records.push(record);
-            // A certificate's replay never comes from the store (§22.13): the
-            // store may answer its compilation, and the kernel then checks the
-            // restored module again, in this run, against every module it
-            // imports, so no certificate is taken on a stored verdict.
             let replay = leanchecker::run_leanchecker(
                 &toolchain,
                 &file.module,
@@ -2599,7 +2595,7 @@ pub fn run_part(
                 &workspace_root,
                 &limits,
                 &normalizer,
-                None,
+                store_session,
             )
             .map_err(fail)?;
             if replay.exit_code != 0 {

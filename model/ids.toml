@@ -2402,7 +2402,7 @@ statement = "A structurally recursive definition with more parameters than Lean'
 id = "SP-35"
 level = "build"
 suite = "preservation"
-statement = "A certificate is named by its root and its lowered program, never by the project's semantic ID or the root's position, and certificate A imports only its root's module closure, so an edit that leaves a root's program and closure unchanged leaves its certificates' names and staged texts as they were: with the process store, their compilations are taken from it, every certificate is still replayed by `leanchecker` in the run, a renamed certificate is exactly one whose program changed, and the directory published with the store is byte for byte the one published without."
+statement = "A certificate is named by its root and its lowered program, never by the project's semantic ID or the root's position, and certificate A imports only its root's module closure, so an edit that leaves a root's program and closure unchanged leaves its certificates' names and staged texts as they were: with the process store, their compilations and their `leanchecker` replays are taken from it under their full keys, a renamed certificate is exactly one whose program changed, and the directory published with the store is byte for byte the one published without."
 
 [[id]]
 id = "MD-01"

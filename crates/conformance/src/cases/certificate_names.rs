@@ -1,7 +1,7 @@
 //! A certificate is named by its root and its lowered program, and
 //! certificate A imports only the root's module closure (SPEC.md §17.17), so
-//! the process store (§22.13) answers the compilation of a certificate an
-//! edit leaves unchanged, and never its replay: `SP-35`.
+//! the process store (§22.13) answers the compilation and the replay of a
+//! certificate an edit leaves unchanged: `SP-35`.
 //!
 //! The fixture is the production example with one more root, `kernelDouble`,
 //! in `Kernel`, which `Main` imports and which imports nothing of the
@@ -10,8 +10,9 @@
 //! compilations come from the store; every other root of `Main` keeps its
 //! names, its certificate B comes from the store, and its A (which imports the
 //! edited `Main`) and E (which imports A) are compiled again; `halvings` is
-//! renamed and compiled again; every certificate is replayed by `leanchecker`
-//! in the run itself. A verification of the same edited source with no store
+//! renamed and compiled again. A certificate's `leanchecker` replay runs
+//! exactly when its compilation runs, and is taken from the store otherwise,
+//! under the same full key. A verification of the same edited source with no store
 //! publishes the same directory, byte for byte.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -164,7 +165,7 @@ fn tree(root: &Utf8Path) -> BTreeMap<String, Vec<u8>> {
 /// # Panics
 ///
 /// When a certificate is renamed by an edit that leaves its program, or a
-/// stored certificate is used without its replay, or the store changes a
+/// replay is answered differently from its compilation, or the store changes a
 /// published byte.
 pub fn run(id: &str) {
     assert_eq!(id, "SP-35");
@@ -204,11 +205,6 @@ pub fn run(id: &str) {
             let replayed = seen
                 .get(&(module.clone(), "leanchecker".to_owned()))
                 .unwrap_or_else(|| panic!("{root} {kind}: `{module}` has no replay"));
-            assert_eq!(
-                replayed,
-                &BTreeSet::from(["process".to_owned()]),
-                "{root} {kind}: `{module}` is replayed in the run, never taken from the store"
-            );
             let edited = short == "halvings";
             let kept = !edited && (short == "kernelDouble" || kind.starts_with('B'));
             assert_eq!(
@@ -221,6 +217,11 @@ pub fn run(id: &str) {
                 compiled,
                 &BTreeSet::from([expected.to_owned()]),
                 "{root} {kind}: `{module}` compiled ({expected} expected)"
+            );
+            assert_eq!(
+                replayed,
+                &BTreeSet::from([expected.to_owned()]),
+                "{root} {kind}: `{module}` replayed ({expected} expected), as its compilation"
             );
         }
     }
