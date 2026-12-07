@@ -1,0 +1,31 @@
+# Architecture owner register
+
+This repository's architecture-owner map. Link accepted decisions and
+revision-bound contracts here, never grant approvals through index prose.
+
+## Architecture owner register
+
+These are proposed scopes recovered from the current source tree, not accepted
+owner assignments. CODEOWNERS identifies @afflom for review visibility but does
+not establish scoped decision authority. Coverage is NOT_ESTABLISHED pending
+owner confirmation. SPEC.md remains the normative implementation contract.
+
+| Domain | Owner | Status | Paths | Record |
+| --- | --- | --- | --- | --- |
+| compiler | NOT_ESTABLISHED | proposed | crates/lexlean/, compiler/, crates/model/ | [proposal](adr/ADR-0001-architecture-admission.md) |
+| verification | NOT_ESTABLISHED | proposed | kernel/, lean/, language/preservation-1.2/, language/runtime-1.2/ | [proposal](adr/ADR-0001-architecture-admission.md) |
+| language-contract | NOT_ESTABLISHED | proposed | spec/, model/, language/, schemas/, api/, tooling/, SPEC.md, CONFORMANCE.md, ERRORS.md | [proposal](adr/ADR-0001-architecture-admission.md) |
+| bootstrap | NOT_ESTABLISHED | proposed | bootstrap/, kappa/, stdlib/, std-models/, std-reasoning/ | [proposal](adr/ADR-0001-architecture-admission.md) |
+| qualification | NOT_ESTABLISHED | proposed | .github/, xtask/, crates/conformance/, features/, tests/, oracle/, examples/, VERIFICATION.md | [proposal](adr/ADR-0001-architecture-admission.md) |
+| governance | NOT_ESTABLISHED | proposed | ARCHITECTURE_INDEX.md, GOVERNANCE.md, SECURITY.md, AGENTS.md, docs/, README.md | [proposal](adr/ADR-0001-architecture-admission.md) |
+
+## Existing decision evidence to reconcile
+
+- [CI architecture decision](../.github/CI-ARCHITECTURE-DECISION-603.md)
+- [Imperative core design and amendments](https://github.com/UOR-Foundation/lexlean/issues/682)
+- [Self-hosting scope and batching](https://github.com/UOR-Foundation/lexlean/issues/269)
+- [Proof semantics decision request](https://github.com/UOR-Foundation/lexlean/issues/699)
+- [Audit and governance findings](https://github.com/UOR-Foundation/lexlean/issues/555)
+
+Report overlapping scopes and unmapped paths; do not choose an owner by
+ordering. Proposed rows confer no authority.
