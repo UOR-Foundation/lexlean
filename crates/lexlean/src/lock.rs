@@ -577,6 +577,8 @@ pub fn collect_package_files(
     }
     let entries = root.join("entries");
     if crate::observe::symlink_metadata(entries.as_std_path()).is_ok() {
+        // A glossary entry that appears or goes changes the lock (§23.4).
+        crate::observe::enumerating(entries.as_std_path());
         for entry in walkdir::WalkDir::new(entries.as_std_path())
             .follow_links(false)
             .sort_by_file_name()
@@ -856,6 +858,7 @@ fn resolve_git_package(
 ) -> Result<LexiconPackage, Vec<Diagnostic>> {
     let cache_relative = git_cache_relative(project, revision);
     if let Ok(cache_base) = project.confined_dir(&cache_relative) {
+        crate::observe::enumerating(cache_base.as_std_path());
         let mut names: Vec<String> = std::fs::read_dir(cache_base.as_std_path())
             .into_iter()
             .flatten()
