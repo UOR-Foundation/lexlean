@@ -1,0 +1,56 @@
+\begin{lexlean}{CRefinesNarrowU}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: in_u8,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (0 : Int) : Bool)) && (not (prim less_than (255 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: in_u16,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (0 : Int) : Bool)) && (not (prim less_than (65535 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: in_u32,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (0 : Int) : Bool)) && (not (prim less_than (4294967295 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+theorem{
+  name: u8_add_widened_no_wrap,
+  parameters: [left : Int, right : Int],
+  statement: (((in_u8 left) = true) -> (((in_u8 right) = true) -> ((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = false))),
+  proof: linear_arithmetic{definitions: [in_u8]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: u16_add_widened_no_wrap,
+  parameters: [left : Int, right : Int],
+  statement: (((in_u16 left) = true) -> (((in_u16 right) = true) -> ((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = false))),
+  proof: linear_arithmetic{definitions: [in_u16]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: u32_add_widened_no_wrap,
+  parameters: [left : Int, right : Int],
+  statement: (((in_u32 left) = true) -> (((in_u32 right) = true) -> ((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = false))),
+  proof: linear_arithmetic{definitions: [in_u32]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

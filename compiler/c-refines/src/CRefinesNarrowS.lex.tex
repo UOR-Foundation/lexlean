@@ -1,0 +1,113 @@
+\begin{lexlean}{CRefinesNarrowS}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: inLong,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (prim negate (9223372036854775808 : Int) : Int) : Bool)) && (not (prim less_than (9223372036854775807 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: in_i8,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (prim negate (128 : Int) : Int) : Bool)) && (not (prim less_than (127 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: in_i16,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (prim negate (32768 : Int) : Int) : Bool)) && (not (prim less_than (32767 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: in_i32,
+  parameters: [number : Int],
+  result: Bool,
+  body: ((not (prim less_than number (prim negate (2147483648 : Int) : Int) : Bool)) && (not (prim less_than (2147483647 : Int) number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+theorem{
+  name: i8_add_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((in_i8 left) = true) -> (((in_i8 right) = true) -> ((inLong (prim subtract left (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [inLong, in_i8]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i8_sub_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((in_i8 left) = true) -> (((in_i8 right) = true) -> ((inLong (prim subtract left right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [inLong, in_i8]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i8_neg_widened_defined,
+  parameters: [number : Int],
+  statement: (((in_i8 number) = true) -> ((inLong (prim negate number : Int)) = true)),
+  proof: linear_arithmetic{definitions: [inLong, in_i8]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i16_add_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((in_i16 left) = true) -> (((in_i16 right) = true) -> ((inLong (prim subtract left (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [inLong, in_i16]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i16_sub_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((in_i16 left) = true) -> (((in_i16 right) = true) -> ((inLong (prim subtract left right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [inLong, in_i16]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i16_neg_widened_defined,
+  parameters: [number : Int],
+  statement: (((in_i16 number) = true) -> ((inLong (prim negate number : Int)) = true)),
+  proof: linear_arithmetic{definitions: [inLong, in_i16]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i32_add_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((in_i32 left) = true) -> (((in_i32 right) = true) -> ((inLong (prim subtract left (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [inLong, in_i32]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i32_sub_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((in_i32 left) = true) -> (((in_i32 right) = true) -> ((inLong (prim subtract left right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [inLong, in_i32]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i32_neg_widened_defined,
+  parameters: [number : Int],
+  statement: (((in_i32 number) = true) -> ((inLong (prim negate number : Int)) = true)),
+  proof: linear_arithmetic{definitions: [inLong, in_i32]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
