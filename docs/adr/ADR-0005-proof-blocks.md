@@ -32,9 +32,11 @@ rather than whole-project semantic ID. #558 and #568 discuss process-store
 and certificate naming together; #568 explicitly excludes the latter
 change and reports an earlier code/spec mismatch. #559 is merged, but
 that merge receipt does not establish that #353's cross-project binding,
-unchanged-root reuse or planted negative acceptance all hold. Reconcile
-current §17.17, implementation and actual certificate bytes before any
-scope reduction. #354's statement/declaration IDs are also not a substitute
+unchanged-root reuse or planted negative acceptance all hold. The current v0.5 source and §17.17 agree on semantic-ID naming; the earlier
+mismatch is historical at the inspected revision. This does not establish
+root-content naming or cross-project reuse. See the [verification campaign
+reconciliation](../architecture/decision-reconciliation.md#verification-campaign-disposition)
+for exact source and remaining obligations. #354's statement/declaration IDs are also not a substitute
 for replay and binding.
 
 The current process store on v0.5 is an operational optimization, selected
