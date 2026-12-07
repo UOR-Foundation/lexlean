@@ -58,6 +58,12 @@ Feature: production
     Then every recursive package has a row, no row is stale, and every harness stack covers its bound with the headroom
     And a harness stack below a bound is refused, and the harness on a quarter of its bound aborts
 
+  @PD-11 @build
+  Scenario: The registry declares the target `ts-std`, with allocation and 64-bit natural and integer representations, whose descriptor states the κ-labels of the TypeScript runtime and renderer; a root that declares it is eligible on it exactly when it is eligible on `rust-std`, and `production build` refuses it with `LLC0203`, since no certificate B relates its rendering to the lowered program.
+    Given the embedded production registry and the target descriptors
+    When the registry and the descriptors are read and a production build is asked for `ts-std`
+    Then `ts-std` is a 64-bit target with allocation, its descriptor names the TypeScript runtime and renderer, and the build is refused with LLC0203
+
   @PD-10 @build
   Scenario: The registry holds the effects `files` and `process` and one row per constructor of `LexLeanStd.Host::Request` naming the effect it realizes, so a production root whose closure builds a request admits that request's effect, and a root that does not, or that is declared for a target without allocation, fails with `LLT4005`.
     Given the production registry, the standard library's `Host` module, and the `host-effects` fixture

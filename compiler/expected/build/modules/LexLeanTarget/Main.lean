@@ -2,6 +2,8 @@ module
 public import Init
 public import LexLeanTarget.BudgetOracle
 public import LexLeanTarget.Certification
+public import LexLeanTarget.CoreSemantics
+public import LexLeanTarget.CoreSyntax
 public import LexLeanTarget.Gnaf
 public import LexLeanTarget.GnafCertificates
 public import LexLeanTarget.GnafFixtures
