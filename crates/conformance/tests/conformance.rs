@@ -1996,6 +1996,11 @@ fn conformance_sp_34() {
 }
 
 #[test]
+fn conformance_sp_35() {
+    repo_conformance::cases::run("SP-35");
+}
+
+#[test]
 fn conformance_md_01() {
     repo_conformance::cases::run("MD-01");
 }

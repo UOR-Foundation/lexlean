@@ -62,6 +62,7 @@ mod rust_runtime;
 pub use rust_runtime::{
     check_golden as check_runtime_transcript, golden_text, parse_golden, GOLDEN_FILE,
 };
+mod certificate_names;
 mod kappa_identity;
 mod rust_driver;
 mod rust_runtime_text;

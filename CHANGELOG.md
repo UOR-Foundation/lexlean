@@ -18,6 +18,16 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+### Proposed: certificates named by what they are about (SP-35, for the maintainer)
+
+- A certificate A is named `LexLeanPreserve.K<hex>` by its root and its lowered
+  program's κ, not by the semantic ID and the root's position, and imports only
+  its root's module closure (§17.17); B and E are named below it. An edit that
+  leaves a root's program unchanged leaves its certificates' names, so the
+  process store (§22.13) can answer their compilations. A certificate's replay
+  never comes from the store. Every committed directory that names a
+  certificate moves once; the `expected/` trees are not regenerated here.
+
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
