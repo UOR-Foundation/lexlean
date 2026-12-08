@@ -17,3 +17,16 @@ class AdmissionTests(unittest.TestCase):
         self.assertFalse(admit(self.p,dict(self.e,pr=2,impact="docs"))[0])
     def test_existing_docs(self):
         self.assertTrue(admit(self.p,dict(self.e,impact="docs",approvals=[]))[0])
+
+    def test_new_functional_requires_intake_exception(self):
+        e = dict(self.e, pr=2, impact="functional")
+        e["approvals"] = [dict(self.e["approvals"][0], pr=2)]
+        self.assertFalse(admit(self.p,e)[0])
+        self.p["intake_exceptions"] = {"2": dict(status="accepted", base=e["base"], head=e["head"], decision=e["decision"])}
+        self.assertTrue(admit(self.p,e)[0])
+        self.p["intake_exceptions"]["2"]["head"] = "d"*40
+        self.assertFalse(admit(self.p,e)[0])
+
+    def test_retired_pr_never_reopens_through_approval(self):
+        self.p["retired_prs"] = [1]
+        self.assertFalse(admit(self.p,self.e)[0])
