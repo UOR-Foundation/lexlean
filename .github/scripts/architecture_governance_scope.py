@@ -12,7 +12,7 @@ def verify(base, head):
     for meta, path in zip(records[:-1:2], records[1:-1:2]):
         if not re.fullmatch(rb':(?:100644 100644 [0-9a-f]+ [0-9a-f]+ M|000000 100644 [0-9a-f]+ [0-9a-f]+ A)', meta):
             return False
-        if not re.fullmatch(rb'(?:README\.md|ARCHITECTURE_INDEX\.md|GOVERNANCE\.md|docs/README\.md|docs/(?:adr|architecture|guides)/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.md)', path):
+        if not re.fullmatch(rb'(?:ARCHITECTURE_INDEX\.md|GOVERNANCE\.md|docs/README\.md|docs/(?:adr|architecture)/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.md)', path):
             return False
         if any(p.endswith(b'.') or re.fullmatch(rb'(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])', p.split(b'.')[0].upper()) for p in path.split(b'/')):
             return False

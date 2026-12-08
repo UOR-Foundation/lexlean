@@ -685,11 +685,16 @@ qualified_tree() {
 # Recheck governance scope using the exact baseline's verifier and its full
 # qualification evidence. Missing code, non-ancestry or any error refuses.
 governance_admit() (
-  local baseline=$1 candidate=$2 trusted file
+  local baseline=$1 candidate=$2 mode=${3:-ci} trusted file
   [[ "$baseline" =~ ^[0-9a-f]{40}$ ]] || return 1
   candidate=$(git rev-parse --verify "$candidate^{commit}") || return 1
   git merge-base --is-ancestor "$baseline" "$candidate" || return 1
   qualified_tree "$baseline" >/dev/null || return 1
+  case "$mode" in
+    ci) ;;
+    repro) repro_verified "$baseline" >/dev/null || return 1 ;;
+    *) return 1 ;;
+  esac
   trusted=$(mktemp -d) || return 1
   trap 'rm -rf -- "$trusted"' EXIT
   for file in architecture_impact architecture_governance_scope; do
@@ -903,6 +908,11 @@ repro_route() {
       printf 'Documentation route: the tree differs from the tree of %s, whose whole recipe passed, only in documentation paths. The crate is packaged twice instead; no example is rebuilt (receipt DOCS_ROUTE, never the whole recipe).\n' "$baseline" >> "$summary"
       return 0
     fi
+    if [ "$event" = pull_request ] && [ "$(governance_admit "$baseline" HEAD repro)" = GOVERNANCE_SCOPE_VERIFIED ]; then
+      printf 'route=governance\nbaseline=%s\n' "$baseline" >> "$out"
+      printf 'Governance-only reproducibility against %s; not the whole recipe.\n' "$baseline" >> "$summary"
+      return 0
+    fi
     printf 'route=full\nbaseline=\n' >> "$out"
     printf 'The whole recipe: %s\n' "${verdict#full$'\t'}" >> "$summary"
     return 0
@@ -920,6 +930,11 @@ case "${1:-}" in
     [ "$#" -eq 3 ] || exit 2
     repo=${REPO:?REPO names owner/name}
     governance_admit "$2" "$3"
+    ;;
+  governance-repro-admit)
+    [ "$#" -eq 3 ] || exit 2
+    repo=${REPO:?REPO names owner/name}
+    governance_admit "$2" "$3" repro
     ;;
   classify)
     [ "$#" -eq 3 ] || { echo "usage: ci-impact.sh classify BASELINE CANDIDATE" >&2; exit 2; }

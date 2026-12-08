@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Reproduce governance scope from two independent Git object stores."""
 import argparse
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -25,7 +24,7 @@ def main():
             trusted.mkdir()
             for name in ("architecture_impact","architecture_governance_scope"):
                 (trusted/(name+".py")).write_bytes(run("git","show",args.base+":.github/scripts/"+name+".py",cwd=target))
-            verdict=run("python3","-I","-c","import sys; sys.path.insert(0,sys.argv.pop(1)); import architecture_governance_scope as m; assert m.verify(*sys.argv[1:]); print('GOVERNANCE_SCOPE_VERIFIED')",str(trusted),args.base,args.head,cwd=target)
+            verdict=run("python3","-I","-c","import sys; sys.path.insert(0,sys.argv.pop(1)); import architecture_governance_scope as m; sys.exit(1) if not m.verify(*sys.argv[1:]) else None; print('GOVERNANCE_SCOPE_VERIFIED')",str(trusted),args.base,args.head,cwd=target)
             results.append((verdict,run("git","diff","--binary","--no-renames",args.base,args.head,cwd=target)))
     if results[0]!=results[1]:
         raise SystemExit("reproducibility mismatch")
