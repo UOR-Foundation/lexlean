@@ -13,7 +13,16 @@ def admit(policy, evidence):
         return False, "draft or unknown state"
     if evidence.get("impact") not in ("docs", "governance", "functional", "mixed"):
         return False, "unknown impact"
-    if evidence.get("pr") not in policy.get("existing_prs", []) or evidence.get("impact") != "docs":
+    number = evidence.get("pr")
+    if type(number) is not int or number < 1:
+        return False, "invalid pull request identity"
+    if number in policy.get("retired_prs", []):
+        return False, "retired intake identity"
+    if number not in policy.get("existing_prs", []):
+        exception = policy.get("intake_exceptions", {}).get(str(number))
+        if not isinstance(exception, dict) or exception.get("base") != evidence["base"] or exception.get("head") != evidence["head"] or exception.get("decision") != evidence.get("decision") or exception.get("status") != "accepted":
+            return False, "missing revision-bound intake exception"
+    if number not in policy.get("existing_prs", []) or evidence.get("impact") != "docs":
         approvals = evidence.get("approvals", [])
         if not any(a.get("state") == "APPROVED" and
                    a.get("actor") in policy.get("authorized_reviewers", []) and

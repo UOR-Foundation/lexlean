@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 import subprocess
+from architecture_intake import read
 from architecture_admission import admit
 from architecture_provider import evidence
 from architecture_impact import classify
@@ -33,8 +34,7 @@ def main():
     p.add_argument("--pr",required=True,type=int)
     a=p.parse_args()
     try:
-        with open(a.policy,encoding="utf-8") as f:
-            policy=json.load(f)
+        policy=read(a.policy)
         ok, reason=evaluate(policy,a.repo,a.pr,a.base,a.head)
     except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
         ok,reason=False,"evidence unavailable: "+str(exc)
