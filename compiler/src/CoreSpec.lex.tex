@@ -1,0 +1,200 @@
+\begin{lexlean}{CoreSpec}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: intWithin,
+  parameters: [low : Int, high : Int, number : Int],
+  result: Bool,
+  body: ((not (prim less_than number low : Bool)) && (not (prim less_than high number : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inNat64,
+  parameters: [number : Nat],
+  result: Bool,
+  body: (prim less_than number 18446744073709551616 : Bool),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inInt64,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (prim negate (9223372036854775808 : Int) : Int) (9223372036854775807 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inU8,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (0 : Int) (255 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inU16,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (0 : Int) (65535 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inU32,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (0 : Int) (4294967295 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inU64,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (0 : Int) (18446744073709551615 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inI8,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (prim negate (128 : Int) : Int) (127 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inI16,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (prim negate (32768 : Int) : Int) (32767 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: inI32,
+  parameters: [number : Int],
+  result: Bool,
+  body: (intWithin (prim negate (2147483648 : Int) : Int) (2147483647 : Int) number),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: natAdd,
+  parameters: [a : Nat, b : Nat],
+  result: (Option Nat),
+  body: (if (inNat64 (a + b)) then (ctor Option.some [Nat] (a + b)) else (ctor Option.none [Nat])),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: natSub,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (prim subtract a b : Nat),
+  executable: true
+}
+
+definition{
+  name: natMul,
+  parameters: [a : Nat, b : Nat],
+  result: (Option Nat),
+  body: (if (inNat64 (prim multiply a b : Nat)) then (ctor Option.some [Nat] (prim multiply a b : Nat)) else (ctor Option.none [Nat])),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: natQuot,
+  parameters: [a : Nat, b : Nat, zero : Nat],
+  result: Nat,
+  body: (prim quotient a b zero : Nat),
+  executable: true
+}
+
+definition{
+  name: natRem,
+  parameters: [a : Nat, b : Nat, zero : Nat],
+  result: Nat,
+  body: (prim remainder a b zero : Nat),
+  executable: true
+}
+
+definition{
+  name: intChecked,
+  parameters: [number : Int],
+  result: (Option Int),
+  body: (if (inInt64 number) then (ctor Option.some [Int] number) else (ctor Option.none [Int])),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: intAdd,
+  parameters: [a : Int, b : Int],
+  result: (Option Int),
+  body: (intChecked (prim subtract a (prim negate b : Int) : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: intSub,
+  parameters: [a : Int, b : Int],
+  result: (Option Int),
+  body: (intChecked (prim subtract a b : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: intMul,
+  parameters: [a : Int, b : Int],
+  result: (Option Int),
+  body: (intChecked (prim multiply a b : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: intNeg,
+  parameters: [a : Int],
+  result: (Option Int),
+  body: (intChecked (prim negate a : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: intQuot,
+  parameters: [a : Int, b : Int, zero : Int],
+  result: (Option Int),
+  body: (intChecked (prim quotient a b zero : Int)),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: intRem,
+  parameters: [a : Int, b : Int, zero : Int],
+  result: (Option Int),
+  body: (intChecked (prim remainder a b zero : Int)),
+  axioms: [propext],
+  executable: true
+}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,0 +1,160 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\begin{document}
+\section*{Semantic declarations}
+\subsection*{\texttt{intWithin}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(low : Int) (high : Int) (number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{((!(LexLeanCollections.lessThan (number) (low) : Bool)) \&\& (!(LexLeanCollections.lessThan (high) (number) : Bool)))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inNat64}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{(LexLeanCollections.lessThan (number) (18446744073709551616) : Bool)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inInt64}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((LexLeanRuntime.negate ((9223372036854775808 : Int)) : Int)) ((9223372036854775807 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inU8}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((0 : Int)) ((255 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inU16}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((0 : Int)) ((65535 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inU32}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((0 : Int)) ((4294967295 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inU64}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((0 : Int)) ((18446744073709551615 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inI8}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((LexLeanRuntime.negate ((128 : Int)) : Int)) ((127 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inI16}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((LexLeanRuntime.negate ((32768 : Int)) : Int)) ((32767 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{inI32}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{intWithin ((LexLeanRuntime.negate ((2147483648 : Int)) : Int)) ((2147483647 : Int)) (number)}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{natAdd}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Nat)}.\par
+\noindent Definition: \texttt{(if inNat64 ((a + b)) then (Option.some ((a + b)) : Option (Nat)) else (Option.none : Option (Nat)))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{natSub}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Nat}.\par
+\noindent Definition: \texttt{(LexLeanRuntime.subtract (a) (b) : Nat)}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{natMul}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Nat)}.\par
+\noindent Definition: \texttt{(if inNat64 ((LexLeanRuntime.multiply (a) (b) : Nat)) then (Option.some ((LexLeanRuntime.multiply (a) (b) : Nat)) : Option (Nat)) else (Option.none : Option (Nat)))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{natQuot}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat) (zero : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Nat}.\par
+\noindent Definition: \texttt{(LexLeanRuntime.quotient (a) (b) (zero) : Nat)}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{natRem}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat) (zero : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Nat}.\par
+\noindent Definition: \texttt{(LexLeanRuntime.remainder (a) (b) (zero) : Nat)}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{intChecked}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Int)}.\par
+\noindent Definition: \texttt{(if inInt64 (number) then (Option.some (number) : Option (Int)) else (Option.none : Option (Int)))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{intAdd}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Int)}.\par
+\noindent Definition: \texttt{intChecked ((LexLeanRuntime.subtract (a) ((LexLeanRuntime.negate (b) : Int)) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{intSub}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Int)}.\par
+\noindent Definition: \texttt{intChecked ((LexLeanRuntime.subtract (a) (b) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{intMul}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Int)}.\par
+\noindent Definition: \texttt{intChecked ((LexLeanRuntime.multiply (a) (b) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{intNeg}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Int)}.\par
+\noindent Definition: \texttt{intChecked ((LexLeanRuntime.negate (a) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{intQuot}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int) (zero : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Int)}.\par
+\noindent Definition: \texttt{intChecked ((LexLeanRuntime.quotient (a) (b) (zero) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{intRem}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int) (zero : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Option (Int)}.\par
+\noindent Definition: \texttt{intChecked ((LexLeanRuntime.remainder (a) (b) (zero) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\end{document}
