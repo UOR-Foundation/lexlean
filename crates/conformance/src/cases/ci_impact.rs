@@ -1680,7 +1680,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     assert!(
         docs.contains("    name: documentation\n")
             && docs.contains("    needs: [plan]\n")
-            && docs.contains("    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}\n")
+            && docs.contains("    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true' || needs.plan.outputs.route == 'governance') }}\n")
             && docs.contains("--exact conformance_rp_03 conformance_rp_11 conformance_rp_12 \\\n")
             && docs.contains("grep -E '^test result: ok\\. 3 passed; 0 failed; 0 ignored' ci-evidence/docs.txt"),
         "§9.4: the documentation route runs RP-03, RP-11 and RP-12 and proves all three ran"
