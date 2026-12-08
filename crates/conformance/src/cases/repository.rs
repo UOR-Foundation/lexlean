@@ -2944,6 +2944,30 @@ pub(crate) fn run(id: &str) {
                     "python3 -m unittest discover -s .github/scripts -p 'test_intel_host_tests.py'",
                     "echo factory checks",
                 ),
+                (
+                    "name: intel-${{ matrix.lane }}-a${{ github.run_attempt }}",
+                    "name: intel-${{ matrix.lane }}",
+                ),
+                (
+                    "name: intel-construction-a${{ github.run_attempt }}",
+                    "name: intel-construction",
+                ),
+                (
+                    "name: ${{ needs.intel-construction.outputs.artifact }}",
+                    "name: intel-construction-a1",
+                ),
+                (
+                    "intel_host_tests.py fetch --output",
+                    "intel_host_tests.py join --output",
+                ),
+                (
+                    "      contents: read\n      actions: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      # The provider's records of every attempt are read whole",
+                    "      contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      # The provider's records of every attempt are read whole",
+                ),
+                (
+                    "      # The provider's records of every attempt are read whole",
+                    "      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n      # The provider's records of every attempt are read whole",
+                ),
             ] {
                 assert!(
                     ci.contains(from),
@@ -4697,6 +4721,10 @@ fn intel_host_workflow(ci: &str) -> Result<(), String> {
                 return Err(format!("RP-14: {key} admits `{forbidden}`"));
             }
         }
+        // The join takes artifacts only by the IDs its resolution accepted.
+        if key == "intel-join" && body.contains("actions/download-artifact") {
+            return Err("RP-14: the Intel join downloads artifacts it has not resolved".to_owned());
+        }
         // A job's evidence upload can run after failure, but its actual
         // operation must not be guarded by a success/skip shortcut.
         for step in body.split("\n      - ") {
@@ -4736,7 +4764,7 @@ fn intel_host_workflow(ci: &str) -> Result<(), String> {
     for (body, command) in [
         (&construction, "build --output"),
         (&part, "execute --construction"),
-        (&join, "join --artifacts"),
+        (&join, "join --fetched"),
     ] {
         require(
             body,
@@ -4747,16 +4775,39 @@ fn intel_host_workflow(ci: &str) -> Result<(), String> {
     for (body, expected) in [
         (&construction, "lanes: ${{ steps.construct.outputs.lanes }}"),
         (&construction, "id: construct"),
-        (&construction, "name: intel-construction"),
+        // Each execution's artifact is named by its attempt, so that a rerun
+        // cannot replace an artifact another execution's receipt names.
+        (
+            &construction,
+            "name: intel-construction-a${{ github.run_attempt }}",
+        ),
+        (
+            &construction,
+            "artifact: ${{ steps.construct.outputs.artifact }}",
+        ),
         (&part, "fail-fast: false"),
         (
             &part,
             "lane: ${{ fromJSON(needs.intel-construction.outputs.lanes) }}",
         ),
-        (&part, "name: intel-construction"),
-        (&part, "name: intel-${{ matrix.lane }}"),
+        (
+            &part,
+            "name: ${{ needs.intel-construction.outputs.artifact }}",
+        ),
+        (&part, "--construction-artifact \"$CONSTRUCTION_ARTIFACT\""),
+        (
+            &part,
+            "name: intel-${{ matrix.lane }}-a${{ github.run_attempt }}",
+        ),
         (&part, "--lane ${{ matrix.lane }}"),
-        (&join, "pattern: intel-*"),
+        // Indented as a permission, so the comment that explains it cannot
+        // stand in for it.
+        (&join, "      actions: read\n"),
+        (
+            &join,
+            "intel_host_tests.py fetch --output \"$RUNNER_TEMP/intel-input\"",
+        ),
+        (&join, "join --fetched \"$RUNNER_TEMP/intel-input\""),
         (
             &join,
             "CONSTRUCTION_RESULT: ${{ needs.intel-construction.result }}",
