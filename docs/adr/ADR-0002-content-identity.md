@@ -24,9 +24,7 @@ are closed unmerged; do not revive their branches as normative authority.
 for every owned identity. Its algorithm premise is superseded by the effective
 contract, not merely delayed. Its canonical-bytes extraction and address API
 ideas may have distinct value. Review those separately against the current
-κ contract, domain separation and public API constraints. Do not land the
-obsolete hash design or close the entire PR until unique scope is preserved
-or explicitly declined. No new algorithm change is authorized.
+κ contract, domain separation and public API constraints. The obsolete hash design was closed unmerged on 2026-12-08 ([disposition](https://github.com/UOR-Foundation/lexlean/pull/506#issuecomment-7531734493)); its [exact source head](https://github.com/UOR-Foundation/lexlean/commit/e47799584bfd81b0caba96f91e9315173f8bfd95) remains preserved. Distinct API scope is unresolved, not accepted or discarded. No new algorithm change is authorized.
 
 ## Consequences
 

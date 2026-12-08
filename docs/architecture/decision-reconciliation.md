@@ -96,3 +96,7 @@ further reconciliation. The complete outstanding inventory is mapped in
 [outstanding work](outstanding-work.md). These fourteen findings are not an exhaustive conflict
 audit. New evidence must update these records rather than silently replace
 decision history.
+
+## Provider reconciliation, 2026-12-08
+
+At release/v0.5 `0a8bf89d3cb3fee324c18491c18a651e1c45041e`, #712 is merged; protected admission activation and owner authority remain unestablished. Direct open PR listing: 42. Historical inventories above are retained as snapshots. #506 closed unmerged as superseded by §21.1; its exact head `e47799584bfd81b0caba96f91e9315173f8bfd95` preserves any residual API ideas for separate review. #484, #485, #487, #488, #490, #491, #496, #497, #504 closed unmerged after ancestry and module/conformance inventory checks against #592 head `710ff66d93ee0c4b7de07983945af42403a72c0b`; aggregate qualification remains outstanding. #654/#714 -> #718; #655 -> #719; #717 -> #720; #713 -> #721. All four are proposed RFCs, not accepted ADRs. Historical review findings remain evidence, not terminal RFC dispositions. #721 must reconcile the existing A/B/E naming discrepancy, #353 requirements and #558 residual scheduling before decision. No native Qortara qualification or mandatory provider enforcement claimed.

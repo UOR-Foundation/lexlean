@@ -21,7 +21,7 @@ owner confirmation. SPEC.md remains the normative implementation contract.
 
 ## Architecture campaign reconciliation
 
-[Recovered campaign inventory and consolidation plan](architecture/campaign-reconciliation.md) maps all 41 open contributor PRs to proposed domains, binds their exact heads and identifies unresolved decision evidence. This inventory is not an accepted owner assignment.
+[Recovered campaign inventory and consolidation plan](architecture/campaign-reconciliation.md) records the historical 41-contributor-PR snapshot to proposed domains, binds their exact heads and identifies unresolved decision evidence. This inventory is not an accepted owner assignment.
 
 ## Recovered decisions and conflicts
 
@@ -36,7 +36,7 @@ authority; none appoints an owner or creates a new approval.
 
 - [Proof blocks and reusable certificates](adr/ADR-0005-proof-blocks.md) (proposed reconciliation)
 
-[Repository-wide outstanding work](architecture/outstanding-work.md) maps all 108 issues and the remaining 15 PRs, complementing the 41-PR campaign record.
+[Repository-wide outstanding work](architecture/outstanding-work.md) records the historical 108-issue and 15-PR snapshot, complementing the 41-PR campaign record. These are historical inventories, not live counts.
 [Foundation governance alignment](architecture/foundation-governance-alignment.md) binds the active organizational policy and identifies local discrepancies through #530.
 
 ## Existing decision evidence to reconcile
@@ -49,3 +49,12 @@ authority; none appoints an owner or creates a new approval.
 
 Report overlapping scopes and unmapped paths; do not choose an owner by
 ordering. Proposed rows confer no authority.
+
+## Active RFCs (proposed; not architecture authority)
+
+- [#718: WebAssembly production target and certification architecture ](https://github.com/UOR-Foundation/lexlean/issues/718)
+- [#719: JavaScript production target and certification architecture ](https://github.com/UOR-Foundation/lexlean/issues/719)
+- [#720: Production array realization for console-model projections ](https://github.com/UOR-Foundation/lexlean/issues/720)
+- [#721: Stable preservation certificate identities and safe process reuse ](https://github.com/UOR-Foundation/lexlean/issues/721)
+
+Review findings and authorized dispositions belong to their respective RFCs. First-pass review is non-terminal; independent challenge and reconciliation precede any authorized disposition. See [Qortara Logic #565](https://github.com/MythologIQ-Labs-LLC/qortara-logic/issues/565) for the reusable profile and [#637](https://github.com/UOR-Foundation/lexlean/issues/637) for consumer remediation. No new local governance schema is established.
