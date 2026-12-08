@@ -49,6 +49,7 @@ guide	docs/DOCUMENTATION-CONTRIBUTIONS.md	honesty: audit-documentation (links, a
 guide	docs/LEAN-CONSUMER.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 guide	docs/proposals/external-contracts.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 guide	docs/proposals/floating-point.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
+guide	docs/proposals/hologram-games.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named by no other file
 guide	docs/proposals/verification-memo.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 guide	docs/proposals/verified-arrays.md	honesty: audit-documentation (links, anchors), audit-deferral, audit-source-authority; documentation: RP-03; named only by README.md and CHANGELOG.md prose
 fixture	examples/arrays/README.md	a file of an example project the examples recipe verifies and reproducibility rebuilds; audit-errors and audit-deferral scan its Markdown
