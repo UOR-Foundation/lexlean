@@ -16,6 +16,7 @@
 #   linux       LINUX_GATE            every job but Intel         Intel skipped
 #   intel       INTEL_COMPLETION      honesty and the Intel jobs  skipped
 #   docs        DOCS_ROUTE            honesty and docs            skipped
+#   governance  GOVERNANCE_ROUTE     docs (focused governance)  skipped
 #   stacked     DEVELOPMENT_SIGNAL    honesty and vv (`rest`)     skipped
 #   reuse       VERIFIED_TREE_REUSE   nothing                     skipped
 #   docs-reuse  DOCS_TREE_REUSE       nothing                     skipped
@@ -79,6 +80,7 @@ case "$event" in
     case "$pr_head" in cut/v*) allowed='FULL_GATE' ;; *)
       if [ "$pr_base" = main ]; then allowed='FULL_GATE'
       elif stacked_base "$pr_base"; then allowed='DEVELOPMENT_SIGNAL LINUX_GATE FULL_GATE DOCS_ROUTE'
+      elif [[ "$pr_base" == release/* ]]; then allowed='LINUX_GATE DOCS_ROUTE GOVERNANCE_ROUTE'
       else allowed='LINUX_GATE DOCS_ROUTE'; fi ;;
     esac
     ;;
@@ -96,6 +98,7 @@ case "$event" in
     case "$ref" in cut/v*) allowed='FULL_GATE VERIFIED_TREE_REUSE' ;; *)
       if [ -z "$dispatched_base" ] || [ "$dispatched_base" = main ]; then allowed='FULL_GATE VERIFIED_TREE_REUSE'
       elif stacked_base "$dispatched_base"; then allowed='DEVELOPMENT_SIGNAL LINUX_GATE FULL_GATE DOCS_ROUTE VERIFIED_TREE_REUSE'
+      elif [[ "$dispatched_base" == release/* ]]; then allowed='LINUX_GATE FULL_GATE DOCS_ROUTE GOVERNANCE_ROUTE VERIFIED_TREE_REUSE'
       else allowed='LINUX_GATE FULL_GATE DOCS_ROUTE VERIFIED_TREE_REUSE'; fi ;;
     esac
     ;;
@@ -129,7 +132,14 @@ case "$route" in
     expected=(plan honesty docs)
     ;;
   governance)
-    refuse 'governance route is not activated; focused receipt and reproducibility required'
+    [ "$full" = false ] && [ "$intel" = false ] && [ "$docs" = false ] && [ -z "$verified" ] \
+      && [[ "$baseline" =~ ^[0-9a-f]{40}$ ]] || refuse 'invalid governance route outputs'
+    receipt=GOVERNANCE_ROUTE
+    expected=(plan docs)
+    impact="$(dirname "${BASH_SOURCE[0]}")/../ci-impact.sh"
+    git fetch --quiet --no-tags origin "$baseline" || refuse 'governance baseline unavailable'
+    verdict=$(bash "$impact" governance-admit "$baseline" HEAD) || refuse 'governance scope or full baseline evidence refused'
+    [ "$verdict" = GOVERNANCE_SCOPE_VERIFIED ] || refuse 'invalid governance scope verdict'
     ;;
   stacked)
     [ "$full" = false ] && [ "$intel" = false ] && [ "$docs" = false ] || refuse 'route `stacked` with full, intel or docs'
@@ -196,6 +206,9 @@ done
 mkdir -p "$(dirname "$receipt_file")"
 classifier=''
 [ -z "$baseline" ] || classifier=$(git rev-parse --verify --quiet "$baseline:.github/ci-impact.sh" || true)
+if [ "$route" = governance ]; then
+  classifier=$(git rev-parse --verify "$baseline:.github/scripts/architecture_governance_scope.py") || refuse 'missing scope verifier identity'
+fi
 jq -n --arg receipt "$receipt" --arg route "$route" --arg baseline "$baseline" \
   --arg classifier "$classifier" --arg event "$event" \
   --arg verified "$verified" --arg sha "${GITHUB_SHA:-}" --arg run "${GITHUB_RUN_ID:-}" \

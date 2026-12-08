@@ -682,6 +682,29 @@ qualified_tree() {
   verified_tree_run "$(git rev-parse "$commit^2")" 1 linux
 }
 
+# Recheck governance scope using the exact baseline's verifier and its full
+# qualification evidence. Missing code, non-ancestry or any error refuses.
+governance_admit() (
+  local baseline=$1 candidate=$2 trusted file
+  [[ "$baseline" =~ ^[0-9a-f]{40}$ ]] || return 1
+  candidate=$(git rev-parse --verify "$candidate^{commit}") || return 1
+  git merge-base --is-ancestor "$baseline" "$candidate" || return 1
+  qualified_tree "$baseline" >/dev/null || return 1
+  trusted=$(mktemp -d) || return 1
+  trap 'rm -rf -- "$trusted"' EXIT
+  for file in architecture_impact architecture_governance_scope; do
+    git cat-file blob "$baseline:.github/scripts/$file.py" > "$trusted/$file.py" || return 1
+  done
+  python3 -I - "$trusted" "$baseline" "$candidate" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from architecture_governance_scope import verify
+if not verify(*sys.argv[2:]):
+    sys.exit(1)
+print('GOVERNANCE_SCOPE_VERIFIED')
+PY
+)
+
 # The verdict of this copy on BASELINE and CANDIDATE with the evidence it
 # reads (MODE `ci`, the gate; `repro`, the reproducibility recipe): `docs`
 # when this copy finds the tree of BASELINE qualified in full and the
@@ -893,6 +916,11 @@ repro_route() {
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 case "${1:-}" in
+  governance-admit)
+    [ "$#" -eq 3 ] || exit 2
+    repo=${REPO:?REPO names owner/name}
+    governance_admit "$2" "$3"
+    ;;
   classify)
     [ "$#" -eq 3 ] || { echo "usage: ci-impact.sh classify BASELINE CANDIDATE" >&2; exit 2; }
     classify "$2" "$3"
