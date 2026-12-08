@@ -37,8 +37,22 @@ pub struct Engine {
 /// project (its configuration and workspace as read), and the selection.
 type CheckKey = (Utf8PathBuf, Kappa, Selection);
 
-/// One shared check: what it is a check of, with what checking gave.
-type SharedCheck = (CheckKey, std::rc::Rc<(CheckedProject, Lock)>);
+/// One shared check: what it is a check of, with what checking gave, a
+/// refusal included (CL-55).
+type SharedCheck = (
+    CheckKey,
+    Result<std::rc::Rc<(CheckedProject, Lock)>, LexLeanError>,
+);
+
+/// A refusal again, for the next reader of a check shared within one
+/// request: its class and diagnostics, which are all an answer states of it.
+fn refusal_again(refusal: &LexLeanError) -> LexLeanError {
+    LexLeanError {
+        class: refusal.class,
+        diagnostics: refusal.diagnostics.clone(),
+        source: None,
+    }
+}
 
 /// A check kept from one `serve` request to the next: what it was computed
 /// over, and the result. It is used again only while every file it read
@@ -57,12 +71,27 @@ struct KeptCheck {
 /// How many checks `serve` keeps across requests: the most recent ones.
 const KEPT_CHECKS: usize = 8;
 
+/// A check refused while it linked: what it linked before the module it
+/// refused, kept so that the next check of the same project and selection
+/// resumes it (§23.4). It answers nothing by itself: a refusal is always
+/// checked again.
+struct RefusedCheck {
+    key: CheckKey,
+    resume: crate::link::Resume,
+}
+
+/// How many refused checks `serve` keeps: the most recent ones.
+const REFUSED_CHECKS: usize = 2;
+
 std::thread_local! {
     /// The checks shared within one `serve` request, when one is open.
     static SHARED: std::cell::RefCell<Option<Vec<SharedCheck>>> =
         const { std::cell::RefCell::new(None) };
     /// The checks kept across `serve` requests, the most recent last.
     static KEPT: std::cell::RefCell<Vec<KeptCheck>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The refused checks kept across `serve` requests, the most recent last.
+    static REFUSED: std::cell::RefCell<Vec<RefusedCheck>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// How many times this thread has checked a project.
     static CHECKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// How many checks this thread's answers asked for, kept or made.
@@ -629,22 +658,7 @@ fn render_build_inline(
     // §21.9: every declaration of a language-1.2 semantic module is named by
     // its content and the IDs of the project declarations it references.
     let declaration_rows = if project.config.language == "1.2" {
-        let semantic: Vec<(&str, &crate::ir::semantic::SemanticModule)> = checked
-            .modules
-            .iter()
-            .filter_map(|(name, module)| {
-                module
-                    .document
-                    .semantic
-                    .as_ref()
-                    .map(|semantic| (name.as_str(), semantic))
-            })
-            .collect();
-        crate::artifact::declaration_id::declaration_ids(
-            crate::compiler_semantics_id_for(&project.config.language),
-            &project.config.language,
-            &semantic,
-        )
+        crate::link::declaration_rows(&project.config.language, &checked.modules)
     } else {
         BTreeMap::new()
     };
@@ -1615,28 +1629,81 @@ impl Engine {
         .to_file_bytes())
     }
 
+    /// What a check of this project and `selection` is a check of.
+    fn check_key(&self, selection: &Selection) -> CheckKey {
+        (
+            self.project.root.clone(),
+            Kappa::of(format!("{:?}", self.project).as_bytes()),
+            selection.clone(),
+        )
+    }
+
+    /// The declaration rows (§21.9) of `module` in source order, from the
+    /// check of this project and `selection` that `serve` keeps; `None` as
+    /// for [`Self::kept_declaration`].
+    #[allow(dead_code)]
+    pub(crate) fn kept_declarations(
+        &self,
+        selection: &Selection,
+        module: &str,
+    ) -> Option<Vec<crate::artifact::declaration_id::DeclarationRow>> {
+        let key = self.check_key(selection);
+        KEPT.with(|kept| {
+            kept.borrow()
+                .iter()
+                .find(|entry| entry.key == key)?
+                .resume
+                .declarations(module)
+                .map(<[_]>::to_vec)
+        })
+    }
+
+    /// The declaration row (§21.9) of `name` in `module`, from the check of
+    /// this project and `selection` that `serve` keeps: its declaration ID,
+    /// as `build` publishes it, and its signature label. `None` outside
+    /// `serve`, before [`Self::checked_shared`] has checked the project in
+    /// this process, and for a declaration the project does not hold. The
+    /// readers are the facets that key what they keep by a declaration.
+    #[allow(dead_code)]
+    pub(crate) fn kept_declaration(
+        &self,
+        selection: &Selection,
+        module: &str,
+        name: &str,
+    ) -> Option<crate::artifact::declaration_id::DeclarationRow> {
+        let key = self.check_key(selection);
+        KEPT.with(|kept| {
+            kept.borrow()
+                .iter()
+                .find(|entry| entry.key == key)?
+                .resume
+                .declaration(module, name)
+                .cloned()
+        })
+    }
+
     /// The checked project for reading only. Inside [`share_checks`] one
     /// check of a project and selection is shared by every reader: the
     /// files cannot change between the facets of one `serve` request
-    /// (§23.4), so the second reader gets what the first computed.
+    /// (§23.4), so the second reader gets what the first computed, a
+    /// refusal included.
     pub(crate) fn checked_shared(
         &self,
         selection: &Selection,
     ) -> Result<std::rc::Rc<(CheckedProject, Lock)>, LexLeanError> {
-        let key = (
-            self.project.root.clone(),
-            Kappa::of(format!("{:?}", self.project).as_bytes()),
-            selection.clone(),
-        );
+        let key = self.check_key(selection);
         let held = SHARED.with(|shared| {
             shared.borrow().as_ref().and_then(|rows| {
                 rows.iter()
                     .find(|(row, _)| *row == key)
-                    .map(|(_, checked)| std::rc::Rc::clone(checked))
+                    .map(|(_, checked)| match checked {
+                        Ok(checked) => Ok(std::rc::Rc::clone(checked)),
+                        Err(refusal) => Err(refusal_again(refusal)),
+                    })
             })
         });
         if let Some(checked) = held {
-            return Ok(checked);
+            return checked;
         }
         ASKED.with(|asked| asked.set(asked.get() + 1));
         let sharing = SHARED.with(|shared| shared.borrow().is_some());
@@ -1683,23 +1750,56 @@ impl Engine {
             // longest prefix of its module order that is unchanged; its
             // modules are moved out of its project, which nothing else
             // holds once the request that asked for it is answered.
-            let mut resume = match stale {
-                Some(entry) => {
+            // A refused check of the same project and selection is the kept
+            // state when it is more recent than any accepted one.
+            let refused = REFUSED.with(|refused| {
+                let mut refused = refused.borrow_mut();
+                let at = refused.iter().position(|entry| entry.key == key)?;
+                Some(refused.remove(at))
+            });
+            let mut resume = match (refused, stale) {
+                (Some(entry), _) => entry.resume,
+                (None, Some(entry)) => {
                     let mut resume = entry.resume;
                     resume.modules = std::rc::Rc::try_unwrap(entry.checked)
                         .map(|(checked, _lock)| checked.modules)
                         .unwrap_or_default();
                     resume
                 }
-                None => crate::link::Resume::new(root.clone()),
+                (None, None) => crate::link::Resume::new(root.clone()),
             };
             let (result, observed) = crate::observe::record(&root, || {
                 self.checked_resuming(selection, &BTreeMap::new(), Some(&mut resume))
             });
             LINKED.with(|linked| linked.set(linked.get() + resume.linked));
-            // On an error nothing is kept, so the next check links every
-            // module.
-            let checked = std::rc::Rc::new(result?);
+            // A refused check keeps what it linked before the module it
+            // refused; the refusal itself is not kept, so the next request
+            // checks again and resumes from there (CL-53).
+            let checked = match result {
+                Ok(checked) => std::rc::Rc::new(checked),
+                Err(refusal) => {
+                    REFUSED.with(|refused| {
+                        let mut refused = refused.borrow_mut();
+                        refused.push(RefusedCheck {
+                            key: key.clone(),
+                            resume,
+                        });
+                        if refused.len() > REFUSED_CHECKS {
+                            refused.remove(0);
+                        }
+                    });
+                    // The other facets of the request read the same files,
+                    // so they share the refusal as they share an accepted
+                    // check: one elaboration for the request (CL-55).
+                    SHARED.with(|shared| {
+                        if let Some(rows) = shared.borrow_mut().as_mut() {
+                            rows.push((key, Err(refusal_again(&refusal))));
+                        }
+                    });
+                    return Err(refusal);
+                }
+            };
+            REFUSED.with(|refused| refused.borrow_mut().retain(|entry| entry.key != key));
             KEPT.with(|kept| {
                 let mut kept = kept.borrow_mut();
                 kept.push(KeptCheck {
@@ -1717,7 +1817,7 @@ impl Engine {
         };
         SHARED.with(|shared| {
             if let Some(rows) = shared.borrow_mut().as_mut() {
-                rows.push((key, std::rc::Rc::clone(&checked)));
+                rows.push((key, Ok(std::rc::Rc::clone(&checked))));
             }
         });
         Ok(checked)

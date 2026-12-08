@@ -1676,7 +1676,7 @@ statement = "lexlean production run runs a production root on Bytes arguments, e
 id = "CL-40"
 level = "build"
 suite = "cli-api"
-statement = "lexlean serve resumes a kept check that no longer holds after the longest prefix of its module order whose steps are unchanged, a step being keyed by the language, configuration, lock, lexicon closure, model artifacts, limits and selection and, chained over every step before it, by its module's name, normalized source, import keys and glossary uses: an edit to the last module in order links one module again, an edit to the first links every module, a module added or removed and a changed configuration link what a fresh check would, a refused check keeps nothing, and every answer is byte for byte the one a fresh process gives, the reuse showing only as modules_checked in timing."
+statement = "lexlean serve resumes a kept check that no longer holds: a module whose step is unchanged, a step being keyed by the language, configuration, lock, lexicon closure, model artifacts, limits and selection and by its module's name, normalized source, import keys and glossary uses, is not linked again while every module before it in order is the kept check's: an edit to the last module in order links one module again, a module added or removed and a changed configuration link what a fresh check would, a refused check keeps nothing, and every answer is byte for byte the one a fresh process gives, the reuse showing only as modules_checked in timing."
 
 [[id]]
 id = "CL-41"
@@ -1689,6 +1689,30 @@ id = "CL-48"
 level = "build"
 suite = "cli-api"
 statement = "lexlean serve keeps the bodies of its most recent answers and gives them again for the same media types and params only while every file the answer read, beneath the working directory or above it, holds the same κ-label, every path it looked for is still there or still absent, and the source roots list the same modules: a repeated question makes no check and computes no body, a refusal is kept as an answer is, and a changed file, a module that appears, another question and a configuration changed above the working directory are answered as a fresh process answers them, so every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as kept in timing."
+
+[[id]]
+id = "CL-49"
+level = "build"
+suite = "cli-api"
+statement = "On wasm32-wasip1 a kept instance of lexlean serve that answers the check and the projection of the production example holds at most 3584 pages of linear memory, 224 MiB, after every call, its first included, and holds after the last of a run of saves the pages it held after the first: what serve keeps from one request to the next is bounded, its most recent answers and checks, and every answer is byte for byte the one a fresh process gives."
+
+[[id]]
+id = "CL-50"
+level = "build"
+suite = "cli-api"
+statement = "lexlean serve does not link again a module of a kept check that has no production root while its own step is unchanged, each module it imports is the kept check's or was linked again to the same interface, which is its Lean name, its declarations, and its semantic declarations but the body of a definition and the proof of a theorem, its imports come in the same order, the next local identity is what it was, and what it counted still fits the limits; a module with production roots reads every module before it and is linked again when any of them is: an edit to a body links its module and the modules with production roots after it, an edit that adds or renames a declaration links also the modules that import its module, a module refused for a name that went is refused as a fresh process refuses it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing."
+
+[[id]]
+id = "CL-53"
+level = "build"
+suite = "cli-api"
+statement = "lexlean serve keeps, from a check refused while it links, the modules it linked or took from a kept check before the module it refused, and the next check of the same project and selection takes them as it takes those of an accepted kept check: the edit that fixes it links only that module and what reads it, and every answer is byte for byte the one a fresh process gives, natively and on WASI, the reuse showing only as modules_checked in timing."
+
+[[id]]
+id = "CL-55"
+level = "build"
+suite = "cli-api"
+statement = "The facets of one lexlean serve request share a check refused for its project and selection as they share an accepted one: the answer to a refused request is computed from one check, so its elaborations reads 1 where it read one for each facet that asked, the second facet makes no check and links no module, and every other member of every answer is byte for byte what it was, the same in a kept process, a kept WASI instance and a process of its own."
 
 [[id]]
 id = "SE-01"
