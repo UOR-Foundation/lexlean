@@ -522,7 +522,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Bundle.** `result.json`; `packages/<target>/<name>/` with `Cargo.toml`, `src/lib.rs`, `provenance.json` (`lexlean/rust-provenance/2`), and `package.json` (the `lexlean/rust-package/2` manifest); and `evidence/`: `attestation.json`, `compiler-input.json`, `preservation.json`, `program/R<i>.json`, `crate/R<i>.<target>.rs`, `certificates/<module path>.lex.tex` for certificates A, B, and E (their kernel data in the authoring notation, §17.17), and `gnaf/R<i>/request.json` and `certificate.json` where evidence was offered." (nil String))
+      (cons "**Bundle.** `result.json`; `packages/<target>/<name>/` with `Cargo.toml`, `src/lib.rs`, `provenance.json` (`lexlean/rust-provenance/2`), and `package.json` (the `lexlean/rust-package/2` manifest) for a Rust target, and for a language target (§17.24) LexLean's manifest as `lexlean-package.json` beside the language's own files (for `ts-std`, npm's `package.json` and `src/index.ts`), so each manifest is where its own tools expect it; and `evidence/`: `attestation.json`, `compiler-input.json`, `preservation.json`, `program/R<i>.json`, `crate/R<i>.<target>.rs`, `certificates/<module path>.lex.tex` for certificates A, B, and E (their kernel data in the authoring notation, §17.17), and `gnaf/R<i>/request.json` and `certificate.json` where evidence was offered." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
