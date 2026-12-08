@@ -12,10 +12,13 @@ Include the affected version, reproduction steps and impact. The Foundation
 policy defines acknowledgment, triage, patch, disclosure and incident-review
 timelines; this document does not change those obligations.
 
-## Local response and supported versions
+## Response
 
-The LexLean-specific triage assignment and supported-version policy remain
-NOT_ESTABLISHED. Obtain confirmation from the accountable maintainer and
-Foundation security authority. Do not infer that an old release is supported
-merely because its branch exists. Existing pinned-toolchain, kernel,
+The LexLean-specific triage assignment remains NOT_ESTABLISHED. Obtain
+confirmation from the accountable maintainer and Foundation security authority.
+
+## Supported versions
+
+The LexLean-specific supported-version policy remains NOT_ESTABLISHED.
+Do not infer that an old release is supported merely because its branch exists. Existing pinned-toolchain, kernel,
 qualification and release-evidence requirements are preserved.
