@@ -1766,7 +1766,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     assert!(
         classifier.contains("\ninventory_path=.github/documentation-inventory.tsv\n")
             && classifier.contains("    readme) [ \"$2\" = README.md ] ;;\n")
-            && classifier.contains("    guide) case \"$2\" in docs/*.md) return 0 ;; esac; return 1 ;;\n")
+            && classifier.contains("      case \"${2,,}\" in docs/readme.md|docs/adr|docs/adr/*|docs/architecture|docs/architecture/*) return 1 ;; esac\n      case \"$2\" in docs/*.md) return 0 ;; esac; return 1 ;;\n")
             && classifier.contains("    logo) [ \"$2\" = assets/lexlean-logo.png ] || [ \"$2\" = assets/lexlean-logo.svg ] ;;\n")
             && classifier.contains("  if ! load_inventory \"$base_tree\"; then\n"),
         "§9.4: the documentation paths are the audited ones; another needs its audit"
@@ -1958,6 +1958,51 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
             "docs/",
             ".github/scripts/test_architecture_coverage.py",
             "architecture coverage: report-only policy reader or synthetic test; not a docs-route authority",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_gate.py",
+            "protected admission policy classification",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_governance_scope.py",
+            "trusted governance scope exclusion",
+        ),
+        (
+            "README.md",
+            ".github/scripts/architecture_impact.py",
+            "architecture policy path classification",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_impact.py",
+            "architecture policy path classification",
+        ),
+        (
+            "README.md",
+            ".github/scripts/test_architecture_ci_routing.py",
+            "synthetic routing fixture",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_ci_routing.py",
+            "synthetic routing fixture",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_gate.py",
+            "synthetic admission fixture",
+        ),
+        (
+            "README.md",
+            ".github/scripts/test_architecture_impact.py",
+            "synthetic impact fixture",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_impact.py",
+            "synthetic impact fixture",
         ),
         // #629's relocker test (#644) writes a tracked `README.md` of its own
         // temporary repository to see the relocker put it back; it never
