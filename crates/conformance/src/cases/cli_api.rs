@@ -1296,6 +1296,9 @@ pub(crate) fn run(id: &str) {
         "CL-39" => super::wasi::serve_generated(),
         "CL-40" => super::wasi::serve_prefix_reuse(),
         "CL-48" => super::wasi::serve_kept_answers(),
+        "CL-49" => super::wasi::serve_memory_budget(),
+        "CL-50" => super::wasi::serve_interface_cutoff(),
+        "CL-53" => super::wasi::serve_refusal_resume(),
         other => panic!("no cli-api case is wired for {other}"),
     }
 }
