@@ -3129,6 +3129,8 @@ pub(crate) fn run(id: &str) {
                 "test_release_gate_partial_read.py",
                 "test_cut_land.py",
                 "test_documentation_inventory.py",
+                "test_architecture_coverage.py",
+                "test_architecture_intake.py",
                 "test_release_provenance.py",
                 "test_provenance_probe.py",
             ] {
@@ -5509,6 +5511,8 @@ fn regression_honesty(ci: &str) -> Result<(), String> {
         "          python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_cut_land.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_documentation_inventory.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_architecture_coverage.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_architecture_intake.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_release_provenance.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_provenance_probe.py'",
     );
