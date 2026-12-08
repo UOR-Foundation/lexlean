@@ -1,7 +1,7 @@
 spec = "lexlean/lock/4"
 language = "1.2"
-compiler_semantics = "blake3:34faaf4183872d049d0eadf439b061048cd438c29a30c21fb4458503c1aca79b"
-project_config_kappa = "blake3:7fd8b15a8eb481183ca24023a7d2934265f2ca5be008c2285695d395122800fe"
+compiler_semantics = "blake3:999911af43c2c96a4ba458f42bffba247e5753c9cbc7027c5c024c748ce46cc6"
+project_config_kappa = "blake3:6af37541637a5fb4b670fe100516846110112f7ae7abcba2dbf4e12439a49885"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 
 [[workspace_file]]
@@ -52,6 +52,6 @@ version = "1.0.0"
 kind = "path"
 source = "glossary/spec.titles"
 revision = "none"
-tree_kappa = "blake3:0b7da2db22932db41aa566780383c5947e872d0c8057626f93e0d58bf0b2cde3"
+tree_kappa = "blake3:37b7ee0d91a050bd0d8bc360260719358a640ee579146eb54cf7b1c55e6b31c0"
 manifest_kappa = "blake3:a60ba60fa413bee673f3c5ac62aa0861e477052a0c55cfe59518a86879094404"
 imports = ["lexlean.core@1.2.0", "lexlean.std.nat@1.2.0"]

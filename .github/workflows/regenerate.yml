@@ -175,7 +175,7 @@ jobs:
           set -euo pipefail
           cargo build -q -p lexlean
           L="$PWD/target/debug/lexlean"
-          for p in bootstrap stdlib compiler; do (cd "$p" && "$L" lock); done
+          for p in bootstrap stdlib compiler spec; do (cd "$p" && "$L" lock); done
       - name: Run the write recipes
         shell: bash
         env:
@@ -203,7 +203,7 @@ jobs:
           # Every writer refreshes the locks, because its recipes read them; one
           # writer reports them, or `combine` sees three parts write one path.
           if [ "${{ matrix.writer }}" != production-export ]; then
-            git reset -q -- bootstrap/lexlean.lock stdlib/lexlean.lock compiler/lexlean.lock
+            git reset -q -- bootstrap/lexlean.lock stdlib/lexlean.lock compiler/lexlean.lock spec/lexlean.lock
           fi
           # The staged change as a bounded patch set: no renames, so every
           # path a part touches is named; NUL-delimited paths, including

@@ -286,6 +286,36 @@ fn data_form_refusal(
     .with_span(span_of_range(path, atoms, data.range))
 }
 
+/// The span of declaration `index` of a semantic module written in the
+/// notation: from its first byte to its last, as
+/// [`crate::backend::semantic::notation_declaration_spans`] finds it in the
+/// normalized source. `None` when the module's declarations cannot be found
+/// there.
+fn declaration_span(
+    path: &str,
+    normalized: &str,
+    atoms: &[Atom],
+    range: AtomRange,
+    begin: usize,
+    index: usize,
+) -> Option<crate::diagnostic::Span> {
+    let (start, end) =
+        *crate::backend::semantic::notation_declaration_spans(normalized, "semanticmodule")?
+            .get(index)?;
+    let body = atoms.get(range.0).filter(|_| range.0 < range.1)?.byte_start;
+    if end <= start || start < body {
+        return None;
+    }
+    let first = notation_span(path, atoms, range, begin, start - body);
+    let last = notation_span(path, atoms, range, begin, end - 1 - body);
+    Some(crate::diagnostic::Span {
+        byte_end: last.byte_end,
+        line_end: last.line_end,
+        column_end: last.column_end,
+        ..first
+    })
+}
+
 /// The span of the byte `offset` into a verbatim body (the atoms of `range`),
 /// one scalar wide; the `\begin` atom when the body is empty.
 fn notation_span(
@@ -1483,15 +1513,31 @@ fn check_project_inline(
                         max_depth,
                     )
                     .map_err(|failure| {
+                        // A failure about one declaration is placed on its
+                        // lines when the module is written in the notation;
+                        // otherwise, and for the module as a whole, on the
+                        // module's data.
+                        let span = failure
+                            .declaration
+                            .filter(|_| ast.surface)
+                            .and_then(|index| {
+                                declaration_span(
+                                    &load.path,
+                                    &load.normalized,
+                                    &load.atoms,
+                                    ast.data.range,
+                                    ast.begin,
+                                    index,
+                                )
+                            })
+                            .unwrap_or_else(|| {
+                                span_of_range(&load.path, &load.atoms, ast.data.range)
+                            });
                         err(vec![Diagnostic::new(
                             failure.code,
                             format!("phase link: {}", failure.reason),
                         )
-                        .with_span(span_of_range(
-                            &load.path,
-                            &load.atoms,
-                            ast.data.range,
-                        ))])
+                        .with_span(span)])
                     })?,
                 )
             } else {
