@@ -155,7 +155,19 @@ jobs:
           git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
           trusted=$(mktemp -d)
           trap 'rm -rf "$trusted"' EXIT
-          for file in architecture_gate architecture_admission architecture_provider architecture_impact; do
+          # Initial installation must use the existing mandatory qualification.
+          # A partial installation is not a bootstrap and fails closed.
+          if ! git cat-file -e "$BASE_SHA:.github/scripts/architecture_gate.py" 2>/dev/null; then
+            for path in .github/scripts/architecture_admission.py .github/scripts/architecture_provider.py .github/scripts/architecture_impact.py .github/architecture-intake-baseline.json .github/workflows/architecture-admission.yml; do
+              if git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+                echo "::error::Incomplete protected admission installation"
+                exit 1
+              fi
+            done
+            echo "::notice::Protected admission not installed on trusted base; existing qualification remains mandatory"
+            exit 0
+          fi
+          for file in architecture_gate architecture_admission architecture_provider architecture_impact architecture_intake; do
             git show "$BASE_SHA:.github/scripts/$file.py" > "$trusted/$file.py"
           done
           git show "$BASE_SHA:.github/architecture-intake-baseline.json" > "$trusted/policy.json"

@@ -7,12 +7,23 @@ permissions:
 jobs:
   focused:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Check shell syntax
         run: bash -n .github/ci-impact.sh .github/ci-plan.sh .github/scripts/qualify-run.sh
       - name: Admission and provider regression tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_architecture_*.py' -v
+      - name: Documentation inventory and regression
+        run: |
+          python3 .github/scripts/check_documentation_inventory.py HEAD
+          python3 -m unittest discover -s .github/scripts -p 'test_documentation_inventory.py' -v
+      - name: Install pinned Rust
+        run: rustup toolchain install
+      - name: Modified conformance and documentation acceptance
+        run: |
+          set -euo pipefail
+          cargo test --locked -p repo-conformance --all-features --test conformance -- --exact conformance_rp_14 conformance_rp_03 conformance_rp_11 conformance_rp_12 --test-threads=1
