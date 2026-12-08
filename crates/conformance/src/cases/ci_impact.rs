@@ -1544,7 +1544,7 @@ pub(crate) fn impact_decisions() {
             outputs("stacked", "false", "false", "false"),
             vec!["plan", "honesty", "vv"],
             into_line.clone(),
-            "may earn only LINUX_GATE DOCS_ROUTE, not DEVELOPMENT_SIGNAL",
+            "may earn only LINUX_GATE DOCS_ROUTE GOVERNANCE_ROUTE, not DEVELOPMENT_SIGNAL",
         ),
         (
             "a pull request into main planned without Intel",
