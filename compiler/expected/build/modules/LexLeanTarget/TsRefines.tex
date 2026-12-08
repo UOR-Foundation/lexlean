@@ -1,0 +1,182 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\begin{document}
+\section*{Semantic declarations}
+\subsection*{\texttt{tsNat}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{((!(LexLeanCollections.lessThan (number) (0) : Bool)) \&\& (LexLeanCollections.lessThan (number) (18446744073709551616) : Bool))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{tsInt}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{((!(LexLeanCollections.lessThan (number) ((LexLeanRuntime.negate ((9223372036854775808 : Int)) : Int)) : Bool)) \&\& (!(LexLeanCollections.lessThan ((9223372036854775807 : Int)) (number) : Bool)))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{tsNatSub}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Nat}.\par
+\noindent Definition: \texttt{(if (Nat.blt (a) (b)) then 0 else (LexLeanRuntime.subtract (a) (b) : Nat))}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{tsNatQuot}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat) (zero : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Nat}.\par
+\noindent Definition: \texttt{(if (LexLeanRuntime.equal (b) (0) : Bool) then zero else (LexLeanRuntime.quotient (a) (b) (0) : Nat))}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{tsNatRem}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat) (zero : Nat)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Nat}.\par
+\noindent Definition: \texttt{(if (LexLeanRuntime.equal (b) (0) : Bool) then zero else (LexLeanRuntime.remainder (a) (b) (0) : Nat))}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{tsFits}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(low : Int) (high : Int) (number : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Bool}.\par
+\noindent Definition: \texttt{((!(LexLeanCollections.lessThan (number) (low) : Bool)) \&\& (!(LexLeanCollections.lessThan (high) (number) : Bool)))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{tsIntQuot}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int) (zero : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Int}.\par
+\noindent Definition: \texttt{(if ((!(LexLeanCollections.lessThan (b) ((0 : Int)) : Bool)) \&\& (!(LexLeanCollections.lessThan ((0 : Int)) (b) : Bool))) then zero else (LexLeanRuntime.quotient (a) (b) ((0 : Int)) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{tsIntRem}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int) (zero : Int)}.\par
+\noindent Execution: executable, non-escaping closures only.\par
+\noindent Type: \texttt{Int}.\par
+\noindent Definition: \texttt{(if ((!(LexLeanCollections.lessThan (b) ((0 : Int)) : Bool)) \&\& (!(LexLeanCollections.lessThan ((0 : Int)) (b) : Bool))) then zero else (LexLeanRuntime.remainder (a) (b) ((0 : Int)) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
+\subsection*{\texttt{refines\_nat\_complete}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Nat)}.\par
+\noindent Statement: \texttt{((LexLeanTarget.CoreSpec.inNat64 (number) = true) -> (tsNat (number) = true))}.\par
+\noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_nat\_sound}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Nat)}.\par
+\noindent Statement: \texttt{((tsNat (number) = true) -> (LexLeanTarget.CoreSpec.inNat64 (number) = true))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_int}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsInt (number) = LexLeanTarget.CoreSpec.inInt64 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_natAdd\_complete}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Statement: \texttt{((LexLeanTarget.CoreSpec.inNat64 ((a + b)) = true) -> (tsNat ((a + b)) = true))}.\par
+\noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_natAdd\_sound}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Statement: \texttt{((tsNat ((a + b)) = true) -> (LexLeanTarget.CoreSpec.inNat64 ((a + b)) = true))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_natMul\_complete}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Statement: \texttt{((LexLeanTarget.CoreSpec.inNat64 ((LexLeanRuntime.multiply (a) (b) : Nat)) = true) -> (tsNat ((LexLeanRuntime.multiply (a) (b) : Nat)) = true))}.\par
+\noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_natMul\_sound}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Statement: \texttt{((tsNat ((LexLeanRuntime.multiply (a) (b) : Nat)) = true) -> (LexLeanTarget.CoreSpec.inNat64 ((LexLeanRuntime.multiply (a) (b) : Nat)) = true))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_natSub}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat)}.\par
+\noindent Statement: \texttt{(tsNatSub (a) (b) = LexLeanTarget.CoreSpec.natSub (a) (b))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_natQuot}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat) (zero : Nat)}.\par
+\noindent Statement: \texttt{(tsNatQuot (a) (b) (zero) = LexLeanTarget.CoreSpec.natQuot (a) (b) (zero))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_natRem}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (b : Nat) (zero : Nat)}.\par
+\noindent Statement: \texttt{(tsNatRem (a) (b) (zero) = LexLeanTarget.CoreSpec.natRem (a) (b) (zero))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_intAdd}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int)}.\par
+\noindent Statement: \texttt{(tsInt ((LexLeanRuntime.subtract (a) ((LexLeanRuntime.negate (b) : Int)) : Int)) = LexLeanTarget.CoreSpec.inInt64 ((LexLeanRuntime.subtract (a) ((LexLeanRuntime.negate (b) : Int)) : Int)))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_intSub}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int)}.\par
+\noindent Statement: \texttt{(tsInt ((LexLeanRuntime.subtract (a) (b) : Int)) = LexLeanTarget.CoreSpec.inInt64 ((LexLeanRuntime.subtract (a) (b) : Int)))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_intNeg}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Int)}.\par
+\noindent Statement: \texttt{(tsInt ((LexLeanRuntime.negate (a) : Int)) = LexLeanTarget.CoreSpec.inInt64 ((LexLeanRuntime.negate (a) : Int)))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_u8}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((0 : Int)) ((255 : Int)) (number) = LexLeanTarget.CoreSpec.inU8 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_u16}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((0 : Int)) ((65535 : Int)) (number) = LexLeanTarget.CoreSpec.inU16 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_u32}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((0 : Int)) ((4294967295 : Int)) (number) = LexLeanTarget.CoreSpec.inU32 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_u64}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((0 : Int)) ((18446744073709551615 : Int)) (number) = LexLeanTarget.CoreSpec.inU64 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_i8}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((LexLeanRuntime.negate ((128 : Int)) : Int)) ((127 : Int)) (number) = LexLeanTarget.CoreSpec.inI8 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_i16}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((LexLeanRuntime.negate ((32768 : Int)) : Int)) ((32767 : Int)) (number) = LexLeanTarget.CoreSpec.inI16 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_i32}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((LexLeanRuntime.negate ((2147483648 : Int)) : Int)) ((2147483647 : Int)) (number) = LexLeanTarget.CoreSpec.inI32 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{fits\_i64}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(number : Int)}.\par
+\noindent Statement: \texttt{(tsFits ((LexLeanRuntime.negate ((9223372036854775808 : Int)) : Int)) ((9223372036854775807 : Int)) (number) = LexLeanTarget.CoreSpec.inInt64 (number))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_intMul}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int)}.\par
+\noindent Statement: \texttt{(tsInt ((LexLeanRuntime.multiply (a) (b) : Int)) = LexLeanTarget.CoreSpec.inInt64 ((LexLeanRuntime.multiply (a) (b) : Int)))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_intQuot\_value}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int) (zero : Int)}.\par
+\noindent Statement: \texttt{(tsIntQuot (a) (b) (zero) = (LexLeanRuntime.quotient (a) (b) (zero) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
+\subsection*{\texttt{refines\_intRem\_value}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Int) (b : Int) (zero : Int)}.\par
+\noindent Statement: \texttt{(tsIntRem (a) (b) (zero) = (LexLeanRuntime.remainder (a) (b) (zero) : Int))}.\par
+\noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
+\end{document}

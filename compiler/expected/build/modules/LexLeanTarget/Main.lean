@@ -3,6 +3,7 @@ public import Init
 public import LexLeanTarget.BudgetOracle
 public import LexLeanTarget.Certification
 public import LexLeanTarget.CoreSemantics
+public import LexLeanTarget.CoreSpec
 public import LexLeanTarget.CoreSyntax
 public import LexLeanTarget.Gnaf
 public import LexLeanTarget.GnafCertificates
@@ -18,6 +19,7 @@ public import LexLeanTarget.TargetFixtures
 public import LexLeanTarget.TargetOracle
 public import LexLeanTarget.TargetSemantics
 public import LexLeanTarget.TargetSyntax
+public import LexLeanTarget.TsRefines
 set_option autoImplicit false
 set_option maxRecDepth 100000
 set_option maxHeartbeats 1000000000

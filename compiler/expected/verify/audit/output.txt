@@ -651,6 +651,28 @@
 'LexLeanTarget.CoreSemantics.rhs' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanTarget.CoreSemantics.run' depends on axioms: [propext, Classical.choice, Quot.sound]
 'LexLeanTarget.CoreSemantics.selectArm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanTarget.CoreSpec.inI16' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inI32' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inI8' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inInt64' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inNat64' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inU16' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inU32' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inU64' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.inU8' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intAdd' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intChecked' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intMul' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intNeg' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intQuot' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intRem' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intSub' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.intWithin' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.natAdd' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.natMul' depends on axioms: [propext]
+'LexLeanTarget.CoreSpec.natQuot' does not depend on any axioms
+'LexLeanTarget.CoreSpec.natRem' does not depend on any axioms
+'LexLeanTarget.CoreSpec.natSub' does not depend on any axioms
 'LexLeanTarget.CoreSyntax.Arm' does not depend on any axioms
 'LexLeanTarget.CoreSyntax.ArmShape' does not depend on any axioms
 'LexLeanTarget.CoreSyntax.Atom' does not depend on any axioms
@@ -2379,3 +2401,35 @@
 'LexLeanTarget.TargetSyntax.Shape' does not depend on any axioms
 'LexLeanTarget.TargetSyntax.Ty' does not depend on any axioms
 'LexLeanTarget.TargetSyntax.Value' does not depend on any axioms
+'LexLeanTarget.TsRefines.fits_i16' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.fits_i32' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.fits_i64' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.fits_i8' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.fits_u16' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.fits_u32' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.fits_u64' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.fits_u8' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_int' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_intAdd' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_intMul' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_intNeg' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_intQuot_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanTarget.TsRefines.refines_intRem_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanTarget.TsRefines.refines_intSub' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_natAdd_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanTarget.TsRefines.refines_natAdd_sound' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_natMul_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanTarget.TsRefines.refines_natMul_sound' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_natQuot' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_natRem' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_natSub' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.refines_nat_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+'LexLeanTarget.TsRefines.refines_nat_sound' depends on axioms: [propext, Quot.sound]
+'LexLeanTarget.TsRefines.tsFits' depends on axioms: [propext]
+'LexLeanTarget.TsRefines.tsInt' depends on axioms: [propext]
+'LexLeanTarget.TsRefines.tsIntQuot' depends on axioms: [propext]
+'LexLeanTarget.TsRefines.tsIntRem' depends on axioms: [propext]
+'LexLeanTarget.TsRefines.tsNat' depends on axioms: [propext]
+'LexLeanTarget.TsRefines.tsNatQuot' does not depend on any axioms
+'LexLeanTarget.TsRefines.tsNatRem' does not depend on any axioms
+'LexLeanTarget.TsRefines.tsNatSub' does not depend on any axioms
