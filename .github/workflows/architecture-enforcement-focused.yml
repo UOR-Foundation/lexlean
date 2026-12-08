@@ -1,7 +1,7 @@
 name: architecture-enforcement-focused
 on:
   push:
-    branches: [governance/architecture-admission-pilot]
+    branches: [governance/architecture-admission-pilot, staging/712-delivery-controls]
 permissions:
   contents: read
 jobs:
@@ -12,5 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check shell syntax
+        run: bash -n .github/ci-impact.sh .github/ci-plan.sh .github/scripts/qualify-run.sh
       - name: Admission and provider regression tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_architecture_*.py' -v
