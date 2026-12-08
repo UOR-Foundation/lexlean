@@ -283,7 +283,13 @@ pub fn ts_std_registry() {
     );
     assert_eq!(
         ts_std.renderer,
-        ts::renderer_digest(),
+        // One recipe for every language (the printer, the lowering, the
+        // target's own sources and its language module), computed once.
+        lexlean::calculus::language::language_target("ts-std")
+            .expect("PD-11: ts-std is a language target")
+            .kappas()
+            .expect("PD-11: the descriptor's digests")
+            .1,
         "PD-11: the renderer's κ-label"
     );
     let project = P::copy_example("production");
