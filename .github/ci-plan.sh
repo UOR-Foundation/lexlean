@@ -150,9 +150,61 @@ documentation_baseline() {
   return 1
 }
 
-# Disabled until protected baseline explicitly enables the new route.
+# A governance route rests on a fully qualified tree and the scope checker
+# that tree commits, never on a candidate's copy or its PR declarations.
 governance_baseline() {
-  return 1
+  local baseline candidate verdict trusted file
+  impact_baseline=''
+  baseline=$(first_qualified_ancestor qualified_tree docs_lineage) || return 1
+  candidate=$(git rev-parse --verify 'HEAD^{commit}') || return 1
+  trusted=$(mktemp -d) || return 1
+  verdict=$(
+    for file in architecture_impact architecture_governance_scope; do
+      git cat-file blob "$baseline:.github/scripts/$file.py" > "$trusted/$file.py" || exit 1
+    done
+    # The existing scope classifier is deliberately broader than CI routing.
+    # Only regular Markdown records and guides may take this narrower route.
+    python3 -I - "$trusted" "$baseline" "$candidate" <<'PY'
+import re
+import subprocess
+import sys
+
+trusted, base, head = sys.argv[1:]
+sys.path.insert(0, trusted)
+from architecture_governance_scope import verify
+
+raw = subprocess.check_output(['git', 'diff-tree', '-r', '--raw', '-z', '--no-renames', base, head, '--'])
+records = raw.split(b'\0')
+if records[-1] or len(records) < 3 or (len(records) - 1) % 2:
+    sys.exit(1)
+for meta, path in zip(records[:-1:2], records[1:-1:2]):
+    if not re.fullmatch(rb':(?:100644 100644 [0-9a-f]+ [0-9a-f]+ M|000000 100644 [0-9a-f]+ [0-9a-f]+ A)', meta):
+        sys.exit(1)
+    if not re.fullmatch(rb'(?:README\.md|ARCHITECTURE_INDEX\.md|GOVERNANCE\.md|docs/README\.md|docs/(?:adr|architecture|guides)/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.md)', path):
+        sys.exit(1)
+    if any(p.endswith(b'.') or re.fullmatch(rb'(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])', p.split(b'.')[0].upper()) for p in path.split(b'/')):
+        sys.exit(1)
+# Refuse case-fold collisions, including directory aliases, in the candidate.
+listing = subprocess.check_output(['git', 'ls-tree', '-r', '-z', '--name-only', head])
+seen = {}
+for path in listing.split(b'\0'):
+    if not path:
+        continue
+    prefix = b''
+    for part in path.split(b'/'):
+        prefix += b'/' + part
+        key = prefix.lower()
+        if key in seen and seen[key] != prefix:
+            sys.exit(1)
+        seen[key] = prefix
+if not verify(base, head):
+    sys.exit(1)
+print('GOVERNANCE_SCOPE_VERIFIED')
+PY
+  ) || verdict=''
+  rm -rf -- "$trusted"
+  [ "$verdict" = GOVERNANCE_SCOPE_VERIFIED ] || return 1
+  impact_baseline=$baseline
 }
 
 # The documentation route, with its summary.
