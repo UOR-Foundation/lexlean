@@ -911,10 +911,11 @@ pub fn run_part(
                     // simulates the lowered program.
                     let mut renderings = Vec::new();
                     for row in &root.report.targets {
-                        let profile = crate::calculus::rust::Profile::named(&row.target)
-                            .ok_or_else(|| {
-                                fail(internal(format!("`{}` is not a Rust profile", row.target)))
-                            })?;
+                        // `ts-std` has no certificate B (uncertified slice).
+                        let Some(profile) = crate::calculus::rust::Profile::named(&row.target)
+                        else {
+                            continue;
+                        };
                         let rendered = crate::calculus::rust::lower(&lowered.program, profile)
                             .map_err(|reason| {
                                 fail(internal(format!(
@@ -1039,11 +1040,12 @@ pub fn run_part(
                 .map_err(fail)?;
             certified.push(CertifiedRoot {
                 root: root.report.root.clone(),
-                targets: root
-                    .report
-                    .targets
+                // The targets the root is certified on: each has certificate
+                // B and E above. A language target (§17.24) has neither, and
+                // the record does not name it.
+                targets: renderings
                     .iter()
-                    .map(|row| row.target.clone())
+                    .map(|rendering| rendering.target.clone())
                     .collect(),
                 certificate: generated,
                 program,
