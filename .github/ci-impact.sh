@@ -113,7 +113,11 @@ documentation_class() {
   case "$1" in
     readme) [ "$2" = README.md ] ;;
     # Git names no path with a `.` or `..` component, so a prefix is a tree.
-    guide) case "$2" in docs/*.md) return 0 ;; esac; return 1 ;;
+    guide)
+      # Architecture records are policy, not descriptive guides; case aliases
+      # cannot turn a policy record into a documentation-only change.
+      case "${2,,}" in docs/readme.md|docs/adr|docs/adr/*|docs/architecture|docs/architecture/*) return 1 ;; esac
+      case "$2" in docs/*.md) return 0 ;; esac; return 1 ;;
     logo) [ "$2" = assets/lexlean-logo.png ] || [ "$2" = assets/lexlean-logo.svg ] ;;
     *) return 1 ;;
   esac
@@ -678,6 +682,34 @@ qualified_tree() {
   verified_tree_run "$(git rev-parse "$commit^2")" 1 linux
 }
 
+# Recheck governance scope using the exact baseline's verifier and its full
+# qualification evidence. Missing code, non-ancestry or any error refuses.
+governance_admit() (
+  local baseline=$1 candidate=$2 mode=${3:-ci} trusted file
+  [[ "$baseline" =~ ^[0-9a-f]{40}$ ]] || return 1
+  candidate=$(git rev-parse --verify "$candidate^{commit}") || return 1
+  git merge-base --is-ancestor "$baseline" "$candidate" || return 1
+  qualified_tree "$baseline" >/dev/null || return 1
+  case "$mode" in
+    ci) ;;
+    repro) repro_verified "$baseline" >/dev/null || return 1 ;;
+    *) return 1 ;;
+  esac
+  trusted=$(mktemp -d) || return 1
+  trap 'rm -rf -- "$trusted"' EXIT
+  for file in architecture_impact architecture_governance_scope; do
+    git cat-file blob "$baseline:.github/scripts/$file.py" > "$trusted/$file.py" || return 1
+  done
+  python3 -I - "$trusted" "$baseline" "$candidate" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from architecture_governance_scope import verify
+if not verify(*sys.argv[2:]):
+    sys.exit(1)
+print('GOVERNANCE_SCOPE_VERIFIED')
+PY
+)
+
 # The verdict of this copy on BASELINE and CANDIDATE with the evidence it
 # reads (MODE `ci`, the gate; `repro`, the reproducibility recipe): `docs`
 # when this copy finds the tree of BASELINE qualified in full and the
@@ -876,6 +908,11 @@ repro_route() {
       printf 'Documentation route: the tree differs from the tree of %s, whose whole recipe passed, only in documentation paths. The crate is packaged twice instead; no example is rebuilt (receipt DOCS_ROUTE, never the whole recipe).\n' "$baseline" >> "$summary"
       return 0
     fi
+    if [ "$event" = pull_request ] && [ "$(governance_admit "$baseline" HEAD repro)" = GOVERNANCE_SCOPE_VERIFIED ]; then
+      printf 'route=governance\nbaseline=%s\n' "$baseline" >> "$out"
+      printf 'Governance-only reproducibility against %s; not the whole recipe.\n' "$baseline" >> "$summary"
+      return 0
+    fi
     printf 'route=full\nbaseline=\n' >> "$out"
     printf 'The whole recipe: %s\n' "${verdict#full$'\t'}" >> "$summary"
     return 0
@@ -889,6 +926,16 @@ repro_route() {
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 case "${1:-}" in
+  governance-admit)
+    [ "$#" -eq 3 ] || exit 2
+    repo=${REPO:?REPO names owner/name}
+    governance_admit "$2" "$3"
+    ;;
+  governance-repro-admit)
+    [ "$#" -eq 3 ] || exit 2
+    repo=${REPO:?REPO names owner/name}
+    governance_admit "$2" "$3" repro
+    ;;
   classify)
     [ "$#" -eq 3 ] || { echo "usage: ci-impact.sh classify BASELINE CANDIDATE" >&2; exit 2; }
     classify "$2" "$3"

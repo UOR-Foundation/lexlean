@@ -100,13 +100,20 @@ def portable(path: str) -> bool:
     )
 
 
+def architecture_record(path: str) -> bool:
+    lower = path.lower()
+    return lower in ("docs/readme.md", "docs/adr", "docs/architecture") or lower.startswith(
+        ("docs/adr/", "docs/architecture/")
+    )
+
+
 def fits(klass: str, path: str) -> bool:
     """The shape of path each documentation class may hold, as the classifier
     (`documentation_class` in `.github/ci-impact.sh`) confines it."""
     if klass == "readme":
         return path == "README.md"
     if klass == "guide":
-        return path.startswith("docs/") and path.endswith(".md")
+        return path.startswith("docs/") and path.endswith(".md") and not architecture_record(path)
     if klass == "logo":
         return path in LOGOS
     return False
@@ -197,6 +204,8 @@ def check(commit: str) -> tuple[list[str], Counter]:
                 problems.append(f"{path}: classed `{klass}` but of mode {entries[path]}, not a regular file of mode 100644")
     for path in sorted(entries):
         shape = documentation_shape(path)
+        if architecture_record(path) and (rows.get(path) != "contract" or entries[path] != "100644"):
+            problems.append(f"{path}: architecture record requires contract class and regular mode 100644")
         if is_doclike(path) and path not in rows:
             problems.append(f"{path!r}: looks like documentation and the inventory does not class it")
         elif shape and rows.get(path) != shape:

@@ -126,6 +126,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       full: ${{ steps.plan.outputs.full }}
       rows: ${{ steps.plan.outputs.rows }}
@@ -141,6 +142,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
+      - name: Protected admission preflight
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          trusted=$(mktemp -d)
+          trap 'rm -rf "$trusted"' EXIT
+          # Initial installation must use the existing mandatory qualification.
+          # A partial installation is not a bootstrap and fails closed.
+          if ! git cat-file -e "$BASE_SHA:.github/scripts/architecture_gate.py" 2>/dev/null; then
+            for path in .github/scripts/architecture_admission.py .github/scripts/architecture_provider.py .github/scripts/architecture_impact.py .github/architecture-intake-baseline.json .github/workflows/architecture-admission.yml; do
+              if git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+                echo "::error::Incomplete protected admission installation"
+                exit 1
+              fi
+            done
+            echo "::notice::Protected admission not installed on trusted base; existing qualification remains mandatory"
+            exit 0
+          fi
+          for file in architecture_gate architecture_admission architecture_provider architecture_impact architecture_intake; do
+            git show "$BASE_SHA:.github/scripts/$file.py" > "$trusted/$file.py"
+          done
+          git show "$BASE_SHA:.github/architecture-intake-baseline.json" > "$trusted/policy.json"
+          python3 "$trusted/architecture_gate.py" --policy "$trusted/policy.json" --repo "$GITHUB_REPOSITORY" --pr "$PR" --base "$BASE_SHA" --head "$HEAD_SHA"
       - name: Decide what this run is
         id: plan
         shell: bash
@@ -210,6 +241,8 @@ jobs:
           python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'
           python3 -m unittest discover -s .github/scripts -p 'test_cut_land.py'
           python3 -m unittest discover -s .github/scripts -p 'test_documentation_inventory.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_architecture_coverage.py'
+          python3 -m unittest discover -s .github/scripts -p 'test_architecture_intake.py'
           python3 -m unittest discover -s .github/scripts -p 'test_release_provenance.py'
           python3 -m unittest discover -s .github/scripts -p 'test_provenance_probe.py'
       # The recorder's kernel path needs root (fanotify). Advisory like the
@@ -1900,21 +1933,41 @@ jobs:
   docs:
     name: documentation
     needs: [plan]
-    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}
+    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true' || needs.plan.outputs.route == 'governance') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify focused governance scope
+        if: ${{ needs.plan.outputs.route == 'governance' }}
+        shell: bash
+        env:
+          BASELINE: ${{ needs.plan.outputs.baseline }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$BASELINE" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --quiet --no-tags origin "$BASELINE"
+          test "$(bash .github/ci-impact.sh governance-admit "$BASELINE" HEAD)" = GOVERNANCE_SCOPE_VERIFIED
+          mkdir -p ci-evidence
+          python3 -m unittest discover -s .github/scripts -p 'test_architecture_*.py' -v 2>&1 | tee ci-evidence/governance.txt
       # Every tracked path that looks like documentation is classed, and no
       # reader outside the route's audits reads a documentation path: the
       # inventory a later classification reads as its baseline's is true.
       - name: Check the documentation inventory
+        if: ${{ needs.plan.outputs.route != 'governance' }}
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python3 .github/scripts/check_documentation_inventory.py HEAD
       - name: Install the pinned Rust toolchain
+        if: ${{ needs.plan.outputs.route != 'governance' }}
         run: rustup toolchain install
       - name: Run the documentation cases outside honesty
+        if: ${{ needs.plan.outputs.route != 'governance' }}
         shell: bash
         run: |
           set -euo pipefail

@@ -1,0 +1,35 @@
+"""Conservative impact classification from Git objects, not PR declarations."""
+import subprocess
+import re
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+def classify(base, head):
+    for rev in (base, head):
+        if not re.fullmatch("[0-9a-f]{40}", rev) or git("cat-file","-t",rev).strip() != b"commit":
+            raise ValueError("invalid revision")
+    raw = git("diff","--raw","-z","--no-renames",base,head,"--").split(b"\0")
+    if raw[-1] != b"" or (len(raw)-1)%2:
+        raise ValueError("invalid diff")
+    kinds=set()
+    for meta, name in zip(raw[:-1:2],raw[1:-1:2]):
+        path=name.decode("utf-8")
+        fields=meta.decode("ascii").split()
+        if len(fields)!=5 or fields[0][1:] not in ("000000","100644") or fields[1] not in ("000000","100644"):
+            return "unknown"
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*",path) or any(x in (".","..") for x in path.split("/")):
+            return "unknown"
+        if path in ("README.md",) or path.startswith("docs/guides/"):
+            kinds.add("docs")
+        elif path.startswith(("docs/adr/","docs/architecture/")) or path in ("ARCHITECTURE_INDEX.md","GOVERNANCE.md","docs/README.md"):
+            kinds.add("governance")
+        elif path.startswith(("crates/","spec/","model/","expected/")) or path in ("Cargo.toml","Cargo.lock","SPEC.md","CONFORMANCE.md","ERRORS.md"):
+            kinds.add("functional")
+        else:
+            return "unknown"
+    if not kinds:
+        return "unknown"
+    if kinds <= {"docs","governance"}:
+        return "governance" if "governance" in kinds else "docs"
+    return "functional" if kinds == {"functional"} else "mixed"

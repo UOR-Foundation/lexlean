@@ -2777,7 +2777,10 @@ pub(crate) fn run(id: &str) {
             let mut honesty_conditions = 0;
             let mut draft_conditions = 0;
             let mut route_conditions = 0;
-            for (index, line) in jobs
+            let mut admission_conditions = 0;
+            let mut governance_conditions = 0;
+            let mut ordinary_docs_conditions = 0;
+            for (index, (job_key, line)) in jobs
                 .iter()
                 .filter(|(key, _)| {
                     !key.starts_with("intel-")
@@ -2785,7 +2788,7 @@ pub(crate) fn run(id: &str) {
                         && !key.starts_with("macos-")
                         && !key.starts_with("linux-arm-")
                 })
-                .flat_map(|(_, body)| body.lines())
+                .flat_map(|(key, body)| body.lines().map(move |line| (key.as_str(), line)))
                 .enumerate()
             {
                 if line.trim_start().starts_with("if:") {
@@ -2805,10 +2808,13 @@ pub(crate) fn run(id: &str) {
                         // The documentation route's job and the final
                         // qualification (§9.4, #598), each read whole by
                         // `ci_impact::impact_workflows`.
-                        "    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}"
+                        "    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true' || needs.plan.outputs.route == 'governance') }}"
                         | "    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}" => {
                             route_conditions += 1
                         }
+                        "        if: github.event_name == 'pull_request'" if job_key == "plan" => admission_conditions += 1,
+                        "        if: ${{ needs.plan.outputs.route == 'governance' }}" if job_key == "docs" => governance_conditions += 1,
+                        "        if: ${{ needs.plan.outputs.route != 'governance' }}" if job_key == "docs" => ordinary_docs_conditions += 1,
                         other => panic!(
                             "ci.yml:{}: a condition other than a step's `!cancelled()` or a job's condition on the plan: {other}",
                             index + 1
@@ -2844,6 +2850,9 @@ pub(crate) fn run(id: &str) {
                 bootstrap_conditions, 1,
                 "the bootstrap legs run when the plan names one"
             );
+            assert_eq!(admission_conditions, 1, "only the plan has the protected PR preflight");
+            assert_eq!(governance_conditions, 1, "one focused governance step");
+            assert_eq!(ordinary_docs_conditions, 3, "three ordinary documentation steps");
             assert_eq!(honesty_conditions, 1, "honesty follows a successful plan");
             assert_eq!(draft_conditions, 1, "drafts skip all runner-backed CI");
             assert_eq!(
@@ -3120,6 +3129,8 @@ pub(crate) fn run(id: &str) {
                 "test_release_gate_partial_read.py",
                 "test_cut_land.py",
                 "test_documentation_inventory.py",
+                "test_architecture_coverage.py",
+                "test_architecture_intake.py",
                 "test_release_provenance.py",
                 "test_provenance_probe.py",
             ] {
@@ -5500,6 +5511,8 @@ fn regression_honesty(ci: &str) -> Result<(), String> {
         "          python3 -m unittest discover -s .github/scripts -p 'test_release_gate_partial_read.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_cut_land.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_documentation_inventory.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_architecture_coverage.py'\n",
+        "          python3 -m unittest discover -s .github/scripts -p 'test_architecture_intake.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_release_provenance.py'\n",
         "          python3 -m unittest discover -s .github/scripts -p 'test_provenance_probe.py'",
     );

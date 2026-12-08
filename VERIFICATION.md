@@ -56,8 +56,10 @@ repository-wide walker: what it reads, under which extension filter, and in whic
 | Path | Readers | Where they run |
 | --- | --- | --- |
 | `README.md` | `audit-deferral`, the R2 vocabulary (`crates/conformance/src/meta.rs`), `audit-documentation`; RP-11 (capability claims); RP-12 (the crate package ships it as `readme`) | honesty; `documentation` |
-| `docs/**/*.md`, a file Git already tracks, edited in place | `audit-documentation`; RP-03 (the names Git tracks) | honesty; `documentation` |
+| Descriptive `docs/**/*.md`, excluding reserved architecture records, edited in place | `audit-documentation`; RP-03 (the names Git tracks) | honesty; `documentation` |
 | `assets/lexlean-logo.png`, `.svg` | `audit-documentation` (README.md's image names the PNG; each logo keeps its type: the PNG signature, an SVG of UTF-8 text with an `<svg>` element and no script); RP-03 (the §7 tree names the SVG; the names Git tracks) | honesty; `documentation` |
+
+Architecture owner and decision records (`docs/README.md`, `docs/adr/`, `docs/architecture/`, including case variants) are contracts of the full gate. The inventory checker must reject a `guide` row for such a path; planted additions, modifications, deletions and renames must refuse the documentation route. Ordinary guides remain eligible. The focused Python tests exercise these controls; qualification evidence is recorded only after execution.
 
 No writer, example, golden file, oracle, export package or Lean module reads any of them, and
 every other repository-wide walker (the bootstrap, authoring, runtime, verification and
