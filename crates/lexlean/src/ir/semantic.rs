@@ -3818,6 +3818,66 @@ impl SemanticModule {
         }
     }
 
+    /// What a module that imports this one reads of it when it links, as
+    /// text: each lowered declaration but the body of a definition and the
+    /// proof of a theorem, and the model, reasoning and text interfaces and
+    /// the generated theorems of the elaboration. `serve` does not link an
+    /// importer again while this text is the same (§23.4), so whatever the
+    /// import loop of `validate` reads of an imported module is written
+    /// here: a definition's body and a theorem's proof are the only parts of
+    /// a declaration it does not read.
+    pub(crate) fn import_interface(&self) -> String {
+        use std::fmt::Write as _;
+        let mut text = String::new();
+        for declaration in self.lowered_declarations() {
+            match declaration {
+                SemanticDeclaration::Definition {
+                    name,
+                    type_parameters,
+                    parameters,
+                    result,
+                    recursive_argument,
+                    body: _,
+                    axioms,
+                    executable,
+                    mutual,
+                    termination,
+                    production,
+                } => {
+                    let _ = writeln!(
+                        text,
+                        "definition {name:?} {type_parameters:?} {parameters:?} {result:?} {recursive_argument:?} {axioms:?} {executable:?} {mutual:?} {termination:?} {production:?}"
+                    );
+                }
+                SemanticDeclaration::Theorem {
+                    name,
+                    type_parameters,
+                    parameters,
+                    statement,
+                    proof: _,
+                    axioms,
+                } => {
+                    let _ = writeln!(
+                        text,
+                        "theorem {name:?} {type_parameters:?} {parameters:?} {statement:?} {axioms:?}"
+                    );
+                }
+                other => {
+                    let _ = writeln!(text, "{other:?}");
+                }
+            }
+        }
+        let _ = writeln!(
+            text,
+            "{:?}\n{:?}\n{:?}\n{:?}",
+            self.elaboration.models,
+            self.elaboration.reasoning,
+            self.elaboration.theorems,
+            self.elaboration.text
+        );
+        text
+    }
+
     /// Every Lean declaration the module generates for its semantic
     /// declarations, in order: each ordinary declaration by its own name, and
     /// each model declaration as the declarations and cross-checks it
