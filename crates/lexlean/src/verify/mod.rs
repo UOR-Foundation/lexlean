@@ -2450,92 +2450,212 @@ pub fn run_part(
                 &outputs,
             )
         };
-        for file in &stage.environment {
+        // The environment and the certificates compile as one stage, in the
+        // topological frontiers of their imports (§22.11): a certificate A or
+        // B imports the library and the project's modules, a certificate E
+        // the A and B it composes, so the certificates of different roots,
+        // and A and B of one root, import nothing from each other and run
+        // together, at most `W` at a time and within the memory budget. Each
+        // certificate's `leanchecker` replay runs in the same process slot
+        // right after its compilation. The records are listed in the stage's
+        // canonical order (the environment, then each certificate's
+        // compilation and replay) whatever order the processes ran in, so the
+        // published directory is the one width 1 publishes. Ported from
+        // #558.
+        let environment_items: Vec<&preserve::StagedFile> = stage
+            .environment
+            .iter()
             // A runtime module the calculus modules import was compiled,
             // replayed, and audited with the project's (stage 7), and its
             // olean is on this search path.
-            if runtime_modules
-                .iter()
-                .any(|module| module.name == file.module)
-            {
-                continue;
-            }
-            let record = compile(file, true).map_err(fail)?;
-            if record.exit_code != 0
-                || !record.stdout.trim().is_empty()
-                || !record.stderr.trim().is_empty()
-            {
-                let combined = format!("{}{}", record.stdout, record.stderr);
-                if let Some(exhausted) = resource_death(
-                    &file.module,
-                    record.exit_code,
-                    &combined,
-                    file.text.len() as u64,
-                    &limits,
-                ) {
-                    return Err(fail(exhausted));
-                }
-                return Err(fail(Diagnostic::new(
-                    code!("LLV7014"),
-                    format!(
-                        "preservation environment: `{}` does not compile silently under the pinned Lean: {}",
-                        file.module,
-                        first_error(&format!("{}{}", record.stdout, record.stderr))
-                    ),
-                )));
-            }
-            write_staged(
-                staging.path(),
-                &format!("process/preserve/{}.json", file.module),
-                &record.to_json().to_file_bytes(),
-            )?;
-            tail_records.push(record);
+            .filter(|file| {
+                !runtime_modules
+                    .iter()
+                    .any(|module| module.name == file.module)
+            })
+            .collect();
+        let environment_count = environment_items.len();
+        let items: Vec<&preserve::StagedFile> = environment_items
+            .iter()
+            .copied()
+            .chain(&stage.certificates)
+            .collect();
+        let mut depends: Vec<Vec<usize>> = Vec::with_capacity(items.len());
+        for file in items.iter().copied() {
+            let imports = store::imports(&file.text);
+            depends.push(
+                items
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, other)| {
+                        imports.contains(&other.module)
+                            // `leanchecker` replays a module prefix (§22.4):
+                            // a certificate inside another's namespace (B and
+                            // E inside their root's A) starts only after that
+                            // one's replay, so each replay checks what it
+                            // checks at width 1.
+                            || file
+                                .module
+                                .strip_prefix(other.module.as_str())
+                                .is_some_and(|rest| rest.starts_with('.'))
+                    })
+                    .map(|(index, _)| index)
+                    .collect(),
+            );
         }
-        for file in &stage.certificates {
-            let record = compile(file, true).map_err(fail)?;
-            if record.exit_code != 0
-                || !record.stdout.trim().is_empty()
-                || !record.stderr.trim().is_empty()
-            {
-                let combined = format!("{}{}", record.stdout, record.stderr);
-                return Err(fail(reject(
-                    &file.module,
-                    &combined,
-                    record.exit_code,
-                    &file.text,
+        // A stable label per item, for the scheduling hints: a certificate's
+        // module name without its content segment, so that the observed cost
+        // of a root's certificate schedules the next run's.
+        let labels: Vec<String> = items
+            .iter()
+            .map(|file| {
+                file.module
+                    .split('.')
+                    .filter(|segment| {
+                        !(segment.len() == 33
+                            && segment.starts_with('C')
+                            && segment[1..].bytes().all(|byte| byte.is_ascii_hexdigit()))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(".")
+            })
+            .collect();
+        type Run = (
+            Result<ChildRecord, Diagnostic>,
+            Option<Result<ChildRecord, Diagnostic>>,
+        );
+        let silent = |record: &ChildRecord| {
+            record.exit_code == 0
+                && record.stdout.trim().is_empty()
+                && record.stderr.trim().is_empty()
+        };
+        let mut results: Vec<Option<(ChildRecord, Option<ChildRecord>)>> = vec![None; items.len()];
+        let mut done: BTreeSet<usize> = BTreeSet::new();
+        let mut frontier_index = 0usize;
+        while done.len() < items.len() {
+            let ready: Vec<usize> = (0..items.len())
+                .filter(|index| !done.contains(index))
+                .filter(|index| {
+                    depends[*index]
+                        .iter()
+                        .all(|dependency| done.contains(dependency))
+                })
+                .collect();
+            if ready.is_empty() {
+                return Err(fail(internal(
+                    "the preservation modules' imports do not converge",
                 )));
             }
-            write_staged(
-                staging.path(),
-                &format!("process/preserve/{}.json", file.module),
-                &record.to_json().to_file_bytes(),
+            let frontier_started = std::time::Instant::now();
+            pool::run_ordered_with(
+                width,
+                &ready,
+                hints,
+                memory_kib,
+                &|index: usize| labels[index].clone(),
+                &|index: usize| -> Run {
+                    let file = items[index];
+                    let compiled = compile(file, true);
+                    if index < environment_count {
+                        return (compiled, None);
+                    }
+                    match &compiled {
+                        Ok(record) if silent(record) => {
+                            let replay = leanchecker::run_leanchecker(
+                                &toolchain,
+                                &file.module,
+                                &preserve_path,
+                                &workspace_root,
+                                &limits,
+                                &normalizer,
+                                store_session,
+                            );
+                            (compiled, Some(replay))
+                        }
+                        Ok(_) | Err(_) => (compiled, None),
+                    }
+                },
+                &|run: &Run| match run {
+                    (Ok(record), replay) => {
+                        !silent(record)
+                            || matches!(replay, Some(Err(_)))
+                            || matches!(replay, Some(Ok(replay)) if replay.exit_code != 0)
+                    }
+                    (Err(_), _) => true,
+                },
+                |index, (compiled, replay)| {
+                    let file = items[index];
+                    let record = compiled.map_err(fail)?;
+                    if !silent(&record) {
+                        let combined = format!("{}{}", record.stdout, record.stderr);
+                        if index < environment_count {
+                            if let Some(exhausted) = resource_death(
+                                &file.module,
+                                record.exit_code,
+                                &combined,
+                                file.text.len() as u64,
+                                &limits,
+                            ) {
+                                return Err(fail(exhausted));
+                            }
+                            return Err(fail(Diagnostic::new(
+                                code!("LLV7014"),
+                                format!(
+                                    "preservation environment: `{}` does not compile silently under the pinned Lean: {}",
+                                    file.module,
+                                    first_error(&combined)
+                                ),
+                            )));
+                        }
+                        return Err(fail(reject(
+                            &file.module,
+                            &combined,
+                            record.exit_code,
+                            &file.text,
+                        )));
+                    }
+                    write_staged(
+                        staging.path(),
+                        &format!("process/preserve/{}.json", file.module),
+                        &record.to_json().to_file_bytes(),
+                    )?;
+                    let replay = match replay {
+                        None => None,
+                        Some(replay) => {
+                            let replay = replay.map_err(fail)?;
+                            if replay.exit_code != 0 {
+                                let combined = format!("{}{}", replay.stdout, replay.stderr);
+                                return Err(fail(reject(
+                                    &file.module,
+                                    &combined,
+                                    replay.exit_code,
+                                    &file.text,
+                                )));
+                            }
+                            write_staged(
+                                staging.path(),
+                                &format!("process/leanchecker/{}.json", file.module),
+                                &replay.to_json().to_file_bytes(),
+                            )?;
+                            Some(replay)
+                        }
+                    };
+                    results[index] = Some((record, replay));
+                    Ok(())
+                },
             )?;
+            telemetry_run.frontier(
+                "certificates",
+                frontier_index,
+                ready.len(),
+                frontier_started,
+            );
+            frontier_index += 1;
+            done.extend(ready);
+        }
+        for (record, replay) in results.into_iter().flatten() {
             tail_records.push(record);
-            let replay = leanchecker::run_leanchecker(
-                &toolchain,
-                &file.module,
-                &preserve_path,
-                &workspace_root,
-                &limits,
-                &normalizer,
-                store_session,
-            )
-            .map_err(fail)?;
-            if replay.exit_code != 0 {
-                let combined = format!("{}{}", replay.stdout, replay.stderr);
-                return Err(fail(reject(
-                    &file.module,
-                    &combined,
-                    replay.exit_code,
-                    &file.text,
-                )));
-            }
-            write_staged(
-                staging.path(),
-                &format!("process/leanchecker/{}.json", file.module),
-                &replay.to_json().to_file_bytes(),
-            )?;
-            tail_records.push(replay);
+            tail_records.extend(replay);
         }
         let audit_record = compile(&stage.audit, false).map_err(fail)?;
         let audit_output = format!("{}{}", audit_record.stdout, audit_record.stderr);

@@ -17,6 +17,15 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- `verify` takes a process another run on the same host already established from the process store
+  `LEXLEAN_VERIFY_STORE` instead of running it again (§22.13, from #558 by way of `ilya/process-store-main`).
+  A process is keyed by its tool, executable digest, normalized arguments, the κ-label of its module and
+  every import it reaches, and its context; only a process that exited 0 is stored, and a stored one is
+  restored only after every file it wrote passes its digest check. Published bytes are unchanged.
+- `verify` compiles the preservation environment and the certificates as one stage in the frontiers
+  of their imports, up to `LEXLEAN_VERIFY_WIDTH` processes at a time within the memory budget, each
+  certificate's `leanchecker` replay in its compilation's slot (§22.11 item 6, ported from #558).
+  The published directory is the one width 1 publishes, byte for byte.
 - A release cut lands again (#673). `cut.yml` waits for the gate on, merges and tags the head
   `regenerate.yml` delivered, read as `needs.regenerate.outputs.head`; but a called workflow
   passes on only the outputs it declares, and `regenerate.yml` declared none, so `head` was empty
