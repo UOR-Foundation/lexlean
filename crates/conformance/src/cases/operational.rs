@@ -578,6 +578,63 @@ fn compiler_input_is_width_invariant() {
         two["production/compiler-input.json"] == committed,
         "the compiler input at width 2 is the committed one"
     );
+    production_is_store_invariant(&at_one);
+}
+
+/// The process store (SPEC.md §22.13) changes no published byte: the
+/// `production` example verified with an empty store (cold) and again in a
+/// fresh copy with the store that run filled (warm) publishes the tree the
+/// run without a store published, at width 1 and at width 2, and the warm run
+/// takes certificate processes from the store rather than running them. The
+/// store is selected only by the environment, so these runs hold the
+/// environment lock exclusively.
+fn production_is_store_invariant(without: &lexlean::VerifiedProject) {
+    let baseline = tree(&without.root);
+    let store = tempfile::tempdir().expect("store");
+    let store_path = store.path().to_str().expect("a Unicode store path");
+    support::with_env(&[("LEXLEAN_VERIFY_STORE", Some(store_path))], || {
+        for (run, width) in [("cold", 1), ("warm", 1), ("warm", 2)] {
+            let telemetry = tempfile::tempdir().expect("telemetry");
+            let project = P::copy_example("production");
+            let started = std::time::Instant::now();
+            let verified = Operational::new(width, Some(telemetry.path().to_path_buf()))
+                .expect("width")
+                .scoped(|| {
+                    project.engine().verify(VerifyRequest {
+                        selection: Selection::Entrypoints,
+                    })
+                })
+                .unwrap_or_else(|error| panic!("production, {run} store, width {width}: {error}"));
+            eprintln!(
+                "VR-21: production, {run} store, width {width}: {} ms",
+                started.elapsed().as_millis()
+            );
+            assert_eq!(verified.attestation_id, without.attestation_id);
+            assert_trees_equal(
+                &baseline,
+                &tree(&verified.root),
+                &format!("production without a store and with a {run} store at width {width}"),
+            );
+            let reused: Vec<String> = telemetry_events(telemetry.path())
+                .iter()
+                .filter(|event| event["event"] == "reused")
+                .filter_map(|event| event["module"].as_str().map(str::to_owned))
+                .collect();
+            if run == "cold" {
+                assert!(
+                    reused.is_empty(),
+                    "an empty store holds nothing: {reused:?}"
+                );
+            } else {
+                assert!(
+                    reused
+                        .iter()
+                        .any(|module| module.starts_with("LexLeanPreserve.")),
+                    "a warm store answers the certificates' processes: {reused:?}"
+                );
+            }
+        }
+    });
 }
 
 /// The numbers of a spec sentence: the backticked words between the first `(`
