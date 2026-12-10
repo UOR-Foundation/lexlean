@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `verify` compiles the preservation environment and the certificates as one stage in the frontiers
+  of their imports, up to `LEXLEAN_VERIFY_WIDTH` processes at a time within the memory budget, each
+  certificate's `leanchecker` replay in its compilation's slot (§22.11 item 6, ported from #558).
+  The published directory is the one width 1 publishes, byte for byte.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
