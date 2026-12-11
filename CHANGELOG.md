@@ -17,6 +17,23 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659, all in the JSON
+  reader of 1.0.151), so `cargo deny` passes.
+- `serde`, `serde_core` and `serde_derive` 1.0.230, since crates.io yanked 1.0.229: a crate that
+  depends on `lexlean` with no lock file could not resolve it, which is what `SM-16` checks.
+- A certificate A restates a conditional's taken branch by `Eq.mpr` with `congr`/`congrArg` over
+  `if_pos`/`if_neg`, so the kernel instantiates lemmas instead of unfolding the branch's computation
+  before it reduces the `if` (from #537 by afflom). One such check had passed 11 GiB. No axioms are
+  added. The proof terms of certificates whose root has a taken conditional change.
+- `verify` takes a process another run on the same host already established from the process store
+  `LEXLEAN_VERIFY_STORE` instead of running it again (§22.13, from #558 by way of `ilya/process-store-main`).
+  A process is keyed by its tool, executable digest, normalized arguments, the κ-label of its module and
+  every import it reaches, and its context; only a process that exited 0 is stored, and a stored one is
+  restored only after every file it wrote passes its digest check. Published bytes are unchanged.
+- `verify` compiles the preservation environment and the certificates as one stage in the frontiers
+  of their imports, up to `LEXLEAN_VERIFY_WIDTH` processes at a time within the memory budget, each
+  certificate's `leanchecker` replay in its compilation's slot (§22.11 item 6, ported from #558).
+  The published directory is the one width 1 publishes, byte for byte.
 - A release cut lands again (#673). `cut.yml` waits for the gate on, merges and tags the head
   `regenerate.yml` delivered, read as `needs.regenerate.outputs.head`; but a called workflow
   passes on only the outputs it declares, and `regenerate.yml` declared none, so `head` was empty
