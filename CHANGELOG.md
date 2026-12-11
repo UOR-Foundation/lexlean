@@ -18,6 +18,11 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `lexlean obligations` prints, and `serve` answers as `application/vnd.lexlean.proof-obligations+json`, the
+  `lexlean/proof-obligations/1` document: one row per declaration of each language-1.2 semantic module, keyed
+  by its declaration ID (§21.9), with the IDs it references and the axiom policy verification applies to it, so
+  a host that keeps Lean's kernel's verdict under an ID checks again only what an edit reaches (`CL-45`, §23.4).
+  The document states no verdict and no proof term.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
