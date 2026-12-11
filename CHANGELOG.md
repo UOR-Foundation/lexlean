@@ -17,6 +17,8 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659, all in the JSON
+  reader of 1.0.151), so `cargo deny` passes.
 - `serde`, `serde_core` and `serde_derive` 1.0.230, since crates.io yanked 1.0.229: a crate that
   depends on `lexlean` with no lock file could not resolve it, which is what `SM-16` checks.
 - A certificate A restates a conditional's taken branch by `Eq.mpr` with `congr`/`congrArg` over
