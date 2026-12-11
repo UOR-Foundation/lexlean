@@ -17,6 +17,8 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- `serde`, `serde_core` and `serde_derive` 1.0.230, since crates.io yanked 1.0.229: a crate that
+  depends on `lexlean` with no lock file could not resolve it, which is what `SM-16` checks.
 - A certificate A restates a conditional's taken branch by `Eq.mpr` with `congr`/`congrArg` over
   `if_pos`/`if_neg`, so the kernel instantiates lemmas instead of unfolding the branch's computation
   before it reduces the `if` (from #537 by afflom). One such check had passed 11 GiB. No axioms are
