@@ -17,6 +17,10 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- A certificate A restates a conditional's taken branch by `Eq.mpr` with `congr`/`congrArg` over
+  `if_pos`/`if_neg`, so the kernel instantiates lemmas instead of unfolding the branch's computation
+  before it reduces the `if` (from #537 by afflom). One such check had passed 11 GiB. No axioms are
+  added. The proof terms of certificates whose root has a taken conditional change.
 - `verify` takes a process another run on the same host already established from the process store
   `LEXLEAN_VERIFY_STORE` instead of running it again (§22.13, from #558 by way of `ilya/process-store-main`).
   A process is keyed by its tool, executable digest, normalized arguments, the κ-label of its module and
