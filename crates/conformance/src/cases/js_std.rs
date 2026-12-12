@@ -513,3 +513,158 @@ pub(crate) fn projection() {
         "CL-56: js.rs holds JavaScript text"
     );
 }
+
+const BROWSER_FIXTURE: &str = "tests/fixtures/browser-app";
+const BROWSER_ROOT: &str = "BrowserApp.Main.step";
+
+/// A document of the few calls the runner makes, a window, a parent frame and
+/// a console that record what they are given, and the app's checks: each line
+/// prints `name ok` or `name FAILED`.
+const PAGE: &str = r#"
+import { start } from "./app/src/browser.js";
+class Base {
+  constructor(doc) { this.ownerDocument = doc; this.childNodes = []; }
+  get lastChild() { return this.childNodes[this.childNodes.length - 1]; }
+  appendChild(c) { this.childNodes.push(c); return c; }
+  replaceChild(n, o) { this.childNodes[this.childNodes.indexOf(o)] = n; return o; }
+  removeChild(c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); return c; }
+}
+class Text extends Base { constructor(doc, data) { super(doc); this.nodeType = 3; this.data = data; } }
+class Element extends Base {
+  constructor(doc, tag) {
+    super(doc); this.nodeType = 1; this.localName = tag.toLowerCase(); this.attrs = new Map(); this.listeners = new Map();
+    if (this.localName === "input") this.value = "";
+  }
+  getAttributeNames() { return [...this.attrs.keys()]; }
+  getAttribute(n) { return this.attrs.has(n) ? this.attrs.get(n) : null; }
+  setAttribute(n, v) { this.attrs.set(n, String(v)); }
+  removeAttribute(n) { this.attrs.delete(n); }
+  addEventListener(n, f) { this.listeners.set(n, f); }
+  removeEventListener(n, f) { if (this.listeners.get(n) === f) this.listeners.delete(n); }
+  fire(n) { const f = this.listeners.get(n); if (f) f({ target: this, preventDefault() {} }); }
+}
+const doc = { createElement: (t) => new Element(doc, t), createTextNode: (d) => new Text(doc, d) };
+const show = (n) => n.nodeType === 3 ? JSON.stringify(n.data) : "<" + n.localName + [...n.attrs].map(([k, v]) => " " + k + "=" + JSON.stringify(v)).join("") + ">" + n.childNodes.map(show).join("") + "</" + n.localName + ">";
+const posted = [], logs = [], windowListeners = new Map();
+const host = {
+  console: { log: (l) => logs.push(l), error: (l) => logs.push("error: " + l) },
+  BroadcastChannel,
+  parent: { postMessage: (d, o) => posted.push(o + " " + new TextDecoder().decode(d)) },
+  addEventListener: (n, f) => windowListeners.set(n, f),
+  removeEventListener: (n) => windowListeners.delete(n),
+};
+const heard = [];
+const peer = new BroadcastChannel("counts");
+peer.onmessage = (e) => heard.push(new TextDecoder().decode(e.data));
+const tick = () => new Promise((r) => setTimeout(r, 100));
+const root = new Element(doc, "div");
+const checks = [];
+const check = (name, ok) => checks.push([name, ok]);
+const app = start(root, host);
+const page = () => show(root);
+check("first_view", page() === '<div><main><button id="add">"+"</button><input value=""></input><button id="big">"big"</button>"0"""</main></div>');
+const main = root.childNodes[0];
+const [add, input, big] = main.childNodes;
+add.fire("click");
+check("click_counts", main.childNodes[3].data === "1");
+check("click_posts_to_the_parent", posted.join("|") === "https://parent.test 1");
+check("click_logs", logs.join("|") === "count 1");
+check("elements_kept", root.childNodes[0] === main && main.childNodes[0] === add && main.childNodes[1] === input);
+input.value = "hi";
+input.fire("input");
+check("input_fed_back", main.childNodes[4].data === "hi" && input.getAttribute("value") === "hi" && main.childNodes[1] === input);
+windowListeners.get("message")({ origin: "https://other.test", data: new Uint8Array([49]) });
+check("unaccepted_origin_dropped", main.childNodes[3].data === "1" && logs.length === 1);
+windowListeners.get("message")({ origin: "https://parent.test", data: "not bytes" });
+check("non_bytes_dropped", main.childNodes[3].data === "1" && logs.length === 1);
+windowListeners.get("message")({ origin: "https://parent.test", data: new Uint8Array([49]) });
+check("accepted_message_delivered", main.childNodes[3].data === "0" && logs.join("|") === "count 1|reset");
+await tick();
+check("broadcast_sent", heard.join("|") === "1");
+peer.postMessage(new TextEncoder().encode("from peer"));
+await tick();
+check("broadcast_received", main.childNodes[4].data === "from peer" && input.getAttribute("value") === "from peer" && input.value === "from peer");
+add.fire("click");
+big.fire("click");
+check("overflow_stops", logs[logs.length - 1].startsWith("error: ") && main.childNodes[3].data === "1");
+add.fire("click");
+check("stopped_stays_stopped", main.childNodes[3].data === "1" && posted.length === 2);
+app.stop();
+peer.close();
+check("stop_unlistens", !windowListeners.has("message"));
+for (const [name, ok] of checks) console.log(name + (ok ? " ok" : " FAILED"));
+"#;
+
+/// `CL-57`: a browser app's package carries the runner, and the runner serves
+/// the app's step on a page: it renders, patches in place, feeds events back,
+/// carries out the messaging requests, and stops at an overflow.
+pub(crate) fn browser() {
+    let source = js::browser_text().expect("the runner");
+    assert!(
+        source.starts_with("// LexLean js-std browser runner"),
+        "CL-57: the runner is the module's text"
+    );
+    let project = P::workspace_project(BROWSER_FIXTURE, &[BROWSER_FIXTURE, "stdlib"]);
+    std::fs::write(
+        project
+            .workspace_dir()
+            .join("lexlean-workspace.toml")
+            .as_std_path(),
+        format!("spec = \"lexlean/workspace/1\"\nmembers = [\"stdlib\", \"{BROWSER_FIXTURE}\"]\n"),
+    )
+    .expect("the workspace file");
+    project.relock();
+    project.write_raw(
+        "request.json",
+        &request(&[(BROWSER_ROOT, "app")], &[js::TARGET, "ts-std"]),
+    );
+    let (code, stdout, stderr) = {
+        let _guard = support::env_shared();
+        project.cli(&["production", "project", "--request", "request.json"])
+    };
+    assert_eq!(code, 0, "CL-57: the projection answers: {stderr}");
+    let projection: serde_json::Value = serde_json::from_str(&stdout).expect("JSON");
+    let files = projection["files"].as_array().expect("files");
+    let work = tempfile::tempdir().expect("tempdir");
+    let mut held = Vec::new();
+    for file in files {
+        let path = file["path"].as_str().expect("a path");
+        if path.starts_with("packages/ts-std/") {
+            assert!(
+                !path.ends_with("browser.js"),
+                "CL-57: only js-std carries the runner"
+            );
+        }
+        let Some(inner) = path.strip_prefix("packages/js-std/app/") else {
+            continue;
+        };
+        held.push(inner.to_owned());
+        let target = work.path().join("app").join(inner);
+        std::fs::create_dir_all(target.parent().expect("a parent")).expect("a directory");
+        std::fs::write(&target, file["text"].as_str().expect("text")).expect("a file");
+    }
+    held.sort();
+    assert_eq!(
+        held,
+        [
+            "lexlean-package.json",
+            "package.json",
+            "src/browser.js",
+            "src/index.js"
+        ],
+        "CL-57: the app's package"
+    );
+    assert_eq!(
+        std::fs::read_to_string(work.path().join("app/src/browser.js")).expect("the runner"),
+        source,
+        "CL-57: the package's runner is the module's text"
+    );
+    std::fs::write(work.path().join("page.mjs"), PAGE).expect("the page");
+    let printed = node(work.path(), "page.mjs");
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(lines.len(), 14, "CL-57: every check printed: {printed}");
+    assert!(
+        lines.iter().all(|line| line.ends_with(" ok")),
+        "CL-57: {printed}"
+    );
+}
