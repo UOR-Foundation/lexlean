@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use std::process::Command;
 
 use lexlean::calculus::language::{Language, Printer};
-use lexlean::calculus::{js, Outcome, OrderingValue, Ty, Value};
+use lexlean::calculus::{js, OrderingValue, Outcome, Ty, Value};
 
 use crate::support::{self, P};
 
@@ -341,7 +341,10 @@ fn differential() {
             literals.join(", ")
         );
         let module = format!("fx{index}.mjs");
-        for (kind, bad) in [("text", "\"\\uD800\""), ("record", "Object.freeze({ c: 1000000 })")] {
+        for (kind, bad) in [
+            ("text", "\"\\uD800\""),
+            ("record", "Object.freeze({ c: 1000000 })"),
+        ] {
             let at = types.iter().position(|ty| match kind {
                 "text" => matches!(ty, Ty::String),
                 _ => matches!(ty, Ty::Adt { .. }),
@@ -429,7 +432,11 @@ pub(crate) fn projection() {
     };
     let first = run();
     assert_eq!(first.0, 0, "CL-56: the projection answers: {}", first.2);
-    assert_eq!(first, run(), "CL-56: a second projection gives the same bytes");
+    assert_eq!(
+        first,
+        run(),
+        "CL-56: a second projection gives the same bytes"
+    );
     let projection: serde_json::Value =
         serde_json::from_str(&first.1).expect("CL-56: the projection is JSON");
     let files = projection["files"].as_array().expect("files");
