@@ -17,6 +17,9 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- The conformance harnesses give rustc a 256 MiB stack, up from 64 MiB: on the macOS 15.8.3 Intel
+  runner image rustc stopped with SIGBUS deep in its parser's recursion on the generated harnesses of
+  `BS-38`, `BS-39` and `SL-05`, so the Intel lanes of the cut failed. No output changes.
 - `serde_json` 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659, all in the JSON
   reader of 1.0.151), so `cargo deny` passes.
 - `serde`, `serde_core` and `serde_derive` 1.0.230, since crates.io yanked 1.0.229: a crate that

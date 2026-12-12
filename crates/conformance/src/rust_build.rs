@@ -62,8 +62,14 @@ pub fn workspace(dir: &Path, packages: &[Built]) {
     .expect("workspace manifest");
 }
 
-/// The stack, in bytes, of the threads rustc and cargo start (64 MiB).
-const RUSTC_STACK: &str = "67108864";
+/// The stack, in bytes, of the threads rustc and cargo start (256 MiB).
+///
+/// 64 MiB was enough until the macOS 15.8.3 Intel runner image
+/// (20261207.0896), where rustc stopped with SIGBUS deep in its parser's
+/// recursion on the generated harnesses of `BS-38`, `BS-39` and `SL-05`. The
+/// stack is reserved, not committed, so a larger one costs nothing a build
+/// does not use, and it changes no output.
+const RUSTC_STACK: &str = "268435456";
 
 /// Run `cargo` with `arguments` in `dir`, with `dir`'s own target directory
 /// and no inherited rustc flags.
