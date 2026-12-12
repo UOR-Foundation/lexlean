@@ -141,9 +141,9 @@ fn canon(value: &Value, out: &mut String) {
             OrderingValue::Gt => "n:1",
         }),
         Value::None => record(0, &[], out),
-        Value::Some { value } => record(1, &[value], out),
-        Value::Ok { value } => record(0, &[value], out),
-        Value::Error { value } => record(1, &[value], out),
+        Value::Some { value } => record(1, &[&**value], out),
+        Value::Ok { value } => record(0, &[&**value], out),
+        Value::Error { value } => record(1, &[&**value], out),
         Value::List { items } => {
             out.push('[');
             for item in items {
