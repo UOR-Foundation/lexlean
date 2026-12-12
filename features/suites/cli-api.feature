@@ -291,3 +291,9 @@ Feature: cli-api
     Given the production example and one serve process kept across the requests, with times asked for, natively and as one kept WASI instance
     When the same question is asked twice, a module is broken and asked about twice, it is restored, another question is asked and then the first again, a module appears, the configuration changes, and a configuration above the working directory changes
     Then a repeated question is answered from kept bodies with no check, each change is answered anew, a refusal is kept as an answer is, two questions are kept at once, and every answer is the one a fresh process gives
+
+  @CL-56 @build
+  Scenario: lexlean production project answers `js-std`: each root's package holds LexLean's manifest `lexlean-package.json` (`lexlean/js-package/1`), npm's `package.json` (a private ES module with no dependencies whose export is `./src/index.js`), and `src/index.js`, one ECMAScript module printed by the generic printer from the js-std language module with no build step needed; two projections give the same bytes, on Node.js the example's theorems and boundary cases hold and an argument outside its type is refused with a `TypeError`, every committed calculus fixture that renders on `ts-std` renders on `js-std`, each whose interpreter outcome is a value or overflow gives that outcome, and `js.rs` holds no JavaScript text.
+    Given the production example's six roots, the committed calculus fixtures, and Node.js
+    When production project is asked for js-std twice, the six packages are run on the example's theorems, and every fixture is rendered on js-std and run
+    Then each package holds exactly its three files, both runs give the same bytes, every theorem and refusal holds, every observable fixture equals the interpreter, and js.rs holds no JavaScript text
