@@ -17,6 +17,8 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+## 0.4.7
+
 - The conformance harnesses give rustc a 256 MiB stack, up from 64 MiB: on the macOS 15.8.3 Intel
   runner image rustc stopped with SIGBUS deep in its parser's recursion on the generated harnesses of
   `BS-38`, `BS-39` and `SL-05`, so the Intel lanes of the cut failed. No output changes.
