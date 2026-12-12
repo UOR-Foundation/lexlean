@@ -1,7 +1,8 @@
 <div align="center">
-  <img src="assets/readme-banner-PLACEHOLDER.png" alt="LexLean provisional artwork: formal reasoning, placeholder not approved" width="100%">
-
-  <p><em>Illustrative placeholder artwork, pending UOR Foundation brand approval.</em></p>
+  <picture>
+    <source srcset="assets/readme-banner.webp" type="image/webp">
+    <img src="assets/readme-banner.png" alt="LexLean: language to Lean proof checking" width="100%">
+  </picture>
 
   <p><strong>One carefully defined source for readable documentation and code that can be checked.</strong></p>
 </div>
@@ -38,6 +39,7 @@ actually verify. Unsupported input or missing evidence must remain visible.
 
 - [What it does](#what-it-does): understand the compiler and its verification path
 - [Install](#install): get a supported toolchain and run the commands
+- [First source-checkout example](#first-source-checkout-example): check and build a real theorem
 - [The literal example](#the-literal-example): read an actual source document
 - [Examples that verify](#examples-that-verify-under-the-pinned-toolchain): inspect tested inputs
 - [Evidence, not belief](#evidence-not-belief): see exactly which claims are supported
@@ -77,20 +79,26 @@ docker pull ghcr.io/<owner>/lexlean:<version>
 docker run --rm -v "$PWD:/work" ghcr.io/<owner>/lexlean:<version> verify
 ```
 
-`release.yml` publishes the image for a tagged release under the repository's
-owner, with the tag's version as the image tag. The only tag so far is
-`v0.1.0`, whose image is `ghcr.io/afflom/lexlean:0.1.0`.
+The release workflow defines publication of a version-tagged container under
+the repository owner's registry namespace. The historical v0.1.0 image was
+documented as `ghcr.io/afflom/lexlean:0.1.0`; its reported size was about 4 GB,
+largely the compiled Lean library. Verify the image name, digest and
+availability for the chosen release rather than assuming that historical
+image or size applies today.
 
-The image is around 4 GB, nearly all of it the pinned toolchain's compiled
-library — the part `verify` needs and the part a smaller image would have to
-leave out.
+The [release list](https://github.com/UOR-Foundation/LexLean/releases) and
+[checksums for v0.4.6](https://github.com/UOR-Foundation/LexLean/releases/download/v0.4.6/checksums.txt)
+identify published artifacts. The v0.4.6 release (published December 4, 2026
+Eastern time) lists a host-binary archive, packaged crate, WebAssembly
+artifacts, specification, conformance and diagnostic documents, SBOM,
+release identity and verification evidence. The release record does not by
+itself establish current container availability or installation success.
+This checkout's workspace version is 0.4.4; use the source-pinned tools for
+its examples, not a newer release's compiler without checking compatibility.
 
-Each [release](https://github.com/UOR-Foundation/LexLean/releases) also attaches one
-binary per supported host (SPEC.md §8.3), the packaged crate, a CycloneDX bill
-of materials, `checksums.txt` over every other asset, and the `just vv`
-evidence for the tagged commit. A binary alone can `init`, `lock`, `fmt`,
-`check`, and `build`; `verify` additionally needs the pinned toolchain
-installed through [elan](https://github.com/leanprover/elan).
+A binary alone can `init`, `lock`, `fmt`, `check`, and `build`; `verify`
+additionally needs the matching Lean toolchain installed through
+[elan](https://github.com/leanprover/elan).
 
 From source, with the prerequisites below:
 
@@ -103,6 +111,28 @@ Versions follow SPEC.md §30.1 and are recorded in [CHANGELOG.md](CHANGELOG.md).
 first release satisfying the complete specification, so a `0.1.0` tag does not
 claim the §30 release criterion — `cargo xtask release-check` reads that
 criterion and says exactly which parts of it do not hold.
+
+## First source-checkout example
+
+After installing the Rust toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml),
+build and install the compiler from this checkout, then use the existing
+small theorem example:
+
+```sh
+cargo install --locked --path crates/lexlean
+cd examples/nat-add-zero
+lexlean lock --check
+lexlean check --all
+lexlean build --all
+```
+
+The input is [the addition-by-zero theorem](examples/nat-add-zero/src/Main.lex.tex).
+A successful check accepts its source against the committed lock, and a
+successful build emits the Lean module and canonical document described
+below. These commands are source-checked here, not a newly observed run.
+To establish proof verification rather than only check/build success,
+install the pinned Lean toolchain and run `lexlean verify --all` in the
+same example. See [verification](VERIFICATION.md) for the evidence boundary.
 
 ## The literal example
 
