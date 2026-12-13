@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `rust-std`: `List::index` and `List::length` read a list's contiguous run in one step instead of
+  one cell at a time, ticking once for the cells they pass or reach (§17.16). Results and counted
+  work are unchanged (`RB-20`'s golden transcript holds both); a list that is one run is now indexed
+  in constant time, so a model can treat a `List` of integers as an array.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
