@@ -62,7 +62,7 @@ version = "1.0.0"
 kind = "path"
 source = "stdlib"
 module_prefix = "LexLeanStd"
-tree_kappa = "blake3:5b9dc4cf7a8b09098ac4d598f064a5e76581a099648424ebd99236dde2b6d389"
+tree_kappa = "blake3:2cd9edbf12297a8ca105e2f20f18d294143cef238c30b6ecc338b2b608b7701a"
 manifest_kappa = "blake3:398fa706aa7c118627d3253d441ad415c45600e9fd4015f243d4d05621263da2"
 imports = []
 
