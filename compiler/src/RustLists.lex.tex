@@ -1105,21 +1105,9 @@ theorem{
     address : Nat,
     more : Nat
   ],
-  statement: ((view (consWorld store others item (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) = (flagPick (aloneOn address others) (view (inPlace store address (more + 1) item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) (cons item (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))))),
+  statement: ((view (consWorld store others item (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) = (flagPick (aloneOn address others) (view (inPlace store address (more + 1) item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) (view (sharedCons store address more item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))))),
   proof: term_cases{
-    definitions: [
-      absHandle,
-      absTerm,
-      consWorld,
-      copyBuf,
-      copy_run_abs,
-      flagPick,
-      listAppend,
-      sharedCons,
-      snoc_top,
-      view,
-      walk_at
-    ],
+    definitions: [absHandle, consWorld, flagPick, listAppend, view],
     scrutinee: (aloneOn address others)
   },
   axioms: [propext]
