@@ -144,6 +144,7 @@
 'LexLeanLaws.bit_eq_testBit' depends on axioms: [propext, Quot.sound]
 'LexLeanLaws.checkedAdd_fits' depends on axioms: [propext, Quot.sound]
 'LexLeanLaws.checkedAdd_fits.match_1' does not depend on any axioms
+'LexLeanLaws.int_mul_le_mul_right' depends on axioms: [propext]
 'LexLeanLaws.ite_eq_iff' depends on axioms: [propext]
 'LexLeanLaws.length_list' does not depend on any axioms
 'LexLeanLaws.length_utf8Encode' does not depend on any axioms
@@ -192,6 +193,7 @@
 'LexLeanLaws.nat_mul_div_mul_left' depends on axioms: [propext]
 'LexLeanLaws.nat_mul_le_mul' does not depend on any axioms
 'LexLeanLaws.nat_mul_le_mul_left_iff' does not depend on any axioms
+'LexLeanLaws.nat_mul_le_mul_right' does not depend on any axioms
 'LexLeanLaws.nat_mul_left_comm' depends on axioms: [propext]
 'LexLeanLaws.nat_mul_lt_mul_of_pos_right' does not depend on any axioms
 'LexLeanLaws.nat_mul_mod_left' depends on axioms: [propext]

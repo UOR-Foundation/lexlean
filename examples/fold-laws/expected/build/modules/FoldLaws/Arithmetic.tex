@@ -160,6 +160,21 @@
 \noindent Parameters: \texttt{(a : Nat) (c : Nat)}.\par
 \noindent Statement: \texttt{((LexLeanRuntime.multiply (a) (c) : Nat) <= (LexLeanRuntime.multiply ((a + 1)) ((c + 2)) : Nat))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{mul\_le\_mul\_right\_simp}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(a : Nat) (c : Nat)}.\par
+\noindent Statement: \texttt{((LexLeanRuntime.multiply (a) (c) : Nat) <= (LexLeanRuntime.multiply ((a + 1)) (c) : Nat))}.\par
+\noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
+\subsection*{\texttt{reservation\_covers\_use\_nat}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(used : Nat) (reserved : Nat) (price : Nat)}.\par
+\noindent Statement: \texttt{((used <= reserved) -> ((LexLeanRuntime.multiply (used) (price) : Nat) <= (LexLeanRuntime.multiply (reserved) (price) : Nat)))}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{reservation\_covers\_use}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Parameters: \texttt{(used : Int) (reserved : Int) (price : Int)}.\par
+\noindent Statement: \texttt{((used <= reserved) -> (((0 : Int) <= price) -> ((LexLeanRuntime.multiply (used) (price) : Int) <= (LexLeanRuntime.multiply (reserved) (price) : Int))))}.\par
+\noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{mul\_lt\_mul\_law}}
 \noindent Kind: \texttt{theorem}.\par
 \noindent Statement: \texttt{((LexLeanRuntime.multiply (2) (4) : Nat) < (LexLeanRuntime.multiply (3) (4) : Nat))}.\par
