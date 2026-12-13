@@ -1,0 +1,132 @@
+\begin{lexlean}{Gpu.Solid}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\importmodule{Gpu.Gradient}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{
+  name: icosahedron,
+  parameters: [],
+  result: (List Nat),
+  body: (cons 2365 (cons 2365 (cons 2365 (cons 2365 (cons 2365 (cons 4294964931 (cons 2365 (cons 4294964931 (cons 2365 (cons 2365 (cons 4294964931 (cons 4294964931 (cons 4294964931 (cons 2365 (cons 2365 (cons 4294964931 (cons 2365 (cons 4294964931 (cons 4294964931 (cons 4294964931 (cons 2365 (cons 4294964931 (cons 4294964931 (cons 4294964931 (cons 0 (cons 1462 (cons 3826 (cons 1462 (cons 3826 (cons 0 (cons 3826 (cons 0 (cons 1462 (cons 0 (cons 1462 (cons 4294963470 (cons 1462 (cons 4294963470 (cons 0 (cons 3826 (cons 0 (cons 4294965834 (cons 0 (cons 4294965834 (cons 3826 (cons 4294965834 (cons 3826 (cons 0 (cons 4294963470 (cons 0 (cons 1462 (cons 0 (cons 4294965834 (cons 4294963470 (cons 4294965834 (cons 4294963470 (cons 0 (cons 4294963470 (cons 0 (cons 4294965834 (nil Nat)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+}
+
+definition{
+  name: dodecahedron,
+  parameters: [],
+  result: (List Nat),
+  body: (cons 0 (cons 2153 (cons 3484 (cons 2153 (cons 3484 (cons 0 (cons 3484 (cons 0 (cons 2153 (cons 0 (cons 2153 (cons 4294963812 (cons 2153 (cons 4294963812 (cons 0 (cons 3484 (cons 0 (cons 4294965143 (cons 0 (cons 4294965143 (cons 3484 (cons 4294965143 (cons 3484 (cons 0 (cons 4294963812 (cons 0 (cons 2153 (cons 0 (cons 4294965143 (cons 4294963812 (cons 4294965143 (cons 4294963812 (cons 0 (cons 4294963812 (cons 0 (cons 4294965143 (nil Nat)))))))))))))))))))))))))))))))))))))
+}
+
+definition{
+  name: tetrahedron,
+  parameters: [],
+  result: (List Nat),
+  body: (cons 2365 (cons 2365 (cons 2365 (cons 2365 (cons 4294964931 (cons 4294964931 (cons 4294964931 (cons 2365 (cons 4294964931 (cons 4294964931 (cons 4294964931 (cons 2365 (nil Nat)))))))))))))
+}
+
+definition{
+  name: negative,
+  parameters: [x : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::down x 31)
+}
+
+definition{
+  name: negate,
+  parameters: [x : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::minus (Gpu.Gradient::num 0) x)
+}
+
+definition{
+  name: magnitude,
+  parameters: [x : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (ctor Gpu.Ir::Expr.select (negative x) (negate x) x)
+}
+
+definition{
+  name: below,
+  parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (ctor Gpu.Ir::Expr.less (ctor Gpu.Ir::Expr.bxor a (Gpu.Gradient::num 2147483648)) (ctor Gpu.Ir::Expr.bxor b (Gpu.Gradient::num 2147483648)))
+}
+
+definition{
+  name: fixed,
+  parameters: [x : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (ctor Gpu.Ir::Expr.bor (Gpu.Gradient::down x 12) (Gpu.Gradient::times (negative x) (Gpu.Gradient::num 4293918720)))
+}
+
+definition{
+  name: ratio,
+  parameters: [r : Gpu.Ir::Expr, c : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (ctor Gpu.Ir::Expr.select (ctor Gpu.Ir::Expr.bxor (negative r) (negative c)) (negate (Gpu.Gradient::over (Gpu.Gradient::up (magnitude r) 12) (magnitude c))) (Gpu.Gradient::over (Gpu.Gradient::up (magnitude r) 12) (magnitude c)))
+}
+
+definition{
+  name: sineParts,
+  parameters: [angle : Gpu.Ir::Expr, slot : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (cons angle (cons (Gpu.Gradient::mask (Gpu.Gradient::loc slot) (Gpu.Gradient::num 2047)) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc (slot + 1)) (Gpu.Gradient::minus (Gpu.Gradient::num 2048) (Gpu.Gradient::loc (slot + 1)))) 8) (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc (slot + 2)) 16) (Gpu.Gradient::minus (Gpu.Gradient::num 81920) (Gpu.Gradient::up (Gpu.Gradient::loc (slot + 2)) 2))) (cons (ctor Gpu.Ir::Expr.select (Gpu.Gradient::mask (Gpu.Gradient::loc slot) (Gpu.Gradient::num 2048)) (negate (Gpu.Gradient::loc (slot + 3))) (Gpu.Gradient::loc (slot + 3))) (nil Gpu.Ir::Expr))))))
+}
+
+definition{
+  name: start,
+  parameters: [cx : Gpu.Ir::Expr, cy : Gpu.Ir::Expr, angle : Gpu.Ir::Expr, origin : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (Gpu.Gradient::append (cons (Gpu.Gradient::minus (Gpu.Gradient::loc 1) cx) (cons (Gpu.Gradient::minus (Gpu.Gradient::loc 2) cy) (nil Gpu.Ir::Expr))) (Gpu.Gradient::append (sineParts angle (origin + 2)) (Gpu.Gradient::append (sineParts (Gpu.Gradient::mask (Gpu.Gradient::plus (Gpu.Gradient::loc (origin + 2)) (Gpu.Gradient::num 1024)) (Gpu.Gradient::num 4095)) (origin + 7)) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 16777216) (cons (negate (Gpu.Gradient::num 16777216)) (cons (Gpu.Gradient::num 0) (cons (Gpu.Gradient::num 0) (nil Gpu.Ir::Expr))))))))))))))))
+}
+
+definition{
+  name: face,
+  parameters: [a : Nat, b : Nat, c : Nat, depth : Nat, origin : Nat, base : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (fixed (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::num a) (Gpu.Gradient::loc (origin + 11))) (Gpu.Gradient::times (Gpu.Gradient::num c) (Gpu.Gradient::loc (origin + 6))))) (cons (fixed (Gpu.Gradient::minus (Gpu.Gradient::times (Gpu.Gradient::num c) (Gpu.Gradient::loc (origin + 11))) (Gpu.Gradient::times (Gpu.Gradient::num a) (Gpu.Gradient::loc (origin + 6))))) (cons (fixed (Gpu.Gradient::minus (Gpu.Gradient::times (Gpu.Gradient::num b) (Gpu.Gradient::num 3712)) (Gpu.Gradient::times (Gpu.Gradient::loc (base + 1)) (Gpu.Gradient::num 1731)))) (cons (fixed (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::num b) (Gpu.Gradient::num 1731)) (Gpu.Gradient::times (Gpu.Gradient::loc (base + 1)) (Gpu.Gradient::num 3712)))) (cons (below (Gpu.Gradient::num 0) (Gpu.Gradient::loc (base + 3))) (cons (Gpu.Gradient::minus (Gpu.Gradient::num depth) (fixed (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc base) (Gpu.Gradient::loc origin)) (Gpu.Gradient::times (Gpu.Gradient::loc (base + 2)) (Gpu.Gradient::loc (origin + 1)))))) (cons (ratio (Gpu.Gradient::loc (base + 5)) (Gpu.Gradient::loc (base + 3))) (cons (Gpu.Gradient::times (Gpu.Gradient::loc (base + 4)) (below (Gpu.Gradient::loc (base + 6)) (Gpu.Gradient::loc (prim subtract base 4 : Nat)))) (cons (ctor Gpu.Ir::Expr.select (Gpu.Gradient::loc (base + 7)) (Gpu.Gradient::loc (base + 6)) (Gpu.Gradient::loc (prim subtract base 4 : Nat))) (cons (ctor Gpu.Ir::Expr.select (Gpu.Gradient::loc (base + 4)) (Gpu.Gradient::loc (prim subtract base 3 : Nat)) (ctor Gpu.Ir::Expr.select (below (Gpu.Gradient::loc (prim subtract base 3 : Nat)) (Gpu.Gradient::loc (base + 6))) (Gpu.Gradient::loc (base + 6)) (Gpu.Gradient::loc (prim subtract base 3 : Nat)))) (cons (fixed (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc base) (Gpu.Gradient::num 4294965451)) (Gpu.Gradient::times (Gpu.Gradient::loc (base + 2)) (Gpu.Gradient::num 4294964836))) (Gpu.Gradient::times (Gpu.Gradient::loc (base + 3)) (Gpu.Gradient::num 2706)))) (cons (ctor Gpu.Ir::Expr.select (Gpu.Gradient::loc (base + 7)) (ctor Gpu.Ir::Expr.select (negative (Gpu.Gradient::loc (base + 10))) (Gpu.Gradient::num 0) (Gpu.Gradient::loc (base + 10))) (Gpu.Gradient::loc (prim subtract base 1 : Nat))) (nil Gpu.Ir::Expr)))))))))))))
+}
+
+definition{
+  name: faces,
+  parameters: [data : (List Nat), depth : Nat, origin : Nat, count : Nat, index : Nat, base : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (match count
+    | Nat.zero => (nil Gpu.Ir::Expr)
+    | Nat.succ more => (Gpu.Gradient::append (face (Gpu.Word::nth data (prim multiply index 3 : Nat)) (Gpu.Word::nth data ((prim multiply index 3 : Nat) + 1)) (Gpu.Word::nth data ((prim multiply index 3 : Nat) + 2)) depth origin base) (faces data depth origin more (index + 1) (base + 12)))),
+  recursive_argument: count
+}
+
+definition{
+  name: size,
+  parameters: [count : Nat],
+  result: Nat,
+  body: ((prim multiply count 12 : Nat) + 33)
+}
+
+definition{
+  name: tint,
+  parameters: [values : (List Nat), index : Nat, lane : Nat, shade : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::least (Gpu.Gradient::num 65535) (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::num (Gpu.Word::nth values ((prim multiply index 3 : Nat) + lane))) (Gpu.Gradient::loc shade)) 12))
+}
+
+definition{
+  name: blend,
+  parameters: [under : Nat, colour : Nat, alpha : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::down (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc under) (Gpu.Gradient::minus (Gpu.Gradient::num 4096) (Gpu.Gradient::loc alpha))) (Gpu.Gradient::times (Gpu.Gradient::loc colour) (Gpu.Gradient::loc alpha))) 12)
+}
+
+definition{
+  name: solid,
+  parameters: [data : (List Nat), count : Nat, depth : Nat, cx : Gpu.Ir::Expr, cy : Gpu.Ir::Expr, angle : Gpu.Ir::Expr, under : Nat, origin : Nat, values : (List Nat), index : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (let post : Nat := ((origin + 24) + (prim multiply count 12 : Nat)); (Gpu.Gradient::append (start cx cy angle origin) (Gpu.Gradient::append (faces data depth origin count 0 (origin + 24)) (cons (Gpu.Gradient::minus (Gpu.Gradient::loc (prim subtract post 4 : Nat)) (Gpu.Gradient::loc (prim subtract post 3 : Nat))) (cons (ctor Gpu.Ir::Expr.select (negative (Gpu.Gradient::loc post)) (Gpu.Gradient::num 0) (Gpu.Gradient::up (Gpu.Gradient::least (Gpu.Gradient::loc post) (Gpu.Gradient::num 2)) 11)) (cons (Gpu.Gradient::plus (Gpu.Gradient::num 1200) (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc (prim subtract post 1 : Nat)) (Gpu.Gradient::num 2900)) 12)) (cons (tint values index 0 (post + 2)) (cons (tint values index 1 (post + 2)) (cons (tint values index 2 (post + 2)) (cons (blend under (post + 3) (post + 1)) (cons (blend (under + 1) (post + 4) (post + 1)) (cons (blend (under + 2) (post + 5) (post + 1)) (nil Gpu.Ir::Expr)))))))))))))
+}
+\end{semanticmodule}
+\end{lexlean}
