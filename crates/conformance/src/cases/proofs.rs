@@ -1238,9 +1238,16 @@ pub(crate) fn run(id: &str) {
                 .iter()
                 .find(|(declared, _)| declared == "LexLeanLaws.int_mul_le_mul_right")
                 .expect("`int_mul_le_mul_right` is a declaration of the laws module");
-            assert_eq!(axioms, &["propext"], "`int_mul_le_mul_right` pins {axioms:?}");
+            assert_eq!(
+                axioms,
+                &["propext"],
+                "`int_mul_le_mul_right` pins {axioms:?}"
+            );
             for (theorem, law) in [
-                ("reservation_covers_use_nat", "LexLeanLaws.nat_mul_le_mul_right"),
+                (
+                    "reservation_covers_use_nat",
+                    "LexLeanLaws.nat_mul_le_mul_right",
+                ),
                 ("reservation_covers_use", "LexLeanLaws.int_mul_le_mul_right"),
             ] {
                 assert!(
