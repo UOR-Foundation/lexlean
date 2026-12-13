@@ -22,6 +22,13 @@ and Unreleased holds what has landed since.
   one cell at a time, ticking once for the cells they pass or reach (§17.16). Results and counted
   work are unchanged (`RB-20`'s golden transcript holds both); a list that is one run is now indexed
   in constant time, so a model can treat a `List` of integers as an array.
+- `rust-std`: a `cons` onto a run another list still holds copies the run into a new buffer
+  instead of putting a cell in front of it, so every list is one run and is indexed in constant
+  time. `RustLists` models the copy (`copyBuf`) and proves it reads as the item before the old
+  list and leaves the other buffers alone (`SP-27`: `copy_run_abs`, `walk_at`, `snoc_top`, and
+  `cons_shared_view`, `cons_shared_store`, `cons_held_store` restated). Results and counted work
+  are unchanged (`RB-20`); the three list plants of `RB-20` now change the run's code. Measured
+  by the AI engine model before this change: an index loop read 68 cells per index on average.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
