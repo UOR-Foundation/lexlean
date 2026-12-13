@@ -2,6 +2,14 @@
 import subprocess
 import re
 
+# The repository's product source, generated expectations and their tests. A
+# change here is functional: it needs an accepted decision and an independent
+# exact-revision approval. CI, toolchain pins and repository policy are not
+# listed, so a change to them stays unknown and takes protected review.
+FUNCTIONAL = ("crates/","spec/","model/","expected/","api/","bootstrap/","compiler/",
+              "examples/","features/","kappa/","kernel/","language/","lean/","oracle/",
+              "schemas/","std-models/","std-reasoning/","stdlib/","tests/","tooling/","xtask/")
+
 def git(*args):
     return subprocess.check_output(["git", *args])
 
@@ -24,7 +32,7 @@ def classify(base, head):
             kinds.add("docs")
         elif path.startswith(("docs/adr/","docs/architecture/")) or path in ("ARCHITECTURE_INDEX.md","GOVERNANCE.md","docs/README.md"):
             kinds.add("governance")
-        elif path.startswith(("crates/","spec/","model/","expected/")) or path in ("Cargo.toml","Cargo.lock","SPEC.md","CONFORMANCE.md","ERRORS.md"):
+        elif path.startswith(FUNCTIONAL) or path in ("Cargo.toml","Cargo.lock","SPEC.md","CONFORMANCE.md","ERRORS.md","CHANGELOG.md"):
             kinds.add("functional")
         else:
             return "unknown"

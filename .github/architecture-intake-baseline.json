@@ -64,5 +64,8 @@
     712
   ],
   "retired_prs": [],
+  "authorized_reviewers": [],
+  "decisions": {},
+  "intake_exceptions": {},
   "notes": "Direct open pull list and repository combined count; issue-only count 108. Search and mixed issue listing omit eight PRs. Proposed baseline, not authorized enforcement."
 }
