@@ -27,7 +27,7 @@ definition{
   name: themeOf,
   parameters: [request : Bytes],
   result: Nat,
-  body: (let d : Nat := (prim subtract (byteAt request 1) 48 : Nat); (if (d <? 9) then d else 1))
+  body: (let d : Nat := (prim subtract (byteAt request 1) 48 : Nat); (if (d <? 12) then d else 1))
 }
 
 definition{
