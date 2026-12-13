@@ -236,3 +236,32 @@ text does not merge; the module was merged as data instead.
 - **Check.** The Lean `lexlean build` generates from the merged module is
   checked by the runtime and proof suites (`RT-01`, `PF-22`, `PF-26`..`PF-28`)
   in the gate, as for every other change of this module.
+
+## Multiplication keeps the order (PF-28)
+
+**Why.** A guarantee about money, that a reservation covers any use within its
+bounds, is `used <= reserved -> used * price <= reserved * price`. `omega`
+reads both products as unrelated atoms, and a `law` proof's premises are prior
+theorems, which cannot be the hypothesis of the theorem being proved.
+
+**What.** Two theorems in `LexLeanLaws`, each with its hypotheses in its
+conclusion, so a theorem stated the same way is proved by a `law` proof with no
+premise theorem: `nat_mul_le_mul_right (a b c : Nat) : a ≤ b → multiply a c ≤
+multiply b c`, proved from `nat_mul_le_mul` and `Nat.le_refl`, pinning no
+axiom; and `int_mul_le_mul_right (a b c : Int) : a ≤ b → 0 ≤ c → multiply a c
+≤ multiply b c`, proved by core's `Int.mul_le_mul_of_nonneg_right`, pinning
+`[propext]`. No nonlinear decision procedure and no library beyond Lean core.
+
+**Export.** The authored module was the Lean `lexlean build` generates from
+the committed source with the two theorems appended, compiled with the pinned
+Lean 4.32.2 against the generated `Portable` and `Collections` and exported
+with the oracle of #117 (`flags.lean`, `export.lean`, `canon.py`), restored
+outside the repository. The export has 194 declarations: the committed 192 and
+the two theorems; Lean realized no auxiliary row. As for #600, the committed
+module was kept whole and the two declarations were added after its last
+one, their term graphs re-interned into its node table (44 new nodes; a node
+equal to one the table holds is that node), only the new nodes marked as
+proof nodes. Written with `lexlean::sdk::write_module` and printed with
+`to_notation`, the data read back equals the merged data. The diff of the
+source is the two declarations, their nodes, and five rows the notation now
+names because the new terms share them.

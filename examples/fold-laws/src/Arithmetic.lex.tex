@@ -268,6 +268,30 @@ theorem{
 }
 
 theorem{
+  name: mul_le_mul_right_simp,
+  parameters: [a : Nat, c : Nat],
+  statement: ((prim multiply a c : Nat) <= (prim multiply (a + 1) c : Nat)),
+  proof: simplify{definitions: [LexLeanLaws.nat_mul_le_mul_right, le_succ]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: reservation_covers_use_nat,
+  parameters: [used : Nat, reserved : Nat, price : Nat],
+  statement: ((used <= reserved) -> ((prim multiply used price : Nat) <= (prim multiply reserved price : Nat))),
+  proof: law{name: nat_mul_le_mul_right, arguments: [used, reserved, price]},
+  axioms: []
+}
+
+theorem{
+  name: reservation_covers_use,
+  parameters: [used : Int, reserved : Int, price : Int],
+  statement: ((used <= reserved) -> (((0 : Int) <= price) -> ((prim multiply used price : Int) <= (prim multiply reserved price : Int)))),
+  proof: law{name: int_mul_le_mul_right, arguments: [used, reserved, price]},
+  axioms: [propext]
+}
+
+theorem{
   name: mul_lt_mul_law,
   parameters: [],
   statement: ((prim multiply 2 4 : Nat) < (prim multiply 3 4 : Nat)),

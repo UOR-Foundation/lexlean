@@ -460,6 +460,23 @@ type_parameters = []
 premises = 2
 parameters = [{ kind = "nat" }, { kind = "nat" }, { kind = "nat" }, { kind = "nat" }]
 
+# a <= b gives a * c <= b * c. The order is the conclusion's hypothesis, so a
+# theorem that states it proves by this law with no premise theorem.
+[[law]]
+name = "nat_mul_le_mul_right"
+lean = "LexLeanLaws.nat_mul_le_mul_right"
+type_parameters = []
+premises = 0
+parameters = [{ kind = "nat" }, { kind = "nat" }, { kind = "nat" }]
+
+# a <= b and 0 <= c give a * c <= b * c, both as hypotheses of the conclusion.
+[[law]]
+name = "int_mul_le_mul_right"
+lean = "LexLeanLaws.int_mul_le_mul_right"
+type_parameters = []
+premises = 0
+parameters = [{ kind = "int" }, { kind = "int" }, { kind = "int" }]
+
 # a < b and 0 < c give a * c < b * c.
 [[law]]
 name = "nat_mul_lt_mul_of_pos_right"
