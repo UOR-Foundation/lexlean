@@ -11,6 +11,7 @@
 \importmodule{Gpu.Compute}
 \importmodule{Gpu.Host}
 \importmodule{Gpu.Validate}
+\importmodule{Gpu.Looks}
 \title{Text application model}
 \begin{semanticmodule}
 definition{
@@ -26,7 +27,7 @@ definition{
   name: themeOf,
   parameters: [request : Bytes],
   result: Nat,
-  body: (let d : Nat := (prim subtract (byteAt request 1) 48 : Nat); (if (d <? 3) then d else 1))
+  body: (let d : Nat := (prim subtract (byteAt request 1) 48 : Nat); (if (d <? 9) then d else 1))
 }
 
 definition{
@@ -56,7 +57,7 @@ definition{
   name: dispatch,
   parameters: [request : Bytes],
   result: Bytes,
-  body: (let op : Nat := (byteAt request 0); (let steps : (List Gpu.Ir::Expr) := (Gpu.Gradient::program (themeOf request) (gamutOf request) (bitsOf request)); (if (op =? 87) then (Gpu.Print::wgslModule steps (Gpu.Gradient::scale (bitsOf request))) else (if (op =? 86) then (Gpu.Print::glslVertex) else (if (op =? 70) then (Gpu.Print::glslFragment steps (Gpu.Gradient::scale (bitsOf request)) false) else (if (op =? 80) then (Gpu.Print::glslFragment steps (Gpu.Gradient::scale (bitsOf request)) true) else (if (op =? 74) then (Gpu.Print::jsShade steps) else (if (op =? 66) then (Gpu.Text::csv (Gpu.Gradient::bayer)) else (if (op =? 72) then (Gpu.Host::hostText) else (if (op =? 88) then (Gpu.Host::indexText (sliceOr request 1 64) (sliceOr request 65 64)) else (if (op =? 77) then (Gpu.Host::requests) else (if (op =? 75) then (Gpu.Compute::kernelWgsl) else (if (op =? 67) then (Gpu.Text::csv (Gpu.Compute::cpuOut)) else (if (op =? 73) then (Gpu.Text::cat3 (Gpu.Text::csv (Gpu.Compute::matrix)) (Gpu.Text::t "\n") (Gpu.Text::csv (Gpu.Compute::vector))) else (Gpu.Text::t "invalid request")))))))))))))))
+  body: (let op : Nat := (byteAt request 0); (let steps : (List Gpu.Ir::Expr) := (Gpu.Looks::program (themeOf request) (gamutOf request) (bitsOf request)); (if (op =? 87) then (Gpu.Print::wgslModule steps (Gpu.Gradient::scale (bitsOf request))) else (if (op =? 86) then (Gpu.Print::glslVertex) else (if (op =? 70) then (Gpu.Print::glslFragment steps (Gpu.Gradient::scale (bitsOf request)) false) else (if (op =? 80) then (Gpu.Print::glslFragment steps (Gpu.Gradient::scale (bitsOf request)) true) else (if (op =? 74) then (Gpu.Print::jsShade steps) else (if (op =? 66) then (Gpu.Text::csv (Gpu.Gradient::bayer)) else (if (op =? 72) then (Gpu.Host::hostText) else (if (op =? 88) then (Gpu.Host::indexText (sliceOr request 1 64) (sliceOr request 65 64)) else (if (op =? 77) then (Gpu.Host::requests) else (if (op =? 75) then (Gpu.Compute::kernelWgsl) else (if (op =? 67) then (Gpu.Text::csv (Gpu.Compute::cpuOut)) else (if (op =? 73) then (Gpu.Text::cat3 (Gpu.Text::csv (Gpu.Compute::matrix)) (Gpu.Text::t "\n") (Gpu.Text::csv (Gpu.Compute::vector))) else (Gpu.Text::t "invalid request")))))))))))))))
 }
 
 definition{
