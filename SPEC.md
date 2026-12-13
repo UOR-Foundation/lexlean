@@ -6492,7 +6492,7 @@ node `RustType.param`, which the syntax carries, `fallibleType` and the semantic
 generic list of the function. The calls print as calls of a method of `List`, `Bytes`, or `Str` (`List::append(a, b)`,
 `List::length(&a)`, `Bytes::slice(&a, start, count)`, `Str::split_exact(&text, &delimiter, maximum)`, `Str::join(texts,
 &delimiter)`, `Str::format_u8(a)`, `Str::parse_u8(&text)`, `Str::parse_int(&text)`, `Str::format_i64(a)` for `format_int`, the integers being `i64` in the printed runtime, and so on), where each is a method of `RuntimeStd`: the walk of the cells or the bytes that ticks
-the work counter as the handwritten function did, moved out of the function it was the body of. The theorems
+the work counter as the handwritten function did, moved out of the function it was the body of. `List::index` and `List::length` read the contiguous run of a list in one step and tick once for the cells of it they pass or reach, the work the walk of one cell at a time charged, so on a list that is one run they take constant time. The theorems
 `refines_<function>` (`SP-29`) have the shape of those of the core runtime: for every list, byte string, text, and number (and
 every position, start, count, delimiter, and maximum), the run of the function in `stdCrate` equals the run of the
 runtime item of the same name; the set of the module's theorems equals the set of the functions it defines. That is
