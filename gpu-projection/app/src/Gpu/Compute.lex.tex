@@ -1,0 +1,205 @@
+\begin{lexlean}{Gpu.Compute}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\importmodule{Gpu.Target}
+\importmodule{Gpu.Text}
+\importmodule{Gpu.Print}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{
+  name: setNth,
+  parameters: [items : (List Nat), index : Nat, value : Nat],
+  result: (List Nat),
+  body: (match items
+    | List.nil => (nil Nat)
+    | List.cons item rest => (match index
+      | Nat.zero => (cons value rest)
+      | Nat.succ more => (cons item (setNth rest more value)))),
+  recursive_argument: items
+}
+
+definition{
+  name: setBuffer,
+  parameters: [buffers : (List (List Nat)), index : Nat, slot : Nat, value : Nat],
+  result: (List (List Nat)),
+  body: (match buffers
+    | List.nil => (nil (List Nat))
+    | List.cons item rest => (match index
+      | Nat.zero => (cons (setNth item slot value) rest)
+      | Nat.succ more => (cons item (setBuffer rest more slot value)))),
+  recursive_argument: buffers
+}
+
+definition{
+  name: withLocal,
+  parameters: [machine : Gpu.Ir::Machine, slot : Nat, value : Nat],
+  result: Gpu.Ir::Machine,
+  body: (record Gpu.Ir::Machine {px := (project machine px), py := (project machine py), inv := (project machine inv), uniforms := (project machine uniforms), texture := (project machine texture), texW := (project machine texW), texH := (project machine texH), buffers := (project machine buffers), locals := (setNth (project machine locals) slot value)})
+}
+
+definition{
+  name: withStore,
+  parameters: [machine : Gpu.Ir::Machine, buffer : Nat, index : Nat, value : Nat],
+  result: Gpu.Ir::Machine,
+  body: (record Gpu.Ir::Machine {px := (project machine px), py := (project machine py), inv := (project machine inv), uniforms := (project machine uniforms), texture := (project machine texture), texW := (project machine texW), texH := (project machine texH), buffers := (setBuffer (project machine buffers) buffer index value), locals := (project machine locals)})
+}
+
+definition{
+  name: exec,
+  parameters: [fuel : Nat, machine : Gpu.Ir::Machine, stmt : Gpu.Ir::Stmt],
+  result: Gpu.Ir::Machine,
+  body: (match fuel
+    | Nat.zero => machine
+    | Nat.succ rest => (match stmt
+      | Gpu.Ir::Stmt.skip => machine
+      | Gpu.Ir::Stmt.assign slot value => (withLocal machine slot (Gpu.Ir::eval machine value))
+      | Gpu.Ir::Stmt.seq before after => (exec rest (exec rest machine before) after)
+      | Gpu.Ir::Stmt.store buffer index value => (withStore machine buffer (Gpu.Ir::eval machine index) (Gpu.Ir::eval machine value))
+      | Gpu.Ir::Stmt.repeat start times slot body => (if (times =? 0) then machine else (exec rest (exec rest (withLocal machine slot (Gpu.Word::word start)) body) (ctor Gpu.Ir::Stmt.repeat (start + 1) (prim subtract times 1 : Nat) slot body))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: stmtText,
+  parameters: [depth : Nat, stmt : Gpu.Ir::Stmt],
+  result: Bytes,
+  body: (match stmt
+    | Gpu.Ir::Stmt.skip => (Gpu.Text::t "")
+    | Gpu.Ir::Stmt.assign slot value => (Gpu.Text::cat5 (Gpu.Text::t "  l") (Gpu.Text::dec slot) (Gpu.Text::t " = ") (Gpu.Print::expr 0 (Gpu.Target::lower value)) (Gpu.Text::t ";\n"))
+    | Gpu.Ir::Stmt.seq before after => (Gpu.Text::cat (stmtText depth before) (stmtText depth after))
+    | Gpu.Ir::Stmt.store buffer index value => (Gpu.Text::cat5 (Gpu.Text::t "  { let at = ") (Gpu.Print::expr 0 (Gpu.Target::lower index)) (Gpu.Text::t "; let put = ") (Gpu.Print::expr 0 (Gpu.Target::lower value)) (Gpu.Text::cat5 (Gpu.Text::t "; if (at < arrayLength(&b") (Gpu.Text::dec buffer) (Gpu.Text::t ")) { b") (Gpu.Text::dec buffer) (Gpu.Text::t "[at] = put; } }\n")))
+    | Gpu.Ir::Stmt.repeat start times slot body => (let i : Bytes := (Gpu.Text::cat (Gpu.Text::t "i") (Gpu.Text::dec depth)); (Gpu.Text::cat5 (Gpu.Text::cat5 (Gpu.Text::t "  for (var ") i (Gpu.Text::t ": u32 = 0u; ") i (Gpu.Text::t " < ")) (Gpu.Text::cat5 (Gpu.Text::dec times) (Gpu.Text::t "u; ") i (Gpu.Text::t " = ") i) (Gpu.Text::cat5 (Gpu.Text::t " + 1u) {\n  l") (Gpu.Text::dec slot) (Gpu.Text::t " = ") (Gpu.Text::dec (Gpu.Word::word start)) (Gpu.Text::t "u + ")) (Gpu.Text::cat i (Gpu.Text::t ";\n")) (Gpu.Text::cat (stmtText (depth + 1) body) (Gpu.Text::t "  }\n"))))),
+  recursive_argument: stmt
+}
+
+definition{
+  name: writes,
+  parameters: [stmt : Gpu.Ir::Stmt, buffer : Nat],
+  result: Bool,
+  body: (match stmt
+    | Gpu.Ir::Stmt.skip => false
+    | Gpu.Ir::Stmt.assign slot value => false
+    | Gpu.Ir::Stmt.seq before after => (if (writes before buffer) then true else (writes after buffer))
+    | Gpu.Ir::Stmt.store target index value => (target =? buffer)
+    | Gpu.Ir::Stmt.repeat start times slot body => (writes body buffer)),
+  recursive_argument: stmt
+}
+
+definition{
+  name: bindings,
+  parameters: [buffer : Nat, left : Nat, stmt : Gpu.Ir::Stmt],
+  result: Bytes,
+  body: (match left
+    | Nat.zero => (Gpu.Text::t "")
+    | Nat.succ rest => (let b : Bytes := (Gpu.Text::dec buffer); (Gpu.Text::cat (Gpu.Text::cat5 (Gpu.Text::cat3 (Gpu.Text::t "@group(0) @binding(") b (Gpu.Text::t ") var<storage, ")) (if (writes stmt buffer) then (Gpu.Text::t "read_write") else (Gpu.Text::t "read")) (Gpu.Text::cat3 (Gpu.Text::t "> b") b (Gpu.Text::t ": array<u32>;\nfn rd")) (Gpu.Text::cat3 b (Gpu.Text::t "(i: u32) -> u32 { if (i < arrayLength(&b") b) (Gpu.Text::cat3 (Gpu.Text::t ")) { return b") b (Gpu.Text::t "[i]; } return 0u; }\n"))) (bindings (buffer + 1) rest stmt)))),
+  recursive_argument: left
+}
+
+definition{
+  name: declare,
+  parameters: [slots : Nat],
+  result: Bytes,
+  body: (match slots
+    | Nat.zero => (Gpu.Text::t "")
+    | Nat.succ rest => (Gpu.Text::cat (declare rest) (Gpu.Text::cat3 (Gpu.Text::t "  var l") (Gpu.Text::dec rest) (Gpu.Text::t ": u32 = 0u;\n")))),
+  recursive_argument: slots
+}
+
+definition{
+  name: kernelText,
+  parameters: [buffers : Nat, slots : Nat, stmt : Gpu.Ir::Stmt],
+  result: Bytes,
+  body: (Gpu.Text::cat5 (Gpu.Text::t "// Printed by the LexLean model Gpu.Compute from integer IR.\n") (bindings 0 buffers stmt) (Gpu.Text::t "override invocations: u32;\n@compute @workgroup_size(64)\nfn main(@builtin(global_invocation_id) gid: vec3<u32>) {\n  let k = gid.x;\n  if (k >= invocations) { return; }\n") (declare slots) (Gpu.Text::cat (stmtText 0 stmt) (Gpu.Text::t "}\n")))
+}
+
+definition{name: e, parameters: [slot : Nat], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.local slot)}
+
+definition{name: n, parameters: [value : Nat], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.lit value)}
+
+definition{
+  name: lane,
+  parameters: [word : Gpu.Ir::Expr, j : Nat],
+  result: Gpu.Ir::Expr,
+  body: (ctor Gpu.Ir::Expr.sub (ctor Gpu.Ir::Expr.bxor (ctor Gpu.Ir::Expr.band (ctor Gpu.Ir::Expr.shr word (prim multiply j 8 : Nat)) (n 255)) (n 128)) (n 128))
+}
+
+definition{
+  name: macs,
+  parameters: [j : Nat],
+  result: Gpu.Ir::Stmt,
+  body: (match j
+    | Nat.zero => (ctor Gpu.Ir::Stmt.skip)
+    | Nat.succ k => (ctor Gpu.Ir::Stmt.seq (macs k) (ctor Gpu.Ir::Stmt.assign 1 (ctor Gpu.Ir::Expr.add (e 1) (ctor Gpu.Ir::Expr.mul (lane (e 3) k) (lane (e 4) k)))))),
+  recursive_argument: j
+}
+
+definition{name: rows, parameters: [], result: Nat, body: 64}
+
+definition{name: wordsPerRow, parameters: [], result: Nat, body: 16}
+
+definition{
+  name: dotKernel,
+  parameters: [],
+  result: Gpu.Ir::Stmt,
+  body: (ctor Gpu.Ir::Stmt.seq (ctor Gpu.Ir::Stmt.assign 0 (ctor Gpu.Ir::Expr.inv)) (ctor Gpu.Ir::Stmt.seq (ctor Gpu.Ir::Stmt.assign 1 (n 0)) (ctor Gpu.Ir::Stmt.seq (ctor Gpu.Ir::Stmt.repeat 0 (wordsPerRow) 2 (ctor Gpu.Ir::Stmt.seq (ctor Gpu.Ir::Stmt.assign 3 (ctor Gpu.Ir::Expr.load 0 (ctor Gpu.Ir::Expr.add (ctor Gpu.Ir::Expr.mul (e 0) (n (wordsPerRow))) (e 2)))) (ctor Gpu.Ir::Stmt.seq (ctor Gpu.Ir::Stmt.assign 4 (ctor Gpu.Ir::Expr.load 1 (e 2))) (macs 4)))) (ctor Gpu.Ir::Stmt.store 2 (e 0) (e 1)))))
+}
+
+definition{
+  name: lcg,
+  parameters: [seed : Nat, count : Nat],
+  result: (List Nat),
+  body: (match count
+    | Nat.zero => (nil Nat)
+    | Nat.succ rest => (let next : Nat := (Gpu.Word::wadd (Gpu.Word::wmul seed 1664525) 1013904223); (cons next (lcg next rest)))),
+  recursive_argument: count
+}
+
+definition{
+  name: zeros,
+  parameters: [count : Nat],
+  result: (List Nat),
+  body: (match count
+    | Nat.zero => (nil Nat)
+    | Nat.succ rest => (cons 0 (zeros rest))),
+  recursive_argument: count
+}
+
+definition{name: matrix, parameters: [], result: (List Nat), body: (lcg 7 (prim multiply (rows) (wordsPerRow) : Nat))}
+
+definition{name: vector, parameters: [], result: (List Nat), body: (lcg 99 (wordsPerRow))}
+
+definition{
+  name: rowMachine,
+  parameters: [buffers : (List (List Nat)), row : Nat],
+  result: Gpu.Ir::Machine,
+  body: (record Gpu.Ir::Machine {px := 0, py := 0, inv := row, uniforms := (nil Nat), texture := (nil Nat), texW := 0, texH := 0, buffers := buffers, locals := (zeros 5)})
+}
+
+definition{
+  name: runRows,
+  parameters: [left : Nat, row : Nat, buffers : (List (List Nat))],
+  result: (List (List Nat)),
+  body: (match left
+    | Nat.zero => buffers
+    | Nat.succ rest => (runRows rest (row + 1) (project (exec 4096 (rowMachine buffers row) (dotKernel)) buffers))),
+  recursive_argument: left
+}
+
+definition{
+  name: cpuOut,
+  parameters: [],
+  result: (List Nat),
+  body: (Gpu.Ir::nthBuffer (runRows (rows) 0 (cons (matrix) (cons (vector) (cons (zeros (rows)) (nil (List Nat)))))) 2)
+}
+
+definition{
+  name: kernelWgsl,
+  parameters: [],
+  result: Bytes,
+  body: (kernelText 3 5 (dotKernel))
+}
+\end{semanticmodule}
+\end{lexlean}

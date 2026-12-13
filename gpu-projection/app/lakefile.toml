@@ -1,0 +1,6 @@
+name = "PrismGpuProjection"
+version = "0.1.0"
+defaultTargets = ["PrismGpuProjection"]
+
+[[lean_lib]]
+name = "PrismGpuProjection"

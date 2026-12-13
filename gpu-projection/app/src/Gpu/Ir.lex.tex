@@ -1,0 +1,129 @@
+\begin{lexlean}{Gpu.Ir}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+inductive{
+  name: Expr,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: lit, fields: [Nat]},
+    {name: px, fields: []},
+    {name: py, fields: []},
+    {name: inv, fields: []},
+    {name: uni, fields: [Nat]},
+    {name: local, fields: [Nat]},
+    {name: load, fields: [Nat, Expr]},
+    {name: texel, fields: [Expr, Expr]},
+    {name: add, fields: [Expr, Expr]},
+    {name: sub, fields: [Expr, Expr]},
+    {name: mul, fields: [Expr, Expr]},
+    {name: divNz, fields: [Expr, Expr]},
+    {name: band, fields: [Expr, Expr]},
+    {name: bor, fields: [Expr, Expr]},
+    {name: bxor, fields: [Expr, Expr]},
+    {name: min, fields: [Expr, Expr]},
+    {name: max, fields: [Expr, Expr]},
+    {name: less, fields: [Expr, Expr]},
+    {name: shl, fields: [Expr, Nat]},
+    {name: shr, fields: [Expr, Nat]},
+    {name: select, fields: [Expr, Expr, Expr]}
+  ]
+}
+
+inductive{
+  name: Stmt,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: skip, fields: []},
+    {name: assign, fields: [Nat, Expr]},
+    {name: seq, fields: [Stmt, Stmt]},
+    {name: store, fields: [Nat, Expr, Expr]},
+    {name: repeat, fields: [Nat, Nat, Nat, Stmt]}
+  ]
+}
+
+structure{
+  name: Machine,
+  type_parameters: [],
+  parameters: [],
+  fields: [
+    {name: px, type: Nat},
+    {name: py, type: Nat},
+    {name: inv, type: Nat},
+    {name: uniforms, type: (List Nat)},
+    {name: texture, type: (List Nat)},
+    {name: texW, type: Nat},
+    {name: texH, type: Nat},
+    {name: buffers, type: (List (List Nat))},
+    {name: locals, type: (List Nat)}
+  ]
+}
+
+definition{
+  name: nthBuffer,
+  parameters: [buffers : (List (List Nat)), index : Nat],
+  result: (List Nat),
+  body: (match buffers
+    | List.nil => (nil Nat)
+    | List.cons head tail => (match index
+      | Nat.zero => head
+      | Nat.succ rest => (nthBuffer tail rest))),
+  recursive_argument: buffers
+}
+
+definition{
+  name: lastX,
+  parameters: [machine : Machine],
+  result: Nat,
+  body: (prim subtract (Gpu.Word::word (project machine texW)) 1 : Nat)
+}
+
+definition{
+  name: lastY,
+  parameters: [machine : Machine],
+  result: Nat,
+  body: (prim subtract (Gpu.Word::word (project machine texH)) 1 : Nat)
+}
+
+definition{
+  name: targetTexel,
+  parameters: [machine : Machine, x : Nat, y : Nat],
+  result: Nat,
+  body: (let w : Nat := (Gpu.Word::word (project machine texW)); (let h : Nat := (Gpu.Word::word (project machine texH)); (if (x <? w) then (if (y <? h) then (Gpu.Word::nth (project machine texture) ((prim multiply y w : Nat) + x)) else (Gpu.Word::undefinedWord)) else (Gpu.Word::undefinedWord))))
+}
+
+definition{
+  name: eval,
+  parameters: [machine : Machine, expr : Expr],
+  result: Nat,
+  body: (match expr
+    | Expr.lit value => (Gpu.Word::word value)
+    | Expr.px => (Gpu.Word::word (project machine px))
+    | Expr.py => (Gpu.Word::word (project machine py))
+    | Expr.inv => (Gpu.Word::word (project machine inv))
+    | Expr.uni slot => (Gpu.Word::word (Gpu.Word::nth (project machine uniforms) slot))
+    | Expr.local slot => (Gpu.Word::word (Gpu.Word::nth (project machine locals) slot))
+    | Expr.load buffer index => (Gpu.Word::word (Gpu.Word::nth (nthBuffer (project machine buffers) buffer) (eval machine index)))
+    | Expr.texel x y => (targetTexel machine (Gpu.Word::clampTo (eval machine x) (lastX machine)) (Gpu.Word::clampTo (eval machine y) (lastY machine)))
+    | Expr.add left right => (Gpu.Word::wadd (eval machine left) (eval machine right))
+    | Expr.sub left right => (Gpu.Word::wsub (eval machine left) (eval machine right))
+    | Expr.mul left right => (Gpu.Word::wmul (eval machine left) (eval machine right))
+    | Expr.divNz left right => (Gpu.Word::targetDiv (eval machine left) (Gpu.Word::atLeastOne (eval machine right)))
+    | Expr.band left right => (Gpu.Word::wand (eval machine left) (eval machine right))
+    | Expr.bor left right => (Gpu.Word::wor (eval machine left) (eval machine right))
+    | Expr.bxor left right => (Gpu.Word::wxor (eval machine left) (eval machine right))
+    | Expr.min left right => (Gpu.Word::wmin (eval machine left) (eval machine right))
+    | Expr.max left right => (Gpu.Word::wmax (eval machine left) (eval machine right))
+    | Expr.less left right => (Gpu.Word::wless (eval machine left) (eval machine right))
+    | Expr.shl value amount => (Gpu.Word::targetShl (eval machine value) (prim remainder amount 32 0 : Nat))
+    | Expr.shr value amount => (Gpu.Word::targetShr (eval machine value) (prim remainder amount 32 0 : Nat))
+    | Expr.select condition yes no => (if ((Gpu.Word::word (eval machine condition)) =? 0) then (eval machine no) else (eval machine yes))),
+  recursive_argument: expr
+}
+\end{semanticmodule}
+\end{lexlean}

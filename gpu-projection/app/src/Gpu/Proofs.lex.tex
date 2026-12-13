@@ -1,0 +1,42 @@
+\begin{lexlean}{Gpu.Proofs}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\importmodule{Gpu.Target}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+theorem{
+  name: divisor_is_never_zero,
+  parameters: [b : Nat],
+  statement: (((Gpu.Word::atLeastOne b) =? 0) = false),
+  proof: linear_arithmetic{definitions: [Gpu.Word::atLeastOne, Gpu.Word::word]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_is_in_range,
+  parameters: [k : Nat],
+  statement: (((prim remainder k 32 0 : Nat) <? 32) = true),
+  proof: linear_arithmetic{definitions: [Gpu.Word::word]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: texel_is_in_range,
+  parameters: [x : Nat, t : Nat],
+  statement: ((((Gpu.Word::word t) =? 0) || ((Gpu.Word::clampTo x (prim subtract (Gpu.Word::word t) 1 : Nat)) <? (Gpu.Word::word t))) = true),
+  proof: linear_arithmetic{definitions: [Gpu.Word::clampTo, Gpu.Word::word]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: values_are_words,
+  parameters: [b : Nat],
+  statement: (((Gpu.Word::word b) <? 4294967296) = true),
+  proof: linear_arithmetic{definitions: [Gpu.Word::word]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
