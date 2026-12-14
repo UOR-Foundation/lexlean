@@ -56,9 +56,8 @@ fn module_path(build: &RenderedBuild, module: &str) -> Option<String> {
 /// module, in source order: the ranges the Lean backend maps each declaration
 /// to, so the ranges a rejection of that declaration is located in.
 fn declaration_ranges(normalized: &str) -> Option<Vec<(usize, usize)>> {
-    crate::backend::semantic::notation_declaration_spans(normalized, "semanticmodule").or_else(
-        || crate::backend::semantic::declaration_spans_in(normalized, "\\semanticdata{"),
-    )
+    crate::backend::semantic::notation_declaration_spans(normalized, "semanticmodule")
+        .or_else(|| crate::backend::semantic::declaration_spans_in(normalized, "\\semanticdata{"))
 }
 
 /// Is `declaration` a claim a refutation run may negate: a theorem with no
@@ -97,7 +96,13 @@ fn locate<'a>(
     checked: &'a CheckedProject,
     build: &RenderedBuild,
     mut keep: impl FnMut(&str, &SemanticDeclaration) -> bool,
-) -> Vec<(String, String, &'a SemanticDeclaration, String, (usize, usize))> {
+) -> Vec<(
+    String,
+    String,
+    &'a SemanticDeclaration,
+    String,
+    (usize, usize),
+)> {
     let mut found = Vec::new();
     for (name, module) in &checked.modules {
         let Some(semantic) = &module.document.semantic else {
@@ -308,7 +313,9 @@ pub fn report(
                 );
                 diagnostics.push(
                     diagnostic
-                        .with_note("not proved: a rejected proof alone does not make the claim false")
+                        .with_note(
+                            "not proved: a rejected proof alone does not make the claim false",
+                        )
                         .with_note(format!("negation not established: {reason}")),
                 );
             }
@@ -349,9 +356,21 @@ mod tests {
 
     #[test]
     fn a_rejection_is_located_by_its_file_and_start_byte() {
-        assert!(inside(&span("src/A.lex.tex", 10), "src/A.lex.tex", (10, 20)));
-        assert!(!inside(&span("src/A.lex.tex", 20), "src/A.lex.tex", (10, 20)));
-        assert!(!inside(&span("src/B.lex.tex", 15), "src/A.lex.tex", (10, 20)));
+        assert!(inside(
+            &span("src/A.lex.tex", 10),
+            "src/A.lex.tex",
+            (10, 20)
+        ));
+        assert!(!inside(
+            &span("src/A.lex.tex", 20),
+            "src/A.lex.tex",
+            (10, 20)
+        ));
+        assert!(!inside(
+            &span("src/B.lex.tex", 15),
+            "src/A.lex.tex",
+            (10, 20)
+        ));
     }
 
     #[test]

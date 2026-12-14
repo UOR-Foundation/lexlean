@@ -99,7 +99,10 @@ impl Part<'_> {
     /// Does this part publish a verified directory?
     #[must_use]
     pub fn publishes(&self) -> bool {
-        matches!(self, Self::Whole | Self::Join { .. } | Self::Refutation { .. })
+        matches!(
+            self,
+            Self::Whole | Self::Join { .. } | Self::Refutation { .. }
+        )
     }
 
     /// Is a module one this part elaborates?
