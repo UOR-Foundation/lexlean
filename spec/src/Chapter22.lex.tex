@@ -1163,7 +1163,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "A whole verification that fails because Lean rejected a theorem (`LLV7002`) states, for each rejected *closed `decide` claim* (a semantic theorem with no parameters and no type parameters whose proof is `decide`), whether the claim is refuted or not proved. Every other failure is reported as §20 and §22.3 say, and a rejection is never by itself a statement that its claim is false." (nil String))
+      (cons "A whole verification that fails because Lean rejected a theorem (`LLV7002`) states, for each rejected *closed `decide` claim* (a semantic theorem with no parameters and no type parameters whose proof is `decide`), whether the claim is refuted or not established. Every other failure is reported as §20 and §22.3 say, and a rejection is never by itself a statement that its claim is false." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1205,7 +1205,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**The report.** When the refutation run verified, the rejections of each claim become one `LLV7019` diagnostic at the claim's location, naming the negation as Lean states it, the refutation's attestation ID and directory, and the axioms the negation observed. When it did not verify (another declaration fails, a negation is rejected or violates its policy, or a limit is reached), every rejection stays `LLV7002`, with notes that the claim is not proved and why its negation was not established. Either way `verify` fails, and the project has no verified directory." (nil String))
+      (cons "**The report.** When the refutation run verified, the rejections of each claim become one `LLV7019` diagnostic at the claim's location, naming the negation as Lean states it, the refutation's attestation ID and directory, and the axioms the negation observed. When it did not verify (another declaration fails, a negation is rejected or violates its policy, or a limit is reached), every rejection stays `LLV7002`, with notes that the claim is not established (neither proved nor refuted) and why its negation was not verified. Either way `verify` fails, and the project has no verified directory." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1219,7 +1219,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Scope.** Only a closed `decide` claim is refuted. A rejected claim with parameters, or proved otherwise, is reported as not proved whatever Lean's message says, since a counterexample a decision procedure reports for an open claim need not be one. A shard or join of §9.4 does not refute." (nil String))
+      (cons "**Scope.** Only a closed `decide` claim is refuted. A rejected claim with parameters, or proved otherwise, is reported as not established whatever Lean's message says, since a counterexample a decision procedure reports for an open claim need not be one. A shard or join of §9.4 does not refute." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []

@@ -2,7 +2,7 @@
 //!
 //! A verification that fails leaves no verified directory (I11), and a
 //! rejected proof has no axioms of its own. Two different facts share that one
-//! report: a claim that was not proved, and a claim that is false. For the
+//! report: a claim that is not established, and a claim that is false. For the
 //! claims Lean's `decide` settles, the second can be established: the
 //! negation of the claim is stated, generated from the claim's own IR, and
 //! verified by a run of its own. This module finds those claims after a
@@ -236,7 +236,7 @@ fn observed_axioms(root: &Utf8Path) -> BTreeMap<String, Vec<String>> {
 /// `LLV7019` diagnostic at the same location: the claim is refuted, and the
 /// diagnostic names the negation, the attestation that verifies it, and the
 /// axioms that attestation observed. When it did not, every rejection stays
-/// `LLV7002`, worded as not proved, with the reason the negation was not
+/// `LLV7002`, worded as not established, with the reason the negation was not
 /// established. The failure as a whole stands either way: no verified
 /// directory exists for the project.
 #[must_use]
@@ -314,7 +314,7 @@ pub fn report(
                 diagnostics.push(
                     diagnostic
                         .with_note(
-                            "not proved: a rejected proof alone does not make the claim false",
+                            "not established: a rejected proof alone does not make the claim false",
                         )
                         .with_note(format!("negation not established: {reason}")),
                 );

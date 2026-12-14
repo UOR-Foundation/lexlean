@@ -194,7 +194,7 @@ fn scoped_refutation() {
     assert_eq!(exit, 1);
     assert!(!codes(&diagnostics).contains(&"LLV7019"), "{diagnostics:?}");
 
-    // A true claim whose proof is rejected is not proved, never refuted:
+    // A true claim whose proof is rejected is not established, never refuted:
     // only a decide proof is a candidate.
     let rejected = closed("true_but_rejected", "((2 + 3) = 5)", "simplify{}", "");
     let (_, exit, diagnostics) = verify_theorems(&rejected);
@@ -213,7 +213,7 @@ fn scoped_refutation() {
         .is_some_and(|m| m.contains("`sum_false`")));
 
     // When the refutation run cannot verify (another declaration still
-    // fails), the claim stays LLV7002, not proved, with the reason.
+    // fails), the claim stays LLV7002, not established, with the reason.
     let (project, exit, diagnostics) = verify_theorems(&format!("{falsehood}{open}"));
     assert_eq!(exit, 1);
     assert!(!codes(&diagnostics).contains(&"LLV7019"), "{diagnostics:?}");

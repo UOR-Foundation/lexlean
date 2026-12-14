@@ -171,7 +171,7 @@ Feature: verification
     And a join reading a replay record whose executable digest is not its own leanchecker's is refused
 
   @VR-24 @build
-  Scenario: A whole verification that fails because Lean rejected a closed `decide` claim verifies the compiler's negation of that claim in a run of its own, published under `<build_root>/refutations/` and never under `verified/`, and reports the claim refuted (LLV7019) only when that run verified, naming the negation, its attestation, and its observed axioms; an open claim, a claim proved otherwise, or a claim whose refutation run did not verify stays not proved (LLV7002) with the reason, and an author's own opposite theorem never counts as a refutation.
+  Scenario: A whole verification that fails because Lean rejected a closed `decide` claim verifies the compiler's negation of that claim in a run of its own, published under `<build_root>/refutations/` and never under `verified/`, and reports the claim refuted (LLV7019) only when that run verified, naming the negation, its attestation, and its observed axioms; an open claim, a claim proved otherwise, or a claim whose refutation run did not verify stays not established (LLV7002) with the reason, and an author's own opposite theorem never counts as a refutation.
     Given a natural-number model with a true closed claim and a false closed claim, both proved by decide
     When it is verified
     Then the false claim is reported refuted with LLV7019, naming the negation the compiler stated and the refutation's attestation
