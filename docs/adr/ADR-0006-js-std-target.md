@@ -1,10 +1,10 @@
 # ADR-0006: JavaScript as a language target, and one generated browser runner
 
-Status: Proposed. This record is not an accepted decision or authorization.
-It is the canonical decision record for
-[#728](https://github.com/UOR-Foundation/lexlean/pull/728); admission of that
-pull request needs the maintainer's acceptance under
-[ADR-0001](ADR-0001-architecture-admission.md).
+Status: Accepted. The repository owner accepted this record as drafted on
+2026-12-14. It is the canonical decision record for
+[#728](https://github.com/UOR-Foundation/lexlean/pull/728). Acceptance of the
+decision does not admit the pull request: admission also needs an independent
+exact-revision approval under [ADR-0001](ADR-0001-architecture-admission.md).
 
 ## Context and alternatives
 
@@ -18,7 +18,7 @@ things the model should. The alternatives are:
 - print JavaScript from the same imperative core as `ts-std`, with the type
   syntax erased and the runtime as plain JavaScript.
 
-## Proposed decision
+## Decision
 
 Add `js-std` as a fourth language target over the imperative core, as #728
 does: `language/js-1.2/JsLanguage.lex.tex` holds every row of JavaScript text,
@@ -42,8 +42,9 @@ Constraints the pull request states and this record keeps:
   the regenerate workflow, not by hand.
 - No existing target's output changes.
 
-## Decision requested
+## Disposition
 
-Accept or decline `js-std` and `LexLeanStd.View` as public surface of the v0.5
-line, under the constraints above. Say whether certification of `js-std` is in
-scope for v0.5 or deferred. No issue or pull request is closed by this record.
+Accepted: `js-std` and `LexLeanStd.View` are public surface of the v0.5 line,
+under the constraints above. Certification of `js-std` is deferred; it is not
+in the scope of this decision. No issue or pull request is closed by this
+record.

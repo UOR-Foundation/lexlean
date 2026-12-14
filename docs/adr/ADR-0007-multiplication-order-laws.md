@@ -1,10 +1,10 @@
 # ADR-0007: Runtime laws that multiplication by a factor keeps the order
 
-Status: Proposed. This record is not an accepted decision or authorization.
-It is the canonical decision record for
-[#731](https://github.com/UOR-Foundation/lexlean/pull/731); admission of that
-pull request needs the maintainer's acceptance under
-[ADR-0001](ADR-0001-architecture-admission.md).
+Status: Accepted. The repository owner accepted this record as drafted on
+2026-12-14. It is the canonical decision record for
+[#731](https://github.com/UOR-Foundation/lexlean/pull/731). Acceptance of the
+decision does not admit the pull request: admission also needs an independent
+exact-revision approval under [ADR-0001](ADR-0001-architecture-admission.md).
 
 ## Context and alternatives
 
@@ -21,7 +21,7 @@ alternatives are:
 - add two laws to the runtime library, each stating its hypotheses inside its
   conclusion, proved by Lean's core.
 
-## Proposed decision
+## Decision
 
 Add two laws to `LexLeanRuntime.Laws`, registered in
 `language/runtime-1.2/laws.toml`, as #731 does:
@@ -40,8 +40,8 @@ Constraints the pull request states and this record keeps:
   `tests/runtime-library/LAWS.md`.
 - Identity locks are relocked by the regenerate workflow, not by hand.
 
-## Decision requested
+## Disposition
 
-Accept or decline the two laws as part of the runtime library of the v0.5
-line, with the axiom dependencies stated above. No issue or pull request is
-closed by this record.
+Accepted: the two laws are part of the runtime library of the v0.5 line, with
+the axiom dependencies stated above. No issue or pull request is closed by
+this record.
