@@ -34,7 +34,15 @@ def classify(base, head):
     for meta, name in zip(raw[:-1:2],raw[1:-1:2]):
         path=name.decode("utf-8")
         fields=meta.decode("ascii").split()
-        if len(fields)!=5 or fields[0][1:] not in ("000000","100644") or fields[1] not in ("000000","100644"):
+        if len(fields)!=5:
+            return "unknown"
+        modes = (fields[0][1:], fields[1])
+        if path == ".github/ci-impact.sh":
+            # The existing executable is a named governance owner. No mode
+            # transition, addition or deletion of this executable is admitted.
+            if modes != ("100755", "100755") or fields[4] != "M":
+                return "unknown"
+        elif any(mode not in ("000000", "100644") for mode in modes):
             return "unknown"
         if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*",path) or any(x in (".","..") for x in path.split("/")):
             return "unknown"
