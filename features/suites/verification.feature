@@ -169,3 +169,14 @@ Feature: verification
     And a shard whose plan elaborates a module before its imports, and a join that is handed one shard too few, are refused
     And a join reading a part whose toolchain addresses name another lake is refused
     And a join reading a replay record whose executable digest is not its own leanchecker's is refused
+
+  @VR-24 @build
+  Scenario: A whole verification that fails because Lean rejected a closed `decide` claim verifies the compiler's negation of that claim in a run of its own, published under `<build_root>/refutations/` and never under `verified/`, and reports the claim refuted (LLV7019) only when that run verified, naming the negation, its attestation, and its observed axioms; an open claim, a claim proved otherwise, or a claim whose refutation run did not verify stays not proved (LLV7002) with the reason, and an author's own opposite theorem never counts as a refutation.
+    Given a natural-number model with a true closed claim and a false closed claim, both proved by decide
+    When it is verified
+    Then the false claim is reported refuted with LLV7019, naming the negation the compiler stated and the refutation's attestation
+    And the refutation's attestation is published under refutations and the project has no verified directory
+    And the negation is held to an allow policy over the claim's axioms
+    And an open claim, and a true claim whose proof is rejected, are not refuted
+    And an author's own opposite theorem beside the false claim does not change what is refuted
+    And when another declaration still fails, the claim stays LLV7002 with the reason its negation was not established

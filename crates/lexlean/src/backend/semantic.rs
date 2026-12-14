@@ -2702,6 +2702,11 @@ pub fn render_lean(
                     proof,
                     ..
                 } => {
+                    // §22.14: a refutation run states the negation of the
+                    // author's statement, built here from its IR and never
+                    // written by the author, so that a verified negation is
+                    // the negation of exactly what was claimed.
+                    let negated = checked.refuted.contains(name);
                     let name = identifier(name);
                     // A parameter neither the statement nor the proof mentions
                     // (as a termination-evidence theorem's may be) is bound as
@@ -2729,10 +2734,14 @@ pub fn render_lean(
                     } else {
                         render.proof(proof, 1, &scrutinee_types(parameters))?
                     };
+                    let statement = if negated {
+                        format!("¬({})", render.term(statement))
+                    } else {
+                        render.term(statement)
+                    };
                     text.push_str(&format!(
-                        "public theorem {name}{}{binders} : {} := by\n{body}",
+                        "public theorem {name}{}{binders} : {statement} := by\n{body}",
                         render.scoped_type_parameters(type_parameters, declaration),
-                        render.term(statement),
                     ));
                 }
                 SemanticDeclaration::Artifact { .. }

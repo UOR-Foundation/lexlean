@@ -1981,14 +1981,22 @@ impl Engine {
         // stage, and the verified-set publication (§21.8).
         let guard = acquire_lock(&self.project)?;
         publish_build_locked(&self.project, &rendered, &guard)?;
-        let outcome = crate::verify::run_part(
+        let outcome = match crate::verify::run_part(
             &self.project,
             &lock,
             &checked,
             &mut rendered,
             &operational,
             part,
-        )?;
+        ) {
+            Ok(outcome) => outcome,
+            // §22.14: only the whole verification refutes; a part has no
+            // whole outcome to state a refutation against.
+            Err(error) if matches!(part, crate::verify::Part::Whole) => {
+                return Err(self.refute(request, &lock, &operational, &rendered, error));
+            }
+            Err(error) => return Err(error),
+        };
         drop(guard);
         let outcome = match outcome {
             crate::verify::PartOutcome::Shard { output, processes } => {
@@ -2016,6 +2024,72 @@ impl Engine {
                 })
                 .collect(),
         }))
+    }
+
+    /// Scoped refutation (§22.14), after a whole verification failed: the
+    /// closed `decide` claims Lean rejected are negated on a fresh copy of the
+    /// project, generated from their IR, and that copy is verified by a run of
+    /// its own, published apart from the project's verified directories. The
+    /// failure's diagnostics then say, for each claim, whether it is refuted
+    /// or not proved. Runs under the caller's mutation lock.
+    fn refute(
+        &self,
+        request: &VerifyRequest,
+        lock: &Lock,
+        operational: &crate::verify::operational::Operational,
+        failed: &RenderedBuild,
+        error: LexLeanError,
+    ) -> LexLeanError {
+        use crate::verify::refute;
+        if !error
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == code!("LLV7002"))
+        {
+            return error;
+        }
+        let Ok((mut copy, _)) = self.checked(&request.selection) else {
+            return error;
+        };
+        let candidates = refute::candidates(&copy, failed, &error.diagnostics);
+        if candidates.is_empty() {
+            return error;
+        }
+        refute::mark(&mut copy, &candidates);
+        let (statements, outcome) = match render_build(&self.project, &copy) {
+            Ok(mut negated) => {
+                let statements = refute::statements(&negated, &candidates);
+                let root = refute::root(&self.project.root, &self.project.config.build_root);
+                let outcome = crate::verify::run_part(
+                    &self.project,
+                    lock,
+                    &copy,
+                    &mut negated,
+                    operational,
+                    &crate::verify::Part::Refutation { root: &root },
+                )
+                .and_then(|outcome| match outcome {
+                    crate::verify::PartOutcome::Verified(verified) => Ok(verified),
+                    crate::verify::PartOutcome::Shard { .. } => {
+                        Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                            code!("LLI9001"),
+                            "a refutation run published no verified directory",
+                        )))
+                    }
+                });
+                (statements, outcome)
+            }
+            Err(failure) => (BTreeMap::new(), Err(failure)),
+        };
+        refute::report(
+            error,
+            &copy,
+            failed,
+            &candidates,
+            &statements,
+            &outcome,
+            &self.project.root,
+        )
     }
 
     /// Format a selection canonically, or exact-byte compare (§23.5). The

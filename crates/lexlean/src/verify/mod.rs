@@ -28,6 +28,7 @@ pub mod operational;
 pub mod partition;
 pub mod policy;
 pub mod pool;
+pub mod refute;
 pub mod source_audit;
 pub mod store;
 pub mod telemetry;
@@ -1243,10 +1244,13 @@ pub fn run_part(
 
     stages.enter("staging");
     // Staging under the build root with owner-only permissions (§25.6).
-    let verified_root = project
-        .root
-        .join(&project.config.build_root)
-        .join("verified");
+    let verified_root = match part {
+        Part::Refutation { root } => root.to_path_buf(),
+        _ => project
+            .root
+            .join(&project.config.build_root)
+            .join("verified"),
+    };
     std::fs::create_dir_all(verified_root.as_std_path()).map_err(|io_error| {
         fail(Diagnostic::new(
             code!("LLB6003"),

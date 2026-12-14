@@ -1150,6 +1150,88 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
+    arguments: [3, 1, "22.14 Scoped refutation"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0087,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "A whole verification that fails because Lean rejected a theorem (`LLV7002`) states, for each rejected *closed `decide` claim* (a semantic theorem with no parameters and no type parameters whose proof is `decide`), whether the claim is refuted or not proved. Every other failure is reported as §20 and §22.3 say, and a rejection is never by itself a statement that its claim is false." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0088,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**The negation.** The compiler states the negation of each such claim `P` from `P`'s own IR: the Lean backend renders the theorem's statement `S` as `¬(S)`, with `P`'s name, proof, and source mapping. The author never writes the negation, since a verified theorem the author writes says nothing about `P`, however it is phrased (`x = x` beside a false `x = y`)." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0089,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**The refutation run.** A fresh check of the project, with every such claim of the failed run negated at once, is verified by a run of its own: every stage of §22.1, as for the whole verification, under the same mutation lock, and each Lean process under its own `child_timeout_ms`. The run publishes its verified directory under `<build_root>/refutations/` and never under `<build_root>/verified/`, so its attestation is the refutation's and never the project's (I11). Each negation is held to policy `allow` over `P`'s stated axioms (§22.6): it may observe a subset of them." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0090,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**The report.** When the refutation run verified, the rejections of each claim become one `LLV7019` diagnostic at the claim's location, naming the negation as Lean states it, the refutation's attestation ID and directory, and the axioms the negation observed. When it did not verify (another declaration fails, a negation is rejected or violates its policy, or a limit is reached), every rejection stays `LLV7002`, with notes that the claim is not proved and why its negation was not established. Either way `verify` fails, and the project has no verified directory." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0091,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**Scope.** Only a closed `decide` claim is refuted. A rejected claim with parameters, or proved otherwise, is reported as not proved whatever Lean's message says, since a counterexample a decision procedure reports for an open claim need not be one. A shard or join of §9.4 does not refute." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0092,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
     arguments: [(cons "---" (nil String))],
     constructor: DocRows::Item.para,
     type_arguments: []

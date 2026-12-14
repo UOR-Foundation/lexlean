@@ -187,5 +187,13 @@ definition{
   body: (record Rows::IdRow {id := "VR-23", level := "build", suite := "verification", statement := "A project verified as the parts of one run, each shard running the processes its plan names with the oleans of the shards it needs and the join reading every shard's records, publishes a verified directory byte-identical to the whole verification's with the same attestation identity, and a shard whose plan leaves a module without its imports, a join missing a record, a join reading a record of an executable other than its own, or a part that ran a toolchain other than its own, is refused.", sections := "§9.4, §22.11"}),
   executable: true
 }
+
+definition{
+  name: vr24,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "VR-24", level := "build", suite := "verification", statement := "A whole verification that fails because Lean rejected a closed `decide` claim verifies the compiler's negation of that claim in a run of its own, published under `<build_root>/refutations/` and never under `verified/`, and reports the claim refuted (LLV7019) only when that run verified, naming the negation, its attestation, and its observed axioms; an open claim, a claim proved otherwise, or a claim whose refutation run did not verify stays not proved (LLV7002) with the reason, and an author's own opposite theorem never counts as a refutation.", sections := "§22.14, §22.6"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}
