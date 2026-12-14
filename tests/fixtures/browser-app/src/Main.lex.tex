@@ -37,7 +37,12 @@ definition{
 
 definition{
   name: answer,
-  parameters: [count : UInt64, note : String, total : Nat, requests : (List LexLeanStd.View::Request)],
+  parameters: [
+    count : UInt64,
+    note : String,
+    total : Nat,
+    requests : (List LexLeanStd.View::Request)
+  ],
   result: (Counter * (List LexLeanStd.View::Request)),
   body: ((record Counter {count := count, note := note, total := total}), (cons (ctor LexLeanStd.View::Request.render (view count note)) requests)),
   axioms: [Classical.choice, Quot.sound, propext],
