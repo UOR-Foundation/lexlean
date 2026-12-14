@@ -37,7 +37,7 @@ authority; none appoints an owner or creates a new approval.
 - [Proof blocks and reusable certificates](adr/ADR-0005-proof-blocks.md) (proposed reconciliation)
 - [JavaScript as a language target, and one generated browser runner](adr/ADR-0006-js-std-target.md) (accepted 2026-12-14; decision record for #728)
 - [Runtime laws that multiplication by a factor keeps the order](adr/ADR-0007-multiplication-order-laws.md) (accepted 2026-12-14; decision record for #731)
-- [rust-std reads a list's contiguous run in one step](adr/ADR-0008-rust-std-list-run.md) (proposed; decision record for #729)
+- [rust-std reads a list's contiguous run in one step](adr/ADR-0008-rust-std-list-run.md) (accepted 2026-12-14; decision record for #729)
 
 [Repository-wide outstanding work](architecture/outstanding-work.md) maps all 108 issues and the remaining 15 PRs, complementing the 41-PR campaign record.
 [Foundation governance alignment](architecture/foundation-governance-alignment.md) binds the active organizational policy and identifies local discrepancies through #530.

@@ -77,6 +77,11 @@
       "status": "accepted",
       "path": "docs/adr/ADR-0007-multiplication-order-laws.md",
       "revision": "c40e4163b4fc4a918143317060edf167914f4210"
+    },
+    "729": {
+      "status": "accepted",
+      "path": "docs/adr/ADR-0008-rust-std-list-run.md",
+      "revision": "c681c744978ca6155d8a93200edcfb8928844cfc"
     }
   },
   "intake_exceptions": {
@@ -87,6 +92,10 @@
     "731": {
       "status": "accepted",
       "decision": "c40e4163b4fc4a918143317060edf167914f4210"
+    },
+    "729": {
+      "status": "accepted",
+      "decision": "c681c744978ca6155d8a93200edcfb8928844cfc"
     }
   },
   "notes": "Direct open pull list and repository combined count; issue-only count 108. Search and mixed issue listing omit eight PRs. Proposed baseline, not authorized enforcement."
