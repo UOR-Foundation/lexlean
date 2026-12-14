@@ -198,6 +198,15 @@ fn request(roots: &[(&str, &str)], targets: &[&str]) -> String {
     )
 }
 
+/// The request `CL-56` and `CL-58` ask: `js-std` for each of the production
+/// example's six roots, and the names of their packages.
+pub(crate) fn example_request() -> (String, Vec<&'static str>) {
+    (
+        request(&ROOTS, &[js::TARGET]),
+        ROOTS.iter().map(|(_, package)| *package).collect(),
+    )
+}
+
 /// `PD-16`: the registry row, its descriptor, eligibility equal to
 /// `rust-std`'s, and the refused build.
 pub(crate) fn registry() {
