@@ -10,6 +10,16 @@ FUNCTIONAL = ("crates/","spec/","model/","expected/","api/","bootstrap/","compil
               "examples/","features/","kappa/","kernel/","language/","lean/","oracle/",
               "schemas/","std-models/","std-reasoning/","stdlib/","tests/","tooling/","xtask/")
 
+# These exact artwork and inventory owners affect qualification, so they
+# take governance admission, never reduced descriptive documentation admission.
+# Unrecognized assets and all other CI/policy paths remain unknown.
+GOVERNANCE_ARTWORK = (
+    "assets/readme-banner.png", "assets/readme-banner.webp",
+    ".github/documentation-inventory.tsv", ".github/ci-impact.sh",
+    ".github/scripts/check_documentation_inventory.py",
+    ".github/scripts/test_documentation_inventory.py",
+)
+
 def git(*args):
     return subprocess.check_output(["git", *args])
 
@@ -30,7 +40,7 @@ def classify(base, head):
             return "unknown"
         if path in ("README.md",) or path.startswith("docs/guides/"):
             kinds.add("docs")
-        elif path.startswith(("docs/adr/","docs/architecture/")) or path in ("ARCHITECTURE_INDEX.md","GOVERNANCE.md","docs/README.md"):
+        elif path.startswith(("docs/adr/","docs/architecture/")) or path in ("ARCHITECTURE_INDEX.md","GOVERNANCE.md","docs/README.md") + GOVERNANCE_ARTWORK:
             kinds.add("governance")
         elif path.startswith(FUNCTIONAL) or path in ("Cargo.toml","Cargo.lock","SPEC.md","CONFORMANCE.md","ERRORS.md","CHANGELOG.md"):
             kinds.add("functional")
