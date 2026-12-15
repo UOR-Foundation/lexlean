@@ -18,6 +18,12 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- When Lean rejects a closed `decide` claim, `verify` states the claim's negation, generated from
+  its IR, and verifies it in a run of its own (`VR-24`, `LLV7019`, §22.14). The claim is refuted
+  only when that run verified; otherwise it is uncertain, with the reason. Whether a claim is
+  refuted depends only on the claim and what it depends on. A claim in a module that imports a
+  failed one gets no answer until that module is repaired. A refutation's attestation has the
+  status `refutation`, never `verified`, and names each negation with its statement (§22.9).
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.

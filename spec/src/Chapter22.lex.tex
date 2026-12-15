@@ -1205,7 +1205,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**One claim at a time.** Claims are negated together first, so that one run settles them all when every negation verifies. When a run of several claims fails, its claims are split in two and each half is run again, down to single claims. A claim that depends on a declaration Lean already rejected needs no run: that rejection is its reason. A failure to write the run's files or to start the toolchain is every open claim's reason, and ends the splitting. For a claim Lean rejected, whether it is refuted therefore depends only on the claim and what it depends on, never on another claim or on a failure elsewhere in the project." (nil String))
+      (cons "**One claim at a time.** Claims are negated together first, so that one run settles them all when every negation verifies. When a run of several claims fails, its claims are split in two and each half is run again, down to single claims. A claim that depends on a declaration Lean already rejected needs no run: that rejection is its reason. A failure to write the run's files or to start the toolchain is every open claim's reason, and ends the splitting. For a claim in a module the failed verification reached, whether it is refuted therefore depends only on the claim and what it depends on, never on another claim or on a failure elsewhere in the project. A claim in a module that imports a failed one gets no answer until that module is repaired." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1233,7 +1233,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Scope.** Only a closed `decide` claim that Lean rejected is refuted. A rejected claim with parameters, or proved otherwise, is uncertain whatever Lean's message says, since a counterexample a decision procedure reports for an open claim need not be one. A module the failed verification did not reach has no rejection, so nothing is said of its claims. A shard or join of §9.4 does not refute." (nil String))
+      (cons "**Scope.** Only a closed `decide` claim that Lean rejected is refuted. A rejected claim with parameters, or proved otherwise, is uncertain whatever Lean's message says, since a counterexample a decision procedure reports for an open claim need not be one. A shard or join of §9.4 does not refute." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
