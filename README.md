@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="assets/lexlean-logo.png" alt="LexLean" width="1200">
+  <picture>
+    <source srcset="assets/readme-banner.webp" type="image/webp">
+    <img src="assets/readme-banner.png" alt="LexLean: language to Lean proof checking" width="100%">
+  </picture>
 
   <p><strong>One controlled language in. A canonical paper, a kernel checked Lean 4 program, and a certified Rust package out.</strong></p>
 </div>
@@ -11,6 +14,14 @@
 A closed-lexicon LaTeX-to-Lean 4 compiler whose canonical document and prose-free Lean program are generated from one semantic representation.
 
 The complete normative contract is [SPEC.md](SPEC.md) (`LEXLEAN-SPEC-1`). Every capability below is a claim in [`model/ids.toml`](model/ids.toml), carried at honesty level `build`: constructed here and validated against its oracle by the test named `conformance_<id>`. The generated register is [CONFORMANCE.md](CONFORMANCE.md); the closed diagnostic registry is [ERRORS.md](ERRORS.md); the falsifiability evidence is in [VERIFICATION.md](VERIFICATION.md).
+
+**Write one precise description. Generate documentation and proof-checkable code from it.**
+
+[Why LexLean exists](#why-lexlean-exists) · [Install](#install) · [Concrete example](#the-literal-example) · [Capabilities](#capabilities) · [Evidence](#evidence-not-belief)
+
+## Why LexLean exists
+
+Documentation and implementation can disagree when they are maintained separately. LexLean narrows that gap by using a controlled source language to generate a readable document and Lean code from the same representation. A verified result establishes only what the accepted model, its assumptions, and the actual proof checks support; it does not certify arbitrary prose or unrelated runtime behavior.
 
 ## What it does
 
