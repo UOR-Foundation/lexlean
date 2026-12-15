@@ -199,10 +199,15 @@ fn index_path(project: &Project) -> String {
     format!("{}/index.json", directory(project))
 }
 
-/// Is there an index of an earlier run?
+/// May there be an index of an earlier run? One that cannot be looked at
+/// counts, so that [`clear`] gives the reason it stays.
 #[must_use]
 pub fn indexed(project: &Project) -> bool {
-    std::fs::symlink_metadata(project.absolute(&index_path(project)).as_std_path()).is_ok()
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    match std::fs::symlink_metadata(project.absolute(&index_path(project)).as_std_path()) {
+        Ok(_) => true,
+        Err(io_error) => !matches!(io_error.kind(), NotFound | NotADirectory),
+    }
 }
 
 /// Remove the index of an earlier run, so that none of its verdicts looks
