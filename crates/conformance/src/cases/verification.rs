@@ -115,8 +115,8 @@ fn verify_source(language: &str, source: &str) -> (P, i32, Vec<serde_json::Value
     );
     project.edit(
         "lexlean.toml",
-        "\n[limits]",
-        "\n[[lexicon_source]]\npackage = \"lexlean.std.bool\"\nkind = \"builtin\"\n\n[limits]",
+        "\n[[lexicon_source]]\npackage = \"lexlean.std.nat\"",
+        "\n[[lexicon_source]]\npackage = \"lexlean.std.bool\"\nkind = \"builtin\"\n\n[[lexicon_source]]\npackage = \"lexlean.std.nat\"",
     );
     project.write("src/Main.lex.tex", source);
     project.relock();

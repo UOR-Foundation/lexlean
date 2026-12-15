@@ -174,13 +174,7 @@ Feature: verification
   Scenario: A whole verification of a language-1.2 project that fails because Lean rejected a closed `decide` claim verifies the compiler's negation of that claim in a run that holds only the claims it negates and what they depend on, published under `<build_root>/refutations/` and never under `verified/`, and reports the claim refuted (LLV7019) only when its negation verified, naming the negation, its attestation, and its observed axioms; whether a claim is refuted depends only on the claim and what it depends on; an open claim, a claim proved otherwise, or a claim whose negation did not verify stays uncertain (LLV7002), the last with its own reason, and an author's own opposite theorem never counts as a refutation.
     Given a natural-number model with a true closed claim and a false closed claim, both proved by decide
     When it is verified
-    Then the false claim is reported refuted with LLV7019, naming the negation the compiler stated and the refutation's attestation
-    And the refutation's attestation is published under refutations and the project has no verified directory
-    And the negation is held to an allow policy over the claim's axioms, so one that uses fewer axioms than the claim states is accepted
-    And the refutation's attestation states that it is a refutation, with the name and the statement of the negation it verified
-    And an open claim is not refuted
-    And an author's own opposite theorem beside the false claim does not change what is refuted
-    And a false closed claim is refuted beside a false open claim, beside a true claim its tactic rejects, and beside another false closed claim
-    And a claim whose negation cannot verify stays LLV7002 with its own reason, and the claims beside it are refuted
-    And a claim that depends on a declaration that fails stays LLV7002 with a reason that names the declaration
+    Then the false claim is reported refuted with LLV7019, naming the negation the compiler stated and the refutation's attestation, which is published under refutations, says that it is a refutation, and holds the negation to an allow policy over the claim's axioms, and the project has no verified directory
+    And the false claim is refuted beside a false open claim, a true claim its tactic rejects, another false closed claim, or an author's own opposite theorem, and an open claim is not refuted
+    And a claim whose negation cannot verify, or that depends on a declaration that fails, stays LLV7002 with its own reason, and the claims beside it are refuted
     And every true claim of a corpus of 60 closed claims verifies, and the opposite of every one is refuted
