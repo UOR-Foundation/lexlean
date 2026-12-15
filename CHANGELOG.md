@@ -18,6 +18,14 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- When Lean rejects a closed `decide` claim, `verify` states the claim's negation, generated from
+  its IR, and verifies it in a run of its own (`VR-24`, `LLV7019`, §22.14). The claim is refuted
+  only when that run verified; otherwise it is uncertain, with the reason. Whether a claim is
+  refuted depends only on the claim and what it depends on. A claim in a module that imports a
+  failed one gets no answer until that module is repaired. A refutation's attestation has the
+  status `refutation`, never `verified`, and names each negation with its statement (§22.9).
+  Only language 1.2 refutes. Its compiler-semantics ID moves, so a lock made before needs
+  `lexlean lock`; a project of any language locked by 0.4.7 or earlier needs that for 0.5.0.
 - `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
   §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
   with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or

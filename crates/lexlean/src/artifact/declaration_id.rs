@@ -17,7 +17,7 @@ use crate::ir::semantic::{SemanticDeclaration, SemanticModule};
 pub const DECLARATIONS_SPEC: &str = "lexlean/declarations/2";
 
 /// A project declaration: its module and its name.
-type Key = (String, String);
+pub type Key = (String, String);
 
 /// One declaration's identity, in source order within its module.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -266,6 +266,21 @@ fn normalize(
         ),
         other => other,
     }
+}
+
+/// The project declarations, among `known`, that a value of `module` names by
+/// member reference, wherever in it they stand: the references a declaration
+/// ID covers (§21.9), for any serializable part of a declaration. `None` when
+/// the value has no canonical JSON.
+pub fn references_of<T: serde::Serialize + ?Sized>(
+    module: &str,
+    value: &T,
+    known: &BTreeSet<Key>,
+) -> Option<BTreeSet<Key>> {
+    let json = Json::parse_unbounded(&serde_json::to_vec(value).ok()?).ok()?;
+    let mut references = BTreeSet::new();
+    collect(module, &json, known, &mut references);
+    Some(references)
 }
 
 /// The project declarations a normalized value references.

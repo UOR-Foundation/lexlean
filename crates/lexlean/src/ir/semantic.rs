@@ -3824,8 +3824,18 @@ impl SemanticModule {
     /// elaborates to (§17.12).
     #[must_use]
     pub fn generated_names(&self) -> Vec<String> {
+        self.generated_names_without(&BTreeSet::new())
+    }
+
+    /// [`Self::generated_names`] without those of the source declarations
+    /// named in `omitted`, which a refutation run does not render (§22.14).
+    #[must_use]
+    pub fn generated_names_without(&self, omitted: &BTreeSet<String>) -> Vec<String> {
         let mut names = Vec::new();
         for (index, declaration) in self.declarations.iter().enumerate() {
+            if omitted.contains(declaration.name()) {
+                continue;
+            }
             match self.elaborated(index) {
                 Some(lowered) if language_model::elaborated_construct(declaration).is_some() => {
                     names.extend(lowered.iter().map(|derived| derived.name().to_owned()));

@@ -176,9 +176,30 @@ pub fn table(
         }
         if let Some(semantic) = &document.semantic {
             for (index, declaration) in semantic.declarations.iter().enumerate() {
+                // §22.14: what a refutation run does not render, it does not
+                // audit.
+                if checked.modules[&module.module]
+                    .omitted
+                    .contains(declaration.name())
+                {
+                    continue;
+                }
                 let name = format!("{}.{}", module.lean_module, declaration.name());
                 let policy = Policy::of_stated(declaration.axioms());
-                if crate::ir::semantic::model::elaborated_construct(declaration).is_some() {
+                if checked.modules[&module.module]
+                    .refuted
+                    .contains(declaration.name())
+                {
+                    // §22.14: the negation a refutation run states is
+                    // generated from the author's theorem, so it is held, as
+                    // §22.6 holds every generated declaration, to `allow`
+                    // over the author's axioms: it may observe a subset.
+                    entries.push(Entry {
+                        name,
+                        policy: Policy::Allow(declaration.axioms().to_vec()),
+                        rule: Rule::Document,
+                    });
+                } else if crate::ir::semantic::model::elaborated_construct(declaration).is_some() {
                     let members = semantic
                         .elaborated(index)
                         .unwrap_or_default()

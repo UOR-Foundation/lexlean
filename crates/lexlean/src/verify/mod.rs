@@ -28,6 +28,7 @@ pub mod operational;
 pub mod partition;
 pub mod policy;
 pub mod pool;
+pub mod refute;
 pub mod source_audit;
 pub mod store;
 pub mod telemetry;
@@ -1243,10 +1244,13 @@ pub fn run_part(
 
     stages.enter("staging");
     // Staging under the build root with owner-only permissions (§25.6).
-    let verified_root = project
-        .root
-        .join(&project.config.build_root)
-        .join("verified");
+    let verified_root = match part {
+        Part::Refutation { root, .. } => root.to_path_buf(),
+        _ => project
+            .root
+            .join(&project.config.build_root)
+            .join("verified"),
+    };
     std::fs::create_dir_all(verified_root.as_std_path()).map_err(|io_error| {
         fail(Diagnostic::new(
             code!("LLB6003"),
@@ -2658,7 +2662,13 @@ pub fn run_part(
     // Stage 13: optional configured PDF rendering (§19.7): one row and two
     // process records per module.
     let mut pdf_rows: Vec<Json> = Vec::new();
-    if let Some(provider) = &project.config.pdf {
+    // A refutation run renders no PDF: what it establishes is the negations
+    // (§22.14).
+    let pdf = match part {
+        Part::Refutation { .. } => None,
+        _ => project.config.pdf.as_ref(),
+    };
+    if let Some(provider) = pdf {
         for module in &build.modules {
             let tex_path = staging_utf8.join(&module.tex_path);
             let tex_bytes = std::fs::read(tex_path.as_std_path()).map_err(|io_error| {
@@ -2916,7 +2926,19 @@ pub fn run_part(
                 .to_owned(),
             ),
         ),
-        ("status", Json::Str("verified".to_owned())),
+        // What a refutation run verified is negations the compiler stated,
+        // under the names of the claims it refutes, so its attestation says
+        // so and is no attestation of the project (§22.9, §22.14).
+        (
+            "status",
+            Json::Str(
+                match part {
+                    Part::Refutation { .. } => "refutation",
+                    _ => "verified",
+                }
+                .to_owned(),
+            ),
+        ),
         ("semantic_id", Json::Str(checked.semantic_id.label())),
         ("source_id", Json::Str(checked.source_id.label())),
         ("build_id", Json::Str(build.build_id.label())),
@@ -2977,6 +2999,23 @@ pub fn run_part(
         ),
         ("declarations", Json::Arr(declaration_rows)),
     ];
+    if let Part::Refutation { negations, .. } = part {
+        let mut rows: Vec<&refute::Negation> = negations.values().collect();
+        rows.sort_by(|left, right| left.name.cmp(&right.name));
+        body_fields.push((
+            "negations",
+            Json::Arr(
+                rows.into_iter()
+                    .map(|negation| {
+                        Json::object(vec![
+                            ("name", Json::Str(negation.name.clone())),
+                            ("statement", Json::Str(negation.statement.clone())),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ));
+    }
     // §10.5: the modules of a source package carry the package as their
     // origin, keyed by their Lean module.
     let origins: Vec<(&str, Json)> = build

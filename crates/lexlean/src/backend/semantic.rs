@@ -2333,6 +2333,7 @@ pub fn render_lean(
     let injective: Vec<String> = module
         .declarations
         .iter()
+        .filter(|declaration| !checked.omitted.contains(declaration.name()))
         .filter_map(|declaration| match declaration {
             SemanticDeclaration::Inductive {
                 name, constructors, ..
@@ -2480,6 +2481,13 @@ pub fn render_lean(
     for (index, source) in module.declarations.iter().enumerate() {
         starts.push(text.len());
         text.push('\n');
+        // §22.14: a declaration no claim of a refutation run depends on is
+        // not stated. It keeps its place, so that every declaration still
+        // maps to its own source; a mutual group is omitted whole or not at
+        // all.
+        if checked.omitted.contains(source.name()) {
+            continue;
+        }
         // §17.12: one contiguous mutual group is one Lean `mutual` block.
         let group = group_of(index);
         if group.is_some() && (index == 0 || group_of(index - 1) != group) {
@@ -2702,6 +2710,11 @@ pub fn render_lean(
                     proof,
                     ..
                 } => {
+                    // §22.14: a refutation run states the negation of the
+                    // author's statement, built here from its IR and never
+                    // written by the author, so that a verified negation is
+                    // the negation of exactly what was claimed.
+                    let negated = checked.refuted.contains(name);
                     let name = identifier(name);
                     // A parameter neither the statement nor the proof mentions
                     // (as a termination-evidence theorem's may be) is bound as
@@ -2729,10 +2742,14 @@ pub fn render_lean(
                     } else {
                         render.proof(proof, 1, &scrutinee_types(parameters))?
                     };
+                    let statement = if negated {
+                        format!("¬({})", render.term(statement))
+                    } else {
+                        render.term(statement)
+                    };
                     text.push_str(&format!(
-                        "public theorem {name}{}{binders} : {} := by\n{body}",
+                        "public theorem {name}{}{binders} : {statement} := by\n{body}",
                         render.scoped_type_parameters(type_parameters, declaration),
-                        render.term(statement),
                     ));
                 }
                 SemanticDeclaration::Artifact { .. }
