@@ -606,6 +606,13 @@ fn no_parameter_captures_a_name_of_its_claim() {
             "duplicate type parameter `A`",
         ),
         ("", "A", "A : Nat", "(A = A)", "also bound as a value"),
+        (
+            "",
+            "A",
+            "n : Nat",
+            "(forall (A : Nat), (A = A))",
+            "also bound as a value",
+        ),
         ("", "", "_n : Nat", "(2 = 2)", "invalid binder name `_n`"),
         (
             "",
