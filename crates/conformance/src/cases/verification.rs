@@ -102,14 +102,23 @@ fn closed(name: &str, statement: &str, proof: &str, axioms: &str) -> String {
 
 /// Verify `theorems` through the CLI: the exit code and the diagnostics.
 fn verify_theorems(theorems: &str) -> (P, i32, Vec<serde_json::Value>) {
+    verify_source("1.2", &refutation_source(theorems))
+}
+
+/// Verify a project of `language` whose one module is `source`.
+fn verify_source(language: &str, source: &str) -> (P, i32, Vec<serde_json::Value>) {
     let project = P::example();
-    project.edit("lexlean.toml", "language = \"1.0\"", "language = \"1.2\"");
+    project.edit(
+        "lexlean.toml",
+        "language = \"1.0\"",
+        &format!("language = \"{language}\""),
+    );
     project.edit(
         "lexlean.toml",
         "\n[limits]",
         "\n[[lexicon_source]]\npackage = \"lexlean.std.bool\"\nkind = \"builtin\"\n\n[limits]",
     );
-    project.write("src/Main.lex.tex", &refutation_source(theorems));
+    project.write("src/Main.lex.tex", source);
     project.relock();
     let (exit, json, stderr) = project.cli(&["verify", "--diagnostic-format", "json"]);
     let json: serde_json::Value =
@@ -364,6 +373,15 @@ fn refutation_is_per_claim() {
         .as_str()
         .is_some_and(|statement| statement.starts_with("¬(") && statement.ends_with(')')));
     support::assert_json_file_schema("attestation-v2", &attestation_path);
+    // The schema holds the two together: no verified attestation names a
+    // negation, and no refutation's leaves them out.
+    let schema = support::schema("attestation-v2");
+    let mut verified = attestation.clone();
+    verified["status"] = serde_json::json!("verified");
+    assert!(!crate::schema::validate(&schema, &verified).is_empty());
+    let mut unnamed = attestation.clone();
+    unnamed.as_object_mut().expect("object").remove("negations");
+    assert!(!crate::schema::validate(&schema, &unnamed).is_empty());
     let row = attestation["declarations"]
         .as_array()
         .expect("rows")
@@ -381,6 +399,32 @@ fn refutation_is_per_claim() {
         "{row}"
     );
     assert_eq!(row["observed"], serde_json::json!([]), "{row}");
+}
+
+/// VR-24: a language-1.1 attestation cannot record a refutation, so a false
+/// closed claim of a language-1.1 project is rejected and nothing more.
+fn refutation_needs_language_1_2() {
+    let _guard = support::env_shared();
+    let source = r#"\begin{lexlean}{Main}
+\useglossary{lexlean.std.nat@1.1.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+\semanticdata{{"declarations":[{"axioms":[],"kind":"theorem","name":"sum_false","parameters":[],"proof":{"kind":"decide"},"statement":{"kind":"eq","left":{"kind":"add","left":{"kind":"nat","value":"2"},"right":{"kind":"nat","value":"2"}},"right":{"kind":"nat","value":"5"}}}],"spec":"lexlean/semantic-module/1"}}
+\end{semanticmodule}
+\end{lexlean}
+"#;
+    let (project, exit, diagnostics) = verify_source("1.1", source);
+    assert_eq!(exit, 1, "{diagnostics:?}");
+    assert!(!diagnostics.is_empty());
+    for diagnostic in &diagnostics {
+        assert_eq!(diagnostic["code"], "LLV7002", "{diagnostics:?}");
+        let notes = notes(diagnostic);
+        assert!(
+            !notes.contains("uncertain") && !notes.contains("negation"),
+            "{notes}"
+        );
+    }
+    assert!(support::file_set(&project.root.join(".lexlean/refutations")).is_empty());
 }
 
 /// VR-24: a refutation run that reaches a limit refutes nothing, and the
@@ -1740,6 +1784,7 @@ pub(crate) fn run(id: &str) {
         "VR-24" => {
             scoped_refutation();
             refutation_is_per_claim();
+            refutation_needs_language_1_2();
             refutation_reaches_a_limit();
             refutation_corpus();
         }

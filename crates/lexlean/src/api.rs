@@ -2046,10 +2046,13 @@ impl Engine {
         error: LexLeanError,
     ) -> LexLeanError {
         use crate::verify::refute;
-        if !error
-            .diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == code!("LLV7002"))
+        // The attestation of a language before 1.2 is a frozen shape that
+        // states only `verified` (§22.9), so it cannot record a refutation.
+        if self.project.config.language != crate::LANGUAGE_1_2
+            || !error
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == code!("LLV7002"))
         {
             return error;
         }

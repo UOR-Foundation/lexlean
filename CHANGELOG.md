@@ -24,6 +24,8 @@ and Unreleased holds what has landed since.
   refuted depends only on the claim and what it depends on. A claim in a module that imports a
   failed one gets no answer until that module is repaired. A refutation's attestation has the
   status `refutation`, never `verified`, and names each negation with its statement (§22.9).
+  Only language 1.2 refutes. Its compiler-semantics ID moves, so a lock made before needs
+  `lexlean lock`; a project of any language locked by 0.4.7 or earlier needs that for 0.5.0.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
