@@ -383,6 +383,42 @@ fn refutation_is_per_claim() {
     assert_eq!(row["observed"], serde_json::json!([]), "{row}");
 }
 
+/// VR-24: a refutation run that reaches a limit refutes nothing, and the
+/// reason given is the limit. `lake` is the pinned one, except that it writes
+/// more than `max_child_output_bytes` before it compiles a module that states
+/// a negation, so only the refutation run reaches the limit.
+fn refutation_reaches_a_limit() {
+    if !support::posix_shell_backed("VR-24") {
+        return;
+    }
+    let flooding = support::fake_toolchain(&[(
+        "lake",
+        "#!/bin/sh\nreal=\"$(dirname \"$(readlink -f \"$(dirname \"$0\")/lean\")\")/lake\"\nif [ \"$1\" = \"env\" ] && [ \"$2\" = \"lean\" ]; then\n  for argument in \"$@\"; do\n    case \"$argument\" in\n      */lean-src/*.lean)\n        if grep -qF '¬(' \"$argument\"; then head -c 16777217 /dev/zero; fi\n        ;;\n    esac\n  done\nfi\nexec \"$real\" \"$@\"\n",
+    )]);
+    let home = flooding.path().to_string_lossy().into_owned();
+    support::with_env(&[("ELAN_HOME", Some(&home))], || {
+        let model = closed("sum_false", "((2 + 2) = 5)", "decide{}", "");
+        let (project, exit, diagnostics) = verify_theorems(&model);
+        assert_eq!(exit, 1, "{diagnostics:?}");
+        let reason = assert_uncertain(&diagnostics, &model, "sum_false");
+        assert!(
+            reason.contains("uncertain: ")
+                && reason.contains("the negation did not verify: LLS8002")
+                && reason.contains("max_child_output_bytes exceeded"),
+            "{reason}"
+        );
+        for published in ["verified", "refutations"] {
+            let root = project.root.join(".lexlean").join(published);
+            assert!(
+                !support::file_set(&root)
+                    .iter()
+                    .any(|file| file.ends_with("attestation.json")),
+                "{published}"
+            );
+        }
+    });
+}
+
 /// VR-24 over a corpus of closed claims, each with its truth: every true side
 /// verifies, and the other side of every claim is refuted, so no claim holds
 /// on both sides and none is left without an answer.
@@ -1704,6 +1740,7 @@ pub(crate) fn run(id: &str) {
         "VR-24" => {
             scoped_refutation();
             refutation_is_per_claim();
+            refutation_reaches_a_limit();
             refutation_corpus();
         }
         other => panic!("no verification case is wired for {other}"),
