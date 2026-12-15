@@ -131,6 +131,20 @@ fn linear_script(definitions: &[&str]) -> String {
         ]
         .map(str::to_owned),
     );
+    let mut decided = lemmas.clone();
+    decided.extend(
+        [
+            "Bool.false_eq_true",
+            "Bool.true_eq_false",
+            "or_true",
+            "true_or",
+            "true_iff",
+            "iff_true",
+            "not_true_eq_false",
+            "not_false_eq_true",
+        ]
+        .map(str::to_owned),
+    );
     let attempt = |lemmas: &[String], last: &str| {
         format!(
             "(try set_option linter.unusedSimpArgs false in simp only [{}] at *\n       try set_option linter.unusedSimpArgs false in simp only [{}] at *\n       all_goals (repeat' split)\n       all_goals (try set_option linter.unusedSimpArgs false in simp only [{}] at *)\n       all_goals omega{last})\n",
@@ -140,9 +154,10 @@ fn linear_script(definitions: &[&str]) -> String {
         )
     };
     format!(
-        "  intros\n{subst}  first\n    | {}    | {}",
+        "  intros\n{subst}  first\n    | {}    | {}    | {}",
         attempt(&lemmas, "\n       done"),
-        attempt(&cases, "")
+        attempt(&cases, "\n       done"),
+        attempt(&decided, "")
     )
 }
 
@@ -216,6 +231,27 @@ theorem{
   proof: linear_arithmetic{definitions: [bagAdd, bagTotal]},
   axioms: [Quot.sound, propext]
 }
+\end{semanticmodule}";
+
+/// A first-match chain over Boolean flags and a theorem whose split branches
+/// the simplifier decides to a hypothesis `false = true` or a goal
+/// `P ∨ True`, appended to the fold-laws kernels (PF-26).
+const DECIDED_BRANCHES: &str = r"
+definition{
+  name: flagCode,
+  parameters: [isA : Bool, s1 : Bool, s2 : Bool],
+  result: Nat,
+  body: (if (not s1) then 1 else (if isA then (if (not s2) then 2 else 0) else (if (not s2) then 5 else 0)))
+}
+
+theorem{
+  name: flag_code_values,
+  parameters: [s1 : Bool, s2 : Bool],
+  statement: ((((flagCode false s1 s2) <=? 1) || ((flagCode false s1 s2) =? 5)) = true),
+  proof: linear_arithmetic{definitions: [flagCode]},
+  axioms: [Quot.sound, propext]
+}
+
 \end{semanticmodule}";
 
 /// [`fold_laws_with`] expecting linking to refuse the copy with `message`.
@@ -1080,6 +1116,17 @@ pub(crate) fn run(id: &str) {
                     "{error}"
                 );
             }
+            // A split branch the simplifier decides to a hypothesis
+            // `false = true` or a goal `P ∨ True` has nothing `omega` reads,
+            // and the second attempt's equation of a conditional turns it
+            // into Boolean atoms; without the third attempt's closing lemmas
+            // Lean refuses the theorem with LLV7002.
+            let decided = fold_laws_with(
+                "src/Kernels.lex.tex",
+                &[("\n\\end{semanticmodule}", DECIDED_BRANCHES)],
+            );
+            decided.check_ok();
+            let _ = support::verify_ok_backed("PF-26", &decided);
         }
         // §17.12, §22.6: the fold laws as LexLean source.
         "PF-22" => {

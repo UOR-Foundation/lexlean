@@ -17,6 +17,19 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- `linear_arithmetic` has a third attempt, after the two it had (SPEC.md
+  §17.12, `PF-26`; no new diagnostic code): the first attempt's script with
+  `Bool.false_eq_true, Bool.true_eq_false, or_true, true_or, true_iff,
+  iff_true, not_true_eq_false, not_false_eq_true` added to its `simp only`
+  lists, which close a proposition the simplifier has decided. After the
+  split of a first-match chain over Boolean flags, a branch can hold the
+  hypothesis `false = true` or the goal `P ∨ True`, neither of which `omega`
+  reads, and the second attempt's `ite_eq_iff` turns the goal into a
+  disjunction over Boolean atoms that `omega` cannot read either: a theorem
+  that such a chain returns one of a set of values was refused with LLV7002
+  and now verifies. A proof the first two attempts close keeps its proof term
+  and axioms. The generated Lean of every module with this proof form
+  changes, so the goldens move.
 - Diagnostics carry machine-applicable repairs (SPEC.md §20.7, `PF-25`,
   `PF-27`, `VR-24`, `VR-25`; no new diagnostic code; every language identity
   moves, because the diagnostic schema is in each digest). A repair is a

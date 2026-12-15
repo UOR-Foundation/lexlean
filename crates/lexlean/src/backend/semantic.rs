@@ -1582,6 +1582,26 @@ const LINEAR_CASES: &[&str] = &[
     "not_true_eq_false",
 ];
 
+/// What `linear_arithmetic` adds when neither earlier attempt closes a goal:
+/// the lemmas that close a proposition the simplifier has decided, so a split
+/// branch whose hypothesis became `false = true`, or whose goal became
+/// `P ∨ True` or `True ↔ P`, is closed rather than handed to `omega`, which
+/// reads none of them (§17.12). They are a third attempt over the first
+/// attempt's lemmas, not part of either earlier one, so a proof those close
+/// keeps the proof term, and the axioms, it has always had. They are not
+/// added to the second, whose equation of a conditional turns such a goal
+/// into a disjunction over Boolean atoms that `omega` cannot read either.
+const LINEAR_DECIDED: &[&str] = &[
+    "Bool.false_eq_true",
+    "Bool.true_eq_false",
+    "or_true",
+    "true_or",
+    "true_iff",
+    "iff_true",
+    "not_true_eq_false",
+    "not_false_eq_true",
+];
+
 /// The fixed-width integer types in the order `linear_arithmetic` names
 /// their order lemmas, each with the projection to its mathematical value.
 const FIXED_WIDTH: &[(&str, &str)] = &[
@@ -1643,10 +1663,14 @@ pub(crate) fn linear_arithmetic(pad: &str, definitions: &[String]) -> String {
             lemmas.join(", ")
         )
     };
+    let mut decided = lemmas.clone();
+    decided.extend(LINEAR_DECIDED.iter().map(|lemma| (*lemma).to_owned()));
+    let done = format!("\n{pad}     done");
     format!(
-        "{pad}intros\n{subst}{pad}first\n{pad}  | {}{pad}  | {}",
-        attempt(&lemmas, &format!("\n{pad}     done")),
-        attempt(&cases, "")
+        "{pad}intros\n{subst}{pad}first\n{pad}  | {}{pad}  | {}{pad}  | {}",
+        attempt(&lemmas, &done),
+        attempt(&cases, &done),
+        attempt(&decided, "")
     )
 }
 
