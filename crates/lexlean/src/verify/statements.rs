@@ -33,6 +33,9 @@ use crate::verify::refute::{self, Claim, Verdicts};
 /// The schema tag of `index.json`, which names each settled claim's block.
 pub const INDEX_SPEC: &str = "lexlean/statements/1";
 
+/// Why a run that settled no claim has no statement blocks.
+pub const NOTHING_SETTLED: &str = "the run settled no claim";
+
 /// What a run settled of one claim.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Settled {

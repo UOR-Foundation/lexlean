@@ -61,6 +61,11 @@ pub struct LexLeanError {
     /// An optional underlying host error, never a substitute for a
     /// registered diagnostic.
     pub source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    /// The project-relative directory of the statement blocks a failed
+    /// verification wrote, or why it wrote none (SPEC.md §22.15). `None` when
+    /// the failure came before there was a claim to settle. No part of the
+    /// answer.
+    pub statements: Option<Result<String, String>>,
 }
 
 impl LexLeanError {
@@ -72,6 +77,7 @@ impl LexLeanError {
             class: diagnostic.code.class(),
             diagnostics: vec![diagnostic],
             source: None,
+            statements: None,
         }
     }
 
@@ -89,6 +95,7 @@ impl LexLeanError {
             class,
             diagnostics,
             source: None,
+            statements: None,
         }
     }
 

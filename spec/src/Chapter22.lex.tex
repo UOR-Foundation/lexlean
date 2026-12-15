@@ -1313,7 +1313,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "| Member | Content |" (cons "| --- | --- |" (cons "| `kind` | `lexlean.statement/1` |" (cons "| `model` | the link of the model block |" (cons "| `verifier` | `lexlean-` and the compiler's version |" (cons "| `name`, `statement_id` | of a theorem: its full Lean name, and the ID of its statement (§21.9) |" (cons "| `negates` | of a generated negation, in place of the two: the `statement_id` of the claim it negates |" (cons "| `claim` | the claim's text |" (cons "| `verdict` | `proved`, `refuted`, or `uncertain` |" (cons "| `diagnostic` | `LLV7019` when refuted; `LLV7002` or `LLS8002` when uncertain; absent when proved |" (cons "| `refutation` | the link of the negation's block, exactly when refuted |" (cons "| `lexlean_label` | the attestation's ID, exactly when proved; a negation's is the refutation's attestation |" (cons "| `axioms` | the axioms the attestation observed when proved, and otherwise empty |" (cons "| `deps` | empty: the run checked everything the claim depends on, and the model names it |" (nil String)))))))))))))))
+      (cons "| Member | Content |" (cons "| --- | --- |" (cons "| `kind` | `lexlean.statement/1` |" (cons "| `model` | the link of the model block |" (cons "| `verifier` | `lexlean-` and the compiler's version |" (cons "| `name`, `statement_id` | of a theorem: its full Lean name, and the ID of its statement (§21.9) |" (cons "| `negates` | of a generated negation, in place of the two: the `statement_id` of the claim it negates |" (cons "| `claim` | the claim's text |" (cons "| `verdict` | `proved`, `refuted`, or `uncertain` |" (cons "| `diagnostic` | `LLV7019` when refuted; `LLV7002` or `LLS8002` when uncertain; absent when proved |" (cons "| `refutation` | the link of the negation's block, exactly when refuted |" (cons "| `lexlean_label` | the attestation's ID, exactly when proved; a negation's is the refutation's attestation |" (cons "| `axioms` | the axioms the attestation observed when proved, and otherwise empty |" (cons "| `deps` | empty: this run checked everything the claim needs, which is in the model. It does not say that the claim needs nothing |" (nil String)))))))))))))))
     ],
     constructor: DocRows::Item.table,
     type_arguments: []
@@ -1369,7 +1369,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Where.** A run publishes its blocks atomically (§21.8) as `<build_root>/statements/<digest>/`, the digest being that of the directory's `index.json`. Each block is `blocks/<its digest>.block`, and `index.json` (`lexlean/statements/1`) gives the `name`, `verdict`, and `block` of each settled theorem. A successful `verify` lists the directory among its artifacts, and a failed one names it in a note on its first diagnostic. A run that settled nothing writes nothing." (nil String))
+      (cons "**Where.** A run publishes its blocks atomically (§21.8) as `<build_root>/statements/<digest>/`, the digest being that of the directory's `index.json`. Each block is `blocks/<its digest>.block`, and `index.json` (`lexlean/statements/1`) gives the `name`, `verdict`, and `block` of each settled theorem. It lies beside `verified/`, under the build root, which `init` (§23.4) keeps out of version control, since the model’s files are the project’s sources. Blocks are written only after the whole run, so a run that was stopped leaves none." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1383,7 +1383,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Scope.** Only a language-1.2 project whose modules are all its own has statement blocks. A project of an earlier language is told to move to language 1.2, except by a failed verification, of which nothing more is said (§22.14), and a project that uses a source package (§10.5) is told which. A theorem of a core module has no statement ID and no block." (nil String))
+      (cons "**What is said.** A successful `verify` lists the directory among its artifacts. A failed one ends its human output with one line, `statement blocks: ` and the directory. A run that writes no block says so and why in one line, `no statement blocks: ` and the reason, which is not given in JSON mode. The exit code and the diagnostics are the same with and without blocks." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1393,6 +1393,20 @@ definition{
 
 definition{
   name: i0104,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**Scope.** Only a language-1.2 project whose modules are all its own has statement blocks. A project of an earlier language is told to move to language 1.2, and a project that uses a source package (§10.5) is told which. A theorem of a core module has no statement ID and no block." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0105,
   parameters: [],
   result: DocRows::Item,
   body: constructor{

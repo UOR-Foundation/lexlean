@@ -102,6 +102,7 @@ fn failure(diagnostics: &[Diagnostic]) -> LexLeanError {
         class: ErrorClass::Language,
         diagnostics: diagnostics.to_vec(),
         source: None,
+        statements: None,
     }
 }
 

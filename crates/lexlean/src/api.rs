@@ -291,9 +291,9 @@ pub struct VerifiedProject {
     pub root: Utf8PathBuf,
     /// Units by module name.
     pub units: BTreeMap<String, VerifiedUnit>,
-    /// The published directory of the theorems' statement blocks (§22.15), or
-    /// why there is none. The verification stands either way.
-    pub statements: Result<Utf8PathBuf, String>,
+    /// The project-relative directory of the theorems' statement blocks
+    /// (§22.15), or why there is none. The verification stands either way.
+    pub statements: Result<String, String>,
 }
 
 /// A format result set.
@@ -2009,7 +2009,7 @@ impl Engine {
                         )
                     },
                 );
-                return Err(self.note_statements(error, &lock, &checked, settled, &guard));
+                return Err(self.with_statements(error, &lock, &checked, settled, &guard));
             }
             Err(error) => return Err(error),
         };
@@ -2048,14 +2048,14 @@ impl Engine {
 
     /// Write the statement blocks of what a run settled (§22.15) under
     /// `<build_root>/statements/`, in a directory named by the digest of its
-    /// index.
+    /// index, and give its project-relative path.
     fn publish_statements(
         &self,
         lock: &Lock,
         checked: &CheckedProject,
         settled: &crate::verify::statements::Outcome,
         guard: &MutationGuard,
-    ) -> Result<Utf8PathBuf, String> {
+    ) -> Result<String, String> {
         use crate::verify::statements;
         if let Some(reason) = statements::refusal(&self.project, lock) {
             return Err(reason);
@@ -2072,14 +2072,17 @@ impl Engine {
                 .map(|diagnostic| diagnostic.message)
                 .collect();
             messages.join("; ")
-        })
+        })?;
+        Ok(format!(
+            "{}/statements/{}",
+            self.project.config.build_root,
+            name.hex()
+        ))
     }
 
-    /// `error`, with a note on its first diagnostic that says where the
-    /// statement blocks of the settled claims are, or why there are none. A
-    /// failure that settled no claim is returned as it is, and so is one in a
-    /// language before 1.2, of which nothing more is said (§22.14).
-    fn note_statements(
+    /// `error`, with the statement blocks of the claims the failed run settled,
+    /// or why there are none. Its diagnostics stay as they are.
+    fn with_statements(
         &self,
         mut error: LexLeanError,
         lock: &Lock,
@@ -2087,23 +2090,12 @@ impl Engine {
         settled: Result<crate::verify::statements::Outcome, String>,
         guard: &MutationGuard,
     ) -> LexLeanError {
-        if self.project.config.language != crate::LANGUAGE_1_2
-            || settled.as_ref().is_ok_and(BTreeMap::is_empty)
-        {
-            return error;
-        }
-        let note = match settled
-            .and_then(|settled| self.publish_statements(lock, checked, &settled, guard))
-        {
-            Ok(root) => format!(
-                "statement blocks: {}",
-                root.strip_prefix(&self.project.root).unwrap_or(&root)
-            ),
-            Err(reason) => format!("no statement blocks: {reason}"),
-        };
-        if let Some(first) = error.diagnostics.first_mut() {
-            *first = first.clone().with_note(note);
-        }
+        error.statements = Some(settled.and_then(|settled| {
+            if settled.is_empty() {
+                return Err(crate::verify::statements::NOTHING_SETTLED.to_owned());
+            }
+            self.publish_statements(lock, checked, &settled, guard)
+        }));
         error
     }
 

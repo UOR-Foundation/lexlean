@@ -583,9 +583,25 @@ fn emit(
         }
         if let Some(error) = &error {
             print_human_diagnostics(stderr, error, palette(color));
+            if command_name == "verify" {
+                let _ = writeln!(stderr, "{}", statements_line(error.statements.as_ref()));
+            }
         }
     }
     exit_code
+}
+
+/// The line a failed `verify` ends with (§22.15): where the statement blocks of
+/// the claims it settled are, or why there are none.
+fn statements_line(statements: Option<&Result<String, String>>) -> String {
+    match statements {
+        Some(Ok(root)) => format!("statement blocks: {root}"),
+        Some(Err(reason)) => format!("no statement blocks: {reason}"),
+        None => format!(
+            "no statement blocks: {}",
+            crate::verify::statements::NOTHING_SETTLED
+        ),
+    }
 }
 
 /// Run the CLI against explicit argument and output streams; returns the
@@ -1951,11 +1967,7 @@ fn run_request(
                         result.attestation_id.label()
                     );
                     match result.statements {
-                        Ok(root) => outcome.artifacts.push(
-                            root.strip_prefix(&engine.project().root)
-                                .unwrap_or(&root)
-                                .to_string(),
-                        ),
+                        Ok(root) => outcome.artifacts.push(root),
                         Err(reason) => outcome
                             .summary
                             .push_str(&format!("no statement blocks: {reason}\n")),

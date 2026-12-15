@@ -321,8 +321,17 @@ fn statement_blocks_of_each_verdict() {
     assert_eq!(exit, 1, "{diagnostics:?}");
     assert_refuted(&diagnostics, &declarations, "sum_false");
     assert!(
-        notes(&diagnostics[0]).contains("statement blocks: .lexlean/statements/"),
-        "{diagnostics:?}"
+        !serde_json::json!(diagnostics)
+            .to_string()
+            .contains("statement blocks"),
+        "the blocks are no part of the answer: {diagnostics:?}"
+    );
+    let (again, _, stderr) = project.cli(&["verify"]);
+    assert_eq!(again, exit);
+    let last = stderr.lines().last().expect("a last line");
+    assert!(
+        last.starts_with("statement blocks: .lexlean/statements/"),
+        "{last}"
     );
     let found = StatementBlocks::of(&project);
     let settled: Vec<&str> = found.settled.keys().map(String::as_str).collect();
@@ -381,6 +390,66 @@ fn a_claims_text_is_not_its_proofs() {
         }
     }
     assert_eq!(lines.len(), 2, "the two theorem lines differ: {lines:?}");
+}
+
+/// VR-25: no statement block exists while a run is still working, so a run
+/// stopped halfway leaves none. `lake` is the pinned one, except that it notes
+/// what the statement directory holds when it compiles a negation: by then the
+/// project's own verification has failed, and its claims have their diagnostics.
+fn statement_blocks_come_last() {
+    if !support::posix_shell_backed("VR-25") {
+        return;
+    }
+    let noting = support::fake_toolchain(&[(
+        "lake",
+        "#!/bin/sh\nreal=\"$(dirname \"$(readlink -f \"$(dirname \"$0\")/lean\")\")/lake\"\nif [ \"$1\" = \"env\" ] && [ \"$2\" = \"lean\" ]; then\n  for argument in \"$@\"; do\n    case \"$argument\" in\n      */.lexlean/*/lean-src/*.lean)\n        if grep -qF '¬(' \"$argument\"; then\n          root=\"${argument%%/.lexlean/*}\"\n          find \"$root/.lexlean/statements\" -type f >> \"$root/halfway\" 2>/dev/null\n        fi\n        ;;\n    esac\n  done\nfi\nexec \"$real\" \"$@\"\n",
+    )]);
+    let home = noting.path().to_string_lossy().into_owned();
+    support::with_env(&[("ELAN_HOME", Some(&home))], || {
+        let model = closed("sum_false", "((2 + 2) = 5)", "decide{}", "");
+        let (project, exit, diagnostics) = verify_theorems(&model);
+        assert_eq!(exit, 1, "{diagnostics:?}");
+        let halfway = std::fs::read_to_string(project.root.join("halfway").as_std_path())
+            .expect("the refutation run was seen");
+        assert_eq!(halfway, "", "no block before the run is over");
+        assert_eq!(StatementBlocks::of(&project).settled.len(), 1);
+    });
+}
+
+/// VR-25: a failed verification that writes no block says why in one line,
+/// after the diagnostics it gives anyway and with the same exit code.
+fn a_failure_without_statement_blocks_says_why() {
+    let _guard = support::env_shared();
+    let falsehood = closed("sum_false", "((2 + 2) = 5)", "reflexivity{}", "");
+    let (project, exit, diagnostics) = verify_theorems(&falsehood);
+    assert_eq!(codes(&diagnostics), vec!["LLV7002"], "{diagnostics:?}");
+    // A file where the directory goes: the blocks cannot be written.
+    let statements = project.root.join(".lexlean/statements");
+    std::fs::remove_dir_all(statements.as_std_path()).expect("the first run's blocks");
+    std::fs::write(statements.as_std_path(), "").expect("a file in their place");
+    let (without, json, _) = project.cli(&["verify", "--diagnostic-format", "json"]);
+    let json: serde_json::Value = serde_json::from_str(&json).expect("one result");
+    assert_eq!(without, exit);
+    assert_eq!(
+        json["diagnostics"].as_array(),
+        Some(&diagnostics),
+        "the same answer with and without blocks"
+    );
+    let (_, _, stderr) = project.cli(&["verify"]);
+    let reasons: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.starts_with("no statement blocks: "))
+        .collect();
+    assert_eq!(reasons.len(), 1, "{stderr}");
+
+    let project = P::example();
+    project.edit("src/Main.lex.tex", "natural number", "banana number");
+    let (exit, _, stderr) = project.cli(&["verify"]);
+    assert_eq!(exit, 1);
+    assert!(
+        stderr.ends_with("no statement blocks: the run settled no claim\n"),
+        "{stderr}"
+    );
 }
 
 /// VR-25: a project of an earlier language verifies as it did, and is told why
@@ -1966,6 +2035,8 @@ pub(crate) fn run(id: &str) {
         "VR-25" => {
             statement_blocks_of_each_verdict();
             a_claims_text_is_not_its_proofs();
+            statement_blocks_come_last();
+            a_failure_without_statement_blocks_says_why();
             statement_blocks_need_language_1_2();
         }
         other => panic!("no verification case is wired for {other}"),
