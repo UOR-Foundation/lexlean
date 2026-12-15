@@ -962,6 +962,28 @@ impl P {
         error
     }
 
+    /// Verify, expecting failure with nothing but refutations (`LLV7019`): the
+    /// names of the claims refuted, sorted.
+    pub fn verify_refutes(&self) -> Vec<String> {
+        let error = self.verify_fails_with("LLV7019");
+        let mut names: Vec<String> = error
+            .diagnostics
+            .iter()
+            .map(|diagnostic| {
+                assert_eq!(diagnostic.code.as_str(), "LLV7019", "{error}");
+                diagnostic
+                    .message
+                    .strip_prefix('`')
+                    .and_then(|message| message.split_once("` is refuted"))
+                    .unwrap_or_else(|| panic!("a refutation names its claim: {error}"))
+                    .0
+                    .to_owned()
+            })
+            .collect();
+        names.sort();
+        names
+    }
+
     /// Format-check, expecting success.
     pub fn fmt_check_ok(&self) {
         self.engine()

@@ -229,7 +229,7 @@ fn package(spec: &Package) {
     }
     if spec.id == "SL-03" {
         let _environment = support::env_shared();
-        planted.verify_fails_with("LLV7002");
+        assert_eq!(planted.verify_refutes(), ["best_first_maximal"]);
     }
     let verified = support::verify_ok(&project);
     let attestation: serde_json::Value = serde_json::from_slice(
