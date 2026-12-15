@@ -1921,6 +1921,22 @@ of `examples/fold-laws` shows what the step is for: Lean refuses
 `bagTotal { items := item :: bag.items }.items` as an atom (Windows x86-64,
 pinned Lean 4.32.2). With the step the copy verifies.
 
+Planted (b3), `PF-26`: the script without its third attempt (the first
+attempt's script with `Bool.false_eq_true, Bool.true_eq_false, or_true,
+true_or, true_iff, iff_true, not_true_eq_false, not_false_eq_true`), which is
+the compiler at `8d3ab0a55a`. `lexlean verify` on the case's copy of
+`examples/fold-laws` with `DECIDED_BRANCHES` appended refuses
+`flag_code_values` with `error[LLV7002]: Lean rejected FoldLaws.Kernels
+(error): omega could not prove the goal` at `src/Kernels.lex.tex:174`. In
+the first attempt the split leaves the hypothesis `false = true` and the goal
+`5 ≤ 1 ∨ True`; the second attempt's `ite_eq_iff` rewrites the goal into a
+disjunction over `¬s2 = true` and the like; `omega` reads none of them. With
+the third attempt the copy verifies ("verified 3 modules"), and
+`flag_code_values` has the axioms `[Quot.sound, propext]` (macOS arm64,
+pinned Lean 4.32.2). `conformance_pf_19`, `conformance_pf_21`,
+`conformance_pf_22` and `conformance_pf_26` pass with the three-attempt
+script.
+
 Planted (c): the backend leaves out one registered rewrite
 (`LexLeanLaws.listFold_add_nat_self`) from the script. `conformance_pf_22`,
 whose expected script is read from the committed registry rather than from
