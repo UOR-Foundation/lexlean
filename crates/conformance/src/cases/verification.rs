@@ -115,8 +115,8 @@ fn verify_source(language: &str, source: &str) -> (P, i32, Vec<serde_json::Value
     );
     project.edit(
         "lexlean.toml",
-        "\n[limits]",
-        "\n[[lexicon_source]]\npackage = \"lexlean.std.bool\"\nkind = \"builtin\"\n\n[limits]",
+        "\n[[lexicon_source]]\npackage = \"lexlean.std.nat\"",
+        "\n[[lexicon_source]]\npackage = \"lexlean.std.bool\"\nkind = \"builtin\"\n\n[[lexicon_source]]\npackage = \"lexlean.std.nat\"",
     );
     project.write("src/Main.lex.tex", source);
     project.relock();
@@ -287,9 +287,9 @@ fn refutation_is_per_claim() {
     assert_refuted(&diagnostics, &model, "sum_false");
     assert_uncertain(&diagnostics, &model, "open_false");
 
-    // Beside a true claim its tactic cannot prove: only the false one is
-    // refuted.
-    let hard = "theorem{\n  name: two_less,\n  parameters: [number : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{},\n  axioms: []\n}\n\n";
+    // Beside a true claim its tactic cannot prove, since it unfolds only a
+    // definition the claim does not name: only the false one is refuted.
+    let hard = "definition{\n  name: same,\n  parameters: [number : Nat],\n  result: Nat,\n  body: number,\n  axioms: []\n}\n\ntheorem{\n  name: two_less,\n  parameters: [number : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{definitions: [same]},\n  axioms: []\n}\n\n";
     let model = format!("{hard}{falsehood}");
     let diagnostics = fails(&model);
     assert_refuted(&diagnostics, &model, "sum_false");
@@ -324,7 +324,7 @@ fn refutation_is_per_claim() {
     // A false closed claim that depends on a declaration that fails is not
     // refuted, and the reason names the declaration; a claim beside it that
     // does not depend on it is refuted.
-    let recursion = "theorem{\n  name: countdown_decreases,\n  parameters: [number : Nat, steps : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{},\n  axioms: []\n}\n\ndefinition{\n  name: countdown,\n  parameters: [number : Nat, steps : Nat],\n  result: Nat,\n  body: (if (number <? 2) then steps else (countdown (prim subtract number 2 : Nat) (steps + 1))),\n  axioms: [Quot.sound, propext],\n  termination: {evidence: [countdown_decreases], measure: number}\n}\n\n";
+    let recursion = "definition{\n  name: same,\n  parameters: [number : Nat],\n  result: Nat,\n  body: number,\n  axioms: []\n}\n\ntheorem{\n  name: countdown_decreases,\n  parameters: [number : Nat, steps : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{definitions: [same]},\n  axioms: []\n}\n\ndefinition{\n  name: countdown,\n  parameters: [number : Nat, steps : Nat],\n  result: Nat,\n  body: (if (number <? 2) then steps else (countdown (prim subtract number 2 : Nat) (steps + 1))),\n  axioms: [Quot.sound, propext],\n  termination: {evidence: [countdown_decreases], measure: number}\n}\n\n";
     let dependent = closed(
         "countdown_false",
         "((countdown 5 0) = 9)",
