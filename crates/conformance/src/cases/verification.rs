@@ -245,13 +245,9 @@ fn assert_refuted(diagnostics: &[serde_json::Value], declarations: &str, name: &
         .is_some_and(|message| message.contains(&format!("`{name}` is refuted"))));
 }
 
-/// `name` is not established: it has diagnostics, and each is `LLV7002`.
+/// `name` is uncertain: it has diagnostics, and each is `LLV7002`.
 /// Their notes are returned.
-fn assert_not_established(
-    diagnostics: &[serde_json::Value],
-    declarations: &str,
-    name: &str,
-) -> String {
+fn assert_uncertain(diagnostics: &[serde_json::Value], declarations: &str, name: &str) -> String {
     let found = located(diagnostics, declarations, name);
     assert!(!found.is_empty(), "`{name}`: {diagnostics:?}");
     for diagnostic in &found {
@@ -280,7 +276,7 @@ fn refutation_is_per_claim() {
     let model = format!("{falsehood}{open}");
     let diagnostics = fails(&model);
     assert_refuted(&diagnostics, &model, "sum_false");
-    assert_not_established(&diagnostics, &model, "open_false");
+    assert_uncertain(&diagnostics, &model, "open_false");
 
     // Beside a true claim its tactic cannot prove: only the false one is
     // refuted.
@@ -288,16 +284,16 @@ fn refutation_is_per_claim() {
     let model = format!("{hard}{falsehood}");
     let diagnostics = fails(&model);
     assert_refuted(&diagnostics, &model, "sum_false");
-    assert_not_established(&diagnostics, &model, "two_less");
+    assert_uncertain(&diagnostics, &model, "two_less");
 
     // Two false closed claims beside an unrelated failure: both are refuted.
     let model = format!("{falsehood}{open}{second}");
     let diagnostics = fails(&model);
     assert_refuted(&diagnostics, &model, "sum_false");
     assert_refuted(&diagnostics, &model, "product_false");
-    assert_not_established(&diagnostics, &model, "open_false");
+    assert_uncertain(&diagnostics, &model, "open_false");
 
-    // A claim whose negation cannot be established, since no procedure
+    // A claim whose negation cannot verify, since no procedure
     // decides a statement about every natural number, between two that can
     // be refuted: both are, and the reason given is the claim's own.
     let undecided = closed(
@@ -310,9 +306,9 @@ fn refutation_is_per_claim() {
     let diagnostics = fails(&model);
     assert_refuted(&diagnostics, &model, "sum_false");
     assert_refuted(&diagnostics, &model, "product_false");
-    let reason = assert_not_established(&diagnostics, &model, "undecided");
+    let reason = assert_uncertain(&diagnostics, &model, "undecided");
     assert!(
-        reason.contains("negation not established: LLV7002, in the negation of `undecided`"),
+        reason.contains("the negation did not verify: LLV7002, in the negation of `undecided`"),
         "{reason}"
     );
 
@@ -329,7 +325,7 @@ fn refutation_is_per_claim() {
     let model = format!("{recursion}{dependent}{falsehood}");
     let diagnostics = fails(&model);
     assert_refuted(&diagnostics, &model, "sum_false");
-    let reason = assert_not_established(&diagnostics, &model, "countdown_false");
+    let reason = assert_uncertain(&diagnostics, &model, "countdown_false");
     assert!(
         reason.contains("in `countdown_decreases`, which `countdown_false` depends on"),
         "{reason}"

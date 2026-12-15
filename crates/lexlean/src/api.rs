@@ -2030,7 +2030,7 @@ impl Engine {
     /// closed `decide` claim Lean rejected is negated, generated from its IR,
     /// and verified by a run of its own, published apart from the project's
     /// verified directories. The failure's diagnostics then say, for each
-    /// claim, whether it is refuted or not established. Runs under the
+    /// claim, whether it is refuted or uncertain. Runs under the
     /// caller's mutation lock.
     ///
     /// The claims are negated together first, which settles them all when

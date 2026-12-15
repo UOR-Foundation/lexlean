@@ -2,7 +2,7 @@
 //!
 //! A verification that fails leaves no verified directory (I11), and a
 //! rejected proof has no axioms of its own. Two different facts share that one
-//! report: a claim that is not established, and a claim that is false. For the
+//! report: a claim that is uncertain, and a claim that is false. For the
 //! claims Lean's `decide` settles, the second can be established: the
 //! negation of the claim is stated, generated from the claim's own IR, and
 //! verified by a run of its own. This module finds those claims after a
@@ -50,8 +50,8 @@ pub struct Refutation {
     pub axioms: Vec<String>,
 }
 
-/// What is known of each claim: its refutation, or why its negation is not
-/// established.
+/// What is known of each claim: its refutation, or why its negation did not
+/// verify.
 pub type Verdicts = BTreeMap<Claim, Result<Refutation, String>>;
 
 /// The directory refutation runs publish their verified directories under:
@@ -433,7 +433,7 @@ pub fn refutations(
         .collect()
 }
 
-/// Why the negation of `claim` is not established, from the failure of the run
+/// Why the negation of `claim` did not verify, from the failure of the run
 /// that held only `claim` and what it depends on. A failure located in a
 /// declaration the claim depends on comes first, and is named: until it is
 /// repaired, nothing is said of the claim itself.
@@ -489,8 +489,8 @@ fn reason_among(claim: &Claim, owned: &[(&Diagnostic, Option<Claim>)]) -> String
 /// The Lean rejections inside a refuted claim become one `LLV7019` diagnostic
 /// at the same location, which names the negation, the attestation that
 /// verifies it, and the axioms that attestation observed. The rejections of
-/// any other claim stay `LLV7002`, worded as not established, with the reason
-/// its negation was not established. The failure as a whole stands either way:
+/// any other claim stay `LLV7002`, worded as uncertain, with the reason
+/// its negation did not verify. The failure as a whole stands either way:
 /// no verified directory exists for the project.
 #[must_use]
 pub fn report(
@@ -519,10 +519,8 @@ pub fn report(
             }
             Some((_, Err(reason))) => diagnostics.push(
                 diagnostic
-                    .with_note(
-                        "not established: a rejected proof alone does not make the claim false",
-                    )
-                    .with_note(format!("negation not established: {reason}")),
+                    .with_note("uncertain: a rejected proof alone does not make the claim false")
+                    .with_note(format!("the negation did not verify: {reason}")),
             ),
         }
     }
