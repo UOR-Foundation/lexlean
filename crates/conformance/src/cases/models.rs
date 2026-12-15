@@ -2776,7 +2776,7 @@ fn md_09() {
         let skewed = differential.project(1);
         skewed.check_ok();
         let _guard = support::env_shared();
-        skewed.verify_refutes_only(&["logits_0"]);
+        assert_eq!(skewed.verify_refutes(), ["logits_0"]);
     }
 }
 
@@ -3738,7 +3738,7 @@ fn md_13() {
     {
         let _guard = support::env_shared();
         let last = format!("seeded_ratio_{}", seeded_ratios.len() - 1);
-        seeded_skewed.verify_refutes_only(&[last.as_str()]);
+        assert_eq!(seeded_skewed.verify_refutes(), [last]);
     }
 
     // Plant 1: mutate the normal exponent offset `-150` to `-149` in

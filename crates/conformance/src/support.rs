@@ -962,15 +962,15 @@ impl P {
         error
     }
 
-    /// Verify, expecting failure: the names of the claims refuted
-    /// (`LLV7019`), sorted.
+    /// Verify, expecting failure with nothing but refutations (`LLV7019`): the
+    /// names of the claims refuted, sorted.
     pub fn verify_refutes(&self) -> Vec<String> {
         let error = self.verify_fails_with("LLV7019");
         let mut names: Vec<String> = error
             .diagnostics
             .iter()
-            .filter(|diagnostic| diagnostic.code.as_str() == "LLV7019")
             .map(|diagnostic| {
+                assert_eq!(diagnostic.code.as_str(), "LLV7019", "{error}");
                 diagnostic
                     .message
                     .strip_prefix('`')
@@ -982,25 +982,6 @@ impl P {
             .collect();
         names.sort();
         names
-    }
-
-    /// Verify, expecting that every diagnostic is a refutation and that the
-    /// claims refuted are exactly `names`.
-    pub fn verify_refutes_only(&self, names: &[&str]) {
-        let error = self.verify_fails_with("LLV7019");
-        let found: Vec<String> = error
-            .diagnostics
-            .iter()
-            .map(|diagnostic| format!("{}: {}", diagnostic.code.as_str(), diagnostic.message))
-            .collect();
-        assert_eq!(found.len(), names.len(), "{found:?}");
-        for name in names {
-            let expected = format!("LLV7019: `{name}` is refuted");
-            assert!(
-                found.iter().any(|line| line.starts_with(&expected)),
-                "`{name}` is refuted: {found:?}"
-            );
-        }
     }
 
     /// Format-check, expecting success.

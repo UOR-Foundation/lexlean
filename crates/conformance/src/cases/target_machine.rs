@@ -846,7 +846,7 @@ pub(super) fn run(id: &str) {
     falsified.write_raw("src/Target.lex.tex", &changed);
     {
         let _environment = support::env_shared();
-        falsified.verify_refutes_only(&["maddubs_saturates_high"]);
+        assert_eq!(falsified.verify_refutes(), ["maddubs_saturates_high"]);
     }
     let verified = support::verify_ok(&project);
     let attestation: Json = serde_json::from_slice(
