@@ -7,6 +7,7 @@ pub mod declaration_id;
 pub mod manifest;
 pub mod snapshot;
 pub mod source_map;
+pub mod statement_block;
 
 /// Durably record a directory rename (§21.8): open the parent directory
 /// and `fsync` it where the platform supports directory synchronization.
