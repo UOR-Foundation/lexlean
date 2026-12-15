@@ -2031,7 +2031,7 @@ impl Engine {
     /// project, generated from their IR, and that copy is verified by a run of
     /// its own, published apart from the project's verified directories. The
     /// failure's diagnostics then say, for each claim, whether it is refuted
-    /// or not proved. Runs under the caller's mutation lock.
+    /// or not established. Runs under the caller's mutation lock.
     fn refute(
         &self,
         request: &VerifyRequest,
