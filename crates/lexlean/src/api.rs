@@ -2060,6 +2060,9 @@ impl Engine {
         if let Some(reason) = statements::refusal(&self.project, lock) {
             return Err(reason);
         }
+        if settled.is_empty() {
+            return Err(statements::NOTHING_SETTLED.to_owned());
+        }
         let files = crate::on_stack(
             self.project.config.limits.compile_stack_plan().stack_bytes,
             || statements::files(&self.project, lock, checked, settled),
@@ -2090,12 +2093,9 @@ impl Engine {
         settled: Result<crate::verify::statements::Outcome, String>,
         guard: &MutationGuard,
     ) -> LexLeanError {
-        error.statements = Some(settled.and_then(|settled| {
-            if settled.is_empty() {
-                return Err(crate::verify::statements::NOTHING_SETTLED.to_owned());
-            }
-            self.publish_statements(lock, checked, &settled, guard)
-        }));
+        error.statements = Some(
+            settled.and_then(|settled| self.publish_statements(lock, checked, &settled, guard)),
+        );
         error
     }
 

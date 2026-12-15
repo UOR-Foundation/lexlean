@@ -452,6 +452,139 @@ fn a_failure_without_statement_blocks_says_why() {
     );
 }
 
+/// VR-25: a claim that depends on a declaration Lean rejected is not settled,
+/// even when its own proof is rejected too; the claims beside it are.
+fn a_claim_on_a_rejected_declaration_has_no_block() {
+    let _guard = support::env_shared();
+    let recursion = "definition{\n  name: same,\n  parameters: [number : Nat],\n  result: Nat,\n  body: number,\n  axioms: []\n}\n\ntheorem{\n  name: countdown_decreases,\n  parameters: [number : Nat, steps : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{definitions: [same]},\n  axioms: []\n}\n\ndefinition{\n  name: countdown,\n  parameters: [number : Nat, steps : Nat],\n  result: Nat,\n  body: (if (number <? 2) then steps else (countdown (prim subtract number 2 : Nat) (steps + 1))),\n  axioms: [Quot.sound, propext],\n  termination: {evidence: [countdown_decreases], measure: number}\n}\n\n";
+    let dependent = closed(
+        "countdown_false",
+        "((countdown 5 0) = 9)",
+        "decide{}",
+        "Quot.sound, propext",
+    );
+    let falsehood = closed("sum_false", "((2 + 2) = 5)", "decide{}", "");
+    let model = format!("{recursion}{dependent}{falsehood}");
+    let (project, exit, diagnostics) = verify_theorems(&model);
+    assert_eq!(exit, 1, "{diagnostics:?}");
+    assert_uncertain(&diagnostics, &model, "countdown_false");
+    let settled: Vec<(String, String)> = StatementBlocks::of(&project)
+        .settled
+        .into_iter()
+        .map(|(name, (verdict, _))| (name, verdict))
+        .collect();
+    assert_eq!(
+        settled,
+        [
+            ("countdown_decreases".to_owned(), "uncertain".to_owned()),
+            ("sum_false".to_owned(), "refuted".to_owned()),
+        ]
+    );
+}
+
+/// VR-25: a project that uses a source package has no block and is told which
+/// package, whether it verifies or fails.
+fn a_project_with_a_source_package_has_no_blocks() {
+    let _guard = support::env_shared();
+    let project = P::package_workspace("lib");
+    project.edit(
+        "src/Util.lex.tex",
+        ",\n  production: {effects: [overflow], targets: [rust-core, rust-std]}",
+        "",
+    );
+    project.relock();
+    let line = "no statement blocks: the project uses the source package `base`, which a model block cannot hold yet\n";
+    let (exit, stdout, stderr) = project.cli(&["verify"]);
+    assert_eq!(exit, 0, "{stderr}");
+    assert!(stdout.ends_with(line), "{stdout}");
+    project.edit("src/Util.lex.tex", "= 9)", "= 8)");
+    let (exit, _, stderr) = project.cli(&["verify"]);
+    assert_eq!(exit, 1);
+    assert!(
+        stderr.contains("LLV7002") && stderr.ends_with(line),
+        "{stderr}"
+    );
+    assert!(support::file_set(&project.root.join(".lexlean/statements")).is_empty());
+}
+
+/// VR-25: a claim's text gives every parameter its plain name, so no parameter
+/// may share a name the statement reads otherwise. Language 1.2 refuses each
+/// such theorem. Language 1.1 takes the last, whose plain text would state
+/// another claim, and it has no block.
+fn no_parameter_captures_a_name_of_its_claim() {
+    let _guard = support::env_shared();
+    let total = "definition{\n  name: total,\n  parameters: [n : Nat],\n  result: Nat,\n  body: n,\n  axioms: []\n}\n\n";
+    for (before, types, parameters, statement, refused) in [
+        (
+            "",
+            "",
+            "n : Nat, n : Nat",
+            "(n = n)",
+            "duplicate parameter `n`",
+        ),
+        (
+            "",
+            "A, A",
+            "x : A",
+            "(x = x)",
+            "duplicate type parameter `A`",
+        ),
+        ("", "A", "A : Nat", "(A = A)", "also bound as a value"),
+        ("", "", "_n : Nat", "(2 = 2)", "invalid binder name `_n`"),
+        (
+            "",
+            "",
+            "List : Nat",
+            "(2 = 2)",
+            "the built-in Lean name `List`",
+        ),
+        (
+            total,
+            "",
+            "total : Nat",
+            "((total 2) = 2)",
+            "spelled like the declaration `total`",
+        ),
+    ] {
+        let types = if types.is_empty() {
+            String::new()
+        } else {
+            format!("  type_parameters: [{types}],\n")
+        };
+        let project = P::example();
+        project.edit("lexlean.toml", "language = \"1.0\"", "language = \"1.2\"");
+        project.edit(
+            "lexlean.toml",
+            "\n[[lexicon_source]]\npackage = \"lexlean.std.nat\"",
+            "\n[[lexicon_source]]\npackage = \"lexlean.std.bool\"\nkind = \"builtin\"\n\n[[lexicon_source]]\npackage = \"lexlean.std.nat\"",
+        );
+        project.write(
+            "src/Main.lex.tex",
+            &refutation_source(&format!(
+                "{before}theorem{{\n  name: clash,\n{types}  parameters: [{parameters}],\n  statement: {statement},\n  proof: reflexivity{{}},\n  axioms: []\n}}\n\n"
+            )),
+        );
+        let (exit, _, stderr) = project.cli(&["check"]);
+        assert_eq!(exit, 1, "{parameters}");
+        assert!(
+            stderr.contains("LLT4001") && stderr.contains(refused),
+            "{parameters}: {stderr}"
+        );
+    }
+
+    let source = r#"\begin{lexlean}{Main}
+\useglossary{lexlean.std.nat@1.1.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+\semanticdata{{"declarations":[{"axioms":[],"body":{"kind":"var","name":"n"},"kind":"definition","name":"total","parameters":[{"name":"n","type":{"kind":"nat"}}],"result":{"kind":"nat"}},{"axioms":[],"kind":"theorem","name":"clash","parameters":[{"name":"total","type":{"kind":"nat"}}],"proof":{"kind":"reflexivity"},"statement":{"kind":"eq","left":{"arguments":[{"kind":"nat","value":"2"}],"function":{"name":"total"},"kind":"call"},"right":{"kind":"nat","value":"2"}}}],"spec":"lexlean/semantic-module/1"}}
+\end{semanticmodule}
+\end{lexlean}
+"#;
+    let (project, exit, diagnostics) = verify_source("1.1", source);
+    assert_eq!(exit, 0, "{diagnostics:?}");
+    assert!(support::file_set(&project.root.join(".lexlean/statements")).is_empty());
+}
+
 /// VR-25: a project of an earlier language verifies as it did, and is told why
 /// it has no statement block.
 fn statement_blocks_need_language_1_2() {
@@ -753,7 +886,7 @@ fn refutation_corpus() {
 
 /// The cases whose assertions need the pinned toolchain (§8.3); every
 /// other case is platform independent and runs on every supported host.
-const LEAN_BACKED: [&str; 15] = [
+const LEAN_BACKED: [&str; 16] = [
     "VR-01", "VR-02", "VR-03", "VR-04", "VR-05", "VR-06", "VR-07", "VR-08", "VR-09", "VR-11",
     "VR-13", "VR-14", "VR-15", "VR-16", "VR-24", "VR-25",
 ];
@@ -2037,6 +2170,9 @@ pub(crate) fn run(id: &str) {
             a_claims_text_is_not_its_proofs();
             statement_blocks_come_last();
             a_failure_without_statement_blocks_says_why();
+            a_claim_on_a_rejected_declaration_has_no_block();
+            a_project_with_a_source_package_has_no_blocks();
+            no_parameter_captures_a_name_of_its_claim();
             statement_blocks_need_language_1_2();
         }
         other => panic!("no verification case is wired for {other}"),

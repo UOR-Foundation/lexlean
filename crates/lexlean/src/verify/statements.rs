@@ -128,7 +128,7 @@ pub fn proved(
 }
 
 /// What a failed verification settled: the claims a refutation run refuted,
-/// and those Lean's answer to their own proof leaves uncertain. A claim that
+/// and those whose own proof Lean rejected, which are uncertain. A claim that
 /// depends on a declaration Lean rejected is not settled, and neither is a
 /// claim Lean accepted, since a failed verification attests nothing.
 ///
@@ -141,20 +141,19 @@ pub fn unproved(
     diagnostics: &[Diagnostic],
     verdicts: &Verdicts,
 ) -> Result<Outcome, String> {
-    let open = refute::unresolved(checked, build, diagnostics);
-    let claims: Vec<Claim> = open.keys().cloned().collect();
+    let claims = refute::rejected(checked, build, diagnostics);
     let blocked: BTreeSet<Claim> = refute::blocked(checked, build, &claims, diagnostics)
         .map_err(|diagnostic| diagnostic.message)?
         .into_iter()
         .map(|(claim, _)| claim)
         .collect();
-    Ok(open
+    Ok(claims
         .into_iter()
-        .filter(|(claim, _)| !blocked.contains(claim))
-        .map(|(claim, reason)| {
+        .filter(|claim| !blocked.contains(claim))
+        .map(|claim| {
             let settled = match verdicts.get(&claim) {
                 Some(Ok(refutation)) => Settled::Refuted(refutation.clone()),
-                _ => Settled::Uncertain(reason),
+                _ => Settled::Uncertain(Unresolved::Rejected),
             };
             (claim, settled)
         })

@@ -28,9 +28,9 @@ and Unreleased holds what has landed since.
   `lexlean lock`; a project of any language locked by 0.4.7 or earlier needs that for 0.5.0.
 - `verify` writes each claim it settled as a content-addressed statement block, with the blocks of
   the model it is stated in, under `<build_root>/statements/` (`VR-25`, §22.15). A proved claim
-  names its attestation, a refuted one links its proved negation, and an uncertain one says whether
-  Lean rejected it or a limit was reached. A claim the run did not settle has no block. The blocks
-  stay on the computer that made them and change no verdict. Language 1.2 only.
+  names its attestation, a refuted one links its proved negation, and an uncertain one is a claim
+  whose own proof Lean rejected. A claim the run did not settle has no block. The blocks stay on the
+  computer that made them and change no verdict. Language 1.2 only.
 - `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
   §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
   with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or

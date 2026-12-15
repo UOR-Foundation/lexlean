@@ -188,4 +188,7 @@ Feature: verification
     And a theorem whose proof alone changes keeps its claim's text, also when the proof stops using a parameter
     And no block exists while a run is still working
     And a run whose blocks cannot be written gives the same diagnostics and exit code, and says why in one line
+    And a claim that depends on a rejected declaration has no block, and the claims beside it have theirs
+    And a project that uses a source package gets no block, and is told which package
+    And a theorem whose parameter captures a name of its claim is refused in language 1.2, and has no block in language 1.1
     And a project of an earlier language verifies, gets no block, and is told to move to language 1.2

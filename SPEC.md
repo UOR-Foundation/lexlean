@@ -11249,7 +11249,7 @@ A whole verification that fails because Lean rejected a theorem (`LLV7002`) stat
 
 A verification writes what it settled as content-addressed blocks, so that one claim's result can be kept, sent, and checked by its address apart from the project. The blocks are written on the computer that runs `verify` and sent nowhere. They repeat what the attestation and the diagnostics say: when they cannot be written, `verify` says why and answers exactly as it would have.
 
-**Which claims.** A semantic theorem has one block when the run settled it. A verification that succeeds proves every one of them. One that fails settles a claim that is refuted (§22.14), and a claim whose own proof Lean rejected (`LLV7002`) or whose elaboration reached a limit (`LLS8002`), which is uncertain. It does not settle a theorem Lean accepted, since a failed verification attests nothing, nor one that depends on a declaration Lean rejected. No block means that the claim was not judged, and never that it is uncertain.
+**Which claims.** A semantic theorem has one block when the run settled it. A verification that succeeds proves every one of them. One that fails settles a claim that is refuted (§22.14), and a claim whose own proof Lean rejected (`LLV7002`), which is uncertain. A limit stops a whole module and is no claim’s, so it settles none. The run does not settle a theorem Lean accepted, since a failed verification attests nothing, nor one that depends on a declaration Lean rejected. No block means that the claim was not judged, and never that it is uncertain.
 
 **Encoding.** A statement and a model are each a map in canonical DAG-CBOR, the payload of exactly one block `{data}` of at most 262,144 payload bytes; a longer one is refused. A file is a chain of blocks `{data, next}`, its payloads cut from the end, named by its first block. A block is addressed by the BLAKE3-256 digest of its bytes, as a CIDv1 of codec `dag-cbor`, and a link is tag 42 over that CID.
 
@@ -11264,7 +11264,7 @@ A verification writes what it settled as content-addressed blocks, so that one c
 | `negates` | of a generated negation, in place of the two: the `statement_id` of the claim it negates |
 | `claim` | the claim's text |
 | `verdict` | `proved`, `refuted`, or `uncertain` |
-| `diagnostic` | `LLV7019` when refuted; `LLV7002` or `LLS8002` when uncertain; absent when proved |
+| `diagnostic` | `LLV7019` when refuted; `LLV7002` when uncertain, or `LLS8002`, for a limit, which the format keeps and `verify` never writes; absent when proved |
 | `refutation` | the link of the negation's block, exactly when refuted |
 | `lexlean_label` | the attestation's ID, exactly when proved; a negation's is the refutation's attestation |
 | `axioms` | the axioms the attestation observed when proved, and otherwise empty |

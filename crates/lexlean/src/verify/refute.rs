@@ -27,9 +27,8 @@ use camino::{Utf8Path, Utf8PathBuf};
 use crate::api::RenderedBuild;
 use crate::artifact::declaration_id::{references_of, Key};
 use crate::artifact::source_map::MapSource;
-use crate::artifact::statement_block::Unresolved;
 use crate::code;
-use crate::diagnostic::{Diagnostic, DiagnosticCode, Span};
+use crate::diagnostic::{Diagnostic, Span};
 use crate::error::LexLeanError;
 use crate::ir::semantic::{SemanticDeclaration, SemanticProof};
 use crate::link::CheckedProject;
@@ -225,39 +224,25 @@ fn owning(claims: &[Claim]) -> impl Iterator<Item = &str> {
     claims.iter().map(|(module, _)| module.as_str())
 }
 
-/// The theorems `diagnostics` leave without a proof, each with the code its
-/// own elaboration ended with. A theorem that Lean rejected and that also
-/// reached a limit is rejected.
+/// The theorems Lean rejected themselves: each has a rejection located in it.
+/// A limit is no claim's, since it stops a whole module.
 #[must_use]
-pub fn unresolved(
+pub fn rejected(
     checked: &CheckedProject,
     build: &RenderedBuild,
     diagnostics: &[Diagnostic],
-) -> BTreeMap<Claim, Unresolved> {
+) -> Vec<Claim> {
     let located = locate(checked, build, |_, declaration| {
         matches!(declaration, SemanticDeclaration::Theorem { .. })
     });
-    let ended = |place: &Located<'_>, code: DiagnosticCode| {
-        diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == code
-                && diagnostic
-                    .primary
-                    .as_ref()
-                    .is_some_and(|span| inside(span, &place.path, place.range))
-        })
-    };
     located
         .iter()
-        .filter_map(|place| {
-            let reason = if ended(place, code!("LLV7002")) {
-                Unresolved::Rejected
-            } else if ended(place, code!("LLS8002")) {
-                Unresolved::Limit
-            } else {
-                return None;
-            };
-            Some((place.claim(), reason))
+        .filter(|place| {
+            diagnostics
+                .iter()
+                .any(|diagnostic| rejects(diagnostic, &place.path, place.range))
         })
+        .map(Located::claim)
         .collect()
 }
 
