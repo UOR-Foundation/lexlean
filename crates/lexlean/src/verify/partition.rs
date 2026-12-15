@@ -74,6 +74,8 @@ pub enum Part<'a> {
     Refutation {
         /// The directory the run publishes its verified directory under.
         root: &'a Utf8Path,
+        /// The negation of each claim, which the attestation names (§22.9).
+        negations: &'a BTreeMap<crate::verify::refute::Claim, crate::verify::refute::Negation>,
     },
 }
 

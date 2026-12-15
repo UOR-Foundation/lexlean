@@ -2060,8 +2060,25 @@ impl Engine {
         if claims.is_empty() {
             return error;
         }
-        let mut verdicts = refute::Verdicts::new();
-        let mut groups = vec![claims];
+        let Ok(blocked) = crate::on_stack(
+            self.project.config.limits.compile_stack_plan().stack_bytes,
+            || refute::blocked(&checked, failed, &claims, &error.diagnostics),
+        ) else {
+            return error;
+        };
+        let mut verdicts: refute::Verdicts = blocked
+            .into_iter()
+            .map(|(claim, reason)| (claim, Err(reason)))
+            .collect();
+        let open: Vec<refute::Claim> = claims
+            .into_iter()
+            .filter(|claim| !verdicts.contains_key(claim))
+            .collect();
+        let mut groups = if open.is_empty() {
+            Vec::new()
+        } else {
+            vec![open]
+        };
         while let Some(mut group) = groups.pop() {
             match self.refutation_run(request, lock, operational, &group) {
                 Ok(refutations) => verdicts.extend(
@@ -2069,7 +2086,12 @@ impl Engine {
                         .into_iter()
                         .map(|(claim, refutation)| (claim, Ok(refutation))),
                 ),
-                Err(failure) if group.len() == 1 => {
+                // A failure of the machine is every open claim's reason, and
+                // a smaller run would meet it again.
+                Err(failure) if group.len() == 1 || refute::outside(&failure) => {
+                    if refute::outside(&failure) {
+                        group.extend(groups.drain(..).flatten());
+                    }
                     for claim in group {
                         let reason = refute::reason(&checked, failed, &claim, &failure);
                         verdicts.insert(claim, Err(reason));
@@ -2109,7 +2131,8 @@ impl Engine {
         )
         .map_err(LexLeanError::from_diagnostic)?;
         let mut negated = render_build(&self.project, &copy)?;
-        let statements = refute::statements(&negated, claims);
+        let negations =
+            refute::negations(&negated, claims).map_err(LexLeanError::from_diagnostic)?;
         let root = refute::root(&self.project.root, &self.project.config.build_root);
         let outcome = crate::verify::run_part(
             &self.project,
@@ -2117,7 +2140,10 @@ impl Engine {
             &copy,
             &mut negated,
             operational,
-            &crate::verify::Part::Refutation { root: &root },
+            &crate::verify::Part::Refutation {
+                root: &root,
+                negations: &negations,
+            },
         )?;
         let crate::verify::PartOutcome::Verified(verified) = outcome else {
             return Err(LexLeanError::from_diagnostic(Diagnostic::new(
@@ -2125,7 +2151,7 @@ impl Engine {
                 "a refutation run published no verified directory",
             )));
         };
-        refute::refutations(&negated, claims, &statements, &verified, &self.project.root)
+        refute::refutations(&negations, &verified, &self.project.root)
             .map_err(LexLeanError::from_diagnostic)
     }
 

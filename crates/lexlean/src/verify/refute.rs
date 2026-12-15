@@ -37,6 +37,15 @@ use crate::verify::VerifyOutcome;
 /// A claim a refutation run negates: its module and its theorem.
 pub type Claim = Key;
 
+/// The negation a refutation run states of one claim.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Negation {
+    /// The full Lean name it is stated under, which is the claim's.
+    pub name: String,
+    /// The statement, as Lean reads it: `¬(…)`.
+    pub statement: String,
+}
+
 /// What a verified refutation run establishes of one claim.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refutation {
@@ -53,6 +62,15 @@ pub struct Refutation {
 /// What is known of each claim: its refutation, or why its negation did not
 /// verify.
 pub type Verdicts = BTreeMap<Claim, Result<Refutation, String>>;
+
+/// Did a run fail for a reason that is no claim's: the files it writes or the
+/// toolchain it starts? Running fewer claims would fail the same way.
+#[must_use]
+pub fn outside(failure: &LexLeanError) -> bool {
+    failure.diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == code!("LLB6003") || diagnostic.code == code!("LLV7001")
+    })
+}
 
 /// The directory refutation runs publish their verified directories under:
 /// `<build_root>/refutations`, apart from the project's `verified` (§22.14).
@@ -180,6 +198,57 @@ pub fn candidates(
         .collect()
 }
 
+/// The modules of `claims` and those they import, directly or through others.
+fn imported(checked: &CheckedProject, claims: &[Claim]) -> BTreeSet<String> {
+    let mut modules: BTreeSet<String> = BTreeSet::new();
+    let mut open: Vec<String> = claims.iter().map(|(module, _)| module.clone()).collect();
+    while let Some(name) = open.pop() {
+        if let Some(module) = checked.modules.get(&name) {
+            if modules.insert(name) {
+                open.extend(module.document.imports.iter().cloned());
+            }
+        }
+    }
+    modules
+}
+
+/// The claims that need no run: Lean already rejected, in the failed
+/// verification, a declaration each depends on, so the negation would fail on
+/// it too. Each with that rejection as its reason.
+///
+/// # Errors
+///
+/// `LLI9001` when a declaration has no canonical form.
+pub fn blocked(
+    checked: &CheckedProject,
+    build: &RenderedBuild,
+    claims: &[Claim],
+    diagnostics: &[Diagnostic],
+) -> Result<Vec<(Claim, String)>, Diagnostic> {
+    let graph = Graph::of(checked)?;
+    let rejected: Vec<(&Diagnostic, Option<Claim>)> = owners(checked, build, diagnostics)
+        .into_iter()
+        .filter(|(diagnostic, _)| diagnostic.code == code!("LLV7002"))
+        .collect();
+    Ok(claims
+        .iter()
+        .filter_map(|claim| {
+            let claims = std::slice::from_ref(claim);
+            let needed = graph.closure(claims, &imported(checked, claims));
+            let failed: Vec<_> = rejected
+                .iter()
+                .filter(|(_, owner)| {
+                    owner
+                        .as_ref()
+                        .is_some_and(|owner| owner != claim && needed.contains(owner))
+                })
+                .cloned()
+                .collect();
+            (!failed.is_empty()).then(|| (claim.clone(), reason_among(claim, &failed)))
+        })
+        .collect())
+}
+
 /// Narrow `checked`, a copy no other run uses, to `claims` and what they
 /// depend on, and mark `claims` negated.
 ///
@@ -192,18 +261,10 @@ pub fn candidates(
 ///
 /// `LLI9001` when a declaration has no canonical form.
 pub fn narrow(checked: &mut CheckedProject, claims: &[Claim]) -> Result<(), Diagnostic> {
-    let mut modules: BTreeSet<String> = BTreeSet::new();
-    let mut open: Vec<String> = claims.iter().map(|(module, _)| module.clone()).collect();
-    while let Some(name) = open.pop() {
-        if let Some(module) = checked.modules.get(&name) {
-            if modules.insert(name) {
-                open.extend(module.document.imports.iter().cloned());
-            }
-        }
-    }
+    let modules = imported(checked, claims);
     checked.modules.retain(|name, _| modules.contains(name));
 
-    let needed = dependencies(checked, claims)?;
+    let needed = Graph::of(checked)?.closure(claims, &modules);
     for (name, module) in &mut checked.modules {
         module.production = None;
         module.refuted = claims
@@ -223,141 +284,168 @@ pub fn narrow(checked: &mut CheckedProject, claims: &[Claim]) -> Result<(), Diag
     Ok(())
 }
 
-/// The semantic declarations `claims` depend on, themselves included.
+/// What each semantic declaration of a project depends on.
 ///
 /// A declaration depends on every declaration it names, in its source or in
 /// what it elaborates to; a member of a mutual group depends on the whole
 /// group. An instance is named by nothing that uses it: it is a dependency
 /// when its class and every type it is an instance at are.
-fn dependencies(checked: &CheckedProject, claims: &[Claim]) -> Result<BTreeSet<Key>, Diagnostic> {
-    let mut known: BTreeSet<Key> = BTreeSet::new();
-    for (module, checked_module) in &checked.modules {
-        if let Some(semantic) = &checked_module.document.semantic {
-            known.extend(
-                semantic
-                    .declarations
-                    .iter()
-                    .map(|declaration| (module.clone(), declaration.name().to_owned())),
-            );
+struct Graph {
+    /// What each declaration names.
+    references: BTreeMap<Key, BTreeSet<Key>>,
+    /// Each instance with its head: its class and the types it is at.
+    instances: Vec<(Key, BTreeSet<Key>)>,
+}
+
+impl Graph {
+    fn of(checked: &CheckedProject) -> Result<Self, Diagnostic> {
+        let mut known: BTreeSet<Key> = BTreeSet::new();
+        for (module, checked_module) in &checked.modules {
+            if let Some(semantic) = &checked_module.document.semantic {
+                known.extend(
+                    semantic
+                        .declarations
+                        .iter()
+                        .map(|declaration| (module.clone(), declaration.name().to_owned())),
+                );
+            }
         }
-    }
-    let internal = |name: &str| {
-        Diagnostic::new(
-            code!("LLI9001"),
-            format!("refutation: the declaration `{name}` has no canonical form"),
-        )
-    };
-    let mut references: BTreeMap<Key, BTreeSet<Key>> = BTreeMap::new();
-    let mut groups: BTreeMap<(String, String), BTreeSet<Key>> = BTreeMap::new();
-    let mut instances: Vec<(Key, BTreeSet<Key>)> = Vec::new();
-    for (module, checked_module) in &checked.modules {
-        let Some(semantic) = &checked_module.document.semantic else {
-            continue;
-        };
-        for (index, declaration) in semantic.declarations.iter().enumerate() {
-            let key = (module.clone(), declaration.name().to_owned());
-            let found = references_of(
-                module,
-                &(
-                    declaration,
-                    semantic.elaborated(index),
-                    semantic.elaboration.theorems(index),
-                    semantic.elaboration.checks(index),
-                ),
-                &known,
+        let internal = |name: &str| {
+            Diagnostic::new(
+                code!("LLI9001"),
+                format!("refutation: the declaration `{name}` has no canonical form"),
             )
-            .ok_or_else(|| internal(declaration.name()))?;
-            references.insert(key.clone(), found);
-            match declaration {
-                SemanticDeclaration::Inductive {
-                    mutual: Some(label),
-                    ..
+        };
+        let mut references: BTreeMap<Key, BTreeSet<Key>> = BTreeMap::new();
+        let mut groups: BTreeMap<(String, String), BTreeSet<Key>> = BTreeMap::new();
+        let mut instances: Vec<(Key, BTreeSet<Key>)> = Vec::new();
+        for (module, checked_module) in &checked.modules {
+            let Some(semantic) = &checked_module.document.semantic else {
+                continue;
+            };
+            for (index, declaration) in semantic.declarations.iter().enumerate() {
+                let key = (module.clone(), declaration.name().to_owned());
+                let found = references_of(
+                    module,
+                    &(
+                        declaration,
+                        semantic.elaborated(index),
+                        semantic.elaboration.theorems(index),
+                        semantic.elaboration.checks(index),
+                    ),
+                    &known,
+                )
+                .ok_or_else(|| internal(declaration.name()))?;
+                references.insert(key.clone(), found);
+                match declaration {
+                    SemanticDeclaration::Inductive {
+                        mutual: Some(label),
+                        ..
+                    }
+                    | SemanticDeclaration::Definition {
+                        mutual: Some(label),
+                        ..
+                    } => {
+                        groups
+                            .entry((module.clone(), label.clone()))
+                            .or_default()
+                            .insert(key);
+                    }
+                    SemanticDeclaration::Instance {
+                        class, arguments, ..
+                    } => {
+                        let head = references_of(module, &(class, arguments), &known)
+                            .ok_or_else(|| internal(declaration.name()))?;
+                        instances.push((key, head));
+                    }
+                    _ => {}
                 }
-                | SemanticDeclaration::Definition {
-                    mutual: Some(label),
-                    ..
-                } => {
-                    groups
-                        .entry((module.clone(), label.clone()))
-                        .or_default()
-                        .insert(key);
+            }
+        }
+        for group in groups.values() {
+            for member in group {
+                references
+                    .entry(member.clone())
+                    .or_default()
+                    .extend(group.iter().cloned());
+            }
+        }
+        Ok(Self {
+            references,
+            instances,
+        })
+    }
+
+    /// `claims` and all they depend on, with every instance of `modules` whose
+    /// head is reached, and what that reaches.
+    fn closure(&self, claims: &[Claim], modules: &BTreeSet<String>) -> BTreeSet<Key> {
+        let mut reached: BTreeSet<Key> = BTreeSet::new();
+        let mut open: Vec<Key> = claims.to_vec();
+        loop {
+            while let Some(key) = open.pop() {
+                if reached.insert(key.clone()) {
+                    open.extend(self.references.get(&key).into_iter().flatten().cloned());
                 }
-                SemanticDeclaration::Instance {
-                    class, arguments, ..
-                } => {
-                    let head = references_of(module, &(class, arguments), &known)
-                        .ok_or_else(|| internal(declaration.name()))?;
-                    instances.push((key, head));
-                }
-                _ => {}
+            }
+            open.extend(
+                self.instances
+                    .iter()
+                    .filter(|(instance, head)| {
+                        modules.contains(&instance.0)
+                            && !reached.contains(instance)
+                            && head.is_subset(&reached)
+                    })
+                    .map(|(instance, _)| instance.clone()),
+            );
+            if open.is_empty() {
+                return reached;
             }
         }
     }
-    for group in groups.values() {
-        for member in group {
-            references
-                .entry(member.clone())
-                .or_default()
-                .extend(group.iter().cloned());
-        }
-    }
-    Ok(closure(claims, &references, &instances))
 }
 
-/// `claims` and all they reach through `references`, with every instance whose
-/// head (its class and the types it is at) is reached, and what that reaches.
-fn closure(
+/// The negation the refutation build states of each claim: the text between
+/// the theorem's name and `:= by`. Read before the run, which releases the
+/// generated text.
+///
+/// # Errors
+///
+/// `LLI9001` when the build does not state a claim as a negation: nothing is
+/// run, and nothing is published, for a claim that is not negated.
+pub fn negations(
+    build: &RenderedBuild,
     claims: &[Claim],
-    references: &BTreeMap<Key, BTreeSet<Key>>,
-    instances: &[(Key, BTreeSet<Key>)],
-) -> BTreeSet<Key> {
-    let mut reached: BTreeSet<Key> = BTreeSet::new();
-    let mut open: Vec<Key> = claims.to_vec();
-    loop {
-        while let Some(key) = open.pop() {
-            if reached.insert(key.clone()) {
-                open.extend(references.get(&key).into_iter().flatten().cloned());
-            }
-        }
-        open.extend(
-            instances
+) -> Result<BTreeMap<Claim, Negation>, Diagnostic> {
+    claims
+        .iter()
+        .map(|claim| {
+            let opener = format!(
+                "public theorem {} : ",
+                crate::backend::semantic::identifier(&claim.1)
+            );
+            build
+                .modules
                 .iter()
-                .filter(|(instance, head)| !reached.contains(instance) && head.is_subset(&reached))
-                .map(|(instance, _)| instance.clone()),
-        );
-        if open.is_empty() {
-            return reached;
-        }
-    }
-}
-
-/// The statement each claim has in the refutation build, as Lean reads it: the
-/// text between the theorem's name and `:= by`. Read before the run, which
-/// releases the generated text.
-#[must_use]
-pub fn statements(build: &RenderedBuild, claims: &[Claim]) -> BTreeMap<Claim, String> {
-    let mut found = BTreeMap::new();
-    for claim in claims {
-        let Some(rendered) = build
-            .modules
-            .iter()
-            .find(|rendered| rendered.module == claim.0)
-        else {
-            continue;
-        };
-        let opener = format!(
-            "public theorem {} : ",
-            crate::backend::semantic::identifier(&claim.1)
-        );
-        let Some(start) = rendered.lean_text.find(&opener) else {
-            continue;
-        };
-        let rest = &rendered.lean_text[start + opener.len()..];
-        if let Some(end) = rest.find(" := by\n") {
-            found.insert(claim.clone(), rest[..end].to_owned());
-        }
-    }
-    found
+                .find(|rendered| rendered.module == claim.0)
+                .and_then(|rendered| {
+                    let (_, rest) = rendered.lean_text.split_once(&opener)?;
+                    let (statement, _) = rest.split_once(" := by\n")?;
+                    (statement.starts_with("¬(") && statement.ends_with(')')).then(|| {
+                        let negation = Negation {
+                            name: format!("{}.{}", rendered.lean_module, claim.1),
+                            statement: statement.to_owned(),
+                        };
+                        (claim.clone(), negation)
+                    })
+                })
+                .ok_or_else(|| {
+                    Diagnostic::new(
+                        code!("LLI9001"),
+                        format!("refutation: the build does not state `{}` negated", claim.1),
+                    )
+                })
+        })
+        .collect()
 }
 
 /// The axioms an attestation records each declaration observed, by full Lean
@@ -384,12 +472,10 @@ fn observed_axioms(root: &Utf8Path) -> Option<BTreeMap<String, Vec<String>>> {
 ///
 /// # Errors
 ///
-/// `LLI9001` when the build states no negation of a claim, or the attestation
-/// has no row for it: a claim is never called refuted without both.
+/// `LLI9001` when the attestation has no row for a negation: a claim is never
+/// called refuted without one.
 pub fn refutations(
-    build: &RenderedBuild,
-    claims: &[Claim],
-    statements: &BTreeMap<Claim, String>,
+    negations: &BTreeMap<Claim, Negation>,
     verified: &VerifyOutcome,
     project_root: &Utf8Path,
 ) -> Result<Vec<(Claim, Refutation)>, Diagnostic> {
@@ -398,37 +484,27 @@ pub fn refutations(
         .root
         .strip_prefix(project_root)
         .map_or_else(|_| verified.root.to_string(), ToString::to_string);
-    claims
+    negations
         .iter()
-        .map(|claim| {
-            let statement = statements
-                .get(claim)
-                .filter(|statement| statement.starts_with("¬("));
-            let axioms = build
-                .modules
-                .iter()
-                .find(|rendered| rendered.module == claim.0)
-                .and_then(|rendered| {
-                    observed.get(&format!("{}.{}", rendered.lean_module, claim.1))
-                });
-            match (statement, axioms) {
-                (Some(statement), Some(axioms)) => Ok((
-                    claim.clone(),
-                    Refutation {
-                        statement: statement.clone(),
-                        attestation: verified.attestation_id.hex().to_string(),
-                        root: root.clone(),
-                        axioms: axioms.clone(),
-                    },
-                )),
-                _ => Err(Diagnostic::new(
+        .map(|(claim, negation)| {
+            let axioms = observed.get(&negation.name).ok_or_else(|| {
+                Diagnostic::new(
                     code!("LLI9001"),
                     format!(
-                        "refutation: the run does not record the negation of `{}`",
+                        "refutation: the attestation has no row for the negation of `{}`",
                         claim.1
                     ),
-                )),
-            }
+                )
+            })?;
+            Ok((
+                claim.clone(),
+                Refutation {
+                    statement: negation.statement.clone(),
+                    attestation: verified.attestation_id.hex().to_owned(),
+                    root: root.clone(),
+                    axioms: axioms.clone(),
+                },
+            ))
         })
         .collect()
 }
@@ -444,9 +520,17 @@ pub fn reason(
     claim: &Claim,
     failure: &LexLeanError,
 ) -> String {
+    reason_among(claim, &owners(checked, build, &failure.diagnostics))
+}
+
+/// Each diagnostic with the semantic declaration it is located in.
+fn owners<'a>(
+    checked: &CheckedProject,
+    build: &RenderedBuild,
+    diagnostics: &'a [Diagnostic],
+) -> Vec<(&'a Diagnostic, Option<Claim>)> {
     let located = locate(checked, build, |_, _| true);
-    let owned: Vec<(&Diagnostic, Option<Claim>)> = failure
-        .diagnostics
+    diagnostics
         .iter()
         .map(|diagnostic| {
             let owner = diagnostic.primary.as_ref().and_then(|span| {
@@ -459,8 +543,7 @@ pub fn reason(
             });
             (diagnostic, owner)
         })
-        .collect();
-    reason_among(claim, &owned)
+        .collect()
 }
 
 /// [`reason`], from each diagnostic and the declaration it is located in.
@@ -643,14 +726,29 @@ mod tests {
             (key("sized_other"), keys(&["Sized", "Other"])),
             (key("unrelated"), keys(&["size"])),
         ]);
+        let elsewhere: Key = ("Other".to_owned(), "sized_elsewhere".to_owned());
         let instances = vec![
+            (elsewhere, keys(&["Sized", "Tree"])),
             (key("sized_tree"), keys(&["Sized", "Tree"])),
             (key("sized_other"), keys(&["Sized", "Other"])),
         ];
         assert_eq!(
-            closure(&[key("claim")], &references, &instances),
+            Graph {
+                references,
+                instances
+            }
+            .closure(&[key("claim")], &BTreeSet::from(["Main".to_owned()])),
             keys(&["claim", "size", "Tree", "Sized", "sized_tree", "helper"])
         );
+    }
+
+    #[test]
+    fn only_a_failure_of_the_machine_stops_the_splitting() {
+        let failure = |code| LexLeanError::from_diagnostic(Diagnostic::new(code, "failed"));
+        assert!(outside(&failure(code!("LLB6003"))));
+        assert!(outside(&failure(code!("LLV7001"))));
+        assert!(!outside(&failure(code!("LLV7002"))));
+        assert!(!outside(&failure(code!("LLS8002"))));
     }
 
     #[test]

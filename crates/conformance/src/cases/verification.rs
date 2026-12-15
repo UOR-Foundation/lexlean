@@ -343,14 +343,27 @@ fn refutation_is_per_claim() {
     assert_eq!(exit, 1, "{diagnostics:?}");
     assert_refuted(&diagnostics, &stated, "stated_false");
     let refutations = project.root.join(".lexlean/refutations");
-    let attestation = support::file_set(&refutations)
+    let attestation_path = support::file_set(&refutations)
         .into_iter()
         .find(|file| file.ends_with("/attestation.json"))
         .map(|file| refutations.join(file))
         .expect("the refutation's attestation");
-    let attestation: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(attestation.as_std_path()).expect("attestation"))
-            .expect("parses");
+    let attestation: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(attestation_path.as_std_path()).expect("attestation"),
+    )
+    .expect("parses");
+    // Wherever the file is read, it says it is a refutation and of what: it is
+    // no attestation of the claim whose name its row carries.
+    assert_eq!(attestation["status"], "refutation");
+    let negations = attestation["negations"].as_array().expect("negations");
+    assert_eq!(negations.len(), 1, "{negations:?}");
+    assert!(negations[0]["name"]
+        .as_str()
+        .is_some_and(|name| name.ends_with(".stated_false")));
+    assert!(negations[0]["statement"]
+        .as_str()
+        .is_some_and(|statement| statement.starts_with("¬(") && statement.ends_with(')')));
+    support::assert_json_file_schema("attestation-v2", &attestation_path);
     let row = attestation["declarations"]
         .as_array()
         .expect("rows")

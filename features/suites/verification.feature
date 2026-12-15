@@ -177,6 +177,7 @@ Feature: verification
     Then the false claim is reported refuted with LLV7019, naming the negation the compiler stated and the refutation's attestation
     And the refutation's attestation is published under refutations and the project has no verified directory
     And the negation is held to an allow policy over the claim's axioms, so one that uses fewer axioms than the claim states is accepted
+    And the refutation's attestation states that it is a refutation, with the name and the statement of the negation it verified
     And an open claim is not refuted
     And an author's own opposite theorem beside the false claim does not change what is refuted
     And a false closed claim is refuted beside a false open claim, beside a true claim its tactic rejects, and beside another false closed claim
