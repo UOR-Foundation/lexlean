@@ -178,6 +178,10 @@ pub struct CheckedModule {
     /// are rendered negated, `¬(statement)`. Empty for every module `check`
     /// gives; only the copy a refutation run verifies sets it.
     pub refuted: BTreeSet<String>,
+    /// Scoped refutation (§22.14): the semantic declarations of this module
+    /// that are not rendered, since no claim the run negates depends on them.
+    /// Empty for every module `check` gives, like `refuted`.
+    pub omitted: BTreeSet<String>,
 }
 
 /// The result of `check`: everything the backends and verification need.
@@ -1539,6 +1543,7 @@ fn check_project_inline(
                 proof_spellings,
                 production,
                 refuted: BTreeSet::new(),
+                omitted: BTreeSet::new(),
             },
         );
         if let Some(recording) = recording {

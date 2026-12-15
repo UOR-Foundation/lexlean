@@ -2662,7 +2662,13 @@ pub fn run_part(
     // Stage 13: optional configured PDF rendering (§19.7): one row and two
     // process records per module.
     let mut pdf_rows: Vec<Json> = Vec::new();
-    if let Some(provider) = &project.config.pdf {
+    // A refutation run renders no PDF: what it establishes is the negations
+    // (§22.14).
+    let pdf = match part {
+        Part::Refutation { .. } => None,
+        _ => project.config.pdf.as_ref(),
+    };
+    if let Some(provider) = pdf {
         for module in &build.modules {
             let tex_path = staging_utf8.join(&module.tex_path);
             let tex_bytes = std::fs::read(tex_path.as_std_path()).map_err(|io_error| {

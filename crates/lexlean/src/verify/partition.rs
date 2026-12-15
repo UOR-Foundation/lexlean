@@ -66,9 +66,10 @@ pub enum Part<'a> {
         /// The output directories of every other part.
         parts: &'a [Utf8PathBuf],
     },
-    /// A refutation run (§22.14): every process of the whole verification,
-    /// over the copy of the project whose refuted theorems are negated, with
-    /// its attestation published under `root` and never among the project's
+    /// A refutation run (§22.14): the whole verification of a copy of the
+    /// project that holds only the claims it negates and what they depend on,
+    /// without production roots and without PDF rendering, with its
+    /// attestation published under `root` and never among the project's
     /// verified directories.
     Refutation {
         /// The directory the run publishes its verified directory under.

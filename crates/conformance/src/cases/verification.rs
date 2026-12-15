@@ -90,7 +90,7 @@ definition{
 /// A natural-number model of semantic theorems, for scoped refutation.
 fn refutation_source(theorems: &str) -> String {
     format!(
-        "\\begin{{lexlean}}{{Main}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n\\title{{Natural number addition}}\n\\begin{{semanticmodule}}\n{theorems}\\end{{semanticmodule}}\n\\end{{lexlean}}\n"
+        "\\begin{{lexlean}}{{Main}}\n\\useglossary{{lexlean.std.bool@1.2.0}}\n\\useglossary{{lexlean.std.nat@1.2.0}}\n\\title{{Natural number addition}}\n\\begin{{semanticmodule}}\n{theorems}\\end{{semanticmodule}}\n\\end{{lexlean}}\n"
     )
 }
 
@@ -104,6 +104,11 @@ fn closed(name: &str, statement: &str, proof: &str, axioms: &str) -> String {
 fn verify_theorems(theorems: &str) -> (P, i32, Vec<serde_json::Value>) {
     let project = P::example();
     project.edit("lexlean.toml", "language = \"1.0\"", "language = \"1.2\"");
+    project.edit(
+        "lexlean.toml",
+        "\n[limits]",
+        "\n[[lexicon_source]]\npackage = \"lexlean.std.bool\"\nkind = \"builtin\"\n\n[limits]",
+    );
     project.write("src/Main.lex.tex", &refutation_source(theorems));
     project.relock();
     let (exit, json, stderr) = project.cli(&["verify", "--diagnostic-format", "json"]);
@@ -194,14 +199,6 @@ fn scoped_refutation() {
     assert_eq!(exit, 1);
     assert!(!codes(&diagnostics).contains(&"LLV7019"), "{diagnostics:?}");
 
-    // A true claim whose proof is rejected is not established, never refuted:
-    // only a decide proof is a candidate.
-    let rejected = closed("true_but_rejected", "((2 + 3) = 5)", "simplify{}", "");
-    let (_, exit, diagnostics) = verify_theorems(&rejected);
-    if exit != 0 {
-        assert!(!codes(&diagnostics).contains(&"LLV7019"), "{diagnostics:?}");
-    }
-
     // An author's own opposite claim proves nothing about the false one: a
     // tautology beside it verifies, and the refutation still states the
     // compiler's negation of the claim itself.
@@ -211,18 +208,214 @@ fn scoped_refutation() {
     assert!(diagnostics[0]["message"]
         .as_str()
         .is_some_and(|m| m.contains("`sum_false`")));
+}
 
-    // When the refutation run cannot verify (another declaration still
-    // fails), the claim stays LLV7002, not established, with the reason.
-    let (project, exit, diagnostics) = verify_theorems(&format!("{falsehood}{open}"));
-    assert_eq!(exit, 1);
-    assert!(!codes(&diagnostics).contains(&"LLV7019"), "{diagnostics:?}");
-    assert!(
+/// The diagnostics located in the declaration `name` of `declarations`.
+fn located<'a>(
+    diagnostics: &'a [serde_json::Value],
+    declarations: &str,
+    name: &str,
+) -> Vec<&'a serde_json::Value> {
+    let source = refutation_source(declarations);
+    let at = source
+        .find(&format!("name: {name},"))
+        .unwrap_or_else(|| panic!("no declaration `{name}`"));
+    let start = source[..at].rfind('{').expect("its opening");
+    let start = source[..start].rfind('\n').map_or(0, |line| line + 1);
+    let end = source[at..]
+        .find("}\n\n")
+        .map_or(source.len(), |close| at + close);
+    diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            diagnostic["primary"]["byte_start"]
+                .as_u64()
+                .is_some_and(|byte| (start..end).contains(&(byte as usize)))
+        })
+        .collect()
+}
+
+/// `name` is refuted: every diagnostic located in it is one `LLV7019`.
+fn assert_refuted(diagnostics: &[serde_json::Value], declarations: &str, name: &str) {
+    let found = located(diagnostics, declarations, name);
+    assert_eq!(found.len(), 1, "`{name}`: {diagnostics:?}");
+    assert_eq!(found[0]["code"], "LLV7019", "`{name}`: {diagnostics:?}");
+    assert!(found[0]["message"]
+        .as_str()
+        .is_some_and(|message| message.contains(&format!("`{name}` is refuted"))));
+}
+
+/// `name` is not established: it has diagnostics, and each is `LLV7002`.
+/// Their notes are returned.
+fn assert_not_established(
+    diagnostics: &[serde_json::Value],
+    declarations: &str,
+    name: &str,
+) -> String {
+    let found = located(diagnostics, declarations, name);
+    assert!(!found.is_empty(), "`{name}`: {diagnostics:?}");
+    for diagnostic in &found {
+        assert_eq!(diagnostic["code"], "LLV7002", "`{name}`: {diagnostics:?}");
+    }
+    found.into_iter().map(notes).collect()
+}
+
+/// VR-24: what is said of a claim depends only on the claim and what it
+/// depends on. Each project here holds a claim to refute beside a failure
+/// that is not its own.
+fn refutation_is_per_claim() {
+    let _guard = support::env_shared();
+    let falsehood = closed("sum_false", "((2 + 2) = 5)", "decide{}", "");
+    let second = closed("product_false", "((3 + 3) = 7)", "decide{}", "");
+    let open = "theorem{\n  name: open_false,\n  parameters: [n : Nat],\n  statement: ((n + 1) = n),\n  proof: decide{},\n  axioms: []\n}\n\n";
+    let fails = |declarations: &str| {
+        let (project, exit, diagnostics) = verify_theorems(declarations);
+        assert_eq!(exit, 1, "{diagnostics:?}");
+        assert!(support::file_set(&project.root.join(".lexlean/verified")).is_empty());
         diagnostics
-            .iter()
-            .any(|diagnostic| notes(diagnostic).contains("negation not established")),
-        "{diagnostics:?}"
+    };
+
+    // A false closed claim beside a false open one: the first is refuted, and
+    // the open one is not, whatever `decide` reports of it.
+    let model = format!("{falsehood}{open}");
+    let diagnostics = fails(&model);
+    assert_refuted(&diagnostics, &model, "sum_false");
+    assert_not_established(&diagnostics, &model, "open_false");
+
+    // Beside a true claim its tactic cannot prove: only the false one is
+    // refuted.
+    let hard = "theorem{\n  name: two_less,\n  parameters: [number : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{},\n  axioms: []\n}\n\n";
+    let model = format!("{hard}{falsehood}");
+    let diagnostics = fails(&model);
+    assert_refuted(&diagnostics, &model, "sum_false");
+    assert_not_established(&diagnostics, &model, "two_less");
+
+    // Two false closed claims beside an unrelated failure: both are refuted.
+    let model = format!("{falsehood}{open}{second}");
+    let diagnostics = fails(&model);
+    assert_refuted(&diagnostics, &model, "sum_false");
+    assert_refuted(&diagnostics, &model, "product_false");
+    assert_not_established(&diagnostics, &model, "open_false");
+
+    // A claim whose negation cannot be established, since no procedure
+    // decides a statement about every natural number, between two that can
+    // be refuted: both are, and the reason given is the claim's own.
+    let undecided = closed(
+        "undecided",
+        "(forall (n : Nat), ((n + 0) = n))",
+        "decide{}",
+        "",
     );
+    let model = format!("{falsehood}{undecided}{second}");
+    let diagnostics = fails(&model);
+    assert_refuted(&diagnostics, &model, "sum_false");
+    assert_refuted(&diagnostics, &model, "product_false");
+    let reason = assert_not_established(&diagnostics, &model, "undecided");
+    assert!(
+        reason.contains("negation not established: LLV7002, in the negation of `undecided`"),
+        "{reason}"
+    );
+
+    // A false closed claim that depends on a declaration that fails is not
+    // refuted, and the reason names the declaration; a claim beside it that
+    // does not depend on it is refuted.
+    let recursion = "theorem{\n  name: countdown_decreases,\n  parameters: [number : Nat, steps : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{},\n  axioms: []\n}\n\ndefinition{\n  name: countdown,\n  parameters: [number : Nat, steps : Nat],\n  result: Nat,\n  body: (if (number <? 2) then steps else (countdown (prim subtract number 2 : Nat) (steps + 1))),\n  axioms: [Quot.sound, propext],\n  termination: {evidence: [countdown_decreases], measure: number}\n}\n\n";
+    let dependent = closed(
+        "countdown_false",
+        "((countdown 5 0) = 9)",
+        "decide{}",
+        "Quot.sound, propext",
+    );
+    let model = format!("{recursion}{dependent}{falsehood}");
+    let diagnostics = fails(&model);
+    assert_refuted(&diagnostics, &model, "sum_false");
+    let reason = assert_not_established(&diagnostics, &model, "countdown_false");
+    assert!(
+        reason.contains("in `countdown_decreases`, which `countdown_false` depends on"),
+        "{reason}"
+    );
+
+    // The negation is held to `allow` over the claim's axioms: a claim that
+    // states axioms its negation does not use is refuted all the same.
+    let stated = closed(
+        "stated_false",
+        "((2 + 2) = 5)",
+        "decide{}",
+        "Quot.sound, propext",
+    );
+    let (project, exit, diagnostics) = verify_theorems(&stated);
+    assert_eq!(exit, 1, "{diagnostics:?}");
+    assert_refuted(&diagnostics, &stated, "stated_false");
+    let refutations = project.root.join(".lexlean/refutations");
+    let attestation = support::file_set(&refutations)
+        .into_iter()
+        .find(|file| file.ends_with("/attestation.json"))
+        .map(|file| refutations.join(file))
+        .expect("the refutation's attestation");
+    let attestation: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(attestation.as_std_path()).expect("attestation"))
+            .expect("parses");
+    let row = attestation["declarations"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|row| {
+            row["name"]
+                .as_str()
+                .is_some_and(|name| name.ends_with(".stated_false"))
+        })
+        .expect("the negation's row");
+    assert_eq!(row["policy"]["kind"], "allow", "{row}");
+    assert_eq!(
+        row["policy"]["axioms"],
+        serde_json::json!(["Quot.sound", "propext"]),
+        "{row}"
+    );
+    assert_eq!(row["observed"], serde_json::json!([]), "{row}");
+}
+
+/// VR-24 over a corpus of closed claims, each with its truth: every true side
+/// verifies, and the other side of every claim is refuted, so no claim holds
+/// on both sides and none is left without an answer.
+fn refutation_corpus() {
+    let _guard = support::env_shared();
+    let corpus: serde_json::Value =
+        serde_json::from_str(include_str!("refutation_corpus.json")).expect("the corpus parses");
+    let mut sides: Vec<(String, String)> = Vec::new();
+    for row in corpus["arithmetic"].as_array().expect("arithmetic claims") {
+        let claim = row[0].as_str().expect("a claim").to_owned();
+        let opposite = format!("({claim} -> (0 = 1))");
+        sides.push(if row[1].as_bool().expect("a truth") {
+            (claim, opposite)
+        } else {
+            (opposite, claim)
+        });
+    }
+    assert_eq!(sides.len(), 60, "the corpus has 60 claims");
+
+    let model = |side: fn(&(String, String)) -> &String| {
+        let mut text = String::new();
+        for (index, claim) in sides.iter().enumerate() {
+            text.push_str(&closed(
+                &format!("claim{index}"),
+                side(claim),
+                "decide{}",
+                "",
+            ));
+        }
+        text
+    };
+    let (project, exit, diagnostics) = verify_theorems(&model(|side| &side.0));
+    assert_eq!(exit, 0, "a true claim did not verify: {diagnostics:?}");
+    assert!(support::file_set(&project.root.join(".lexlean/refutations")).is_empty());
+
+    let wrong = model(|side| &side.1);
+    let (project, exit, diagnostics) = verify_theorems(&wrong);
+    assert_eq!(exit, 1);
+    assert_eq!(diagnostics.len(), sides.len(), "{diagnostics:?}");
+    for index in 0..sides.len() {
+        assert_refuted(&diagnostics, &wrong, &format!("claim{index}"));
+    }
     assert!(support::file_set(&project.root.join(".lexlean/verified")).is_empty());
 }
 
@@ -1499,7 +1692,11 @@ pub(crate) fn run(id: &str) {
             }
         }
         // §22.14: scoped refutation.
-        "VR-24" => scoped_refutation(),
+        "VR-24" => {
+            scoped_refutation();
+            refutation_is_per_claim();
+            refutation_corpus();
+        }
         other => panic!("no verification case is wired for {other}"),
     }
 }

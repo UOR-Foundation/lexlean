@@ -2333,6 +2333,7 @@ pub fn render_lean(
     let injective: Vec<String> = module
         .declarations
         .iter()
+        .filter(|declaration| !checked.omitted.contains(declaration.name()))
         .filter_map(|declaration| match declaration {
             SemanticDeclaration::Inductive {
                 name, constructors, ..
@@ -2480,6 +2481,13 @@ pub fn render_lean(
     for (index, source) in module.declarations.iter().enumerate() {
         starts.push(text.len());
         text.push('\n');
+        // §22.14: a declaration no claim of a refutation run depends on is
+        // not stated. It keeps its place, so that every declaration still
+        // maps to its own source; a mutual group is omitted whole or not at
+        // all.
+        if checked.omitted.contains(source.name()) {
+            continue;
+        }
         // §17.12: one contiguous mutual group is one Lean `mutual` block.
         let group = group_of(index);
         if group.is_some() && (index == 0 || group_of(index - 1) != group) {

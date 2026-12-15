@@ -725,7 +725,7 @@ fn render_build_inline(
             // declaration it generates, never by its own name.
             declaration_names.extend(
                 semantic
-                    .generated_names()
+                    .generated_names_without(&checked_module.omitted)
                     .into_iter()
                     .map(|name| format!("{lean_module}.{name}")),
             );
@@ -2026,12 +2026,17 @@ impl Engine {
         }))
     }
 
-    /// Scoped refutation (§22.14), after a whole verification failed: the
-    /// closed `decide` claims Lean rejected are negated on a fresh copy of the
-    /// project, generated from their IR, and that copy is verified by a run of
-    /// its own, published apart from the project's verified directories. The
-    /// failure's diagnostics then say, for each claim, whether it is refuted
-    /// or not established. Runs under the caller's mutation lock.
+    /// Scoped refutation (§22.14), after a whole verification failed: each
+    /// closed `decide` claim Lean rejected is negated, generated from its IR,
+    /// and verified by a run of its own, published apart from the project's
+    /// verified directories. The failure's diagnostics then say, for each
+    /// claim, whether it is refuted or not established. Runs under the
+    /// caller's mutation lock.
+    ///
+    /// The claims are negated together first, which settles them all when
+    /// every negation verifies. A group whose run fails is split in two, down
+    /// to single claims, so that what is said of a claim never depends on
+    /// another claim or on anything else the project holds.
     fn refute(
         &self,
         request: &VerifyRequest,
@@ -2048,48 +2053,80 @@ impl Engine {
         {
             return error;
         }
-        let Ok((mut copy, _)) = self.checked(&request.selection) else {
+        let Ok((checked, _)) = self.checked(&request.selection) else {
             return error;
         };
-        let candidates = refute::candidates(&copy, failed, &error.diagnostics);
-        if candidates.is_empty() {
+        let claims = refute::candidates(&checked, failed, &error.diagnostics);
+        if claims.is_empty() {
             return error;
         }
-        refute::mark(&mut copy, &candidates);
-        let (statements, outcome) = match render_build(&self.project, &copy) {
-            Ok(mut negated) => {
-                let statements = refute::statements(&negated, &candidates);
-                let root = refute::root(&self.project.root, &self.project.config.build_root);
-                let outcome = crate::verify::run_part(
-                    &self.project,
-                    lock,
-                    &copy,
-                    &mut negated,
-                    operational,
-                    &crate::verify::Part::Refutation { root: &root },
-                )
-                .and_then(|outcome| match outcome {
-                    crate::verify::PartOutcome::Verified(verified) => Ok(verified),
-                    crate::verify::PartOutcome::Shard { .. } => {
-                        Err(LexLeanError::from_diagnostic(Diagnostic::new(
-                            code!("LLI9001"),
-                            "a refutation run published no verified directory",
-                        )))
+        let mut verdicts = refute::Verdicts::new();
+        let mut groups = vec![claims];
+        while let Some(mut group) = groups.pop() {
+            match self.refutation_run(request, lock, operational, &group) {
+                Ok(refutations) => verdicts.extend(
+                    refutations
+                        .into_iter()
+                        .map(|(claim, refutation)| (claim, Ok(refutation))),
+                ),
+                Err(failure) if group.len() == 1 => {
+                    for claim in group {
+                        let reason = refute::reason(&checked, failed, &claim, &failure);
+                        verdicts.insert(claim, Err(reason));
                     }
-                });
-                (statements, outcome)
+                }
+                Err(_) => {
+                    let rest = group.split_off(group.len() / 2);
+                    groups.push(rest);
+                    groups.push(group);
+                }
             }
-            Err(failure) => (BTreeMap::new(), Err(failure)),
-        };
-        refute::report(
-            error,
-            &copy,
-            failed,
-            &candidates,
-            &statements,
-            &outcome,
-            &self.project.root,
+        }
+        refute::report(error, &checked, failed, &verdicts)
+    }
+
+    /// One refutation run (§22.14): a fresh check of the project, narrowed to
+    /// `claims` and what they depend on, with each of `claims` negated,
+    /// verified and published under the refutations directory.
+    fn refutation_run(
+        &self,
+        request: &VerifyRequest,
+        lock: &Lock,
+        operational: &crate::verify::operational::Operational,
+        claims: &[crate::verify::refute::Claim],
+    ) -> Result<
+        Vec<(
+            crate::verify::refute::Claim,
+            crate::verify::refute::Refutation,
+        )>,
+        LexLeanError,
+    > {
+        use crate::verify::refute;
+        let (mut copy, _) = self.checked(&request.selection)?;
+        crate::on_stack(
+            self.project.config.limits.compile_stack_plan().stack_bytes,
+            || refute::narrow(&mut copy, claims),
         )
+        .map_err(LexLeanError::from_diagnostic)?;
+        let mut negated = render_build(&self.project, &copy)?;
+        let statements = refute::statements(&negated, claims);
+        let root = refute::root(&self.project.root, &self.project.config.build_root);
+        let outcome = crate::verify::run_part(
+            &self.project,
+            lock,
+            &copy,
+            &mut negated,
+            operational,
+            &crate::verify::Part::Refutation { root: &root },
+        )?;
+        let crate::verify::PartOutcome::Verified(verified) = outcome else {
+            return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                code!("LLI9001"),
+                "a refutation run published no verified directory",
+            )));
+        };
+        refute::refutations(&negated, claims, &statements, &verified, &self.project.root)
+            .map_err(LexLeanError::from_diagnostic)
     }
 
     /// Format a selection canonically, or exact-byte compare (§23.5). The
