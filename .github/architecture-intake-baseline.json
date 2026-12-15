@@ -65,6 +65,7 @@
   ],
   "retired_prs": [],
   "authorized_reviewers": [
+    "afflom",
     "Knapp-Kevin"
   ],
   "decisions": {
@@ -73,15 +74,15 @@
       "path": "docs/adr/ADR-0006-js-std-target.md",
       "revision": "c5263606b22524e4303df2f8596b5309e9f281ab"
     },
-    "731": {
-      "status": "accepted",
-      "path": "docs/adr/ADR-0007-multiplication-order-laws.md",
-      "revision": "c40e4163b4fc4a918143317060edf167914f4210"
-    },
     "729": {
       "status": "accepted",
       "path": "docs/adr/ADR-0008-rust-std-list-run.md",
       "revision": "c681c744978ca6155d8a93200edcfb8928844cfc"
+    },
+    "731": {
+      "status": "accepted",
+      "path": "docs/adr/ADR-0007-multiplication-order-laws.md",
+      "revision": "c40e4163b4fc4a918143317060edf167914f4210"
     }
   },
   "intake_exceptions": {
@@ -89,13 +90,13 @@
       "status": "accepted",
       "decision": "c5263606b22524e4303df2f8596b5309e9f281ab"
     },
-    "731": {
-      "status": "accepted",
-      "decision": "c40e4163b4fc4a918143317060edf167914f4210"
-    },
     "729": {
       "status": "accepted",
       "decision": "c681c744978ca6155d8a93200edcfb8928844cfc"
+    },
+    "731": {
+      "status": "accepted",
+      "decision": "c40e4163b4fc4a918143317060edf167914f4210"
     }
   },
   "notes": "Direct open pull list and repository combined count; issue-only count 108. Search and mixed issue listing omit eight PRs. Proposed baseline, not authorized enforcement."
