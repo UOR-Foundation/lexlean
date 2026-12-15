@@ -53,7 +53,7 @@ theorem{
             "src/Main.lex.tex",
             &source.replace("((shared 40) = 0)", "((shared 40) = 1)"),
         );
-        project.verify_fails_with("LLV7002");
+        project.verify_refutes_only(&["computed"]);
     }
 }
 

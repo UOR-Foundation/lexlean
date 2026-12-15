@@ -827,7 +827,7 @@ pub(super) fn run(id: &str) {
     );
 
     // Under the pinned Lean the module's theorems and the certificates of its
-    // roots are kernel-checked, and a false theorem is refused.
+    // roots are kernel-checked, and a false theorem is refuted.
     if !support::lean_backed("GN-09") {
         return;
     }
@@ -846,7 +846,7 @@ pub(super) fn run(id: &str) {
     falsified.write_raw("src/Target.lex.tex", &changed);
     {
         let _environment = support::env_shared();
-        falsified.verify_fails_with("LLV7002");
+        falsified.verify_refutes_only(&["maddubs_saturates_high"]);
     }
     let verified = support::verify_ok(&project);
     let attestation: Json = serde_json::from_slice(

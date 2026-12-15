@@ -2772,11 +2772,11 @@ fn md_09() {
         .contains("\"operation\":\"less_than\"")));
     if support::lean_backed("MD-09") {
         support::verify_ok(&project);
-        // The theorems are not vacuous: one wrong expectation is refused.
+        // The theorems are not vacuous: one wrong expectation is refuted.
         let skewed = differential.project(1);
         skewed.check_ok();
         let _guard = support::env_shared();
-        skewed.verify_fails_with("LLV7002");
+        skewed.verify_refutes_only(&["logits_0"]);
     }
 }
 
@@ -3737,11 +3737,12 @@ fn md_13() {
     seeded_skewed.check_ok();
     {
         let _guard = support::env_shared();
-        seeded_skewed.verify_fails_with("LLV7002");
+        let last = format!("seeded_ratio_{}", seeded_ratios.len() - 1);
+        seeded_skewed.verify_refutes_only(&[last.as_str()]);
     }
 
     // Plant 1: mutate the normal exponent offset `-150` to `-149` in
-    // `decodeBinary32` -> checking succeeds, Lean verification refuses it.
+    // `decodeBinary32` -> checking succeeds, verification refutes the claims it breaks.
     let mutated_exp = base_recognizer.replacen("(150 : Int)", "(149 : Int)", 1);
     assert_ne!(
         base_recognizer, mutated_exp,
@@ -3751,13 +3752,17 @@ fn md_13() {
     planted_exp.check_ok();
     {
         let _guard = support::env_shared();
-        planted_exp.verify_fails_with("LLV7002");
+        let refuted = planted_exp.verify_refutes();
+        assert!(
+            refuted.iter().any(|name| name == "binary32_one"),
+            "{refuted:?}"
+        );
     }
 
     // Plant 2: mutate the tie-to-even rounding rule
     // `(prim subtract q (prim negate (prim remainder q (2 : Int) (0 : Int) : Int) : Int) : Int)`
     // in `dyadicRatioRound` to unconditional round-up `(prim subtract q (-1 : Int) : Int)` ->
-    // checking succeeds, Lean verification refuses it on `scale_ratio_tie_even_stays_even`.
+    // checking succeeds, verification refutes `scale_ratio_tie_even_stays_even`.
     let mutated_round = base_recognizer.replacen(
         "(prim subtract q (prim negate (prim remainder q (2 : Int) (0 : Int) : Int) : Int) : Int)",
         "(prim subtract q (-1 : Int) : Int)",
@@ -3771,6 +3776,12 @@ fn md_13() {
     planted_round.check_ok();
     {
         let _guard = support::env_shared();
-        planted_round.verify_fails_with("LLV7002");
+        let refuted = planted_round.verify_refutes();
+        assert!(
+            refuted
+                .iter()
+                .any(|name| name == "scale_ratio_tie_even_stays_even"),
+            "{refuted:?}"
+        );
     }
 }
