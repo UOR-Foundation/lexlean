@@ -1,0 +1,38 @@
+# A trial, not part of the gate and not for merging: scoped refutation over 60
+# generated arithmetic claims and their opposites. It writes nothing back.
+name: trial refutation corpus
+
+on:
+  push:
+    branches: [trial/refutation-corpus]
+
+permissions:
+  contents: read
+
+jobs:
+  corpus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      LEXLEAN_VERIFY_WIDTH: "2"
+      LEXLEAN_VERIFY_MEMORY_KIB: "12582912"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Test the refutation module
+        run: cargo test --locked -p lexlean --lib refute
+      - name: Build the compiler
+        run: cargo build --locked -p lexlean
+      - name: Run the corpus
+        run: |
+          set -euo pipefail
+          python3 .github/trial/refutation_corpus.py target/debug/lexlean .github/trial/claims.json examples/nat-add-zero | tee -a "$GITHUB_STEP_SUMMARY"
