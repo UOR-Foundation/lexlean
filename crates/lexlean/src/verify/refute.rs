@@ -129,32 +129,37 @@ fn rejects(diagnostic: &Diagnostic, path: &str, range: (usize, usize)) -> bool {
             .is_some_and(|span| inside(span, path, range))
 }
 
-/// Each semantic theorem named in `names`, by module, with its full Lean name,
-/// its source file, and its source range.
+/// A semantic declaration and the place of it in the sources.
+struct Located<'a> {
+    /// The module that declares it.
+    module: String,
+    /// The declaration.
+    declaration: &'a SemanticDeclaration,
+    /// The module's source file.
+    path: String,
+    /// The byte range of the declaration in that file.
+    range: (usize, usize),
+}
+
+impl Located<'_> {
+    /// The declaration as a claim: its module and its name.
+    fn claim(&self) -> Claim {
+        (self.module.clone(), self.declaration.name().to_owned())
+    }
+}
+
+/// Each semantic declaration that `keep` accepts, by module, with its place.
 fn locate<'a>(
     checked: &'a CheckedProject,
     build: &RenderedBuild,
     mut keep: impl FnMut(&str, &SemanticDeclaration) -> bool,
-) -> Vec<(
-    String,
-    String,
-    &'a SemanticDeclaration,
-    String,
-    (usize, usize),
-)> {
+) -> Vec<Located<'a>> {
     let mut found = Vec::new();
     for (name, module) in &checked.modules {
         let Some(semantic) = &module.document.semantic else {
             continue;
         };
-        let (Some(path), Some(lean_module)) = (
-            module_path(build, name),
-            build
-                .modules
-                .iter()
-                .find(|rendered| &rendered.module == name)
-                .map(|rendered| rendered.lean_module.clone()),
-        ) else {
+        let Some(path) = module_path(build, name) else {
             continue;
         };
         let Some(ranges) = declaration_ranges(&module.normalized)
@@ -164,13 +169,12 @@ fn locate<'a>(
         };
         for (declaration, range) in semantic.declarations.iter().zip(ranges) {
             if keep(name, declaration) {
-                found.push((
-                    name.clone(),
-                    format!("{lean_module}.{}", declaration.name()),
+                found.push(Located {
+                    module: name.clone(),
                     declaration,
-                    path.clone(),
+                    path: path.clone(),
                     range,
-                ));
+                });
             }
         }
     }
@@ -189,12 +193,12 @@ pub fn candidates(
 ) -> Vec<Claim> {
     locate(checked, build, |_, declaration| refutable(declaration))
         .into_iter()
-        .filter(|(_, _, _, path, range)| {
+        .filter(|found| {
             diagnostics
                 .iter()
-                .any(|diagnostic| rejects(diagnostic, path, *range))
+                .any(|diagnostic| rejects(diagnostic, &found.path, found.range))
         })
-        .map(|(module, _, declaration, ..)| (module, declaration.name().to_owned()))
+        .map(|found| found.claim())
         .collect()
 }
 
@@ -536,10 +540,8 @@ fn owners<'a>(
             let owner = diagnostic.primary.as_ref().and_then(|span| {
                 located
                     .iter()
-                    .find(|(_, _, _, path, range)| inside(span, path, *range))
-                    .map(|(module, _, declaration, ..)| {
-                        (module.clone(), declaration.name().to_owned())
-                    })
+                    .find(|found| inside(span, &found.path, found.range))
+                    .map(Located::claim)
             });
             (diagnostic, owner)
         })
@@ -590,8 +592,8 @@ pub fn report(
     for diagnostic in error.diagnostics {
         let claim = located
             .iter()
-            .find(|(_, _, _, path, range)| rejects(&diagnostic, path, *range))
-            .map(|(module, _, declaration, ..)| (module.clone(), declaration.name().to_owned()));
+            .find(|found| rejects(&diagnostic, &found.path, found.range))
+            .map(Located::claim);
         match claim.and_then(|claim| verdicts.get(&claim).map(|verdict| (claim, verdict))) {
             None => diagnostics.push(diagnostic),
             Some((claim, Ok(refutation))) => {
