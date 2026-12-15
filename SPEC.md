@@ -11245,6 +11245,41 @@ A whole verification that fails because Lean rejected a theorem (`LLV7002`) stat
 
 **Scope.** A claim is refuted only in a language-1.2 project: the attestation of an earlier language is a frozen shape that states only `verified` (§22.9), so there a rejected claim keeps its `LLV7002` and nothing more is said of it. Only a closed `decide` claim that Lean rejected is refuted. A rejected claim with parameters, or proved otherwise, is uncertain whatever Lean's message says, since a counterexample a decision procedure reports for an open claim need not be one. A shard or join of §9.4 does not refute.
 
+### 22.15 Statement blocks
+
+A verification writes what it settled as content-addressed blocks, so that one claim's result can be kept, sent, and checked by its address apart from the project. The blocks are written on the computer that runs `verify` and sent nowhere. They repeat what the attestation and the diagnostics say: when they cannot be written, `verify` says why and answers exactly as it would have.
+
+**Which claims.** A semantic theorem has one block when the run settled it. A verification that succeeds proves every one of them. One that fails settles a claim that is refuted (§22.14), and a claim whose own proof Lean rejected (`LLV7002`) or whose elaboration reached a limit (`LLS8002`), which is uncertain. It does not settle a theorem Lean accepted, since a failed verification attests nothing, nor one that depends on a declaration Lean rejected. No block means that the claim was not judged, and never that it is uncertain.
+
+**Encoding.** A statement and a model are each a map in canonical DAG-CBOR, the payload of exactly one block `{data}` of at most 262,144 payload bytes; a longer one is refused. A file is a chain of blocks `{data, next}`, its payloads cut from the end, named by its first block. A block is addressed by the BLAKE3-256 digest of its bytes, as a CIDv1 of codec `dag-cbor`, and a link is tag 42 over that CID.
+
+**The statement.** The map has these members, and no other:
+
+| Member | Content |
+| --- | --- |
+| `kind` | `lexlean.statement/1` |
+| `model` | the link of the model block |
+| `verifier` | `lexlean-` and the compiler's version |
+| `name`, `statement_id` | of a theorem: its full Lean name, and the ID of its statement (§21.9) |
+| `negates` | of a generated negation, in place of the two: the `statement_id` of the claim it negates |
+| `claim` | the claim's text |
+| `verdict` | `proved`, `refuted`, or `uncertain` |
+| `diagnostic` | `LLV7019` when refuted; `LLV7002` or `LLS8002` when uncertain; absent when proved |
+| `refutation` | the link of the negation's block, exactly when refuted |
+| `lexlean_label` | the attestation's ID, exactly when proved; a negation's is the refutation's attestation |
+| `axioms` | the axioms the attestation observed when proved, and otherwise empty |
+| `deps` | empty: the run checked everything the claim depends on, and the model names it |
+
+A `statement_id` says "this named theorem, in this model, as this compiler read it". Two blocks with different IDs may hold the same statement. A negation is always proved, is never counted among a project's theorems, and refutes only the claim it names, in the same model, when its `claim` is `¬(` followed by that claim's text and `)`.
+
+**The claim's text.** A theorem without parameters claims its statement as the Lean backend renders it. One with parameters claims `∀`, its type parameters and parameters in the order and spelling of the theorem line, a comma, and the statement. Every parameter has its plain name there, also where the theorem line writes `_name` for one that neither the statement nor the proof uses, so changing only a proof never changes the text. The text is complete in its binders, and it is read with its module's imports and names.
+
+**The model.** The map has `kind` (`lexlean.model/1`); `project` and `lock`, the canonical configuration and lock; `modules`, the claim's module and every project module it imports, directly or through others, each with `name`, `path`, and `source`, by name; `files`, each with `path` and `source`, by path: the files the lock pins in the Lake workspace, every file of a glossary kept in the project, and every model artifact; and `lexlean_label`, the semantic ID. A module's source is its normalized text (§21.3). Each file is read again and refused when it is no longer the one the run read.
+
+**Where.** A run publishes its blocks atomically (§21.8) as `<build_root>/statements/<digest>/`, the digest being that of the directory's `index.json`. Each block is `blocks/<its digest>.block`, and `index.json` (`lexlean/statements/1`) gives the `name`, `verdict`, and `block` of each settled theorem. A successful `verify` lists the directory among its artifacts, and a failed one names it in a note on its first diagnostic. A run that settled nothing writes nothing.
+
+**Scope.** Only a language-1.2 project whose modules are all its own has statement blocks. A project of an earlier language is told to move to language 1.2, except by a failed verification, of which nothing more is said (§22.14), and a project that uses a source package (§10.5) is told which. A theorem of a core module has no statement ID and no block.
+
 ---
 
 ## 23. Command-line interface
@@ -12950,6 +12985,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `VR-22` | `verification` | Performance telemetry is written only to the CI evidence directory the environment names, a verification with telemetry on publishes byte-identical artifacts to one without, and telemetry planted in a verified artifact fails the gate. | §22.12 |
 | `VR-23` | `verification` | A project verified as the parts of one run, each shard running the processes its plan names with the oleans of the shards it needs and the join reading every shard's records, publishes a verified directory byte-identical to the whole verification's with the same attestation identity, and a shard whose plan leaves a module without its imports, a join missing a record, a join reading a record of an executable other than its own, or a part that ran a toolchain other than its own, is refused. | §9.4, §22.11 |
 | `VR-24` | `verification` | A whole verification of a language-1.2 project that fails because Lean rejected a closed `decide` claim verifies the compiler's negation of that claim in a run that holds only the claims it negates and what they depend on, published under `<build_root>/refutations/` and never under `verified/`, and reports the claim refuted (LLV7019) only when its negation verified, naming the negation, its attestation, and its observed axioms; whether a claim is refuted depends only on the claim and what it depends on; an open claim, a claim proved otherwise, or a claim whose negation did not verify stays uncertain (LLV7002), the last with its own reason, and an author's own opposite theorem never counts as a refutation. | §22.14, §22.6 |
+| `VR-25` | `verification` | A verification of a language-1.2 project writes under `<build_root>/statements/` one block for each semantic theorem the run settled, with the model and source blocks it links, each in a file named by the BLAKE3-256 digest of its bytes: a proved theorem with its attestation and observed axioms, a refuted one linked to the block of its proved negation, and an uncertain one with its diagnostic code; a claim's text carries its binders under their plain names and does not change when only its proof does; a theorem the run did not settle has no block; and a project of an earlier language, or one that uses a source package, gets no block and the same verdict. | §22.15 |
 | `CL-01` | `cli-api` | Global options and upward project discovery obey the exact CLI contract. | §23.1, §23.2 |
 | `CL-02` | `cli-api` | Init creates the complete canonical skeleton only in an absent or empty destination and never overwrites. | §23.4 |
 | `CL-03` | `cli-api` | Lock check, local update, and explicit network acquisition obey their exact mutually exclusive behavior. | §23.4 |

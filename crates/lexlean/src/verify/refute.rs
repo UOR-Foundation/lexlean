@@ -27,8 +27,9 @@ use camino::{Utf8Path, Utf8PathBuf};
 use crate::api::RenderedBuild;
 use crate::artifact::declaration_id::{references_of, Key};
 use crate::artifact::source_map::MapSource;
+use crate::artifact::statement_block::Unresolved;
 use crate::code;
-use crate::diagnostic::{Diagnostic, Span};
+use crate::diagnostic::{Diagnostic, DiagnosticCode, Span};
 use crate::error::LexLeanError;
 use crate::ir::semantic::{SemanticDeclaration, SemanticProof};
 use crate::link::CheckedProject;
@@ -202,10 +203,13 @@ pub fn candidates(
         .collect()
 }
 
-/// The modules of `claims` and those they import, directly or through others.
-fn imported(checked: &CheckedProject, claims: &[Claim]) -> BTreeSet<String> {
+/// `modules` and those they import, directly or through others.
+pub(super) fn imported<'a>(
+    checked: &CheckedProject,
+    modules: impl IntoIterator<Item = &'a str>,
+) -> BTreeSet<String> {
+    let mut open: Vec<String> = modules.into_iter().map(str::to_owned).collect();
     let mut modules: BTreeSet<String> = BTreeSet::new();
-    let mut open: Vec<String> = claims.iter().map(|(module, _)| module.clone()).collect();
     while let Some(name) = open.pop() {
         if let Some(module) = checked.modules.get(&name) {
             if modules.insert(name) {
@@ -214,6 +218,47 @@ fn imported(checked: &CheckedProject, claims: &[Claim]) -> BTreeSet<String> {
         }
     }
     modules
+}
+
+/// The modules `claims` are stated in.
+fn owning(claims: &[Claim]) -> impl Iterator<Item = &str> {
+    claims.iter().map(|(module, _)| module.as_str())
+}
+
+/// The theorems `diagnostics` leave without a proof, each with the code its
+/// own elaboration ended with. A theorem that Lean rejected and that also
+/// reached a limit is rejected.
+#[must_use]
+pub fn unresolved(
+    checked: &CheckedProject,
+    build: &RenderedBuild,
+    diagnostics: &[Diagnostic],
+) -> BTreeMap<Claim, Unresolved> {
+    let located = locate(checked, build, |_, declaration| {
+        matches!(declaration, SemanticDeclaration::Theorem { .. })
+    });
+    let ended = |place: &Located<'_>, code: DiagnosticCode| {
+        diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == code
+                && diagnostic
+                    .primary
+                    .as_ref()
+                    .is_some_and(|span| inside(span, &place.path, place.range))
+        })
+    };
+    located
+        .iter()
+        .filter_map(|place| {
+            let reason = if ended(place, code!("LLV7002")) {
+                Unresolved::Rejected
+            } else if ended(place, code!("LLS8002")) {
+                Unresolved::Limit
+            } else {
+                return None;
+            };
+            Some((place.claim(), reason))
+        })
+        .collect()
 }
 
 /// The claims that need no run: Lean already rejected, in the failed
@@ -238,7 +283,7 @@ pub fn blocked(
         .iter()
         .filter_map(|claim| {
             let claims = std::slice::from_ref(claim);
-            let needed = graph.closure(claims, &imported(checked, claims));
+            let needed = graph.closure(claims, &imported(checked, owning(claims)));
             let failed: Vec<_> = rejected
                 .iter()
                 .filter(|(_, owner)| {
@@ -265,7 +310,7 @@ pub fn blocked(
 ///
 /// `LLI9001` when a declaration has no canonical form.
 pub fn narrow(checked: &mut CheckedProject, claims: &[Claim]) -> Result<(), Diagnostic> {
-    let modules = imported(checked, claims);
+    let modules = imported(checked, owning(claims));
     checked.modules.retain(|name, _| modules.contains(name));
 
     let needed = Graph::of(checked)?.closure(claims, &modules);
@@ -454,7 +499,7 @@ pub fn negations(
 
 /// The axioms an attestation records each declaration observed, by full Lean
 /// name; `None` when the attestation cannot be read.
-fn observed_axioms(root: &Utf8Path) -> Option<BTreeMap<String, Vec<String>>> {
+pub(super) fn observed_axioms(root: &Utf8Path) -> Option<BTreeMap<String, Vec<String>>> {
     let bytes = std::fs::read(root.join("attestation.json").as_std_path()).ok()?;
     let attestation: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     let mut found = BTreeMap::new();

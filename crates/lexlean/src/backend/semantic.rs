@@ -57,6 +57,68 @@ struct Render<'a> {
     injective: &'a [String],
 }
 
+/// The claim each semantic theorem of a module makes, by its name (§22.15):
+/// its statement, after `∀` and its binders when it has any, in the order and
+/// spelling of the theorem line. Every parameter keeps its plain name, which
+/// the theorem line writes as `_name` when neither the statement nor the proof
+/// uses it, so a claim's text never depends on its proof.
+pub(crate) fn claims(
+    checked: &crate::link::CheckedModule,
+    module_prefix: &str,
+) -> std::collections::BTreeMap<String, String> {
+    let document = &checked.document;
+    let mut found = std::collections::BTreeMap::new();
+    let Some(module) = &document.semantic else {
+        return found;
+    };
+    let render = |qualify| Render {
+        prefix: module_prefix,
+        lean_imports: &document.import_lean,
+        hypotheses: std::collections::BTreeMap::new(),
+        decrease_proofs: std::collections::BTreeMap::new(),
+        document: false,
+        qualify,
+        injective: &[],
+    };
+    let base = render(None);
+    let model = render(Some(document.lean_module.as_str()));
+    for (index, source) in module.declarations.iter().enumerate() {
+        if !matches!(source, SemanticDeclaration::Theorem { .. }) {
+            continue;
+        }
+        let render = if crate::ir::semantic::model::elaborated_construct(source).is_some() {
+            &model
+        } else {
+            &base
+        };
+        let stated = module
+            .elaborated(index)
+            .and_then(|lowered| lowered.iter().find(|row| row.name() == source.name()))
+            .unwrap_or(source);
+        if let SemanticDeclaration::Theorem {
+            type_parameters,
+            parameters,
+            statement,
+            ..
+        } = stated
+        {
+            let binders = format!(
+                "{}{}",
+                render.type_parameters(type_parameters),
+                render.parameters(parameters)
+            );
+            let statement = render.term(statement);
+            let claim = if binders.is_empty() {
+                statement
+            } else {
+                format!("∀{binders}, {statement}")
+            };
+            found.insert(source.name().to_owned(), claim);
+        }
+    }
+    found
+}
+
 /// The generated name of well-founded hypothesis `index`. Semantic names
 /// begin with an ASCII letter and an unused binder lowers as `_name`, so no
 /// source binder can capture a name beginning with two underscores.

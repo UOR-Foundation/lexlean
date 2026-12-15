@@ -30,6 +30,7 @@ pub mod policy;
 pub mod pool;
 pub mod refute;
 pub mod source_audit;
+pub mod statements;
 pub mod store;
 pub mod telemetry;
 pub mod toolchain;

@@ -1246,6 +1246,156 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
+    arguments: [3, 1, "22.15 Statement blocks"],
+    constructor: DocRows::Item.heading,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0094,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "A verification writes what it settled as content-addressed blocks, so that one claim's result can be kept, sent, and checked by its address apart from the project. The blocks are written on the computer that runs `verify` and sent nowhere. They repeat what the attestation and the diagnostics say: when they cannot be written, `verify` says why and answers exactly as it would have." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0095,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**Which claims.** A semantic theorem has one block when the run settled it. A verification that succeeds proves every one of them. One that fails settles a claim that is refuted (§22.14), and a claim whose own proof Lean rejected (`LLV7002`) or whose elaboration reached a limit (`LLS8002`), which is uncertain. It does not settle a theorem Lean accepted, since a failed verification attests nothing, nor one that depends on a declaration Lean rejected. No block means that the claim was not judged, and never that it is uncertain." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0096,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**Encoding.** A statement and a model are each a map in canonical DAG-CBOR, the payload of exactly one block `{data}` of at most 262,144 payload bytes; a longer one is refused. A file is a chain of blocks `{data, next}`, its payloads cut from the end, named by its first block. A block is addressed by the BLAKE3-256 digest of its bytes, as a CIDv1 of codec `dag-cbor`, and a link is tag 42 over that CID." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0097,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [(cons "**The statement.** The map has these members, and no other:" (nil String))],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0098,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "| Member | Content |" (cons "| --- | --- |" (cons "| `kind` | `lexlean.statement/1` |" (cons "| `model` | the link of the model block |" (cons "| `verifier` | `lexlean-` and the compiler's version |" (cons "| `name`, `statement_id` | of a theorem: its full Lean name, and the ID of its statement (§21.9) |" (cons "| `negates` | of a generated negation, in place of the two: the `statement_id` of the claim it negates |" (cons "| `claim` | the claim's text |" (cons "| `verdict` | `proved`, `refuted`, or `uncertain` |" (cons "| `diagnostic` | `LLV7019` when refuted; `LLV7002` or `LLS8002` when uncertain; absent when proved |" (cons "| `refutation` | the link of the negation's block, exactly when refuted |" (cons "| `lexlean_label` | the attestation's ID, exactly when proved; a negation's is the refutation's attestation |" (cons "| `axioms` | the axioms the attestation observed when proved, and otherwise empty |" (cons "| `deps` | empty: the run checked everything the claim depends on, and the model names it |" (nil String)))))))))))))))
+    ],
+    constructor: DocRows::Item.table,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0099,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "A `statement_id` says \"this named theorem, in this model, as this compiler read it\". Two blocks with different IDs may hold the same statement. A negation is always proved, is never counted among a project's theorems, and refutes only the claim it names, in the same model, when its `claim` is `¬(` followed by that claim's text and `)`." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0100,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**The claim's text.** A theorem without parameters claims its statement as the Lean backend renders it. One with parameters claims `∀`, its type parameters and parameters in the order and spelling of the theorem line, a comma, and the statement. Every parameter has its plain name there, also where the theorem line writes `_name` for one that neither the statement nor the proof uses, so changing only a proof never changes the text. The text is complete in its binders, and it is read with its module's imports and names." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0101,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**The model.** The map has `kind` (`lexlean.model/1`); `project` and `lock`, the canonical configuration and lock; `modules`, the claim's module and every project module it imports, directly or through others, each with `name`, `path`, and `source`, by name; `files`, each with `path` and `source`, by path: the files the lock pins in the Lake workspace, every file of a glossary kept in the project, and every model artifact; and `lexlean_label`, the semantic ID. A module's source is its normalized text (§21.3). Each file is read again and refused when it is no longer the one the run read." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0102,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**Where.** A run publishes its blocks atomically (§21.8) as `<build_root>/statements/<digest>/`, the digest being that of the directory's `index.json`. Each block is `blocks/<its digest>.block`, and `index.json` (`lexlean/statements/1`) gives the `name`, `verdict`, and `block` of each settled theorem. A successful `verify` lists the directory among its artifacts, and a failed one names it in a note on its first diagnostic. A run that settled nothing writes nothing." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0103,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**Scope.** Only a language-1.2 project whose modules are all its own has statement blocks. A project of an earlier language is told to move to language 1.2, except by a failed verification, of which nothing more is said (§22.14), and a project that uses a source package (§10.5) is told which. A theorem of a core module has no statement ID and no block." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0104,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
     arguments: [(cons "---" (nil String))],
     constructor: DocRows::Item.para,
     type_arguments: []

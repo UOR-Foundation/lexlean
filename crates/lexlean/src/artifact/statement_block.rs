@@ -62,6 +62,8 @@ pub enum Refusal {
     NotProved,
     /// The refutation does not state `¬(…)` over exactly the refuted claim.
     NotTheNegation,
+    /// The refutation negates another claim.
+    OtherClaim,
     /// The refutation is stated in another model.
     OtherModel,
     /// A model holds no module.
@@ -81,6 +83,7 @@ impl std::fmt::Display for Refusal {
             ),
             Self::NotProved => f.write_str("the refutation is not proved"),
             Self::NotTheNegation => f.write_str("the refutation is not the negation of the claim"),
+            Self::OtherClaim => f.write_str("the refutation negates another claim"),
             Self::OtherModel => f.write_str("the refutation is stated in another model"),
             Self::NoModule => f.write_str("the model holds no module"),
             Self::RepeatedName(name) => write!(f, "two modules are named `{name}`"),
@@ -109,12 +112,33 @@ pub struct Proof {
     pub legacy_sha256: Option<[u8; 32]>,
 }
 
+/// Whose statement a block holds: a claim of the author's, or the negation
+/// LexLean made of one. A negation has no name and no statement ID of its own,
+/// so the two are never mistaken for each other.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Subject {
+    /// A theorem of the project.
+    Claim {
+        /// Its full name, module included.
+        name: String,
+        /// The ID of its statement (SPEC.md §21.9): this named theorem, in
+        /// this model, as this compiler read it.
+        statement_id: Kappa,
+    },
+    /// The generated negation of a claim. It is always proved.
+    Negation {
+        /// The negated claim's statement ID.
+        of: Kappa,
+    },
+}
+
 /// A proved negation, which refutes the one claim it negates in the one model
 /// it is stated in. Made only by [`Refutation::by`], and held against the
 /// refuted statement when that is encoded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refutation {
     block: Link,
+    negates: Kappa,
     claim: String,
     model: Link,
 }
@@ -124,13 +148,15 @@ impl Refutation {
     ///
     /// # Errors
     ///
-    /// [`Refusal::NotProved`], or why `negation` has no block.
+    /// [`Refusal::NotTheNegation`] for a claim of the author's, or why
+    /// `negation` has no block.
     pub fn by(negation: &Statement) -> Result<Self, Refusal> {
-        if !matches!(negation.verdict, Verdict::Proved(_)) {
-            return Err(Refusal::NotProved);
-        }
+        let Subject::Negation { of } = &negation.subject else {
+            return Err(Refusal::NotTheNegation);
+        };
         Ok(Self {
             block: negation.block()?.link,
+            negates: *of,
             claim: negation.claim.clone(),
             model: negation.model,
         })
@@ -157,6 +183,8 @@ pub enum Verdict {
 /// One claim and what verification established of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Statement {
+    /// Whose statement it is.
+    pub subject: Subject,
     /// The [`Model`] block of the model the claim is stated in.
     pub model: Link,
     /// The verifier, with its version.
@@ -222,9 +250,33 @@ impl Statement {
     ///
     /// # Errors
     ///
-    /// [`Refusal::TooLong`], or, for a refuted claim, how its refutation is
-    /// not the proved negation of this claim in this model.
+    /// [`Refusal::TooLong`]; [`Refusal::NotProved`] for a negation that is not
+    /// proved; or, for a refuted claim, how its refutation is not the proved
+    /// negation of this claim in this model.
     pub fn block(&self) -> Result<Block, Refusal> {
+        let mut fields = self.result()?;
+        match &self.subject {
+            Subject::Claim { name, statement_id } => {
+                if let Verdict::Refuted(refutation) = &self.verdict {
+                    if refutation.negates != *statement_id {
+                        return Err(Refusal::OtherClaim);
+                    }
+                }
+                fields.push(("name", text(name)));
+                fields.push(("statement_id", text(statement_id.as_str())));
+            }
+            Subject::Negation { of } => {
+                if !matches!(self.verdict, Verdict::Proved(_)) {
+                    return Err(Refusal::NotProved);
+                }
+                fields.push(("negates", text(of.as_str())));
+            }
+        }
+        Block::wrapping(fields)
+    }
+
+    /// Every field but the subject's.
+    fn result(&self) -> Result<Vec<(&'static str, Vec<u8>)>, Refusal> {
         let mut fields = vec![
             ("kind", text(KIND)),
             ("model", link(self.model)),
@@ -263,7 +315,7 @@ impl Statement {
                 ));
             }
         }
-        Block::wrapping(fields)
+        Ok(fields)
     }
 }
 
@@ -441,6 +493,10 @@ mod tests {
 
     fn statement(claim: &str, verdict: Verdict) -> Statement {
         Statement {
+            subject: Subject::Claim {
+                name: "Main.claim".to_owned(),
+                statement_id: label("11"),
+            },
             model: MODEL,
             verifier: "lexlean-0.5.0".to_owned(),
             deps: Vec::new(),
@@ -448,6 +504,20 @@ mod tests {
             verdict,
             axioms: Vec::new(),
         }
+    }
+
+    /// The negation LexLean makes of the claim `statement` states.
+    fn negated(claim: &str) -> Statement {
+        Statement {
+            subject: Subject::Negation { of: label("11") },
+            ..statement(&negation(claim), proved("ab"))
+        }
+    }
+
+    /// A statement's block without its subject, the form the first vectors
+    /// were cut in. Nothing but these tests encodes it.
+    fn without_subject(statement: &Statement) -> Block {
+        Block::wrapping(statement.result().expect("a result")).expect("fits")
     }
 
     fn assert_block(block: &Block, length: usize, address: &str) {
@@ -477,6 +547,7 @@ mod tests {
         };
         let refuted = Verdict::Refuted(Refutation {
             block: Link::to_block([2; 32]),
+            negates: label("11"),
             claim: negation(false_claim),
             model: MODEL,
         });
@@ -500,15 +571,11 @@ mod tests {
                 "16081503076ac40fdcc0634386f663322a4905fdc9cac137a5dbb8b443de1520",
             ),
         ] {
-            assert_block(
-                &earlier(claim, verdict).block().expect("fits"),
-                length,
-                address,
-            );
+            assert_block(&without_subject(&earlier(claim, verdict)), length, address);
         }
         let limited = statement("2 + 3 = 5", Verdict::Uncertain(Unresolved::Limit));
         assert_block(
-            &limited.block().expect("fits"),
+            &without_subject(&limited),
             171,
             "457e3a3cdd471ff7a1a38fa0c4c06a3d309c9126e9b47ddf39bc18c2cb2cfe2f",
         );
@@ -530,41 +597,203 @@ mod tests {
                 }),
             )
         };
+        let block = without_subject(&negated);
         assert_block(
-            &negated.block().expect("fits"),
+            &block,
             390,
             "0bfdd6b05ce27952c0532d772b4ec321e7a5eeabdda278b67e1d88450290971e",
         );
-        let refutation = Refutation::by(&negated).expect("proved");
+        let refutation = Refutation {
+            block: block.link,
+            negates: label("11"),
+            claim: negated.claim,
+            model: negated.model,
+        };
         assert_block(
-            &statement(claim, Verdict::Refuted(refutation))
-                .block()
-                .expect("a pair"),
+            &without_subject(&statement(claim, Verdict::Refuted(refutation))),
             221,
             "e957df7e6683a0ffaedf5f98423cdd2a2197d829bff84e83956e53e73299f94b",
         );
     }
 
     #[test]
-    fn nothing_but_the_proved_negation_in_the_same_model_refutes() {
-        let refuted_by = |negated: &Statement| {
-            statement("c", Verdict::Refuted(Refutation::by(negated)?)).block()
+    fn nothing_but_the_proved_negation_of_the_claim_in_its_model_refutes() {
+        let refuted_by = |negation: &Statement| {
+            statement("c", Verdict::Refuted(Refutation::by(negation)?)).block()
         };
-        assert!(refuted_by(&statement("¬(c)", proved("ab"))).is_ok());
+        assert!(refuted_by(&negated("c")).is_ok());
         for other in ["c = c", "¬(d)", "¬c", "c"] {
-            assert_eq!(
-                refuted_by(&statement(other, proved("ab"))),
-                Err(Refusal::NotTheNegation),
-                "{other}"
-            );
+            let other = Statement {
+                claim: other.to_owned(),
+                ..negated("c")
+            };
+            assert_eq!(refuted_by(&other), Err(Refusal::NotTheNegation));
         }
         let elsewhere = Statement {
             model: Link::to_block([9; 32]),
-            ..statement("¬(c)", proved("ab"))
+            ..negated("c")
         };
         assert_eq!(refuted_by(&elsewhere), Err(Refusal::OtherModel));
-        let uncertain = statement("¬(c)", Verdict::Uncertain(Unresolved::Rejected));
-        assert_eq!(refuted_by(&uncertain), Err(Refusal::NotProved));
+        let of_another = Statement {
+            subject: Subject::Negation { of: label("22") },
+            ..negated("c")
+        };
+        assert_eq!(refuted_by(&of_another), Err(Refusal::OtherClaim));
+        // The author's own theorem refutes nothing, whatever it states.
+        assert_eq!(
+            refuted_by(&statement("¬(c)", proved("ab"))),
+            Err(Refusal::NotTheNegation)
+        );
+    }
+
+    #[test]
+    fn a_negation_is_always_proved() {
+        let refutation = Refutation::by(&negated("c")).expect("a negation");
+        for verdict in [
+            Verdict::Uncertain(Unresolved::Rejected),
+            Verdict::Uncertain(Unresolved::Limit),
+            Verdict::Refuted(refutation),
+        ] {
+            let negation = Statement {
+                verdict,
+                ..negated("c")
+            };
+            assert!(negation.block().is_err());
+            assert!(Refutation::by(&negation).is_err());
+        }
+    }
+
+    // The blocks an independent encoder cut for the named fields, with the
+    // answer a reader gives each. A block that must be refused and is missing
+    // here cannot be stated: no `Subject` has both IDs, neither, or an ID
+    // without a name, and only a proved claim has a label.
+    #[test]
+    fn a_named_statement_has_the_independent_encoders_address() {
+        let hashed = |text: &str| Kappa::of(text.as_bytes());
+        let model = |name: &str, main: &[u8]| Model {
+            project: root(
+                b"spec = \"lexlean/project/2\"\nname = \"example\"\nlanguage = \"1.2\"\n",
+            ),
+            lock: root(b"lock bytes\n"),
+            modules: vec![module("Main", "src/Main.lex.tex", main)],
+            files: vec![
+                file("lean-toolchain", b"toolchain\n"),
+                file("lakefile.toml", b"lake\n"),
+            ],
+            lexlean_label: hashed(name),
+        };
+        let address = |block: &Block, hex: &str| {
+            assert_eq!(Kappa::of(&block.bytes).hex(), hex);
+        };
+        let main = model("model-a", b"main a\n").block().expect("fits");
+        address(
+            &main,
+            "472aec16aff1ba883dc4b98cfd21aac2cd0f0689b7b832f1ddbfe14291a9c54c",
+        );
+        address(
+            &model("model-b", b"main b\n").block().expect("fits"),
+            "d5cc6265242f16de3cf6df64b12e388ac21081dc14ffb34ae41613d023b50451",
+        );
+
+        let id = |name: &str, claim: &str| hashed(&format!("id {name} {claim}"));
+        let label = |claim: &str| {
+            Verdict::Proved(Proof {
+                lexlean_label: hashed(&format!("label {claim}")),
+                legacy_sha256: None,
+            })
+        };
+        let stated = |name: &str, claim: &str, verdict| Statement {
+            subject: Subject::Claim {
+                name: name.to_owned(),
+                statement_id: id(name, claim),
+            },
+            model: main.link,
+            verifier: "lexlean-0.5.0".to_owned(),
+            deps: Vec::new(),
+            claim: claim.to_owned(),
+            verdict,
+            axioms: Vec::new(),
+        };
+        let sum = "((2 + 2) = 4)";
+        for (name, claim, hex) in [
+            (
+                "Main.sum",
+                sum,
+                "b85e1dbb63ea5b5b0242cb7fd9a9ab4e3c4e5ca034ecd915d6bd61a9e2ed254b",
+            ),
+            // Only the theorem's name differs.
+            (
+                "Main.total",
+                sum,
+                "ccdec1ff0015b105c72c579b966f3b14cef8d37af6dfe5af962b08745db1f22b",
+            ),
+            // Only the binder's type differs.
+            (
+                "Main.add_zero",
+                "∀ (n : Nat), ((n + 0) = n)",
+                "52a153da856e47cd1188c6fc794d70932d33b2e9f5fc0c389539c2c6694d619f",
+            ),
+            (
+                "Main.add_zero",
+                "∀ (n : Int), ((n + 0) = n)",
+                "a50b1a1f45c226b0c1d8649c66ead8c45a780db9ded1902925d5cf245e6cc972",
+            ),
+            (
+                "Main.same",
+                "∀ (T : Type) (x : T), (x = x)",
+                "10041c1ae1c3a4adeb4ec0aa20391b25d91f3969b05a66023e71855fe830fb58",
+            ),
+        ] {
+            let statement = stated(name, claim, label(claim));
+            address(&statement.block().expect("fits"), hex);
+        }
+        let open = stated(
+            "Main.open_claim",
+            "∀ (n : Nat), ((n + 1) = n)",
+            Verdict::Uncertain(Unresolved::Rejected),
+        );
+        address(
+            &open.block().expect("fits"),
+            "7d58bf97e2c776a8c85806282c3fa2916f468e3e208427496a84e98deab3f3c0",
+        );
+
+        let claim = "((2 + 3) = 5)";
+        let used = stated("Main.sum", sum, label(sum)).block().expect("fits");
+        let depends = Statement {
+            deps: vec![used.link],
+            ..stated("Main.uses_sum", claim, label(claim))
+        };
+        address(
+            &depends.block().expect("fits"),
+            "70d217b4dee80aa594a04aac94dc2cc370ca44997e18266541d53b7d237ef682",
+        );
+
+        for (name, claim, negated, refuted) in [
+            (
+                "Main.fails",
+                "((2 + 2) = 5)",
+                "2080d4864d2bab53c8b88ad199e01d931aa4a301ae744c01874421285e10dc4c",
+                "97e56c6fa450b2e3d4093930f8efbd37cfb5afe13a53eafbf91993b22f1ef3f6",
+            ),
+            (
+                "Main.arrow_fails",
+                "((1 = 1) -> (0 = 1))",
+                "8b95855518a73beae5041f8b6e609204be7854f9309bc8fe9bcc755b7f2dc492",
+                "2d8bc378fe4d5a82e8388ec4c85d0d15199d084a071f165ab618f90b9a9d92f9",
+            ),
+        ] {
+            let text = negation(claim);
+            let negation = Statement {
+                subject: Subject::Negation {
+                    of: id(name, claim),
+                },
+                ..stated(name, &text, label(&text))
+            };
+            address(&negation.block().expect("proved"), negated);
+            let refutation = Refutation::by(&negation).expect("a negation");
+            let statement = stated(name, claim, Verdict::Refuted(refutation));
+            address(&statement.block().expect("a pair"), refuted);
+        }
     }
 
     fn root(bytes: &[u8]) -> Link {

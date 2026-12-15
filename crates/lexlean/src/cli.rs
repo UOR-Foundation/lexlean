@@ -1950,6 +1950,16 @@ fn run_request(
                         modules(result.units.len()),
                         result.attestation_id.label()
                     );
+                    match result.statements {
+                        Ok(root) => outcome.artifacts.push(
+                            root.strip_prefix(&engine.project().root)
+                                .unwrap_or(&root)
+                                .to_string(),
+                        ),
+                        Err(reason) => outcome
+                            .summary
+                            .push_str(&format!("no statement blocks: {reason}\n")),
+                    }
                     Ok(())
                 }
                 CommandKind::Fmt {

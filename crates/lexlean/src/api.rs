@@ -291,6 +291,9 @@ pub struct VerifiedProject {
     pub root: Utf8PathBuf,
     /// Units by module name.
     pub units: BTreeMap<String, VerifiedUnit>,
+    /// The published directory of the theorems' statement blocks (§22.15), or
+    /// why there is none. The verification stands either way.
+    pub statements: Result<Utf8PathBuf, String>,
 }
 
 /// A format result set.
@@ -1993,17 +1996,33 @@ impl Engine {
             // §22.14: only the whole verification refutes; a part has no
             // whole outcome to state a refutation against.
             Err(error) if matches!(part, crate::verify::Part::Whole) => {
-                return Err(self.refute(request, &lock, &operational, &rendered, error));
+                let rejections = error.diagnostics.clone();
+                let (error, verdicts) = self.refute(request, &lock, &operational, &rendered, error);
+                let settled = crate::on_stack(
+                    self.project.config.limits.compile_stack_plan().stack_bytes,
+                    || {
+                        crate::verify::statements::unproved(
+                            &checked,
+                            &rendered,
+                            &rejections,
+                            &verdicts,
+                        )
+                    },
+                );
+                return Err(self.note_statements(error, &lock, &checked, settled, &guard));
             }
             Err(error) => return Err(error),
         };
-        drop(guard);
         let outcome = match outcome {
             crate::verify::PartOutcome::Shard { output, processes } => {
                 return Ok(VerifyPartOutcome::Shard { output, processes });
             }
             crate::verify::PartOutcome::Verified(outcome) => outcome,
         };
+        let statements =
+            crate::verify::statements::proved(&checked, outcome.attestation_id, &outcome.root)
+                .and_then(|settled| self.publish_statements(&lock, &checked, &settled, &guard));
+        drop(guard);
         Ok(VerifyPartOutcome::Verified(VerifiedProject {
             source_id: checked.source_id,
             semantic_id: checked.semantic_id,
@@ -2023,7 +2042,69 @@ impl Engine {
                     )
                 })
                 .collect(),
+            statements,
         }))
+    }
+
+    /// Write the statement blocks of what a run settled (§22.15) under
+    /// `<build_root>/statements/`, in a directory named by the digest of its
+    /// index.
+    fn publish_statements(
+        &self,
+        lock: &Lock,
+        checked: &CheckedProject,
+        settled: &crate::verify::statements::Outcome,
+        guard: &MutationGuard,
+    ) -> Result<Utf8PathBuf, String> {
+        use crate::verify::statements;
+        if let Some(reason) = statements::refusal(&self.project, lock) {
+            return Err(reason);
+        }
+        let files = crate::on_stack(
+            self.project.config.limits.compile_stack_plan().stack_bytes,
+            || statements::files(&self.project, lock, checked, settled),
+        )?;
+        let name = Kappa::of(&files[0].1);
+        publish_tree(&self.project, "statements", name.hex(), &files, guard).map_err(|error| {
+            let messages: Vec<String> = error
+                .diagnostics
+                .into_iter()
+                .map(|diagnostic| diagnostic.message)
+                .collect();
+            messages.join("; ")
+        })
+    }
+
+    /// `error`, with a note on its first diagnostic that says where the
+    /// statement blocks of the settled claims are, or why there are none. A
+    /// failure that settled no claim is returned as it is, and so is one in a
+    /// language before 1.2, of which nothing more is said (§22.14).
+    fn note_statements(
+        &self,
+        mut error: LexLeanError,
+        lock: &Lock,
+        checked: &CheckedProject,
+        settled: Result<crate::verify::statements::Outcome, String>,
+        guard: &MutationGuard,
+    ) -> LexLeanError {
+        if self.project.config.language != crate::LANGUAGE_1_2
+            || settled.as_ref().is_ok_and(BTreeMap::is_empty)
+        {
+            return error;
+        }
+        let note = match settled
+            .and_then(|settled| self.publish_statements(lock, checked, &settled, guard))
+        {
+            Ok(root) => format!(
+                "statement blocks: {}",
+                root.strip_prefix(&self.project.root).unwrap_or(&root)
+            ),
+            Err(reason) => format!("no statement blocks: {reason}"),
+        };
+        if let Some(first) = error.diagnostics.first_mut() {
+            *first = first.clone().with_note(note);
+        }
+        error
     }
 
     /// Scoped refutation (§22.14), after a whole verification failed: each
@@ -2044,7 +2125,7 @@ impl Engine {
         operational: &crate::verify::operational::Operational,
         failed: &RenderedBuild,
         error: LexLeanError,
-    ) -> LexLeanError {
+    ) -> (LexLeanError, crate::verify::refute::Verdicts) {
         use crate::verify::refute;
         // The attestation of a language before 1.2 is a frozen shape that
         // states only `verified` (§22.9), so it cannot record a refutation.
@@ -2054,20 +2135,20 @@ impl Engine {
                 .iter()
                 .any(|diagnostic| diagnostic.code == code!("LLV7002"))
         {
-            return error;
+            return (error, BTreeMap::new());
         }
         let Ok((checked, _)) = self.checked(&request.selection) else {
-            return error;
+            return (error, BTreeMap::new());
         };
         let claims = refute::candidates(&checked, failed, &error.diagnostics);
         if claims.is_empty() {
-            return error;
+            return (error, BTreeMap::new());
         }
         let Ok(blocked) = crate::on_stack(
             self.project.config.limits.compile_stack_plan().stack_bytes,
             || refute::blocked(&checked, failed, &claims, &error.diagnostics),
         ) else {
-            return error;
+            return (error, BTreeMap::new());
         };
         let mut verdicts: refute::Verdicts = blocked
             .into_iter()
@@ -2107,7 +2188,8 @@ impl Engine {
                 }
             }
         }
-        refute::report(error, &checked, failed, &verdicts)
+        let error = refute::report(error, &checked, failed, &verdicts);
+        (error, verdicts)
     }
 
     /// One refutation run (§22.14): a fresh check of the project, narrowed to

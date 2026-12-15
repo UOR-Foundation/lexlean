@@ -1,4 +1,4 @@
-//! The `verification` suite: VR-01..VR-24.
+//! The `verification` suite: VR-01..VR-25.
 
 use lexlean::{Selection, VerifyRequest};
 
@@ -217,6 +217,180 @@ fn scoped_refutation() {
     assert!(diagnostics[0]["message"]
         .as_str()
         .is_some_and(|m| m.contains("`sum_false`")));
+}
+
+/// The statement directory of a project that has exactly one: each theorem's
+/// verdict and block by its short name, and every block by its digest.
+struct StatementBlocks {
+    settled: std::collections::BTreeMap<String, (String, Vec<u8>)>,
+    blocks: std::collections::BTreeMap<String, Vec<u8>>,
+}
+
+impl StatementBlocks {
+    fn of(project: &P) -> Self {
+        use lexlean::artifact::content_id::Kappa;
+        let root = project.root.join(".lexlean/statements");
+        let mut blocks = std::collections::BTreeMap::new();
+        let mut indexes = Vec::new();
+        for file in support::file_set(&root) {
+            let bytes = std::fs::read(root.join(&file).as_std_path()).expect("a statement file");
+            let digest = Kappa::of(&bytes).hex().to_owned();
+            if let Some((_, name)) = file.split_once("/blocks/") {
+                assert_eq!(name, format!("{digest}.block"), "a block's name");
+                blocks.insert(digest, bytes);
+            } else {
+                assert_eq!(file, format!("{digest}/index.json"), "the index");
+                indexes.push(bytes);
+            }
+        }
+        assert_eq!(indexes.len(), 1, "one run, one index");
+        let index: serde_json::Value = serde_json::from_slice(&indexes[0]).expect("parses");
+        assert_eq!(index["spec"], "lexlean/statements/1");
+        let settled = index["statements"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .map(|row| {
+                let text = |key: &str| row[key].as_str().expect("text").to_owned();
+                let name = text("name");
+                let block = blocks[text("block").trim_start_matches("blake3:")].clone();
+                assert!(holds(&block, name.as_bytes()), "{name}");
+                let short = name.rsplit('.').next().expect("a name").to_owned();
+                (short, (text("verdict"), block))
+            })
+            .collect();
+        Self { settled, blocks }
+    }
+
+    /// The blocks `block` links.
+    fn linked(&self, block: &[u8]) -> Vec<&Vec<u8>> {
+        self.blocks
+            .iter()
+            .filter(|(digest, _)| {
+                let digest: Vec<u8> = (0..32)
+                    .map(|at| u8::from_str_radix(&digest[2 * at..2 * at + 2], 16).expect("hex"))
+                    .collect();
+                holds(block, &digest)
+            })
+            .map(|(_, linked)| linked)
+            .collect()
+    }
+}
+
+fn holds(bytes: &[u8], part: &[u8]) -> bool {
+    bytes.windows(part.len()).any(|window| window == part)
+}
+
+/// VR-25 (SPEC.md §22.15): a run writes a block for each claim it settled.
+fn statement_blocks_of_each_verdict() {
+    let _guard = support::env_shared();
+    let truth = closed("sum_true", "((2 + 3) = 5)", "decide{}", "");
+    let falsehood = closed("sum_false", "((2 + 2) = 5)", "decide{}", "");
+    let open = "theorem{\n  name: open_false,\n  parameters: [n : Nat],\n  statement: ((n + 1) = n),\n  proof: decide{},\n  axioms: []\n}\n\n";
+
+    let (project, exit, diagnostics) = verify_theorems(&truth);
+    assert_eq!(exit, 0, "{diagnostics:?}");
+    let found = StatementBlocks::of(&project);
+    assert_eq!(found.settled.len(), 1);
+    let (verdict, block) = &found.settled["sum_true"];
+    assert_eq!(verdict, "proved");
+    let attestation = support::file_set(&project.root.join(".lexlean/verified"))
+        .into_iter()
+        .find_map(|file| file.strip_suffix("/attestation.json").map(str::to_owned))
+        .expect("the attestation");
+    assert!(holds(block, format!("blake3:{attestation}").as_bytes()));
+    assert!(holds(block, b"((2 + 3) = 5)"));
+    assert!(!holds(block, b"diagnostic"));
+
+    // The model the block links names the project's files, and its links lead
+    // to their bytes.
+    let model = found.linked(block);
+    assert_eq!(model.len(), 1, "a proved block links its model alone");
+    for named in ["lexlean.model/1", "src/Main.lex.tex", "lean-toolchain"] {
+        assert!(holds(model[0], named.as_bytes()), "{named}");
+    }
+    let sources = found.linked(model[0]);
+    assert_eq!(sources.len() + 2, found.blocks.len(), "no block is loose");
+    for file in ["lexlean.lock", "src/Main.lex.tex", "lean-toolchain"] {
+        let bytes = std::fs::read(project.root.join(file).as_std_path()).expect("a file");
+        assert!(sources.iter().any(|source| holds(source, &bytes)), "{file}");
+    }
+
+    let declarations = format!("{truth}{falsehood}{open}");
+    let (project, exit, diagnostics) = verify_theorems(&declarations);
+    assert_eq!(exit, 1, "{diagnostics:?}");
+    assert_refuted(&diagnostics, &declarations, "sum_false");
+    assert!(
+        notes(&diagnostics[0]).contains("statement blocks: .lexlean/statements/"),
+        "{diagnostics:?}"
+    );
+    let found = StatementBlocks::of(&project);
+    let settled: Vec<&str> = found.settled.keys().map(String::as_str).collect();
+    assert_eq!(
+        settled,
+        ["open_false", "sum_false"],
+        "a true claim beside them is not judged"
+    );
+
+    let (verdict, block) = &found.settled["open_false"];
+    assert_eq!(verdict, "uncertain");
+    assert!(holds(block, "∀ (n : Nat), ((n + 1) = n)".as_bytes()));
+    assert!(holds(block, b"LLV7002") && !holds(block, b"lexlean_label"));
+
+    let (verdict, block) = &found.settled["sum_false"];
+    assert_eq!(verdict, "refuted");
+    assert!(holds(block, b"LLV7019") && !holds(block, b"lexlean_label"));
+    let linked = found.linked(block);
+    assert_eq!(linked.len(), 2, "its model and its refutation");
+    let negation = linked
+        .into_iter()
+        .find(|linked| holds(linked, b"negates"))
+        .expect("the negation's block");
+    assert!(holds(negation, "¬(((2 + 2) = 5))".as_bytes()));
+    assert!(holds(negation, b"proved") && !holds(negation, b"statement_id"));
+    assert!(!holds(negation, b"sum_false"), "a negation has no name");
+}
+
+/// VR-25: changing only a theorem's proof leaves its claim's text alone, also
+/// when the theorem line then writes a parameter as `_name`.
+fn a_claims_text_is_not_its_proofs() {
+    let _guard = support::env_shared();
+    let claim = "∀ (n : Nat) (m : Nat), ((n + 0) = n)";
+    let mut lines = std::collections::BTreeSet::new();
+    for proof in [
+        "reflexivity{}",
+        "cases{branches: [{proof: reflexivity{}, binders: [], constructor: zero}, {proof: reflexivity{}, binders: [k], constructor: succ}], scrutinee: m}",
+    ] {
+        let (project, exit, diagnostics) = verify_theorems(&format!(
+            "theorem{{\n  name: add_zero,\n  parameters: [n : Nat, m : Nat],\n  statement: ((n + 0) = n),\n  proof: {proof},\n  axioms: []\n}}\n\n"
+        ));
+        assert_eq!(exit, 0, "{diagnostics:?}");
+        let (verdict, block) = &StatementBlocks::of(&project).settled["add_zero"];
+        assert_eq!(verdict, "proved");
+        assert!(holds(block, claim.as_bytes()), "{proof}");
+        let build = project.root.join(".lexlean/build");
+        for file in support::file_set(&build) {
+            if file.ends_with(".lean") {
+                let text = std::fs::read_to_string(build.join(&file).as_std_path()).expect("text");
+                lines.extend(
+                    text.lines()
+                        .filter(|line| line.starts_with("public theorem add_zero"))
+                        .map(str::to_owned),
+                );
+            }
+        }
+    }
+    assert_eq!(lines.len(), 2, "the two theorem lines differ: {lines:?}");
+}
+
+/// VR-25: a project of an earlier language verifies as it did, and is told why
+/// it has no statement block.
+fn statement_blocks_need_language_1_2() {
+    let project = P::example();
+    let verified = support::verify_ok(&project);
+    let reason = verified.statements.expect_err("no blocks in language 1.0");
+    assert!(reason.contains("move it to language 1.2"), "{reason}");
+    assert!(support::file_set(&project.root.join(".lexlean/statements")).is_empty());
 }
 
 /// The diagnostics located in the declaration `name` of `declarations`.
@@ -512,7 +686,7 @@ fn refutation_corpus() {
 /// other case is platform independent and runs on every supported host.
 const LEAN_BACKED: [&str; 15] = [
     "VR-01", "VR-02", "VR-03", "VR-04", "VR-05", "VR-06", "VR-07", "VR-08", "VR-09", "VR-11",
-    "VR-13", "VR-14", "VR-15", "VR-16", "VR-24",
+    "VR-13", "VR-14", "VR-15", "VR-16", "VR-24", "VR-25",
 ];
 
 pub(crate) fn run(id: &str) {
@@ -1787,6 +1961,12 @@ pub(crate) fn run(id: &str) {
             refutation_needs_language_1_2();
             refutation_reaches_a_limit();
             refutation_corpus();
+        }
+        // §22.15: statement blocks.
+        "VR-25" => {
+            statement_blocks_of_each_verdict();
+            a_claims_text_is_not_its_proofs();
+            statement_blocks_need_language_1_2();
         }
         other => panic!("no verification case is wired for {other}"),
     }
