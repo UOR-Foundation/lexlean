@@ -1273,7 +1273,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Which claims.** A semantic theorem has one block when the run settled it. A verification that succeeds proves every one of them. One that fails settles a claim that is refuted (§22.14), and a claim whose own proof Lean rejected (`LLV7002`), which is uncertain. A limit stops a whole module and is no claim’s, so it settles none. The run does not settle a theorem Lean accepted, since a failed verification attests nothing, nor one that depends on a declaration Lean rejected. No block means that the claim was not judged, and never that it is uncertain." (nil String))
+      (cons "**Which claims.** A semantic theorem has one block when the run settled it. A verification that succeeds proves every one of them. One that fails settles a claim that is refuted (§22.14), and a claim whose own proof Lean rejected (`LLV7002`), which is uncertain. A limit stops a whole module and is no claim's, so it settles none. The run does not settle a theorem Lean accepted, since a failed verification attests nothing, nor one that depends on a declaration Lean rejected. No block means that the claim was not judged, and never that it is uncertain." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1369,7 +1369,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Where.** A run publishes its blocks atomically (§21.8) as `<build_root>/statements/<digest>/`, the digest being that of the directory's `index.json`. Each block is `blocks/<its digest>.block`, and `index.json` (`lexlean/statements/1`) gives the `name`, `verdict`, and `block` of each settled theorem. It lies beside `verified/`, under the build root, which `init` (§23.4) keeps out of version control, since the model’s files are the project’s sources. Blocks are written only after the whole run, so a run that was stopped leaves none." (nil String))
+      (cons "**Where.** A run publishes its blocks atomically (§21.8) as `<build_root>/statements/<digest>/`, the digest being that of the directory's `index.json`. Each block is `blocks/<its digest>.block`, and `index.json` (`lexlean/statements/1`) gives the `name`, `verdict`, and `block` of each settled theorem. It lies beside `verified/`, under the build root, which `init` (§23.4) keeps out of version control, since the model's files are the project's sources. A project made without `init`, or with another `build_root`, must keep that directory out of version control itself. Blocks are written only after the whole run, so a run that was stopped leaves none." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
