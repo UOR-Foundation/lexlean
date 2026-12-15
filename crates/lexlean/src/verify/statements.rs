@@ -182,9 +182,110 @@ impl Blocks {
     }
 }
 
-/// The files of a run's statement directory: `index.json`, which names each
-/// settled claim's block and comes first, and each block under `blocks/`,
-/// named by the digest that addresses it.
+/// What a run writes: its blocks, each by the digest that names its file, and
+/// the index of the claims it settled.
+pub struct Files {
+    blocks: BTreeMap<String, Vec<u8>>,
+    index: Vec<u8>,
+}
+
+/// The project-relative directory the blocks and the index go to.
+#[must_use]
+pub fn directory(project: &Project) -> String {
+    format!("{}/statements", project.config.build_root)
+}
+
+fn index_path(project: &Project) -> String {
+    format!("{}/index.json", directory(project))
+}
+
+/// Is there an index of an earlier run?
+#[must_use]
+pub fn indexed(project: &Project) -> bool {
+    std::fs::symlink_metadata(project.absolute(&index_path(project)).as_std_path()).is_ok()
+}
+
+/// Remove the index of an earlier run, so that none of its verdicts looks
+/// current. Its blocks stay: each is true of the model it names. The caller
+/// holds the project's mutation lock.
+///
+/// # Errors
+///
+/// Why the index is still there.
+pub fn clear(project: &Project) -> Result<(), String> {
+    if !indexed(project) {
+        return Ok(());
+    }
+    let path = index_path(project);
+    let kept = |reason: String| format!("the index of an earlier run cannot be removed: {reason}");
+    let absolute = project
+        .confined_creatable(&path)
+        .map_err(|diagnostic| kept(diagnostic.message))?;
+    std::fs::remove_file(absolute.as_std_path())
+        .map_err(|io_error| kept(format!("{path}: {io_error}")))
+}
+
+/// Write every block that is not there yet, and then, in one move, the index.
+/// A block that is there is kept once its bytes are the ones its name says.
+/// The caller holds the project's mutation lock.
+///
+/// # Errors
+///
+/// Why the index is not written.
+pub fn write(project: &Project, files: &Files) -> Result<(), String> {
+    let directory = directory(project);
+    let blocks = format!("{directory}/blocks");
+    let root = project
+        .confined_creatable(&blocks)
+        .map_err(|diagnostic| diagnostic.message)?;
+    std::fs::create_dir_all(root.as_std_path())
+        .map_err(|io_error| format!("{blocks}: {io_error}"))?;
+    let staging = project
+        .confined_dir(&directory)
+        .map_err(|diagnostic| diagnostic.message)?;
+    for (digest, bytes) in &files.blocks {
+        let path = format!("{blocks}/{digest}.block");
+        let absolute = project
+            .confined_creatable(&path)
+            .map_err(|diagnostic| diagnostic.message)?;
+        match std::fs::read(absolute.as_std_path()) {
+            Ok(found) if found == *bytes => {}
+            Ok(_) => {
+                return Err(format!(
+                    "{path} does not hold the block it is named by; refusing to overwrite it"
+                ));
+            }
+            Err(io_error) if io_error.kind() == std::io::ErrorKind::NotFound => {
+                place(&staging, &absolute, bytes)
+                    .map_err(|io_error| format!("{path}: {io_error}"))?;
+            }
+            Err(io_error) => return Err(format!("{path}: {io_error}")),
+        }
+    }
+    crate::artifact::fsync_dir(root.as_std_path());
+    let path = index_path(project);
+    let absolute = project
+        .confined_creatable(&path)
+        .map_err(|diagnostic| diagnostic.message)?;
+    place(&staging, &absolute, &files.index).map_err(|io_error| format!("{path}: {io_error}"))?;
+    crate::artifact::fsync_dir(staging.as_std_path());
+    Ok(())
+}
+
+/// Write `bytes` to a file of its own in `staging`, and move it to `target`.
+fn place(staging: &Utf8Path, target: &Utf8Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut file = tempfile::Builder::new()
+        .prefix(".staging-")
+        .tempfile_in(staging.as_std_path())?;
+    file.write_all(bytes)?;
+    file.as_file().sync_all()?;
+    file.persist(target.as_std_path())
+        .map_err(|persist_error| persist_error.error)?;
+    Ok(())
+}
+
+/// The blocks of every claim the run settled, and the index that names them.
 ///
 /// # Errors
 ///
@@ -195,7 +296,7 @@ pub fn files(
     lock: &Lock,
     checked: &CheckedProject,
     outcome: &Outcome,
-) -> Result<Vec<(String, Vec<u8>)>, String> {
+) -> Result<Files, String> {
     let mut blocks = Blocks::default();
     let mut sources = Sources::of(project, lock, checked, &mut blocks)?;
     let ids = statement_ids(project, checked);
@@ -219,7 +320,7 @@ pub fn files(
         let statement_id = *ids
             .get(claim)
             .ok_or_else(|| format!("`{name}` has no statement ID"))?;
-        let model = sources.model(checked, module, &mut blocks)?;
+        let (model, model_name) = sources.model(checked, module, &mut blocks)?;
         let statement = |subject, claim, verdict, axioms| Statement {
             subject,
             model,
@@ -259,21 +360,19 @@ pub fn files(
             ("name", Json::Str(name.clone())),
             ("verdict", Json::Str(state.to_owned())),
             ("block", Json::Str(Kappa::of(&block.bytes).label())),
+            ("model", Json::Str(model_name.label())),
         ]));
         blocks.add(block);
     }
     let index = Json::object(vec![
         ("spec", Json::Str(INDEX_SPEC.to_owned())),
+        ("semantic_id", Json::Str(checked.semantic_id.label())),
         ("statements", Json::Arr(rows)),
     ]);
-    let mut files = vec![("index.json".to_owned(), index.to_file_bytes())];
-    files.extend(
-        blocks
-            .0
-            .into_iter()
-            .map(|(digest, bytes)| (format!("blocks/{digest}.block"), bytes)),
-    );
-    Ok(files)
+    Ok(Files {
+        blocks: blocks.0,
+        index: index.to_file_bytes(),
+    })
 }
 
 fn proof(attestation: Kappa) -> Verdict {
@@ -309,7 +408,7 @@ struct Sources {
     project: Link,
     lock: Link,
     files: Vec<File>,
-    models: BTreeMap<String, Link>,
+    models: BTreeMap<String, (Link, Kappa)>,
 }
 
 impl Sources {
@@ -382,15 +481,15 @@ impl Sources {
 
     /// The model the claims of `module` are stated in: the modules it imports,
     /// directly or through others, and itself, each as the normalized source
-    /// the source ID is made from (§21.3).
+    /// the source ID is made from (§21.3). Its link, and the name of its block.
     fn model(
         &mut self,
         checked: &CheckedProject,
         module: &str,
         blocks: &mut Blocks,
-    ) -> Result<Link, String> {
-        if let Some(link) = self.models.get(module) {
-            return Ok(*link);
+    ) -> Result<(Link, Kappa), String> {
+        if let Some(made) = self.models.get(module) {
+            return Ok(*made);
         }
         let model = Model {
             project: self.project,
@@ -412,8 +511,9 @@ impl Sources {
         let block = model
             .block()
             .map_err(|reason| format!("the model of `{module}`: {reason}"))?;
-        let link = blocks.add(block);
-        self.models.insert(module.to_owned(), link);
-        Ok(link)
+        let name = Kappa::of(&block.bytes);
+        let made = (blocks.add(block), name);
+        self.models.insert(module.to_owned(), made);
+        Ok(made)
     }
 }

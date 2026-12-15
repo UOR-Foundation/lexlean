@@ -180,13 +180,15 @@ Feature: verification
     And every true claim of a corpus of 60 closed claims verifies, and the opposite of every one is refuted
 
   @VR-25 @build
-  Scenario: A verification of a language-1.2 project writes under `<build_root>/statements/` one block for each semantic theorem the run settled, with the model and source blocks it links, each in a file named by the BLAKE3-256 digest of its bytes: a proved theorem with its attestation and observed axioms, a refuted one linked to the block of its proved negation, and an uncertain one with its diagnostic code; a claim's text carries its binders under their plain names and does not change when only its proof does; a theorem the run did not settle has no block; blocks are written only after the whole run; and a run that writes none, as for a project of an earlier language or one that uses a source package, says why in one line, with the diagnostics and the exit code it gives anyway.
+  Scenario: A verification of a language-1.2 project writes under `<build_root>/statements/` one block for each semantic theorem the run settled, with the model and source blocks it links, each in a file named by the BLAKE3-256 digest of its bytes: a proved theorem with its attestation and observed axioms, a refuted one linked to the block of its proved negation, and an uncertain one with its diagnostic code; a claim's text carries its binders under their plain names and does not change when only its proof does; a theorem the run did not settle has no block; blocks are written only after the whole run, and the index of an earlier run is removed before a source is checked; and a run that writes none, as for a project of an earlier language or one that uses a source package, says why in one line, with the diagnostics and the exit code it gives anyway.
     Given a natural-number model with a true closed claim, a false closed claim, and a false open claim
     When the true claim is verified alone, and then beside the other two
     Then the first run writes a proved block with its attestation, and the second a refuted block linked to its proved negation and an uncertain block, and none for the true claim
     And every block is in a file named by the digest of its bytes, and links the model block that names the project's files
     And a theorem whose proof alone changes keeps its claim's text, also when the proof stops using a parameter
     And no block exists while a run is still working
+    And after a good run, one that fails, in language 1.1 or before its sources are checked, leaves no index
+    And a block that does not hold what its name says is refused and not overwritten
     And a run whose blocks cannot be written gives the same diagnostics and exit code, and says why in one line
     And a claim that depends on a rejected declaration has no block, and the claims beside it have theirs
     And a project that uses a source package gets no block, and is told which package

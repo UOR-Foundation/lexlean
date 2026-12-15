@@ -219,8 +219,8 @@ fn scoped_refutation() {
         .is_some_and(|m| m.contains("`sum_false`")));
 }
 
-/// The statement directory of a project that has exactly one: each theorem's
-/// verdict and block by its short name, and every block by its digest.
+/// The statement directory of a project: each settled theorem's verdict and
+/// block by its short name, and every block by its digest.
 struct StatementBlocks {
     settled: std::collections::BTreeMap<String, (String, Vec<u8>)>,
     blocks: std::collections::BTreeMap<String, Vec<u8>>,
@@ -231,35 +231,41 @@ impl StatementBlocks {
         use lexlean::artifact::content_id::Kappa;
         let root = project.root.join(".lexlean/statements");
         let mut blocks = std::collections::BTreeMap::new();
-        let mut indexes = Vec::new();
+        let mut index = None;
         for file in support::file_set(&root) {
             let bytes = std::fs::read(root.join(&file).as_std_path()).expect("a statement file");
-            let digest = Kappa::of(&bytes).hex().to_owned();
-            if let Some((_, name)) = file.split_once("/blocks/") {
+            if let Some(name) = file.strip_prefix("blocks/") {
+                let digest = Kappa::of(&bytes).hex().to_owned();
                 assert_eq!(name, format!("{digest}.block"), "a block's name");
                 blocks.insert(digest, bytes);
             } else {
-                assert_eq!(file, format!("{digest}/index.json"), "the index");
-                indexes.push(bytes);
+                assert_eq!(file, "index.json", "the only other file");
+                index = Some(bytes);
             }
         }
-        assert_eq!(indexes.len(), 1, "one run, one index");
-        let index: serde_json::Value = serde_json::from_slice(&indexes[0]).expect("parses");
+        let index: serde_json::Value =
+            serde_json::from_slice(&index.expect("the index")).expect("parses");
         assert_eq!(index["spec"], "lexlean/statements/1");
-        let settled = index["statements"]
-            .as_array()
-            .expect("rows")
-            .iter()
-            .map(|row| {
-                let text = |key: &str| row[key].as_str().expect("text").to_owned();
-                let name = text("name");
-                let block = blocks[text("block").trim_start_matches("blake3:")].clone();
-                assert!(holds(&block, name.as_bytes()), "{name}");
-                let short = name.rsplit('.').next().expect("a name").to_owned();
-                (short, (text("verdict"), block))
-            })
-            .collect();
-        Self { settled, blocks }
+        assert_eq!(
+            index["semantic_id"],
+            project.check_ok().semantic_id.label(),
+            "the index names the model it is about"
+        );
+        let mut found = Self {
+            settled: std::collections::BTreeMap::new(),
+            blocks,
+        };
+        for row in index["statements"].as_array().expect("rows") {
+            let text = |key: &str| row[key].as_str().expect("text").to_owned();
+            let named = |key: &str| found.blocks[text(key).trim_start_matches("blake3:")].clone();
+            let (name, block, model) = (text("name"), named("block"), named("model"));
+            assert!(holds(&block, name.as_bytes()), "{name}");
+            assert!(holds(&model, b"lexlean.model/1"), "{name}");
+            assert!(found.linked(&block).contains(&&model), "{name}: its model");
+            let short = name.rsplit('.').next().expect("a name").to_owned();
+            found.settled.insert(short, (text("verdict"), block));
+        }
+        found
     }
 
     /// The blocks `block` links.
@@ -329,10 +335,7 @@ fn statement_blocks_of_each_verdict() {
     let (again, _, stderr) = project.cli(&["verify"]);
     assert_eq!(again, exit);
     let last = stderr.lines().last().expect("a last line");
-    assert!(
-        last.starts_with("statement blocks: .lexlean/statements/"),
-        "{last}"
-    );
+    assert_eq!(last, "statement blocks: .lexlean/statements");
     let found = StatementBlocks::of(&project);
     let settled: Vec<&str> = found.settled.keys().map(String::as_str).collect();
     assert_eq!(
@@ -450,6 +453,79 @@ fn a_failure_without_statement_blocks_says_why() {
         stderr.ends_with("no statement blocks: the run settled no claim\n"),
         "{stderr}"
     );
+}
+
+/// VR-25: a run that writes no index leaves none, wherever it stops, and a
+/// block that is not what its name says is never overwritten.
+fn no_verdict_of_an_earlier_run_looks_current() {
+    let _guard = support::env_shared();
+    let truth = closed("sum_true", "((2 + 3) = 5)", "decide{}", "");
+    let good = || {
+        let (project, exit, diagnostics) = verify_theorems(&truth);
+        assert_eq!(exit, 0, "{diagnostics:?}");
+        let blocks = StatementBlocks::of(&project).blocks;
+        (project, blocks)
+    };
+    let fails = |project: &P, reason: &str| {
+        let (exit, _, stderr) = project.cli(&["verify"]);
+        assert_eq!(exit, 1, "{stderr}");
+        let last = stderr.lines().last().expect("a last line");
+        assert!(
+            last.starts_with("no statement blocks: ") && last.contains(reason),
+            "{stderr}"
+        );
+    };
+    let files = |project: &P| support::file_set(&project.root.join(".lexlean/statements"));
+
+    // The project moves to language 1.1, with a claim Lean rejects.
+    let (project, blocks) = good();
+    project.edit("lexlean.toml", "language = \"1.2\"", "language = \"1.1\"");
+    project.write(
+        "src/Main.lex.tex",
+        r#"\begin{lexlean}{Main}
+\useglossary{lexlean.std.nat@1.1.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+\semanticdata{{"declarations":[{"axioms":[],"kind":"theorem","name":"sum_false","parameters":[],"proof":{"kind":"decide"},"statement":{"kind":"eq","left":{"kind":"add","left":{"kind":"nat","value":"2"},"right":{"kind":"nat","value":"2"}},"right":{"kind":"nat","value":"5"}}}],"spec":"lexlean/semantic-module/1"}}
+\end{semanticmodule}
+\end{lexlean}
+"#,
+    );
+    project.relock();
+    fails(&project, "move it to language 1.2");
+    let left = files(&project);
+    assert!(!left.contains("index.json"), "{left:?}");
+    assert_eq!(left.len(), blocks.len(), "the blocks stay");
+
+    // A source that does not pass `check`.
+    let (project, _) = good();
+    let source = refutation_source(&truth);
+    project.write("src/Main.lex.tex", &source.replace("sum_true", "sum true"));
+    fails(&project, "the run settled no claim");
+    assert!(!files(&project).contains("index.json"));
+
+    // The next good run writes the index again, over the blocks that stayed.
+    project.write("src/Main.lex.tex", &source);
+    let (exit, _, stderr) = project.cli(&["verify"]);
+    assert_eq!(exit, 0, "{stderr}");
+    let found = StatementBlocks::of(&project);
+    assert_eq!(found.settled.len(), 1);
+
+    // A changed block: the verdict stands, and nothing vouches for the block.
+    let digest = found.blocks.keys().next().expect("a block");
+    let block = project
+        .root
+        .join(format!(".lexlean/statements/blocks/{digest}.block"));
+    std::fs::write(block.as_std_path(), "changed").expect("write");
+    let (exit, stdout, stderr) = project.cli(&["verify"]);
+    assert_eq!(exit, 0, "{stderr}");
+    assert!(
+        stdout.contains("no statement blocks: ") && stdout.contains("refusing to overwrite"),
+        "{stdout}"
+    );
+    assert!(!files(&project).contains("index.json"));
+    let kept = std::fs::read(block.as_std_path()).expect("read");
+    assert_eq!(kept, b"changed");
 }
 
 /// VR-25: a claim that depends on a declaration Lean rejected is not settled,
@@ -2170,6 +2246,7 @@ pub(crate) fn run(id: &str) {
             a_claims_text_is_not_its_proofs();
             statement_blocks_come_last();
             a_failure_without_statement_blocks_says_why();
+            no_verdict_of_an_earlier_run_looks_current();
             a_claim_on_a_rejected_declaration_has_no_block();
             a_project_with_a_source_package_has_no_blocks();
             no_parameter_captures_a_name_of_its_claim();

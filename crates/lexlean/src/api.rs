@@ -1938,10 +1938,53 @@ impl Engine {
         }
     }
 
+    /// Run `part`. The whole run and the join also answer for the project's
+    /// statement blocks (§22.15): they remove the index of an earlier run
+    /// before they look at a source, so that a run that fails early leaves no
+    /// verdict behind that looks current. A shard writes and removes nothing.
     fn verify_part_inner(
         &self,
         request: &VerifyRequest,
         part: &crate::verify::Part<'_>,
+    ) -> Result<VerifyPartOutcome, LexLeanError> {
+        if matches!(part, crate::verify::Part::Shard { .. }) {
+            return self.run_verification(request, part, &mut None);
+        }
+        let mut stale = self.clear_statements().err();
+        let outcome = self.run_verification(request, part, &mut stale);
+        let Some(reason) = stale else {
+            return outcome;
+        };
+        match outcome {
+            Ok(VerifyPartOutcome::Verified(mut verified)) if verified.statements.is_err() => {
+                verified.statements = Err(reason);
+                Ok(VerifyPartOutcome::Verified(verified))
+            }
+            Err(mut error) if !matches!(error.statements, Some(Ok(_))) => {
+                error.statements = Some(Err(reason));
+                Err(error)
+            }
+            outcome => outcome,
+        }
+    }
+
+    /// Remove the index of an earlier run, under the mutation lock. A project
+    /// without one is not touched.
+    fn clear_statements(&self) -> Result<(), String> {
+        use crate::verify::statements;
+        if !statements::indexed(&self.project) {
+            return Ok(());
+        }
+        let _guard = acquire_lock(&self.project).map_err(|error| error.to_string())?;
+        statements::clear(&self.project)
+    }
+
+    /// `stale` says why the index of an earlier run is still there, if it is.
+    fn run_verification(
+        &self,
+        request: &VerifyRequest,
+        part: &crate::verify::Part<'_>,
+        stale: &mut Option<String>,
     ) -> Result<VerifyPartOutcome, LexLeanError> {
         // The operational settings (§22.11, §22.12) are resolved before any
         // work, so that a malformed width is refused without a build having
@@ -1983,6 +2026,10 @@ impl Engine {
         // One mutation lock spans build publication, every verification
         // stage, and the verified-set publication (§21.8).
         let guard = acquire_lock(&self.project)?;
+        // Another run may have written its index since this one began.
+        if !matches!(part, crate::verify::Part::Shard { .. }) {
+            *stale = crate::verify::statements::clear(&self.project).err();
+        }
         publish_build_locked(&self.project, &rendered, &guard)?;
         let outcome = match crate::verify::run_part(
             &self.project,
@@ -2047,14 +2094,13 @@ impl Engine {
     }
 
     /// Write the statement blocks of what a run settled (§22.15) under
-    /// `<build_root>/statements/`, in a directory named by the digest of its
-    /// index, and give its project-relative path.
+    /// `<build_root>/statements/`, and give that project-relative path.
     fn publish_statements(
         &self,
         lock: &Lock,
         checked: &CheckedProject,
         settled: &crate::verify::statements::Outcome,
-        guard: &MutationGuard,
+        _guard: &MutationGuard,
     ) -> Result<String, String> {
         use crate::verify::statements;
         if let Some(reason) = statements::refusal(&self.project, lock) {
@@ -2067,20 +2113,8 @@ impl Engine {
             self.project.config.limits.compile_stack_plan().stack_bytes,
             || statements::files(&self.project, lock, checked, settled),
         )?;
-        let name = Kappa::of(&files[0].1);
-        publish_tree(&self.project, "statements", name.hex(), &files, guard).map_err(|error| {
-            let messages: Vec<String> = error
-                .diagnostics
-                .into_iter()
-                .map(|diagnostic| diagnostic.message)
-                .collect();
-            messages.join("; ")
-        })?;
-        Ok(format!(
-            "{}/statements/{}",
-            self.project.config.build_root,
-            name.hex()
-        ))
+        statements::write(&self.project, &files)?;
+        Ok(statements::directory(&self.project))
     }
 
     /// `error`, with the statement blocks of the claims the failed run settled,

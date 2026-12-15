@@ -1369,7 +1369,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Where.** A run publishes its blocks atomically (§21.8) as `<build_root>/statements/<digest>/`, the digest being that of the directory's `index.json`. Each block is `blocks/<its digest>.block`, and `index.json` (`lexlean/statements/1`) gives the `name`, `verdict`, and `block` of each settled theorem. It lies beside `verified/`, under the build root, which `init` (§23.4) keeps out of version control, since the model's files are the project's sources. A project made without `init`, or with another `build_root`, must keep that directory out of version control itself. Blocks are written only after the whole run, so a run that was stopped leaves none." (nil String))
+      (cons "**Where.** The blocks and their index lie in `<build_root>/statements/`, beside `verified/`. Each block is `blocks/<its digest>.block`, in one directory for every run: a block already there is kept once its bytes are the ones its name says, and is otherwise refused, never overwritten. `index.json` (`lexlean/statements/1`) is of the last run alone. It gives the `semantic_id`, and for each settled theorem its `name`, `verdict`, `block`, and `model`, the last two as the κ-labels of the blocks; theorems of different modules can have different models. `init` (§23.4) keeps the build root out of version control, since the model's files are the project's sources. A project made without `init`, or with another `build_root`, must keep that directory out of version control itself." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1383,7 +1383,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**What is said.** A successful `verify` lists the directory among its artifacts. A failed one ends its human output with one line, `statement blocks: ` and the directory. A run that writes no block says so and why in one line, `no statement blocks: ` and the reason, which is not given in JSON mode. The exit code and the diagnostics are the same with and without blocks." (nil String))
+      (cons "**No old verdict looks current.** `verify` removes the index of an earlier run as soon as the project is loaded, before it checks a source, under the mutation lock (§21.8); without one it creates nothing. It writes the new index last, in one move, after every block is there. So a run that fails early, is stopped, or writes no block leaves no index, while older blocks stay, each true of the model it names. An index that cannot be removed is the reason the run gives. When the configuration itself cannot be read, the directory is not known and the index stays, and the sources can change after a run, so a reader compares the index with the model in front of it. A shard of §9.4 neither writes nor removes the index; the whole run and the join do." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1397,7 +1397,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "**Scope.** Only a language-1.2 project whose modules are all its own has statement blocks. A project of an earlier language is told to move to language 1.2, and a project that uses a source package (§10.5) is told which. A theorem of a core module has no statement ID and no block." (nil String))
+      (cons "**What is said.** A successful `verify` lists the directory among its artifacts. A failed one ends its human output with one line, `statement blocks: ` and the directory. A run that writes no block says so and why in one line, `no statement blocks: ` and the reason, which is not given in JSON mode. The exit code and the diagnostics are the same with and without blocks." (nil String))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []
@@ -1407,6 +1407,20 @@ definition{
 
 definition{
   name: i0105,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
+    arguments: [
+      (cons "**Scope.** Only a language-1.2 project whose modules are all its own has statement blocks. A project of an earlier language is told to move to language 1.2, and a project that uses a source package (§10.5) is told which. A theorem of a core module has no statement ID and no block." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0106,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
