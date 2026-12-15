@@ -1,7 +1,8 @@
 <div align="center">
-  <img src="assets/readme-banner-PLACEHOLDER.png" alt="LexLean provisional artwork: formal reasoning, placeholder not approved" width="100%">
-
-  <p><em>Illustrative placeholder artwork, pending UOR Foundation brand approval.</em></p>
+  <picture>
+    <source srcset="assets/readme-banner.webp" type="image/webp">
+    <img src="assets/readme-banner.png" alt="LexLean: language to Lean proof checking" width="100%">
+  </picture>
 
   <p><strong>One carefully defined source for readable documentation and code that can be checked.</strong></p>
 </div>
@@ -36,6 +37,7 @@ actually verify. Unsupported input or missing evidence must remain visible.
 
 ## Start here
 
+- [Architecture](ARCHITECTURE_INDEX.md) and [governance](GOVERNANCE.md) explain where to find implementation evidence and who reviews changes.
 - [What it does](#what-it-does): understand the compiler and its verification path
 - [Install](#install): get a supported toolchain and run the commands
 - [The literal example](#the-literal-example): read an actual source document
