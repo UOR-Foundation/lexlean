@@ -1,0 +1,13 @@
+\begin{lexlean}{App}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\title{Text application model}
+\begin{semanticmodule}
+theorem{name: holds, parameters: [], statement: ((2 + 2) = 4), proof: decide{}, axioms: []}
+
+theorem{name: fails, parameters: [], statement: ((2 + 2) = 5), proof: decide{}, axioms: []}
+
+theorem{name: open_claim, parameters: [n : Nat], statement: ((n + 1) = n), proof: decide{}, axioms: []}
+\end{semanticmodule}
+\end{lexlean}

@@ -1,0 +1,85 @@
+# A trial, not part of the gate and not for merging: the Windows program of a
+# finished build, held to its SHA-256, gives five answers fixed beforehand. It
+# writes nothing back.
+name: trial windows proofs
+
+on:
+  push:
+    branches: [trial/windows-proofs]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  proofs:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      LEXLEAN_VERIFY_WIDTH: "1"
+      LEXLEAN_VERIFY_MEMORY_KIB: "3145728"
+      PYTHONUTF8: "1"
+    steps:
+      - name: Keep every file's bytes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Which build
+        id: program
+        run: cat .github/trial/windows/program.env | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bin-x86_64-pc-windows-msvc
+          run-id: ${{ steps.program.outputs.RUN }}
+          github-token: ${{ github.token }}
+          path: program
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          cygpath -w "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Five answers
+        env:
+          SHA256: ${{ steps.program.outputs.SHA256 }}
+        run: |
+          set -euo pipefail
+          here=$(cygpath -m "$PWD")
+          set_aside=.github/trial/windows
+          exe=$(find program -name lexlean.exe)
+          [ "$(wc -l <<< "$exe")" = 1 ] || { echo "::error::not one lexlean.exe"; exit 1; }
+          echo "${SHA256:?} *$exe" | sha256sum -c -
+          sha256sum "$exe" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The program, its languages and its Lean: the same report as fixed beforehand.
+          "$exe" --version | tr -d '\r' | diff "$set_aside/version.txt" -
+          (cd examples/production && lean --version) | tee -a "$GITHUB_STEP_SUMMARY" | grep -F 'version 4.32.2,'
+          t=$(cygpath -u "$RUNNER_TEMP")/w
+          long=$t/long-folder-name-for-the-windows-path-test/another-long-folder-name-for-it
+          mkdir -p "$long"
+          one() { # name, kind, source folder, place, seconds, GB free to start; 6 GB stays free, as where it ran before
+            mkdir -p "$4"
+            cp -r "$3/." "$4/"
+            [ ! -e "$4/.lexlean" ] || { echo "::error::old output in $1"; exit 1; }
+            echo "== $1, a $(cygpath -w "$4" | tr -d '\n' | wc -c)-character path" | tee -a "$GITHUB_STEP_SUMMARY"
+            python -I "$set_aside/watched.py" "$5" 6 "$6" "$(cygpath -m "$4")" "$here/$1.json" "$here/$1.err.txt" "$here/$exe" verify --diagnostic-format json | tee -a "$GITHUB_STEP_SUMMARY" \
+              || { echo "::error::$1 was not measured, neither a pass nor a fail"; cat "$1.err.txt" || true; exit 1; }
+            python -I "$set_aside/check.py" "$2" "$1.json" "$(cygpath -m "$4")" | tee -a answers.txt "$GITHUB_STEP_SUMMARY" \
+              || { echo "::error::$1 gave another answer"; cat "$1.err.txt"; exit 1; }
+          }
+          one true-short p6b "$set_aside/p6b" "$t/b" 900 7
+          one three-short p6 "$set_aside/p6" "$t/a" 900 7
+          # Planted: the folder with a false claim, judged as if all were true, must be refused.
+          if python -I "$set_aside/check.py" p6b three-short.json "$(cygpath -m "$t/a")" > planted.txt; then
+            echo "::error::the planted wrong answer passed"; exit 1
+          fi
+          grep -F 'DIFFERENT FROM EXPECTED: not verified' planted.txt
+          echo "planted wrong answer: refused" | tee -a "$GITHUB_STEP_SUMMARY"
+          one true-long p6b "$set_aside/p6b" "$long/b" 900 7
+          one three-long p6 "$set_aside/p6" "$long/a" 900 7
+          one production prod examples/production "$t/p" 3600 8
+          [ "$(grep -cE '^(p6|p6b|prod) PASS ' answers.txt)" = 5 ] || { echo "::error::not five answers"; exit 1; }
+          echo "five of five as fixed beforehand" | tee -a "$GITHUB_STEP_SUMMARY"

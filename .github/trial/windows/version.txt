@@ -1,0 +1,8 @@
+lexlean 0.4.0
+language 1.0
+compiler-semantics blake3:dd60bf9504d256f93ec859895350076f249c1fbdbc5832b4ae2ba2288d515e96
+language 1.1
+compiler-semantics blake3:4c9d89866a2c1accb6a3a21020d4e787e8441b9ce4802e87dcf12d51a90ded09
+language 1.2
+compiler-semantics blake3:36cb83e78814c62149cbd48f8eb7382fa08d95f10a5d17e6282c19eb90dd89c6
+lean-toolchain leanprover/lean4:v4.32.2
