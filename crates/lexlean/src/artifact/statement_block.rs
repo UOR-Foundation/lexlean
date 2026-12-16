@@ -108,8 +108,6 @@ pub struct Proof {
     /// The κ-label LexLean computes of the attestation. It is an alias: it is
     /// not the digest of this block, and no link is made from it.
     pub lexlean_label: Kappa,
-    /// A SHA-256 identity an earlier format gave the claim, if any.
-    pub legacy_sha256: Option<[u8; 32]>,
 }
 
 /// Whose statement a block holds: a claim of the author's, or the negation
@@ -289,9 +287,6 @@ impl Statement {
             Verdict::Proved(proof) => {
                 fields.push(("verdict", text("proved")));
                 fields.push(("lexlean_label", text(proof.lexlean_label.as_str())));
-                if let Some(digest) = &proof.legacy_sha256 {
-                    fields.push(("legacy_sha256", octets(digest)));
-                }
             }
             Verdict::Refuted(refutation) => {
                 if refutation.claim != negation(&self.claim) {
@@ -487,7 +482,6 @@ mod tests {
     fn proved(pair: &str) -> Verdict {
         Verdict::Proved(Proof {
             lexlean_label: label(pair),
-            legacy_sha256: None,
         })
     }
 
@@ -591,17 +585,14 @@ mod tests {
                 &negation(claim),
                 Verdict::Proved(Proof {
                     lexlean_label: label("cd"),
-                    legacy_sha256: Some(digest_from_hex(
-                        "d66fab0fea0c5aaca348d1cc1c1c6def749ffc80f4b5c8d9d5d19df8204543b7",
-                    )),
                 }),
             )
         };
         let block = without_subject(&negated);
         assert_block(
             &block,
-            390,
-            "0bfdd6b05ce27952c0532d772b4ec321e7a5eeabdda278b67e1d88450290971e",
+            342,
+            "78922fbb335447f01ecb5b73009353bbda271917bce8e03711eb0cd4448221f1",
         );
         let refutation = Refutation {
             block: block.link,
@@ -612,7 +603,7 @@ mod tests {
         assert_block(
             &without_subject(&statement(claim, Verdict::Refuted(refutation))),
             221,
-            "e957df7e6683a0ffaedf5f98423cdd2a2197d829bff84e83956e53e73299f94b",
+            "d1750393d6453e877015b18780b41eacc3b997c3d5019fc748961a427d40c543",
         );
     }
 
@@ -699,7 +690,6 @@ mod tests {
         let label = |claim: &str| {
             Verdict::Proved(Proof {
                 lexlean_label: hashed(&format!("label {claim}")),
-                legacy_sha256: None,
             })
         };
         let stated = |name: &str, claim: &str, verdict| Statement {

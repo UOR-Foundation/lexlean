@@ -383,7 +383,6 @@ pub fn files(
 fn proof(attestation: Kappa) -> Verdict {
     Verdict::Proved(Proof {
         lexlean_label: attestation,
-        legacy_sha256: None,
     })
 }
 
