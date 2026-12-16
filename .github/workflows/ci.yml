@@ -1696,7 +1696,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [producer, lower, core, print, validate, moves]
+        lane: [producer, lower, core, print, printer, validate, reader, moves]
     runs-on: windows-2022
     timeout-minutes: 240
     steps:
@@ -1764,7 +1764,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [producer, lower, core, print, validate, moves]
+        lane: [producer, lower, core, print, printer, validate, reader, moves]
     runs-on: macos-15
     timeout-minutes: 240
     steps:
@@ -1834,7 +1834,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [producer, lower, core, print, validate, moves]
+        lane: [producer, lower, core, print, printer, validate, reader, moves]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
     # Two test threads on `moves`, four (the runner's cores) elsewhere. `moves`

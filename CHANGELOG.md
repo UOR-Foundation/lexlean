@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- The host lanes of CI gain two, `printer` (the part `bootstrap-print`, BS-06) and `reader` (the parts
+  `bootstrap-semantic-read` and `bootstrap-core-read`, BS-37 and BS-40), taken from `print` and `validate`:
+  on the Intel host BS-06 ran 3 h 33 min beside 23 other cases and the lane was cut at its 240-minute
+  bound with 16 cases unrun, and `validate` ended 7 minutes under it. No case, assertion or bound changes.
 - The conformance harnesses give rustc a 256 MiB stack, up from 64 MiB: on the macOS 15.8.3 Intel
   runner image rustc stopped with SIGBUS deep in its parser's recursion on the generated harnesses of
   `BS-38`, `BS-39` and `SL-05`, so the Intel lanes failed. No output changes.
