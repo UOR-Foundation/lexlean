@@ -11,6 +11,7 @@ mod authoring_notation;
 mod binder_arm;
 mod bootstrap;
 mod imperative_core;
+mod js_std;
 pub(crate) use bootstrap::check_bs07_certificate_budget;
 /// The performance of the certified components against their oracles (#277).
 pub use bootstrap::perf as bootstrap_perf;
