@@ -2881,11 +2881,11 @@ pub(crate) fn run(id: &str) {
                 for (from, to) in [
                     (
                         format!(
-                            "lane: [producer, lower, core, print, validate, moves]\n    runs-on: {}\n",
+                            "lane: [producer, lower, core, print, printer, validate, reader, moves]\n    runs-on: {}\n",
                             host.runner
                         ),
                         format!(
-                            "lane: [producer, lower, core, print, validate]\n    runs-on: {}\n",
+                            "lane: [producer, lower, core, print, printer, validate, reader]\n    runs-on: {}\n",
                             host.runner
                         ),
                     ),
