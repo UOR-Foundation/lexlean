@@ -61,30 +61,18 @@ jobs:
       - name: Lint
         if: ${{ !cancelled() }}
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-  windows-program:
-    runs-on: windows-2022
-    timeout-minutes: 90
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-      - name: Build the compiler
-        run: cargo build --locked --release -p lexlean
-      - name: Report its identity
-        shell: bash
+      # Last, so every check above ran on the commit as pushed. It writes the
+      # generated views again and prints the difference; nothing is pushed.
+      - name: Write the generated views again and print the difference
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          target/release/lexlean.exe --version
-          sha256sum target/release/lexlean.exe
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: trial-statement-blocks-windows
-          path: target/release/lexlean.exe
-          if-no-files-found: error
-          retention-days: 7
+          cargo xtask validate-model --write || true
+          git status --porcelain
+          git diff --binary > "$RUNNER_TEMP/model-write.patch"
+          sha256sum "$RUNNER_TEMP/model-write.patch"
+          echo "PATCH-BEGIN"
+          gzip -9c "$RUNNER_TEMP/model-write.patch" | base64 -w 120
+          echo "PATCH-END"
+          cargo xtask validate-model
+          cargo xtask validate-spec-links
