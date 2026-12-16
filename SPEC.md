@@ -13329,7 +13329,7 @@ Every row below is normative, has honesty level `build`, and is projected byte-f
 | `IC-03` | `imperative-core` | The generic printer prints a core program from a language module's rows alone: over the `ts-std` module it reproduces the hand-written `ts-std` printer byte for byte on every committed fixture that printer renders. | §17.24 |
 | `IC-04` | `imperative-core` | A printed core function is cached under the κ-label of its language module, of the program's records and function-type heap bits, of its index, and of the core function: printing a program twice gives the same bytes and the same provenance, each provenance range is exactly its function's text, and changing a record's heap bit changes every key. | §17.24 |
 
-**Total required capability IDs:** 577.
+**Total required capability IDs:** 578.
 
 No row may be downgraded to `some-true` or `open`. Upstream Lean facts are ledger/authority rows, not substitutions for these build behaviors.
 
