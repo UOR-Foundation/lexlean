@@ -76,3 +76,30 @@ jobs:
           echo "PATCH-END"
           cargo xtask validate-model
           cargo xtask validate-spec-links
+
+  windows-program:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Build the compiler
+        run: cargo build --locked --release -p lexlean
+      - name: Report its identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          target/release/lexlean.exe --version
+          sha256sum target/release/lexlean.exe
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: trial-statement-blocks-windows
+          path: target/release/lexlean.exe
+          if-no-files-found: error
+          retention-days: 7
