@@ -656,8 +656,9 @@ fn no_parameter_captures_a_name_of_its_claim() {
                 "{before}theorem{{\n  name: clash,\n{types}  parameters: [{parameters}],\n  statement: {statement},\n  proof: reflexivity{{}},\n  axioms: []\n}}\n\n"
             )),
         );
+        project.relock();
         let (exit, _, stderr) = project.cli(&["check"]);
-        assert_eq!(exit, 1, "{parameters}");
+        assert_eq!(exit, 1, "{parameters}: {stderr}");
         assert!(
             stderr.contains("LLT4001") && stderr.contains(refused),
             "{parameters}: {stderr}"
