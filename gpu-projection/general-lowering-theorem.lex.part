@@ -1,0 +1,117 @@
+theorem{
+  name: lowering_preserves_meaning,
+  parameters: [machine : Gpu.Ir::Machine, expr : Gpu.Ir::Expr],
+  statement: ((Gpu.Target::run machine (Gpu.Target::lower expr)) = (Gpu.Ir::eval machine expr)),
+  proof: induction{
+    branches: [
+      {
+        proof: simplify{definitions: [Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run, Gpu.Word::word]},
+        binders: [value],
+        constructor: lit
+      },
+      {
+        proof: simplify{definitions: [Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [],
+        constructor: px
+      },
+      {
+        proof: simplify{definitions: [Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [],
+        constructor: py
+      },
+      {
+        proof: simplify{definitions: [Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [],
+        constructor: inv
+      },
+      {
+        proof: simplify{definitions: [Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [slot],
+        constructor: uni
+      },
+      {
+        proof: simplify{definitions: [Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [slot],
+        constructor: local
+      },
+      {
+        proof: simplify{definitions: [indexHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [buffer, index, indexHyp],
+        constructor: load
+      },
+      {
+        proof: simplify{definitions: [xHyp, yHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [x, y, xHyp, yHyp],
+        constructor: texel
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: add
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: sub
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: mul
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: divNz
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: band
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: bor
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: bxor
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: min
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: max
+      },
+      {
+        proof: simplify{definitions: [leftHyp, rightHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [left, right, leftHyp, rightHyp],
+        constructor: less
+      },
+      {
+        proof: simplify{definitions: [valueHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [value, amount, valueHyp],
+        constructor: shl
+      },
+      {
+        proof: simplify{definitions: [valueHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [value, amount, valueHyp],
+        constructor: shr
+      },
+      {
+        proof: simplify{definitions: [conditionHyp, noHyp, yesHyp, Gpu.Ir::eval, Gpu.Target::lower, Gpu.Target::run]},
+        binders: [condition, yes, no, conditionHyp, yesHyp, noHyp],
+        constructor: select
+      }
+    ],
+    generalizing: [],
+    scrutinee: expr
+  },
+  axioms: [propext]
+}

@@ -1,0 +1,215 @@
+\begin{lexlean}{Gpu.Looks}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\importmodule{Gpu.Gradient}
+\importmodule{Gpu.Solid}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{
+  name: glowTokens,
+  parameters: [variant : Nat, gamut : Nat],
+  result: (List Nat),
+  body: (if (variant =? 0) then (if (gamut =? 0) then (cons 5397 (cons 4883 (cons 4626 (cons 15163 (cons 9766 (cons 7710 (cons 28784 (cons 14135 (cons 9252 (cons 48059 (cons 14135 (cons 2827 (cons 62451 (cons 37779 (cons 29555 (cons 59881 (cons 15163 (cons 257 (nil Nat))))))))))))))))))) else (cons 5309 (cons 4901 (cons 4659 (cons 14366 (cons 9996 (cons 8061 (cons 26875 (cons 14907 (cons 10383 (cons 44346 (cons 16796 (cons 8175 (cons 59032 (cons 38942 (cons 31198 (cons 55197 (cons 19135 (cons 9167 (nil Nat)))))))))))))))))))) else (if (variant =? 1) then (if (gamut =? 0) then (cons 62451 (cons 62451 (cons 61166 (cons 60138 (cons 59881 (cons 57825 (cons 62965 (cons 58339 (cons 56797 (cons 58596 (cons 44975 (cons 40349 (cons 60652 (cons 24672 (cons 12850 (cons 48059 (cons 14135 (cons 2827 (nil Nat))))))))))))))))))) else (cons 62451 (cons 62451 (cons 61282 (cons 60092 (cons 59890 (cons 58017 (cons 62177 (cons 58500 (cons 57023 (cons 56487 (cons 45515 (cons 41107 (cons 56363 (cons 26955 (cons 16541 (cons 44346 (cons 16796 (cons 8175 (nil Nat)))))))))))))))))))) else (if (variant =? 2) then (if (gamut =? 0) then (cons 5397 (cons 4883 (cons 4626 (cons 7710 (cons 7196 (cons 6939 (cons 21588 (cons 21074 (cons 20560 (cons 30069 (cons 29555 (cons 29041 (cons 54998 (cons 54484 (cons 53970 (cons 59881 (cons 15163 (cons 257 (nil Nat))))))))))))))))))) else (cons 5309 (cons 4901 (cons 4659 (cons 7621 (cons 7214 (cons 6972 (cons 21498 (cons 21091 (cons 20616 (cons 29979 (cons 29572 (cons 29097 (cons 54907 (cons 54501 (cons 54025 (cons 55197 (cons 19135 (cons 9167 (nil Nat)))))))))))))))))))) else (cons 0 (nil Nat)))))
+}
+
+definition{
+  name: facetTokens,
+  parameters: [variant : Nat, gamut : Nat],
+  result: (List Nat),
+  body: (if (variant =? 0) then (if (gamut =? 0) then (cons 4626 (cons 4369 (cons 4112 (cons 59881 (cons 15163 (cons 257 (cons 27499 (cons 26214 (cons 24672 (cons 15163 (cons 14392 (cons 13878 (cons 59881 (cons 15163 (cons 257 (cons 65535 (cons 45746 (cons 31354 (cons 62451 (cons 37779 (cons 29555 (nil Nat)))))))))))))))))))))) else (cons 4581 (cons 4378 (cons 4140 (cons 55197 (cons 19135 (cons 9167 (cons 27276 (cons 26258 (cons 24839 (cons 15029 (cons 14418 (cons 13939 (cons 55197 (cons 19135 (cons 9167 (cons 62611 (cons 46587 (cons 33636 (cons 59032 (cons 38942 (cons 31198 (nil Nat))))))))))))))))))))))) else (if (variant =? 1) then (if (gamut =? 0) then (cons 62451 (cons 62451 (cons 61166 (cons 60652 (cons 24672 (cons 12850 (cons 43176 (cons 41891 (cons 39321 (cons 53970 (cons 53713 (cons 51400 (cons 59881 (cons 15163 (cons 257 (cons 12336 (cons 11051 (cons 10280 (cons 58596 (cons 44975 (cons 40349 (nil Nat)))))))))))))))))))))) else (cons 62451 (cons 62451 (cons 61282 (cons 56363 (cons 26955 (cons 16541 (cons 42951 (cons 41934 (cons 39584 (cons 53924 (cons 53722 (cons 51617 (cons 55197 (cons 19135 (cons 9167 (cons 12119 (cons 11096 (cons 10376 (cons 56487 (cons 45515 (cons 41107 (nil Nat))))))))))))))))))))))) else (if (variant =? 2) then (if (gamut =? 0) then (cons 4626 (cons 4369 (cons 4112 (cons 41891 (cons 41120 (cons 40606 (cons 21588 (cons 21074 (cons 20560 (cons 11308 (cons 10794 (cons 10280 (cons 54998 (cons 54484 (cons 53970 (cons 41891 (cons 41120 (cons 40606 (cons 59881 (cons 15163 (cons 257 (nil Nat)))))))))))))))))))))) else (cons 4581 (cons 4378 (cons 4140 (cons 41755 (cons 41146 (cons 40666 (cons 21498 (cons 21091 (cons 20616 (cons 11219 (cons 10811 (cons 10337 (cons 54907 (cons 54501 (cons 54025 (cons 41755 (cons 41146 (cons 40666 (cons 55197 (cons 19135 (cons 9167 (nil Nat))))))))))))))))))))))) else (cons 0 (nil Nat)))))
+}
+
+definition{
+  name: ribbonTokens,
+  parameters: [variant : Nat, gamut : Nat],
+  result: (List Nat),
+  body: (if (variant =? 0) then (if (gamut =? 0) then (cons 62451 (cons 62451 (cons 61166 (cons 62965 (cons 58339 (cons 56797 (cons 65535 (cons 45746 (cons 31354 (cons 60652 (cons 24672 (cons 12850 (cons 59881 (cons 15163 (cons 257 (cons 62451 (cons 37779 (cons 29555 (nil Nat))))))))))))))))))) else (cons 62451 (cons 62451 (cons 61282 (cons 62177 (cons 58500 (cons 57023 (cons 62611 (cons 46587 (cons 33636 (cons 56363 (cons 26955 (cons 16541 (cons 55197 (cons 19135 (cons 9167 (cons 59032 (cons 38942 (cons 31198 (nil Nat)))))))))))))))))))) else (if (variant =? 1) then (if (gamut =? 0) then (cons 5397 (cons 4883 (cons 4626 (cons 28784 (cons 14135 (cons 9252 (cons 48059 (cons 14135 (cons 2827 (cons 59881 (cons 15163 (cons 257 (cons 65535 (cons 45746 (cons 31354 (cons 62451 (cons 37779 (cons 29555 (nil Nat))))))))))))))))))) else (cons 5309 (cons 4901 (cons 4659 (cons 26875 (cons 14907 (cons 10383 (cons 44346 (cons 16796 (cons 8175 (cons 55197 (cons 19135 (cons 9167 (cons 62611 (cons 46587 (cons 33636 (cons 59032 (cons 38942 (cons 31198 (nil Nat)))))))))))))))))))) else (if (variant =? 2) then (if (gamut =? 0) then (cons 62451 (cons 62451 (cons 61166 (cons 57568 (cons 57311 (cons 54998 (cons 43176 (cons 41891 (cons 39321 (cons 27499 (cons 26214 (cons 24672 (cons 59881 (cons 15163 (cons 257 (cons 58596 (cons 44975 (cons 40349 (nil Nat))))))))))))))))))) else (cons 62451 (cons 62451 (cons 61282 (cons 57522 (cons 57320 (cons 55215 (cons 42951 (cons 41934 (cons 39584 (cons 27276 (cons 26258 (cons 24839 (cons 55197 (cons 19135 (cons 9167 (cons 56487 (cons 45515 (cons 41107 (nil Nat)))))))))))))))))))) else (cons 0 (nil Nat)))))
+}
+
+definition{
+  name: tone,
+  parameters: [values : (List Nat), index : Nat, lane : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::num (Gpu.Word::nth values ((prim multiply index 3 : Nat) + lane)))
+}
+
+definition{
+  name: ramp,
+  parameters: [value : Gpu.Ir::Expr, start : Nat, width : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::minus (Gpu.Gradient::most value (Gpu.Gradient::num start)) (Gpu.Gradient::num start)) 12) (Gpu.Gradient::num width)))
+}
+
+definition{
+  name: share,
+  parameters: [extent : Nat, part : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc extent) (Gpu.Gradient::num part)) 12)
+}
+
+definition{
+  name: mix,
+  parameters: [under : Gpu.Ir::Expr, top : Gpu.Ir::Expr, alpha : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::down (Gpu.Gradient::plus (Gpu.Gradient::times under (Gpu.Gradient::minus (Gpu.Gradient::num 4096) (Gpu.Gradient::loc alpha))) (Gpu.Gradient::times top (Gpu.Gradient::loc alpha))) 12)
+}
+
+definition{
+  name: layer,
+  parameters: [under : Nat, alpha : Nat, r : Gpu.Ir::Expr, g : Gpu.Ir::Expr, b : Gpu.Ir::Expr],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (mix (Gpu.Gradient::loc under) r alpha) (cons (mix (Gpu.Gradient::loc (under + 1)) g alpha) (cons (mix (Gpu.Gradient::loc (under + 2)) b alpha) (nil Gpu.Ir::Expr))))
+}
+
+definition{
+  name: flat,
+  parameters: [under : Nat, alpha : Nat, values : (List Nat), index : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (layer under alpha (tone values index 0) (tone values index 1) (tone values index 2))
+}
+
+definition{
+  name: dither,
+  parameters: [bits : Nat, slot : Nat, bayer : Nat],
+  result: Gpu.Ir::Expr,
+  body: (if (bits =? 8) then (Gpu.Gradient::least (Gpu.Gradient::num 255) (Gpu.Gradient::down (Gpu.Gradient::plus (Gpu.Gradient::loc slot) (Gpu.Gradient::plus (Gpu.Gradient::up (Gpu.Gradient::loc bayer) 2) (Gpu.Gradient::num 2))) 8)) else (Gpu.Gradient::least (Gpu.Gradient::num 65535) (Gpu.Gradient::plus (Gpu.Gradient::loc slot) (Gpu.Gradient::loc bayer))))
+}
+
+definition{
+  name: finish,
+  parameters: [colour : Nat, bayer : Nat, bits : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (ctor Gpu.Ir::Expr.texel (Gpu.Gradient::mask (ctor Gpu.Ir::Expr.px) (Gpu.Gradient::num 7)) (Gpu.Gradient::mask (ctor Gpu.Ir::Expr.py) (Gpu.Gradient::num 7))) (cons (dither bits colour bayer) (cons (dither bits (colour + 1) bayer) (cons (dither bits (colour + 2) bayer) (nil Gpu.Ir::Expr)))))
+}
+
+
+definition{
+  name: tent,
+  parameters: [point : Nat, width : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::minus (Gpu.Gradient::num width) (Gpu.Gradient::least (Gpu.Gradient::num width) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 30) (Gpu.Gradient::num point))))
+}
+
+definition{
+  name: stops,
+  parameters: [values : (List Nat), lane : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::over (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 31) (tone values 1 lane)) (Gpu.Gradient::times (Gpu.Gradient::loc 32) (tone values 2 lane))) (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 33) (tone values 3 lane)) (Gpu.Gradient::times (Gpu.Gradient::loc 34) (tone values 4 lane))) (Gpu.Gradient::times (Gpu.Gradient::loc 35) (tone values 5 lane)))) (Gpu.Gradient::loc 36))
+}
+
+definition{
+  name: glowField,
+  parameters: [],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 2) 12) (Gpu.Gradient::loc 4)) (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 1) 12) (Gpu.Gradient::loc 3)) (cons (Gpu.Gradient::phase 1 0) (cons (Gpu.Gradient::fold 8) (cons (Gpu.Gradient::smooth 9) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 3) (Gpu.Gradient::plus (Gpu.Gradient::num 1984) (Gpu.Gradient::down (Gpu.Gradient::loc 10) 5))) 12) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 4) (Gpu.Gradient::plus (Gpu.Gradient::num 1250) (Gpu.Gradient::down (Gpu.Gradient::loc 10) 4))) 12) (cons (Gpu.Gradient::absdiff (Gpu.Gradient::loc 1) (Gpu.Gradient::loc 11)) (cons (Gpu.Gradient::absdiff (Gpu.Gradient::loc 2) (Gpu.Gradient::loc 12)) (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 13) 12) (Gpu.Gradient::num 1300)) (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 14) 12) (Gpu.Gradient::num 1150)) (cons (Gpu.Gradient::down (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 15) (Gpu.Gradient::loc 15)) (Gpu.Gradient::times (Gpu.Gradient::loc 16) (Gpu.Gradient::loc 16))) 12) (cons (ramp (Gpu.Gradient::loc 17) 2600 9400) (cons (Gpu.Gradient::smooth 18) (cons (ramp (Gpu.Gradient::loc 6) 300 1900) (cons (Gpu.Gradient::smooth 20) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 19) (Gpu.Gradient::loc 21)) 12) (nil Gpu.Ir::Expr))))))))))))))))))
+}
+
+definition{
+  name: glowPointer,
+  parameters: [],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::uni 3) 12) (Gpu.Gradient::loc 0)) (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::uni 4) 12) (Gpu.Gradient::loc 0)) (cons (Gpu.Gradient::distance2 23 24) (cons (Gpu.Gradient::falloff 25) (cons (Gpu.Gradient::times (Gpu.Gradient::square12 26) (Gpu.Gradient::uni 5)) (cons (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::plus (Gpu.Gradient::loc 22) (Gpu.Gradient::down (Gpu.Gradient::loc 27) 2))) (nil Gpu.Ir::Expr)))))))
+}
+
+definition{
+  name: glowColour,
+  parameters: [values : (List Nat)],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (Gpu.Gradient::down (Gpu.Gradient::absdiff (Gpu.Gradient::loc 7) (Gpu.Gradient::num 2048)) 2) (cons (Gpu.Gradient::minus (Gpu.Gradient::most (Gpu.Gradient::loc 6) (Gpu.Gradient::loc 29)) (Gpu.Gradient::loc 29)) (cons (tent 0 1400) (cons (tent 1400 1400) (cons (tent 2300 1400) (cons (tent 3100 1400) (cons (tent 4096 1400) (cons (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::loc 31) (Gpu.Gradient::loc 32)) (Gpu.Gradient::plus (Gpu.Gradient::loc 33) (Gpu.Gradient::loc 34))) (Gpu.Gradient::loc 35)) (cons (stops values 0) (cons (stops values 1) (cons (stops values 2) (cons (mix (tone values 0 0) (Gpu.Gradient::loc 37) 28) (cons (mix (tone values 0 1) (Gpu.Gradient::loc 38) 28) (cons (mix (tone values 0 2) (Gpu.Gradient::loc 39) 28) (nil Gpu.Ir::Expr)))))))))))))))
+}
+
+definition{
+  name: glow,
+  parameters: [variant : Nat, gamut : Nat, bits : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (Gpu.Gradient::append (Gpu.Gradient::prologue) (Gpu.Gradient::append (glowField) (Gpu.Gradient::append (glowPointer) (Gpu.Gradient::append (glowColour (glowTokens variant gamut)) (finish 40 43 bits)))))
+}
+
+definition{
+  name: edge,
+  parameters: [inside : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::up (Gpu.Gradient::least (Gpu.Gradient::num 4) inside) 10))
+}
+
+definition{
+  name: ring,
+  parameters: [cx : Gpu.Ir::Expr, cy : Gpu.Ir::Expr, half : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::times (ctor Gpu.Ir::Expr.less (Gpu.Gradient::absdiff (Gpu.Gradient::most (Gpu.Gradient::absdiff (Gpu.Gradient::loc 1) cx) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 2) cy)) (Gpu.Gradient::num half)) (Gpu.Gradient::num 3)) (Gpu.Gradient::num 1))
+}
+
+definition{
+  name: strut,
+  parameters: [cornerX : Gpu.Ir::Expr, cornerY : Gpu.Ir::Expr, offset : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::times (ctor Gpu.Ir::Expr.less (Gpu.Gradient::absdiff (Gpu.Gradient::plus (Gpu.Gradient::loc 1) (Gpu.Gradient::loc 2)) (Gpu.Gradient::plus cornerX cornerY)) (Gpu.Gradient::num 3)) (ctor Gpu.Ir::Expr.less (Gpu.Gradient::minus (Gpu.Gradient::loc 1) cornerX) (Gpu.Gradient::num offset)))
+}
+
+definition{
+  name: cube,
+  parameters: [fx : Nat, fy : Nat, half : Nat, offset : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::most (Gpu.Gradient::most (ring (Gpu.Gradient::loc fx) (Gpu.Gradient::loc fy) half) (ring (Gpu.Gradient::plus (Gpu.Gradient::loc fx) (Gpu.Gradient::num offset)) (Gpu.Gradient::minus (Gpu.Gradient::loc fy) (Gpu.Gradient::num offset)) half)) (Gpu.Gradient::most (Gpu.Gradient::most (strut (Gpu.Gradient::minus (Gpu.Gradient::loc fx) (Gpu.Gradient::num half)) (Gpu.Gradient::minus (Gpu.Gradient::loc fy) (Gpu.Gradient::num half)) offset) (strut (Gpu.Gradient::plus (Gpu.Gradient::loc fx) (Gpu.Gradient::num half)) (Gpu.Gradient::minus (Gpu.Gradient::loc fy) (Gpu.Gradient::num half)) offset)) (Gpu.Gradient::most (strut (Gpu.Gradient::minus (Gpu.Gradient::loc fx) (Gpu.Gradient::num half)) (Gpu.Gradient::plus (Gpu.Gradient::loc fy) (Gpu.Gradient::num half)) offset) (strut (Gpu.Gradient::plus (Gpu.Gradient::loc fx) (Gpu.Gradient::num half)) (Gpu.Gradient::plus (Gpu.Gradient::loc fy) (Gpu.Gradient::num half)) offset))))
+}
+
+definition{
+  name: gem,
+  parameters: [gx : Nat, gy : Nat, size : Nat, spin : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (Gpu.Gradient::plus (Gpu.Gradient::absdiff (Gpu.Gradient::loc 1) (Gpu.Gradient::loc gx)) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 2) (Gpu.Gradient::loc gy))) (cons (edge (Gpu.Gradient::minus (Gpu.Gradient::num size) (Gpu.Gradient::least (Gpu.Gradient::loc (gx + 2)) (Gpu.Gradient::num size)))) (cons (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::num 1500) (Gpu.Gradient::times (ctor Gpu.Ir::Expr.less (Gpu.Gradient::loc 1) (Gpu.Gradient::minus (Gpu.Gradient::plus (Gpu.Gradient::loc gx) (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc spin) (Gpu.Gradient::num size)) 12)) (Gpu.Gradient::down (Gpu.Gradient::num size) 1))) (Gpu.Gradient::num 1500))) (Gpu.Gradient::plus (Gpu.Gradient::times (ctor Gpu.Ir::Expr.less (Gpu.Gradient::loc 2) (Gpu.Gradient::loc gy)) (Gpu.Gradient::num 800)) (Gpu.Gradient::times (ctor Gpu.Ir::Expr.less (Gpu.Gradient::loc (gx + 2)) (Gpu.Gradient::down (Gpu.Gradient::num size) 1)) (Gpu.Gradient::num 500))))) (nil Gpu.Ir::Expr))))
+}
+
+definition{
+  name: shaded,
+  parameters: [values : (List Nat), index : Nat, shade : Nat, lane : Nat],
+  result: Gpu.Ir::Expr,
+  body: (Gpu.Gradient::down (Gpu.Gradient::times (tone values index lane) (Gpu.Gradient::loc shade)) 12)
+}
+
+definition{
+  name: gemLayer,
+  parameters: [under : Nat, base : Nat, values : (List Nat), index : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (layer under (base + 3) (shaded values index (base + 4) 0) (shaded values index (base + 4) 1) (shaded values index (base + 4) 2))
+}
+
+definition{
+  name: facetScene,
+  parameters: [values : (List Nat)],
+  result: (List Gpu.Ir::Expr),
+  body: (Gpu.Gradient::append (cons (tone values 0 0) (cons (tone values 0 1) (cons (tone values 0 2) (cons (Gpu.Gradient::down (Gpu.Gradient::loc 3) 1) (cons (share 4 3000) (cons (Gpu.Gradient::minus (Gpu.Gradient::most (Gpu.Gradient::loc 2) (Gpu.Gradient::loc 10)) (Gpu.Gradient::loc 10)) (cons (ctor Gpu.Ir::Expr.less (Gpu.Gradient::loc 10) (Gpu.Gradient::loc 2)) (cons (Gpu.Gradient::over (Gpu.Gradient::num 1048576) (Gpu.Gradient::plus (Gpu.Gradient::loc 11) (Gpu.Gradient::num 1))) (cons (ctor Gpu.Ir::Expr.less (Gpu.Gradient::mask (Gpu.Gradient::plus (Gpu.Gradient::loc 13) (Gpu.Gradient::down (Gpu.Gradient::loc 5) 3)) (Gpu.Gradient::num 255)) (Gpu.Gradient::num 8)) (cons (Gpu.Solid::ratio (Gpu.Gradient::minus (Gpu.Gradient::loc 1) (Gpu.Gradient::loc 9)) (Gpu.Gradient::plus (Gpu.Gradient::loc 11) (Gpu.Gradient::num 1))) (cons (ctor Gpu.Ir::Expr.less (Gpu.Gradient::mask (Gpu.Gradient::loc 15) (Gpu.Gradient::num 1023)) (Gpu.Gradient::num 60)) (cons (ramp (Gpu.Gradient::loc 11) 0 900) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::times (Gpu.Gradient::loc 12) (Gpu.Gradient::most (Gpu.Gradient::loc 14) (Gpu.Gradient::loc 16))) (Gpu.Gradient::loc 17)) 1) (cons (mix (Gpu.Gradient::loc 6) (tone values 3 0) 18) (cons (mix (Gpu.Gradient::loc 7) (tone values 3 1) 18) (cons (mix (Gpu.Gradient::loc 8) (tone values 3 2) 18) (cons (Gpu.Gradient::absdiff (Gpu.Gradient::loc 2) (Gpu.Gradient::loc 10)) (cons (Gpu.Gradient::absdiff (Gpu.Gradient::loc 1) (Gpu.Gradient::loc 9)) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::minus (Gpu.Gradient::num 700) (Gpu.Gradient::least (Gpu.Gradient::loc 22) (Gpu.Gradient::num 700))) (Gpu.Gradient::minus (Gpu.Gradient::num 2600) (Gpu.Gradient::least (Gpu.Gradient::loc 23) (Gpu.Gradient::num 2600)))) 11) (cons (mix (Gpu.Gradient::loc 19) (tone values 1 0) 24) (cons (mix (Gpu.Gradient::loc 20) (tone values 1 1) 24) (cons (mix (Gpu.Gradient::loc 21) (tone values 1 2) 24) (cons (share 4 2250) (cons (Gpu.Gradient::least (Gpu.Gradient::num 16000) (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 23) 12) (Gpu.Gradient::num 1500))) (cons (Gpu.Gradient::least (Gpu.Gradient::num 16000) (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::absdiff (Gpu.Gradient::loc 2) (Gpu.Gradient::loc 28)) 12) (Gpu.Gradient::num 300))) (cons (Gpu.Gradient::down (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 29) (Gpu.Gradient::loc 29)) (Gpu.Gradient::times (Gpu.Gradient::loc 30) (Gpu.Gradient::loc 30))) 12) (cons (Gpu.Gradient::times (Gpu.Gradient::minus (Gpu.Gradient::num 70) (Gpu.Gradient::least (Gpu.Gradient::absdiff (Gpu.Gradient::loc 31) (Gpu.Gradient::num 4096)) (Gpu.Gradient::num 70))) (Gpu.Gradient::num 40)) (cons (mix (Gpu.Gradient::loc 25) (tone values 2 0) 32) (cons (mix (Gpu.Gradient::loc 26) (tone values 2 1) 32) (cons (mix (Gpu.Gradient::loc 27) (tone values 2 2) 32) (nil Gpu.Ir::Expr))))))))))))))))))))))))))))))) (Gpu.Gradient::append (Gpu.Solid::solid (Gpu.Solid::icosahedron) 20 119 (Gpu.Gradient::plus (Gpu.Gradient::loc 9) (Gpu.Solid::fixed (Gpu.Gradient::times (Gpu.Gradient::loc 45) (Gpu.Gradient::num 1500)))) (Gpu.Gradient::plus (Gpu.Gradient::loc 28) (Gpu.Solid::fixed (Gpu.Gradient::times (Gpu.Gradient::loc 40) (Gpu.Gradient::num 300)))) (Gpu.Gradient::plus (Gpu.Gradient::num 3072) (Gpu.Solid::ratio (Gpu.Gradient::loc 40) (Gpu.Gradient::num 16384))) (Gpu.Gradient::mask (Gpu.Gradient::plus (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 5) (Gpu.Gradient::num 2)) 5) (Gpu.Gradient::num 0)) (Gpu.Gradient::num 4095)) 33 36 values 4) (Gpu.Gradient::append (Gpu.Solid::solid (Gpu.Solid::dodecahedron) 12 95 (Gpu.Gradient::plus (Gpu.Gradient::loc 9) (Gpu.Solid::fixed (Gpu.Gradient::times (Gpu.Gradient::loc 339) (Gpu.Gradient::num 1500)))) (Gpu.Gradient::plus (Gpu.Gradient::loc 28) (Gpu.Solid::fixed (Gpu.Gradient::times (Gpu.Gradient::loc 334) (Gpu.Gradient::num 300)))) (Gpu.Gradient::plus (Gpu.Gradient::num 3072) (Gpu.Solid::ratio (Gpu.Gradient::loc 334) (Gpu.Gradient::num 16384))) (Gpu.Gradient::mask (Gpu.Gradient::plus (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 5) (Gpu.Gradient::num 2)) 5) (Gpu.Gradient::num 1365)) (Gpu.Gradient::num 4095)) 327 330 values 5) (Gpu.Solid::solid (Gpu.Solid::tetrahedron) 4 60 (Gpu.Gradient::plus (Gpu.Gradient::loc 9) (Gpu.Solid::fixed (Gpu.Gradient::times (Gpu.Gradient::loc 529) (Gpu.Gradient::num 1500)))) (Gpu.Gradient::plus (Gpu.Gradient::loc 28) (Gpu.Solid::fixed (Gpu.Gradient::times (Gpu.Gradient::loc 524) (Gpu.Gradient::num 300)))) (Gpu.Gradient::plus (Gpu.Gradient::num 3072) (Gpu.Solid::ratio (Gpu.Gradient::loc 524) (Gpu.Gradient::num 16384))) (Gpu.Gradient::mask (Gpu.Gradient::plus (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 5) (Gpu.Gradient::num 2)) 5) (Gpu.Gradient::num 2730)) (Gpu.Gradient::num 4095)) 517 520 values 6))))
+}
+
+definition{
+  name: facet,
+  parameters: [variant : Nat, gamut : Nat, bits : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (Gpu.Gradient::append (Gpu.Gradient::prologue) (Gpu.Gradient::append (facetScene (facetTokens variant gamut)) (finish 603 606 bits)))
+}
+
+definition{
+  name: ribbonScene,
+  parameters: [values : (List Nat)],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 2) 12) (Gpu.Gradient::loc 4)) (cons (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 1) 12) (Gpu.Gradient::loc 3)) (cons (Gpu.Gradient::phase 1 0) (cons (Gpu.Gradient::fold 8) (cons (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::num 572) (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 6) (Gpu.Gradient::minus (Gpu.Gradient::num 8192) (Gpu.Gradient::loc 6))) 12) (Gpu.Gradient::num 2200)) 12)) (Gpu.Gradient::down (Gpu.Gradient::loc 9) 4)) (cons (Gpu.Gradient::plus (Gpu.Gradient::num 1700) (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 6) (Gpu.Gradient::num 900)) 12)) (cons (Gpu.Gradient::minus (Gpu.Gradient::most (Gpu.Gradient::loc 7) (Gpu.Gradient::loc 10)) (Gpu.Gradient::loc 10)) (cons (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 12) 12) (Gpu.Gradient::loc 11))) (cons (Gpu.Gradient::plus (Gpu.Gradient::loc 10) (Gpu.Gradient::loc 11)) (cons (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::loc 12) 12) (Gpu.Gradient::num 700))) (cons (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::over (Gpu.Gradient::up (Gpu.Gradient::minus (Gpu.Gradient::loc 14) (Gpu.Gradient::least (Gpu.Gradient::loc 7) (Gpu.Gradient::loc 14))) 12) (Gpu.Gradient::num 90))) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 15) (Gpu.Gradient::loc 16)) 12) (cons (Gpu.Gradient::mask (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 13) (Gpu.Gradient::num 3)) 2) (Gpu.Gradient::down (Gpu.Gradient::loc 6) 1)) (Gpu.Gradient::down (Gpu.Gradient::loc 5) 3)) (Gpu.Gradient::num 8191)) (cons (ctor Gpu.Ir::Expr.select (ctor Gpu.Ir::Expr.less (Gpu.Gradient::loc 18) (Gpu.Gradient::num 4096)) (Gpu.Gradient::loc 18) (Gpu.Gradient::minus (Gpu.Gradient::num 8191) (Gpu.Gradient::loc 18))) (cons (Gpu.Gradient::minus (Gpu.Gradient::num 1024) (Gpu.Gradient::least (Gpu.Gradient::num 1024) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 19) (Gpu.Gradient::num 0)))) (cons (Gpu.Gradient::minus (Gpu.Gradient::num 1024) (Gpu.Gradient::least (Gpu.Gradient::num 1024) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 19) (Gpu.Gradient::num 1024)))) (cons (Gpu.Gradient::minus (Gpu.Gradient::num 1024) (Gpu.Gradient::least (Gpu.Gradient::num 1024) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 19) (Gpu.Gradient::num 2048)))) (cons (Gpu.Gradient::minus (Gpu.Gradient::num 1024) (Gpu.Gradient::least (Gpu.Gradient::num 1024) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 19) (Gpu.Gradient::num 3072)))) (cons (Gpu.Gradient::minus (Gpu.Gradient::num 1024) (Gpu.Gradient::least (Gpu.Gradient::num 1024) (Gpu.Gradient::absdiff (Gpu.Gradient::loc 19) (Gpu.Gradient::num 4096)))) (cons (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::loc 20) (Gpu.Gradient::loc 21)) (Gpu.Gradient::plus (Gpu.Gradient::loc 22) (Gpu.Gradient::loc 23))) (Gpu.Gradient::loc 24)) (cons (Gpu.Gradient::over (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 20) (tone values 1 0)) (Gpu.Gradient::times (Gpu.Gradient::loc 21) (tone values 2 0))) (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 22) (tone values 3 0)) (Gpu.Gradient::times (Gpu.Gradient::loc 23) (tone values 4 0))) (Gpu.Gradient::times (Gpu.Gradient::loc 24) (tone values 5 0)))) (Gpu.Gradient::loc 25)) (cons (Gpu.Gradient::over (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 20) (tone values 1 1)) (Gpu.Gradient::times (Gpu.Gradient::loc 21) (tone values 2 1))) (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 22) (tone values 3 1)) (Gpu.Gradient::times (Gpu.Gradient::loc 23) (tone values 4 1))) (Gpu.Gradient::times (Gpu.Gradient::loc 24) (tone values 5 1)))) (Gpu.Gradient::loc 25)) (cons (Gpu.Gradient::over (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 20) (tone values 1 2)) (Gpu.Gradient::times (Gpu.Gradient::loc 21) (tone values 2 2))) (Gpu.Gradient::plus (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 22) (tone values 3 2)) (Gpu.Gradient::times (Gpu.Gradient::loc 23) (tone values 4 2))) (Gpu.Gradient::times (Gpu.Gradient::loc 24) (tone values 5 2)))) (Gpu.Gradient::loc 25)) (cons (Gpu.Gradient::absdiff (Gpu.Gradient::mask (Gpu.Gradient::plus (Gpu.Gradient::times (Gpu.Gradient::loc 13) (Gpu.Gradient::num 10)) (Gpu.Gradient::down (Gpu.Gradient::loc 5) 4)) (Gpu.Gradient::num 255)) (Gpu.Gradient::num 128)) (cons (Gpu.Gradient::least (Gpu.Gradient::num 4096) (Gpu.Gradient::plus (Gpu.Gradient::num 3750) (Gpu.Gradient::times (Gpu.Gradient::loc 29) (Gpu.Gradient::num 3)))) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 26) (Gpu.Gradient::loc 30)) 12) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 27) (Gpu.Gradient::loc 30)) 12) (cons (Gpu.Gradient::down (Gpu.Gradient::times (Gpu.Gradient::loc 28) (Gpu.Gradient::loc 30)) 12) (cons (mix (tone values 0 0) (Gpu.Gradient::loc 31) 17) (cons (mix (tone values 0 1) (Gpu.Gradient::loc 32) 17) (cons (mix (tone values 0 2) (Gpu.Gradient::loc 33) 17) (nil Gpu.Ir::Expr))))))))))))))))))))))))))))))))
+}
+
+definition{
+  name: ribbon,
+  parameters: [variant : Nat, gamut : Nat, bits : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (Gpu.Gradient::append (Gpu.Gradient::prologue) (Gpu.Gradient::append (ribbonScene (ribbonTokens variant gamut)) (finish 34 37 bits)))
+}
+
+definition{
+  name: program,
+  parameters: [theme : Nat, gamut : Nat, bits : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (if (theme <? 3) then (Gpu.Gradient::program theme gamut bits) else (if (theme <? 6) then (glow (prim subtract theme 3 : Nat) gamut bits) else (if (theme <? 9) then (facet (prim subtract theme 6 : Nat) gamut bits) else (ribbon (prim subtract theme 9 : Nat) gamut bits))))
+}
+\end{semanticmodule}
+\end{lexlean}

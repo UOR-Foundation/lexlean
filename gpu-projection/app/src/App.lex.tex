@@ -1,0 +1,72 @@
+\begin{lexlean}{App}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Foundation.View.Text.V1.Model}
+\importmodule{Gpu.Ir}
+\importmodule{Gpu.Proofs}
+\importmodule{Gpu.Text}
+\importmodule{Gpu.Print}
+\importmodule{Gpu.Gradient}
+\importmodule{Gpu.Compute}
+\importmodule{Gpu.Host}
+\importmodule{Gpu.Validate}
+\importmodule{Gpu.Solid}
+\importmodule{Gpu.Looks}
+\importmodule{Gpu.Holo}
+\title{Text application model}
+\begin{semanticmodule}
+definition{
+  name: byteAt,
+  parameters: [request : Bytes, offset : Nat],
+  result: Nat,
+  body: (match (prim index request offset : (Option UInt8))
+    | Option.none => 0
+    | Option.some byte => (prim to_nat byte : Nat))
+}
+
+definition{
+  name: themeOf,
+  parameters: [request : Bytes],
+  result: Nat,
+  body: (let d : Nat := (prim subtract (byteAt request 1) 48 : Nat); (if (d <? 14) then d else 1))
+}
+
+definition{
+  name: gamutOf,
+  parameters: [request : Bytes],
+  result: Nat,
+  body: (if ((byteAt request 2) =? 49) then 1 else 0)
+}
+
+definition{
+  name: bitsOf,
+  parameters: [request : Bytes],
+  result: Nat,
+  body: (if ((byteAt request 3) =? 56) then 8 else 16)
+}
+
+definition{
+  name: sliceOr,
+  parameters: [request : Bytes, start : Nat, count : Nat],
+  result: Bytes,
+  body: (match (prim slice request start count : (Option Bytes))
+    | Option.none => (Gpu.Text::t "")
+    | Option.some piece => piece)
+}
+
+definition{
+  name: dispatch,
+  parameters: [request : Bytes],
+  result: Bytes,
+  body: (let op : Nat := (byteAt request 0); (let steps : (List Gpu.Ir::Expr) := (Gpu.Holo::program (themeOf request) (gamutOf request) (bitsOf request)); (if (op =? 87) then (Gpu.Print::wgslModule steps (Gpu.Gradient::scale (bitsOf request))) else (if (op =? 86) then (Gpu.Print::glslVertex) else (if (op =? 70) then (Gpu.Print::glslFragment steps (Gpu.Gradient::scale (bitsOf request)) false) else (if (op =? 80) then (Gpu.Print::glslFragment steps (Gpu.Gradient::scale (bitsOf request)) true) else (if (op =? 74) then (Gpu.Print::jsShade steps) else (if (op =? 66) then (Gpu.Text::csv (Gpu.Gradient::bayer)) else (if (op =? 72) then (Gpu.Host::hostText) else (if (op =? 88) then (Gpu.Host::indexText (sliceOr request 1 64) (sliceOr request 65 64)) else (if (op =? 77) then (Gpu.Host::requests) else (if (op =? 75) then (Gpu.Compute::kernelWgsl) else (if (op =? 67) then (Gpu.Text::csv (Gpu.Compute::cpuOut)) else (if (op =? 73) then (Gpu.Text::cat3 (Gpu.Text::csv (Gpu.Compute::matrix)) (Gpu.Text::t "\n") (Gpu.Text::csv (Gpu.Compute::vector))) else (Gpu.Text::t "invalid request")))))))))))))))
+}
+
+definition{
+  name: application,
+  parameters: [],
+  result: Foundation.View.Text.V1.Model::TextApplication,
+  body: (record Foundation.View.Text.V1.Model::TextApplication {profile := "prismpm/text-application/1", name := "gpu-projection", cargoName := "prism-gpu-projection", cargoVersion := "0.1.0", cargoDescription := "A Prism application.", cargoRepository := "", cargoHomepage := "", libraryRoots := (cons "PrismGpuProjection.App.dispatch" (nil String)), acceptanceVectors := (cons (record Foundation.View.Text.V1.Model::AcceptanceVector {request := 0x68656c6c6f, response := 0x696e76616c69642072657175657374}) (nil Foundation.View.Text.V1.Model::AcceptanceVector)), entryRoot := "PrismGpuProjection.App.dispatch", coreContract := "hologram:guest/core-wasm@1", requestMaximum := (256 : UInt32), responseMaximum := (1048576 : UInt32), guestAllocationMaximum := (16384 : UInt32), capabilitiesEmpty := true, fatArchive := true, primaryLayer := (0 : UInt8), viewLayer := (1 : UInt8), view := (record Foundation.View.Text.V1.Model::TextView {title := "gpu-projection", heading := "gpu-projection", inputLabel := "Request", submitLabel := "Send", outputLabel := "Response", inputError := "Invalid request", responseError := "Invalid response"})})
+}
+\end{semanticmodule}
+\end{lexlean}

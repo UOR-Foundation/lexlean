@@ -1,0 +1,51 @@
+\begin{lexlean}{Gpu.Validate}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\importmodule{Gpu.Target}
+\importmodule{Gpu.Gradient}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{
+  name: runLowered,
+  parameters: [machine : Gpu.Ir::Machine, steps : (List Gpu.Ir::Expr)],
+  result: (List Nat),
+  body: (match steps
+    | List.nil => (project machine locals)
+    | List.cons step rest => (runLowered (record Gpu.Ir::Machine {px := (project machine px), py := (project machine py), inv := (project machine inv), uniforms := (project machine uniforms), texture := (project machine texture), texW := (project machine texW), texH := (project machine texH), buffers := (project machine buffers), locals := (Gpu.Gradient::snoc (project machine locals) (Gpu.Target::run machine (Gpu.Target::lower step)))}) rest)),
+  recursive_argument: steps
+}
+
+definition{
+  name: sample,
+  parameters: [],
+  result: Gpu.Ir::Machine,
+  body: (record Gpu.Ir::Machine {px := 1000, py := 400, inv := 0, uniforms := (cons 12000 (cons 2488 (cons 1218 (cons 1500 (cons 600 (cons 9 (cons 1 (cons 0 (nil Nat))))))))), texture := (Gpu.Gradient::bayer), texW := 8, texH := 8, buffers := (nil (List Nat)), locals := (nil Nat)})
+}
+
+theorem{
+  name: immersive_lowers_exactly,
+  parameters: [],
+  statement: ((runLowered (sample) (Gpu.Gradient::program 0 1 16)) = (Gpu.Gradient::run (sample) (Gpu.Gradient::program 0 1 16))),
+  proof: decide{},
+  axioms: []
+}
+definition{
+  name: colourOf,
+  parameters: [values : (List Nat)],
+  result: (List Nat),
+  body: (cons (Gpu.Word::nth values 60) (cons (Gpu.Word::nth values 61) (cons (Gpu.Word::nth values 62) (nil Nat))))
+}
+
+theorem{
+  name: immersive_colour_is_golden,
+  parameters: [],
+  statement: ((colourOf (Gpu.Gradient::run (sample) (Gpu.Gradient::program 0 1 16))) = (cons 56927 (cons 38021 (cons 26462 (nil Nat))))),
+  proof: decide{},
+  axioms: []
+}
+
+\end{semanticmodule}
+\end{lexlean}

@@ -1,0 +1,102 @@
+\begin{lexlean}{Gpu.Target}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+inductive{
+  name: Code,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: cLit, fields: [Nat]},
+    {name: cPx, fields: []},
+    {name: cPy, fields: []},
+    {name: cInv, fields: []},
+    {name: cUni, fields: [Nat]},
+    {name: cLocal, fields: [Nat]},
+    {name: cLoad, fields: [Nat, Code]},
+    {name: cTexel, fields: [Code, Code]},
+    {name: cClampX, fields: [Code]},
+    {name: cClampY, fields: [Code]},
+    {name: cAtLeastOne, fields: [Code]},
+    {name: cAdd, fields: [Code, Code]},
+    {name: cSub, fields: [Code, Code]},
+    {name: cMul, fields: [Code, Code]},
+    {name: cDiv, fields: [Code, Code]},
+    {name: cAnd, fields: [Code, Code]},
+    {name: cOr, fields: [Code, Code]},
+    {name: cXor, fields: [Code, Code]},
+    {name: cMin, fields: [Code, Code]},
+    {name: cMax, fields: [Code, Code]},
+    {name: cLess, fields: [Code, Code]},
+    {name: cShl, fields: [Code, Nat]},
+    {name: cShr, fields: [Code, Nat]},
+    {name: cPick, fields: [Code, Code, Code]}
+  ]
+}
+
+definition{
+  name: run,
+  parameters: [machine : Gpu.Ir::Machine, code : Code],
+  result: Nat,
+  body: (match code
+    | Code.cLit value => value
+    | Code.cPx => (Gpu.Word::word (project machine px))
+    | Code.cPy => (Gpu.Word::word (project machine py))
+    | Code.cInv => (Gpu.Word::word (project machine inv))
+    | Code.cUni slot => (Gpu.Word::word (Gpu.Word::nth (project machine uniforms) slot))
+    | Code.cLocal slot => (Gpu.Word::word (Gpu.Word::nth (project machine locals) slot))
+    | Code.cLoad buffer index => (Gpu.Word::word (Gpu.Word::nth (Gpu.Ir::nthBuffer (project machine buffers) buffer) (run machine index)))
+    | Code.cTexel x y => (Gpu.Ir::targetTexel machine (run machine x) (run machine y))
+    | Code.cClampX x => (Gpu.Word::clampTo (run machine x) (Gpu.Ir::lastX machine))
+    | Code.cClampY y => (Gpu.Word::clampTo (run machine y) (Gpu.Ir::lastY machine))
+    | Code.cAtLeastOne value => (Gpu.Word::atLeastOne (run machine value))
+    | Code.cAdd left right => (Gpu.Word::wadd (run machine left) (run machine right))
+    | Code.cSub left right => (Gpu.Word::wsub (run machine left) (run machine right))
+    | Code.cMul left right => (Gpu.Word::wmul (run machine left) (run machine right))
+    | Code.cDiv left right => (Gpu.Word::targetDiv (run machine left) (run machine right))
+    | Code.cAnd left right => (Gpu.Word::wand (run machine left) (run machine right))
+    | Code.cOr left right => (Gpu.Word::wor (run machine left) (run machine right))
+    | Code.cXor left right => (Gpu.Word::wxor (run machine left) (run machine right))
+    | Code.cMin left right => (Gpu.Word::wmin (run machine left) (run machine right))
+    | Code.cMax left right => (Gpu.Word::wmax (run machine left) (run machine right))
+    | Code.cLess left right => (Gpu.Word::wless (run machine left) (run machine right))
+    | Code.cShl value amount => (Gpu.Word::targetShl (run machine value) amount)
+    | Code.cShr value amount => (Gpu.Word::targetShr (run machine value) amount)
+    | Code.cPick condition yes no => (if ((Gpu.Word::word (run machine condition)) =? 0) then (run machine no) else (run machine yes))),
+  recursive_argument: code
+}
+
+definition{
+  name: lower,
+  parameters: [expr : Gpu.Ir::Expr],
+  result: Code,
+  body: (match expr
+    | Gpu.Ir::Expr.lit value => (ctor Code.cLit (Gpu.Word::word value))
+    | Gpu.Ir::Expr.px => (ctor Code.cPx)
+    | Gpu.Ir::Expr.py => (ctor Code.cPy)
+    | Gpu.Ir::Expr.inv => (ctor Code.cInv)
+    | Gpu.Ir::Expr.uni slot => (ctor Code.cUni slot)
+    | Gpu.Ir::Expr.local slot => (ctor Code.cLocal slot)
+    | Gpu.Ir::Expr.load buffer index => (ctor Code.cLoad buffer (lower index))
+    | Gpu.Ir::Expr.texel x y => (ctor Code.cTexel (ctor Code.cClampX (lower x)) (ctor Code.cClampY (lower y)))
+    | Gpu.Ir::Expr.add left right => (ctor Code.cAdd (lower left) (lower right))
+    | Gpu.Ir::Expr.sub left right => (ctor Code.cSub (lower left) (lower right))
+    | Gpu.Ir::Expr.mul left right => (ctor Code.cMul (lower left) (lower right))
+    | Gpu.Ir::Expr.divNz left right => (ctor Code.cDiv (lower left) (ctor Code.cAtLeastOne (lower right)))
+    | Gpu.Ir::Expr.band left right => (ctor Code.cAnd (lower left) (lower right))
+    | Gpu.Ir::Expr.bor left right => (ctor Code.cOr (lower left) (lower right))
+    | Gpu.Ir::Expr.bxor left right => (ctor Code.cXor (lower left) (lower right))
+    | Gpu.Ir::Expr.min left right => (ctor Code.cMin (lower left) (lower right))
+    | Gpu.Ir::Expr.max left right => (ctor Code.cMax (lower left) (lower right))
+    | Gpu.Ir::Expr.less left right => (ctor Code.cLess (lower left) (lower right))
+    | Gpu.Ir::Expr.shl value amount => (ctor Code.cShl (lower value) (prim remainder amount 32 0 : Nat))
+    | Gpu.Ir::Expr.shr value amount => (ctor Code.cShr (lower value) (prim remainder amount 32 0 : Nat))
+    | Gpu.Ir::Expr.select condition yes no => (ctor Code.cPick (lower condition) (lower yes) (lower no))),
+  recursive_argument: expr
+}
+\end{semanticmodule}
+\end{lexlean}

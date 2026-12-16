@@ -1,0 +1,210 @@
+\begin{lexlean}{Gpu.Gradient}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{name: loc, parameters: [slot : Nat], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.local slot)}
+
+definition{name: num, parameters: [value : Nat], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.lit value)}
+
+definition{name: uni, parameters: [slot : Nat], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.uni slot)}
+
+definition{name: plus, parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.add a b)}
+
+definition{name: minus, parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.sub a b)}
+
+definition{name: times, parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.mul a b)}
+
+definition{name: over, parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.divNz a b)}
+
+definition{name: down, parameters: [a : Gpu.Ir::Expr, k : Nat], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.shr a k)}
+
+definition{name: up, parameters: [a : Gpu.Ir::Expr, k : Nat], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.shl a k)}
+
+definition{name: least, parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.min a b)}
+
+definition{name: most, parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.max a b)}
+
+definition{name: mask, parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr], result: Gpu.Ir::Expr, body: (ctor Gpu.Ir::Expr.band a b)}
+
+definition{
+  name: absdiff,
+  parameters: [a : Gpu.Ir::Expr, b : Gpu.Ir::Expr],
+  result: Gpu.Ir::Expr,
+  body: (minus (most a b) (least a b))
+}
+
+definition{
+  name: phase,
+  parameters: [speed : Nat, offset : Nat],
+  result: Gpu.Ir::Expr,
+  body: (mask (down (plus (times (loc 5) (num speed)) (num offset)) 1) (num 65535))
+}
+
+definition{
+  name: fold,
+  parameters: [p : Nat],
+  result: Gpu.Ir::Expr,
+  body: (down (ctor Gpu.Ir::Expr.select (ctor Gpu.Ir::Expr.less (loc p) (num 32768)) (loc p) (minus (num 65535) (loc p))) 3)
+}
+
+definition{
+  name: smooth,
+  parameters: [u : Nat],
+  result: Gpu.Ir::Expr,
+  body: (down (times (down (times (loc u) (loc u)) 12) (minus (num 12288) (up (loc u) 1))) 12)
+}
+
+definition{
+  name: place,
+  parameters: [wave : Nat, low : Nat, span : Nat, extent : Nat],
+  result: Gpu.Ir::Expr,
+  body: (down (times (plus (num low) (down (times (loc wave) (num span)) 12)) (loc extent)) 12)
+}
+
+definition{
+  name: distance2,
+  parameters: [ax : Nat, ay : Nat],
+  result: Gpu.Ir::Expr,
+  body: (plus (times (absdiff (loc 1) (loc ax)) (absdiff (loc 1) (loc ax))) (times (absdiff (loc 2) (loc ay)) (absdiff (loc 2) (loc ay))))
+}
+
+definition{
+  name: falloff,
+  parameters: [d2 : Nat],
+  result: Gpu.Ir::Expr,
+  body: (over (num 4194304) (plus (down (loc d2) 10) (num 1024)))
+}
+
+definition{
+  name: square12,
+  parameters: [w : Nat],
+  result: Gpu.Ir::Expr,
+  body: (down (times (loc w) (loc w)) 12)
+}
+
+definition{
+  name: attractor,
+  parameters: [base : Nat, sx : Nat, ox : Nat, lowX : Nat, spanX : Nat, sy : Nat, oy : Nat, lowY : Nat, spanY : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (phase sx ox) (cons (fold base) (cons (smooth (base + 1)) (cons (phase sy oy) (cons (fold (base + 3)) (cons (smooth (base + 4)) (cons (place (base + 2) lowX spanX 3) (cons (place (base + 5) lowY spanY 4) (cons (distance2 (base + 6) (base + 7)) (cons (falloff (base + 8)) (cons (square12 (base + 9)) (nil Gpu.Ir::Expr))))))))))))
+}
+
+definition{
+  name: append,
+  parameters: [left : (List Gpu.Ir::Expr), right : (List Gpu.Ir::Expr)],
+  result: (List Gpu.Ir::Expr),
+  body: (match left
+    | List.nil => right
+    | List.cons item rest => (cons item (append rest right))),
+  recursive_argument: left
+}
+
+definition{
+  name: tokens,
+  parameters: [theme : Nat, gamut : Nat],
+  result: (List Nat),
+  body: (if (theme =? 0) then (if (gamut =? 0) then (cons 5397 (cons 4883 (cons 4626 (cons 59881 (cons 15163 (cons 257 (cons 65535 (cons 27242 (cons 6682 (cons 27242 (cons 8995 (cons 2827 (cons 62451 (cons 37779 (cons 29555 (cons 65535 (cons 45746 (cons 31354 (nil Nat))))))))))))))))))) else (cons 5309 (cons 4901 (cons 4659 (cons 55197 (cons 19135 (cons 9167 (cons 60946 (cons 29643 (cons 13885 (cons 25126 (cons 10229 (cons 4998 (cons 59032 (cons 38942 (cons 31198 (cons 62611 (cons 46587 (cons 33636 (nil Nat)))))))))))))))))))) else (if (theme =? 1) then (if (gamut =? 0) then (cons 5397 (cons 4883 (cons 4626 (cons 59881 (cons 15163 (cons 257 (cons 27242 (cons 8995 (cons 2827 (cons 10280 (cons 9766 (cons 9252 (cons 21588 (cons 21074 (cons 20560 (cons 59881 (cons 15163 (cons 257 (nil Nat))))))))))))))))))) else (cons 5309 (cons 4901 (cons 4659 (cons 55197 (cons 19135 (cons 9167 (cons 25126 (cons 10229 (cons 4998 (cons 10191 (cons 9784 (cons 9309 (cons 21498 (cons 21091 (cons 20616 (cons 55197 (cons 19135 (cons 9167 (nil Nat)))))))))))))))))))) else (if (gamut =? 0) then (cons 62451 (cons 62451 (cons 61166 (cons 59881 (cons 15163 (cons 257 (cons 62451 (cons 37779 (cons 29555 (cons 57054 (cons 56797 (cons 54484 (cons 57568 (cons 57311 (cons 54998 (cons 59881 (cons 15163 (cons 257 (nil Nat))))))))))))))))))) else (cons 62451 (cons 62451 (cons 61282 (cons 55197 (cons 19135 (cons 9167 (cons 59032 (cons 38942 (cons 31198 (cons 57008 (cons 56806 (cons 54701 (cons 57522 (cons 57320 (cons 55215 (cons 55197 (cons 19135 (cons 9167 (nil Nat))))))))))))))))))))))
+}
+
+definition{
+  name: colour,
+  parameters: [theme : Nat, gamut : Nat, index : Nat, lane : Nat],
+  result: Nat,
+  body: (Gpu.Word::nth (tokens theme gamut) ((prim multiply index 3 : Nat) + lane))
+}
+
+definition{
+  name: weightSlot,
+  parameters: [i : Nat],
+  result: Nat,
+  body: ((prim multiply i 11 : Nat) + 16)
+}
+
+definition{
+  name: channel,
+  parameters: [theme : Nat, gamut : Nat, ch : Nat],
+  result: Gpu.Ir::Expr,
+  body: (over (plus (plus (plus (times (loc (weightSlot 0)) (num (colour theme gamut 1 ch))) (times (loc (weightSlot 1)) (num (colour theme gamut 2 ch)))) (plus (times (loc (weightSlot 2)) (num (colour theme gamut 3 ch))) (times (loc (weightSlot 3)) (num (colour theme gamut 4 ch))))) (plus (times (loc 54) (num (colour theme gamut 5 ch))) (times (num 256) (num (colour theme gamut 0 ch))))) (loc 55))
+}
+
+definition{
+  name: quantise,
+  parameters: [bits : Nat, slot : Nat],
+  result: Gpu.Ir::Expr,
+  body: (if (bits =? 8) then (least (num 255) (down (plus (loc slot) (plus (up (loc 59) 2) (num 2))) 8)) else (least (num 65535) (plus (loc slot) (loc 59))))
+}
+
+definition{
+  name: scale,
+  parameters: [bits : Nat],
+  result: Nat,
+  body: (if (bits =? 8) then 255 else 65535)
+}
+
+definition{
+  name: prologue,
+  parameters: [],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (most (uni 1) (uni 2)) (cons (over (up (ctor Gpu.Ir::Expr.px) 12) (loc 0)) (cons (over (up (ctor Gpu.Ir::Expr.py) 12) (loc 0)) (cons (over (up (uni 1) 12) (loc 0)) (cons (over (up (uni 2) 12) (loc 0)) (cons (uni 0) (nil Gpu.Ir::Expr)))))))
+}
+
+definition{
+  name: field,
+  parameters: [],
+  result: (List Gpu.Ir::Expr),
+  body: (append (attractor 6 3 0 300 3200 2 9000 200 3400) (append (attractor 17 2 21000 600 3000 3 40000 300 3300) (append (attractor 28 4 47000 200 3500 2 15000 500 3000) (attractor 39 2 33000 500 3100 4 60000 200 3600))))
+}
+
+definition{
+  name: pointer,
+  parameters: [],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (over (up (uni 3) 12) (loc 0)) (cons (over (up (uni 4) 12) (loc 0)) (cons (distance2 50 51) (cons (falloff 52) (cons (times (square12 53) (uni 5)) (nil Gpu.Ir::Expr))))))
+}
+
+definition{
+  name: epilogue,
+  parameters: [theme : Nat, gamut : Nat, bits : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (cons (plus (plus (plus (loc (weightSlot 0)) (loc (weightSlot 1))) (plus (loc (weightSlot 2)) (loc (weightSlot 3)))) (plus (loc 54) (num 256))) (cons (channel theme gamut 0) (cons (channel theme gamut 1) (cons (channel theme gamut 2) (cons (ctor Gpu.Ir::Expr.texel (mask (ctor Gpu.Ir::Expr.px) (num 7)) (mask (ctor Gpu.Ir::Expr.py) (num 7))) (cons (quantise bits 56) (cons (quantise bits 57) (cons (quantise bits 58) (nil Gpu.Ir::Expr)))))))))
+}
+
+definition{
+  name: program,
+  parameters: [theme : Nat, gamut : Nat, bits : Nat],
+  result: (List Gpu.Ir::Expr),
+  body: (append (prologue) (append (field) (append (pointer) (epilogue theme gamut bits))))
+}
+
+definition{
+  name: bayer,
+  parameters: [],
+  result: (List Nat),
+  body: (cons 0 (cons 32 (cons 8 (cons 40 (cons 2 (cons 34 (cons 10 (cons 42 (cons 48 (cons 16 (cons 56 (cons 24 (cons 50 (cons 18 (cons 58 (cons 26 (cons 12 (cons 44 (cons 4 (cons 36 (cons 14 (cons 46 (cons 6 (cons 38 (cons 60 (cons 28 (cons 52 (cons 20 (cons 62 (cons 30 (cons 54 (cons 22 (cons 3 (cons 35 (cons 11 (cons 43 (cons 1 (cons 33 (cons 9 (cons 41 (cons 51 (cons 19 (cons 59 (cons 27 (cons 49 (cons 17 (cons 57 (cons 25 (cons 15 (cons 47 (cons 7 (cons 39 (cons 13 (cons 45 (cons 5 (cons 37 (cons 63 (cons 31 (cons 55 (cons 23 (cons 61 (cons 29 (cons 53 (cons 21 (nil Nat)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+}
+
+definition{
+  name: snoc,
+  parameters: [items : (List Nat), value : Nat],
+  result: (List Nat),
+  body: (match items
+    | List.nil => (cons value (nil Nat))
+    | List.cons item rest => (cons item (snoc rest value))),
+  recursive_argument: items
+}
+
+definition{
+  name: run,
+  parameters: [machine : Gpu.Ir::Machine, steps : (List Gpu.Ir::Expr)],
+  result: (List Nat),
+  body: (match steps
+    | List.nil => (project machine locals)
+    | List.cons step rest => (run (record Gpu.Ir::Machine {px := (project machine px), py := (project machine py), inv := (project machine inv), uniforms := (project machine uniforms), texture := (project machine texture), texW := (project machine texW), texH := (project machine texH), buffers := (project machine buffers), locals := (snoc (project machine locals) (Gpu.Ir::eval machine step))}) rest)),
+  recursive_argument: steps
+}
+\end{semanticmodule}
+\end{lexlean}

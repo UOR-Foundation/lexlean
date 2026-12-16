@@ -1,0 +1,147 @@
+\begin{lexlean}{Gpu.Print}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\importmodule{Gpu.Word}
+\importmodule{Gpu.Ir}
+\importmodule{Gpu.Target}
+\importmodule{Gpu.Text}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{
+  name: wgsl,
+  parameters: [],
+  result: Nat,
+  body: 0
+}
+
+definition{
+  name: glsl,
+  parameters: [],
+  result: Nat,
+  body: 1
+}
+
+definition{
+  name: js,
+  parameters: [],
+  result: Nat,
+  body: 2
+}
+
+definition{
+  name: infix,
+  parameters: [lang : Nat, left : Bytes, op : Bytes, right : Bytes],
+  result: Bytes,
+  body: (if (lang =? 2) then (Gpu.Text::cat5 (Gpu.Text::t "((") left op right (Gpu.Text::t ") >>> 0)")) else (Gpu.Text::cat5 (Gpu.Text::t "(") left op right (Gpu.Text::t ")")))
+}
+
+definition{
+  name: call2,
+  parameters: [name : Bytes, left : Bytes, right : Bytes],
+  result: Bytes,
+  body: (Gpu.Text::cat5 name (Gpu.Text::t "(") left (Gpu.Text::t ", ") (Gpu.Text::cat right (Gpu.Text::t ")")))
+}
+
+definition{
+  name: lastText,
+  parameters: [lang : Nat, axis : Nat],
+  result: Bytes,
+  body: (if (lang =? 0) then (if (axis =? 0) then (Gpu.Text::t "(textureDimensions(tex).x - 1u)") else (Gpu.Text::t "(textureDimensions(tex).y - 1u)")) else (if (lang =? 1) then (if (axis =? 0) then (Gpu.Text::t "(uint(textureSize(tex, 0).x) - 1u)") else (Gpu.Text::t "(uint(textureSize(tex, 0).y) - 1u)")) else (if (axis =? 0) then (Gpu.Text::t "(TW - 1)") else (Gpu.Text::t "(TH - 1)"))))
+}
+
+definition{
+  name: expr,
+  parameters: [lang : Nat, code : Gpu.Target::Code],
+  result: Bytes,
+  body: (match code
+    | Gpu.Target::Code.cLit value => (if (lang =? 2) then (Gpu.Text::dec value) else (Gpu.Text::cat (Gpu.Text::dec value) (Gpu.Text::t "u")))
+    | Gpu.Target::Code.cPx => (Gpu.Text::t "px")
+    | Gpu.Target::Code.cPy => (Gpu.Text::t "py")
+    | Gpu.Target::Code.cInv => (Gpu.Text::t "k")
+    | Gpu.Target::Code.cUni slot => (if (lang =? 0) then (Gpu.Text::cat5 (Gpu.Text::t "U.v[") (Gpu.Text::dec (prim quotient slot 4 0 : Nat)) (Gpu.Text::t "].") (Gpu.Text::lane slot) (Gpu.Text::t "")) else (if (lang =? 1) then (Gpu.Text::cat5 (Gpu.Text::t "U[") (Gpu.Text::dec (prim quotient slot 4 0 : Nat)) (Gpu.Text::t "].") (Gpu.Text::lane slot) (Gpu.Text::t "")) else (Gpu.Text::cat3 (Gpu.Text::t "U[") (Gpu.Text::dec slot) (Gpu.Text::t "]"))))
+    | Gpu.Target::Code.cLocal slot => (Gpu.Text::cat (Gpu.Text::t "l") (Gpu.Text::dec slot))
+    | Gpu.Target::Code.cLoad buffer index => (Gpu.Text::cat5 (Gpu.Text::t "rd") (Gpu.Text::dec buffer) (Gpu.Text::t "(") (expr lang index) (Gpu.Text::t ")"))
+    | Gpu.Target::Code.cTexel x y => (if (lang =? 0) then (Gpu.Text::cat5 (Gpu.Text::t "textureLoad(tex, vec2u(") (expr lang x) (Gpu.Text::t ", ") (expr lang y) (Gpu.Text::t "), 0).r")) else (if (lang =? 1) then (Gpu.Text::cat5 (Gpu.Text::t "texelFetch(tex, ivec2(int(") (expr lang x) (Gpu.Text::t "), int(") (expr lang y) (Gpu.Text::t ")), 0).r")) else (Gpu.Text::cat5 (Gpu.Text::t "T[(") (expr lang y) (Gpu.Text::t ") * TW + (") (expr lang x) (Gpu.Text::t ")]"))))
+    | Gpu.Target::Code.cClampX x => (if (lang =? 2) then (call2 (Gpu.Text::t "Math.min") (expr lang x) (lastText lang 0)) else (call2 (Gpu.Text::t "min") (expr lang x) (lastText lang 0)))
+    | Gpu.Target::Code.cClampY y => (if (lang =? 2) then (call2 (Gpu.Text::t "Math.min") (expr lang y) (lastText lang 1)) else (call2 (Gpu.Text::t "min") (expr lang y) (lastText lang 1)))
+    | Gpu.Target::Code.cAtLeastOne value => (if (lang =? 2) then (call2 (Gpu.Text::t "Math.max") (expr lang value) (Gpu.Text::t "1")) else (call2 (Gpu.Text::t "max") (expr lang value) (Gpu.Text::t "1u")))
+    | Gpu.Target::Code.cAdd left right => (infix lang (expr lang left) (Gpu.Text::t " + ") (expr lang right))
+    | Gpu.Target::Code.cSub left right => (infix lang (expr lang left) (Gpu.Text::t " - ") (expr lang right))
+    | Gpu.Target::Code.cMul left right => (if (lang =? 2) then (Gpu.Text::cat (call2 (Gpu.Text::t "(Math.imul") (expr lang left) (expr lang right)) (Gpu.Text::t " >>> 0)")) else (infix lang (expr lang left) (Gpu.Text::t " * ") (expr lang right)))
+    | Gpu.Target::Code.cDiv left right => (if (lang =? 2) then (Gpu.Text::cat5 (Gpu.Text::t "Math.floor(") (expr lang left) (Gpu.Text::t " / ") (expr lang right) (Gpu.Text::t ")")) else (infix lang (expr lang left) (Gpu.Text::t " / ") (expr lang right)))
+    | Gpu.Target::Code.cAnd left right => (infix lang (expr lang left) (Gpu.Text::t " & ") (expr lang right))
+    | Gpu.Target::Code.cOr left right => (infix lang (expr lang left) (Gpu.Text::t " | ") (expr lang right))
+    | Gpu.Target::Code.cXor left right => (infix lang (expr lang left) (Gpu.Text::t " ^ ") (expr lang right))
+    | Gpu.Target::Code.cMin left right => (if (lang =? 2) then (call2 (Gpu.Text::t "Math.min") (expr lang left) (expr lang right)) else (call2 (Gpu.Text::t "min") (expr lang left) (expr lang right)))
+    | Gpu.Target::Code.cMax left right => (if (lang =? 2) then (call2 (Gpu.Text::t "Math.max") (expr lang left) (expr lang right)) else (call2 (Gpu.Text::t "max") (expr lang left) (expr lang right)))
+    | Gpu.Target::Code.cLess left right => (if (lang =? 0) then (Gpu.Text::cat5 (Gpu.Text::t "select(0u, 1u, ") (expr lang left) (Gpu.Text::t " < ") (expr lang right) (Gpu.Text::t ")")) else (if (lang =? 1) then (Gpu.Text::cat5 (Gpu.Text::t "uint(") (expr lang left) (Gpu.Text::t " < ") (expr lang right) (Gpu.Text::t ")")) else (Gpu.Text::cat5 (Gpu.Text::t "(") (expr lang left) (Gpu.Text::t " < ") (expr lang right) (Gpu.Text::t " ? 1 : 0)"))))
+    | Gpu.Target::Code.cShl value amount => (if (lang =? 2) then (Gpu.Text::cat5 (Gpu.Text::t "((") (expr lang value) (Gpu.Text::t " << ") (Gpu.Text::dec amount) (Gpu.Text::t ") >>> 0)")) else (Gpu.Text::cat5 (Gpu.Text::t "(") (expr lang value) (Gpu.Text::t " << ") (Gpu.Text::dec amount) (Gpu.Text::t "u)")))
+    | Gpu.Target::Code.cShr value amount => (if (lang =? 2) then (Gpu.Text::cat5 (Gpu.Text::t "(") (expr lang value) (Gpu.Text::t " >>> ") (Gpu.Text::dec amount) (Gpu.Text::t ")")) else (Gpu.Text::cat5 (Gpu.Text::t "(") (expr lang value) (Gpu.Text::t " >> ") (Gpu.Text::dec amount) (Gpu.Text::t "u)")))
+    | Gpu.Target::Code.cPick condition yes no => (if (lang =? 0) then (Gpu.Text::cat5 (Gpu.Text::t "select(") (expr lang no) (Gpu.Text::t ", ") (expr lang yes) (Gpu.Text::cat3 (Gpu.Text::t ", 0u < ") (expr lang condition) (Gpu.Text::t ")"))) else (if (lang =? 1) then (Gpu.Text::cat5 (Gpu.Text::t "(0u < (") (expr lang condition) (Gpu.Text::t ") ? (") (expr lang yes) (Gpu.Text::cat3 (Gpu.Text::t ") : (") (expr lang no) (Gpu.Text::t "))"))) else (Gpu.Text::cat5 (Gpu.Text::t "(0 < (") (expr lang condition) (Gpu.Text::t ") ? (") (expr lang yes) (Gpu.Text::cat3 (Gpu.Text::t ") : (") (expr lang no) (Gpu.Text::t "))")))))),
+  recursive_argument: code
+}
+
+definition{
+  name: lets,
+  parameters: [lang : Nat, slot : Nat, steps : (List Gpu.Ir::Expr)],
+  result: Bytes,
+  body: (match steps
+    | List.nil => (Gpu.Text::t "")
+    | List.cons head tail => (Gpu.Text::cat (Gpu.Text::cat5 (if (lang =? 0) then (Gpu.Text::t "  let l") else (if (lang =? 1) then (Gpu.Text::t "  uint l") else (Gpu.Text::t "  const l"))) (Gpu.Text::dec slot) (Gpu.Text::t " = ") (expr lang (Gpu.Target::lower head)) (Gpu.Text::t ";\n")) (lets lang (slot + 1) tail))),
+  recursive_argument: steps
+}
+
+definition{
+  name: count,
+  parameters: [steps : (List Gpu.Ir::Expr)],
+  result: Nat,
+  body: (match steps
+    | List.nil => 0
+    | List.cons head tail => ((count tail) + 1)),
+  recursive_argument: steps
+}
+
+definition{
+  name: local,
+  parameters: [slot : Nat],
+  result: Bytes,
+  body: (Gpu.Text::cat (Gpu.Text::t "l") (Gpu.Text::dec slot))
+}
+
+definition{
+  name: rgbLocals,
+  parameters: [lang : Nat, n : Nat],
+  result: Bytes,
+  body: (if (lang =? 2) then (Gpu.Text::cat5 (local (prim subtract n 3 : Nat)) (Gpu.Text::t ", ") (local (prim subtract n 2 : Nat)) (Gpu.Text::t ", ") (local (prim subtract n 1 : Nat))) else (if (lang =? 0) then (Gpu.Text::cat5 (Gpu.Text::cat3 (Gpu.Text::t "f32(") (local (prim subtract n 3 : Nat)) (Gpu.Text::t ")")) (Gpu.Text::t ", f32(") (local (prim subtract n 2 : Nat)) (Gpu.Text::t "), f32(") (Gpu.Text::cat (local (prim subtract n 1 : Nat)) (Gpu.Text::t ")"))) else (Gpu.Text::cat5 (Gpu.Text::cat3 (Gpu.Text::t "float(") (local (prim subtract n 3 : Nat)) (Gpu.Text::t ")")) (Gpu.Text::t ", float(") (local (prim subtract n 2 : Nat)) (Gpu.Text::t "), float(") (Gpu.Text::cat (local (prim subtract n 1 : Nat)) (Gpu.Text::t ")")))))
+}
+
+definition{
+  name: wgslModule,
+  parameters: [steps : (List Gpu.Ir::Expr), scale : Nat],
+  result: Bytes,
+  body: (let n : Nat := (count steps); (let body : Bytes := (lets 0 0 steps); (Gpu.Text::cat5 (Gpu.Text::t "// Printed by the LexLean model Gpu.Print from integer IR; every value is a u32 word.\nstruct Uni { v: array<vec4u, 2> };\n@group(0) @binding(0) var<uniform> U: Uni;\n@group(0) @binding(1) var tex: texture_2d<u32>;\n@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {\n  return vec4f(f32((i << 1u) & 2u) * 2.0 - 1.0, f32(i & 2u) * 2.0 - 1.0, 0.0, 1.0);\n}\n@fragment fn fs(@builtin(position) p: vec4f) -> @location(0) vec4f {\n  let px = u32(p.x);\n  let py = u32(p.y);\n") body (Gpu.Text::cat5 (Gpu.Text::t "  return vec4f(vec3f(") (rgbLocals 0 n) (Gpu.Text::t ") / ") (Gpu.Text::dec scale) (Gpu.Text::t ".0, 1.0);\n}\n")) (Gpu.Text::t "@fragment fn probe(@builtin(position) p: vec4f) -> @location(0) vec4u {\n  let px = u32(p.x);\n  let py = u32(p.y);\n") (Gpu.Text::cat body (Gpu.Text::cat5 (Gpu.Text::t "  return vec4u(") (local (prim subtract n 3 : Nat)) (Gpu.Text::cat3 (Gpu.Text::t ", ") (local (prim subtract n 2 : Nat)) (Gpu.Text::t ", ")) (local (prim subtract n 1 : Nat)) (Gpu.Text::t ", 1u);\n}\n"))))))
+}
+
+definition{
+  name: glslVertex,
+  parameters: [],
+  result: Bytes,
+  body: (Gpu.Text::t "#version 300 es\n// Printed by the LexLean model Gpu.Print.\nvoid main() {\n  uint i = uint(gl_VertexID);\n  gl_Position = vec4(float((i << 1u) & 2u) * 2.0 - 1.0, float(i & 2u) * 2.0 - 1.0, 0.0, 1.0);\n}\n")
+}
+
+definition{
+  name: glslFragment,
+  parameters: [steps : (List Gpu.Ir::Expr), scale : Nat, probe : Bool],
+  result: Bytes,
+  body: (let n : Nat := (count steps); (Gpu.Text::cat5 (Gpu.Text::t "#version 300 es\n// Printed by the LexLean model Gpu.Print from integer IR; every value is a highp uint.\nprecision highp float;\nprecision highp int;\nprecision highp usampler2D;\nuniform uvec4 U[2];\nuniform usampler2D tex;\n") (if probe then (Gpu.Text::t "out uvec4 o;\n") else (Gpu.Text::t "out vec4 o;\n")) (Gpu.Text::t "void main() {\n  uint px = uint(gl_FragCoord.x);\n  uint py = U[0].z - 1u - uint(gl_FragCoord.y);\n") (lets 1 0 steps) (if probe then (Gpu.Text::cat5 (Gpu.Text::t "  o = uvec4(") (local (prim subtract n 3 : Nat)) (Gpu.Text::cat3 (Gpu.Text::t ", ") (local (prim subtract n 2 : Nat)) (Gpu.Text::t ", ")) (local (prim subtract n 1 : Nat)) (Gpu.Text::t ", 1u);\n}\n")) else (Gpu.Text::cat5 (Gpu.Text::t "  o = vec4(vec3(") (rgbLocals 1 n) (Gpu.Text::t ") / ") (Gpu.Text::dec scale) (Gpu.Text::t ".0, 1.0);\n}\n")))))
+}
+
+definition{
+  name: jsShade,
+  parameters: [steps : (List Gpu.Ir::Expr)],
+  result: Bytes,
+  body: (let n : Nat := (count steps); (Gpu.Text::cat5 (Gpu.Text::t "(px, py, U, T, TW, TH) => {\n") (lets 2 0 steps) (Gpu.Text::t "  return [") (rgbLocals 2 n) (Gpu.Text::t "];\n}")))
+}
+\end{semanticmodule}
+\end{lexlean}

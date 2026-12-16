@@ -1,0 +1,60 @@
+# model/ids.toml --- the conformance ID register.
+#
+# Every ID this repository claims, in one place, so that nothing is referenced
+# without being defined. `CONFORMANCE.md` is generated from this file, and
+# `prism-code build` writes it; `prism-code check` refuses one that is not that
+# generation byte for byte (R1).
+#
+# `level` is the honesty level (R2):
+#   some-true  a fact reproduced from an authority; not established here
+#   build      constructed here and proved by Lean's kernel
+#   open       measured and reported, never asserted
+#
+# Every row has a scenario in `features/suites/`, tagged with its ID and level
+# (R3). A `build` row names its evidence in `theorems`: each a theorem of the
+# model in `app/src/`, written `Module.name`. `prism-code check` refuses the row
+# unless every theorem it names is stated by the model and proved by Lean's
+# kernel, within its declared axioms, in that same check. There is no "pending"
+# state: a capability that is not built does not get a row.
+#
+# A row that specifies a public failure declares it (R5):
+#
+#   failure   the exact response the application gives when it refuses, as text
+#   negative  the ID of the `build` row whose theorems prove the refusal's
+#             condition; this row's own ID when the row is that claim
+#
+# Its scenario is also tagged `@rejects`, and `prism-code build` refuses the row
+# unless it replays at least one acceptance vector whose response is exactly the
+# `failure` text.
+#
+# A capability starts with a row here, then its scenario, then the theorem and
+# the acceptance vectors that are its evidence, in the order `AGENTS.md` sets out.
+
+spec = "template/2"
+
+[[id]]
+id = "GPU-01"
+level = "build"
+suite = "app"
+statement = "Every shader value is a 32-bit word, every divisor is at least one, every shift is below 32 and every texel fetch is in range"
+theorems = ["Gpu.Proofs.divisor_is_never_zero", "Gpu.Proofs.shift_is_in_range", "Gpu.Proofs.texel_is_in_range", "Gpu.Proofs.values_are_words"]
+
+[[id]]
+id = "GPU-02"
+level = "build"
+suite = "app"
+statement = "Lowering the Immersive gradient to target code keeps every value it computes at the sample pixel"
+theorems = ["Gpu.Validate.immersive_lowers_exactly"]
+
+[[id]]
+id = "GPU-03"
+level = "build"
+suite = "app"
+statement = "The Immersive gradient colour at the sample pixel is the golden value 56927, 38021, 26462"
+theorems = ["Gpu.Validate.immersive_colour_is_golden"]
+
+[[id]]
+id = "GPU-04"
+level = "open"
+suite = "app"
+statement = "The printed WGSL, GLSL and JS shaders give the model's words on the device, measured by the probe passes"

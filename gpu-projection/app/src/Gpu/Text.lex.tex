@@ -1,0 +1,80 @@
+\begin{lexlean}{Gpu.Text}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{
+  name: t,
+  parameters: [value : String],
+  result: Bytes,
+  body: (prim utf8_encode value : Bytes)
+}
+
+definition{
+  name: cat,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bytes,
+  body: (prim append left right : Bytes)
+}
+
+definition{
+  name: cat3,
+  parameters: [a : Bytes, b : Bytes, c : Bytes],
+  result: Bytes,
+  body: (cat a (cat b c))
+}
+
+definition{
+  name: cat5,
+  parameters: [a : Bytes, b : Bytes, c : Bytes, d : Bytes, e : Bytes],
+  result: Bytes,
+  body: (cat a (cat b (cat c (cat d e))))
+}
+
+definition{
+  name: digit,
+  parameters: [value : Nat],
+  result: Bytes,
+  body: (match (prim slice (t "0123456789") value 1 : (Option Bytes))
+    | Option.none => (t "?")
+    | Option.some glyph => glyph)
+}
+
+definition{
+  name: digitsOf,
+  parameters: [value : Nat, fuel : Nat],
+  result: Bytes,
+  body: (match fuel
+    | Nat.zero => (digit value)
+    | Nat.succ rest => (if (value <? 10) then (digit value) else (cat (digitsOf (prim quotient value 10 0 : Nat) rest) (digit (prim remainder value 10 0 : Nat))))),
+  recursive_argument: fuel
+}
+
+definition{
+  name: dec,
+  parameters: [value : Nat],
+  result: Bytes,
+  body: (digitsOf value 20)
+}
+
+definition{
+  name: lane,
+  parameters: [slot : Nat],
+  result: Bytes,
+  body: (let r : Nat := (prim remainder slot 4 0 : Nat); (if (r =? 0) then (t "x") else (if (r =? 1) then (t "y") else (if (r =? 2) then (t "z") else (t "w")))))
+}
+
+definition{
+  name: csv,
+  parameters: [items : (List Nat)],
+  result: Bytes,
+  body: (match items
+    | List.nil => (t "")
+    | List.cons head tail => (match tail
+      | List.nil => (dec head)
+      | List.cons next rest => (cat3 (dec head) (t ",") (csv tail)))),
+  recursive_argument: items
+}
+\end{semanticmodule}
+\end{lexlean}

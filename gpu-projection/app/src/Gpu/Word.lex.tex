@@ -1,0 +1,149 @@
+\begin{lexlean}{Gpu.Word}
+\useglossary{lexlean.std.bool@1.2.0}
+\useglossary{lexlean.std.nat@1.2.0}
+\useglossary{prism.arch@1.0.0}
+\title{Bounded byte buffer}
+\begin{semanticmodule}
+definition{
+  name: word,
+  parameters: [value : Nat],
+  result: Nat,
+  body: (prim remainder value 4294967296 0 : Nat)
+}
+
+definition{
+  name: undefinedWord,
+  parameters: [],
+  result: Nat,
+  body: 4294967296
+}
+
+definition{
+  name: pow2,
+  parameters: [n : Nat],
+  result: Nat,
+  body: (match n | Nat.zero => 1 | Nat.succ k => (let half : Nat := (pow2 k); (half + half))),
+  recursive_argument: n
+}
+
+definition{
+  name: wadd,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (word (a + b))
+}
+
+definition{
+  name: wsub,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (word (prim subtract ((word a) + 4294967296) (word b) : Nat))
+}
+
+definition{
+  name: wmul,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (word (prim multiply a b : Nat))
+}
+
+definition{
+  name: targetDiv,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (if (b =? 0) then (undefinedWord) else (prim quotient (word a) b 0 : Nat))
+}
+
+definition{
+  name: atLeastOne,
+  parameters: [b : Nat],
+  result: Nat,
+  body: (if ((word b) <? 1) then 1 else (word b))
+}
+
+definition{
+  name: clampTo,
+  parameters: [x : Nat, last : Nat],
+  result: Nat,
+  body: (if ((word x) <? last) then (word x) else last)
+}
+
+definition{
+  name: targetShl,
+  parameters: [a : Nat, k : Nat],
+  result: Nat,
+  body: (if (k <? 32) then (word (prim multiply a (pow2 k) : Nat)) else (undefinedWord))
+}
+
+definition{
+  name: targetShr,
+  parameters: [a : Nat, k : Nat],
+  result: Nat,
+  body: (if (k <? 32) then (prim quotient (word a) (pow2 k) 0 : Nat) else (undefinedWord))
+}
+
+definition{
+  name: bitsOp,
+  parameters: [bits : Nat, op : Nat, a : Nat, b : Nat],
+  result: Nat,
+  body: (match bits
+    | Nat.zero => 0
+    | Nat.succ lower => (let x : Nat := (prim remainder a 2 0 : Nat); (let y : Nat := (prim remainder b 2 0 : Nat); (let bit : Nat := (if (op =? 0) then (prim multiply x y : Nat) else (if (op =? 1) then (if ((x + y) =? 0) then 0 else 1) else (prim remainder (x + y) 2 0 : Nat))); (bit + (prim multiply 2 (bitsOp lower op (prim quotient a 2 0 : Nat) (prim quotient b 2 0 : Nat)) : Nat)))))),
+  recursive_argument: bits
+}
+
+definition{
+  name: wand,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (bitsOp 32 0 a b)
+}
+
+definition{
+  name: wor,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (bitsOp 32 1 a b)
+}
+
+definition{
+  name: wxor,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (bitsOp 32 2 a b)
+}
+
+definition{
+  name: wmin,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (if ((word a) <? (word b)) then (word a) else (word b))
+}
+
+definition{
+  name: wmax,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (if ((word a) <? (word b)) then (word b) else (word a))
+}
+
+definition{
+  name: wless,
+  parameters: [a : Nat, b : Nat],
+  result: Nat,
+  body: (if ((word a) <? (word b)) then 1 else 0)
+}
+
+definition{
+  name: nth,
+  parameters: [items : (List Nat), index : Nat],
+  result: Nat,
+  body: (match items
+    | List.nil => 0
+    | List.cons head tail => (match index
+      | Nat.zero => head
+      | Nat.succ rest => (nth tail rest))),
+  recursive_argument: items
+}
+\end{semanticmodule}
+\end{lexlean}
