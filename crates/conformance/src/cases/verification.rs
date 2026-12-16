@@ -563,8 +563,17 @@ fn a_claim_on_a_rejected_declaration_has_no_block() {
 fn a_project_with_a_source_package_has_no_blocks() {
     let _guard = support::env_shared();
     let project = P::package_workspace("lib");
-    project.edit(
-        "src/Util.lex.tex",
+    // The file as it is written: `P::edit` reads a module as data, where the
+    // notation's own text is not found.
+    let edit = |from: &str, to: &str| {
+        let text = project.read_raw("src/Util.lex.tex");
+        assert!(
+            text.contains(from),
+            "src/Util.lex.tex does not contain {from:?}"
+        );
+        project.write_raw("src/Util.lex.tex", &text.replacen(from, to, 1));
+    };
+    edit(
         ",\n  production: {effects: [overflow], targets: [rust-core, rust-std]}",
         "",
     );
@@ -573,7 +582,7 @@ fn a_project_with_a_source_package_has_no_blocks() {
     let (exit, stdout, stderr) = project.cli(&["verify"]);
     assert_eq!(exit, 0, "{stderr}");
     assert!(stdout.ends_with(line), "{stdout}");
-    project.edit("src/Util.lex.tex", "= 9)", "= 8)");
+    edit("= 9)", "= 8)");
     let (exit, _, stderr) = project.cli(&["verify"]);
     assert_eq!(exit, 1);
     assert!(
