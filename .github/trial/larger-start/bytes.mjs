@@ -2,6 +2,7 @@
 //   node bytes.mjs cargo-home <pinned>        prints the cargo home the pinned file was built with
 //   node bytes.mjs copy <pinned> <out>        writes the pinned file with only its starting memory changed to 4,096 pages
 //   node bytes.mjs same <wanted> <got>        ends with 0 when the two are equal, else names each section that differs
+//   node bytes.mjs names <wanted> <got>       prints each function name that differs
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -58,4 +59,18 @@ if (what === "cargo-home") {
     if (!x.equals(y)) console.log(`section ${l.kind}: ${x.length} against ${y.length} bytes, ${n} places differ`);
   }
   console.log("DIFFERENT"); process.exit(1);
-} else throw new Error("cargo-home, copy or same");
+} else if (what === "names") {
+  const names = (bytes) => {
+    const { at, length } = sections(bytes).find((s) => s.kind === "custom name"), found = new Map();
+    let [n, p] = read(bytes, at); p += n;
+    while (p < at + length) {
+      const id = bytes[p], [size, from] = read(bytes, p + 1);
+      if (id === 1) { let [count, q] = read(bytes, from); while (count-- > 0) { const [index, a] = read(bytes, q), [l, b] = read(bytes, a); found.set(index, bytes.toString("utf8", b, b + l)); q = b + l; } }
+      p = from + size;
+    }
+    return found;
+  };
+  const a = names(load(one)), b = names(load(two));
+  console.log(`${a.size} and ${b.size} function names`);
+  for (const [index, name] of a) if (b.get(index) !== name) console.log(`function ${index}\n  wanted ${name}\n  got    ${b.get(index)}`);
+} else throw new Error("cargo-home, copy, same or names");

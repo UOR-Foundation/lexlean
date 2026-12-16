@@ -55,16 +55,32 @@ jobs:
           CARGO_HOME="$BUILD_CARGO_HOME" CARGO_TARGET_DIR="$RUNNER_TEMP/a" cargo build --locked --release \
             --target wasm32-wasip1 -p lexlean --bin lexlean --no-default-features
           node ../.github/trial/larger-start/bytes.mjs same "../$PINNED" "$RUNNER_TEMP/a/wasm32-wasip1/release/lexlean.wasm"
+      - name: The setting, given to the linker alone
+        run: |
+          set -euo pipefail
+          real="$(cd src && rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+          test -x "$real"
+          mkdir -p "$RUNNER_TEMP/linker"
+          printf '#!/bin/sh\nexec "%s" "$@" --initial-memory=268435456\n' "$real" > "$RUNNER_TEMP/linker/wasm-ld"
+          chmod +x "$RUNNER_TEMP/linker/wasm-ld"
       - name: "(b) with the one setting, two clean builds must be equal"
         working-directory: src
         run: |
           set -euo pipefail
           for run in b1 b2; do
             CARGO_HOME="$BUILD_CARGO_HOME" CARGO_TARGET_DIR="$RUNNER_TEMP/$run" \
-              CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="-C link-arg=--initial-memory=268435456" \
+              CARGO_TARGET_WASM32_WASIP1_LINKER="$RUNNER_TEMP/linker/wasm-ld" \
               cargo build --locked --release --target wasm32-wasip1 -p lexlean --bin lexlean --no-default-features
           done
           node ../.github/trial/larger-start/bytes.mjs same "$RUNNER_TEMP/b1/wasm32-wasip1/release/lexlean.wasm" "$RUNNER_TEMP/b2/wasm32-wasip1/release/lexlean.wasm"
+      - name: For the record, what changes when the compiler is given the setting (the first try)
+        working-directory: src
+        run: |
+          set -euo pipefail
+          CARGO_HOME="$BUILD_CARGO_HOME" CARGO_TARGET_DIR="$RUNNER_TEMP/first" \
+            CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS="-C link-arg=--initial-memory=268435456" \
+            cargo build --locked --release --target wasm32-wasip1 -p lexlean --bin lexlean --no-default-features
+          node ../.github/trial/larger-start/bytes.mjs names "../$PINNED" "$RUNNER_TEMP/first/wasm32-wasip1/release/lexlean.wasm"
       - name: "(c) it must be the pinned file with only its starting memory changed"
         run: |
           set -euo pipefail
