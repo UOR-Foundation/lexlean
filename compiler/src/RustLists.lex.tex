@@ -896,10 +896,105 @@ definition{
 }
 
 definition{
+  name: copyRun,
+  parameters: [cells : RustMemory::Cells, length : Nat, item : TargetSyntax::Value],
+  result: RustMemory::Cells,
+  body: (match length
+    | Nat.zero => (ctor RustMemory::Cells.CCons item (ctor RustMemory::Cells.CNil))
+    | Nat.succ less => (match cells
+      | RustMemory::Cells.CNil => (ctor RustMemory::Cells.CCons item (ctor RustMemory::Cells.CNil))
+      | RustMemory::Cells.CCons head tail => (ctor RustMemory::Cells.CCons head (copyRun tail less item)))),
+  recursive_argument: length
+}
+
+definition{
+  name: copyBuf,
+  parameters: [buf : RustMemory::Buf, more : Nat, item : TargetSyntax::Value],
+  result: RustMemory::Buf,
+  body: (record RustMemory::Buf {slots := (copyRun (project buf slots) (more + 1) item), len := (more + 2)})
+}
+
+theorem{
+  name: copy_run_abs,
+  parameters: [cells : RustMemory::Cells, length : Nat, item : TargetSyntax::Value, onto : (List TargetSyntax::Value)],
+  statement: ((absRun (copyRun cells length item) (length + 1) onto) = (cons item (absRun cells length onto))),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [absRun, copyRun]}, binders: [], constructor: zero},
+      {
+        proof: cases{
+          branches: [
+            {proof: simplify{definitions: [absRun, copyRun]}, binders: [], constructor: CNil},
+            {
+              proof: simplify{definitions: [absRun, copyRun, hypothesis]},
+              binders: [head, tail],
+              constructor: CCons
+            }
+          ],
+          scrutinee: cells
+        },
+        binders: [less, hypothesis],
+        constructor: succ
+      }
+    ],
+    generalizing: [cells, onto],
+    scrutinee: length
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: walk_at,
+  parameters: [store : Store, address : Nat, length : Nat, onto : (List TargetSyntax::Value)],
+  statement: ((runWalk store address length onto) = (absRun (project (bufAt store address) slots) length onto)),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bufAt, runWalk]}, binders: [], constructor: SEmpty},
+      {
+        proof: cases{
+          branches: [
+            {proof: simplify{definitions: [bufAt, runWalk]}, binders: [], constructor: zero},
+            {
+              proof: simplify{definitions: [bufAt, hypothesis, runWalk]},
+              binders: [lower],
+              constructor: succ
+            }
+          ],
+          scrutinee: address
+        },
+        binders: [b, rest, hypothesis],
+        constructor: SCons
+      }
+    ],
+    generalizing: [address],
+    scrutinee: store
+  },
+  axioms: [propext]
+}
+
+theorem{
+  name: snoc_top,
+  parameters: [store : Store, buf : RustMemory::Buf],
+  statement: ((bufAt (storeSnoc store buf) (storeLen store)) = buf),
+  proof: induction{
+    branches: [
+      {proof: simplify{definitions: [bufAt, storeLen, storeSnoc]}, binders: [], constructor: SEmpty},
+      {
+        proof: simplify{definitions: [bufAt, hypothesis, storeLen, storeSnoc]},
+        binders: [b, rest, hypothesis],
+        constructor: SCons
+      }
+    ],
+    scrutinee: store
+  },
+  axioms: [propext]
+}
+
+definition{
   name: sharedCons,
   parameters: [store : Store, address : Nat, more : Nat, item : TargetSyntax::Value],
   result: Landing,
-  body: (ctor Landing.Landed (record World {store := store, handle := (record Handle {spine := (cons item (nil TargetSyntax::Value)), base := (ctor Terminal.TRun address more)})}))
+  body: (ctor Landing.Landed (record World {store := (storeSnoc store (copyBuf (bufAt store address) more item)), handle := (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun (storeLen store) (more + 1))})}))
 }
 
 definition{
@@ -1010,9 +1105,9 @@ theorem{
     address : Nat,
     more : Nat
   ],
-  statement: ((view (consWorld store others item (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) = (flagPick (aloneOn address others) (view (inPlace store address (more + 1) item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) (cons item (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))))),
+  statement: ((view (consWorld store others item (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) = (flagPick (aloneOn address others) (view (inPlace store address (more + 1) item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) (view (sharedCons store address more item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))))),
   proof: term_cases{
-    definitions: [absHandle, consWorld, flagPick, listAppend, sharedCons, view],
+    definitions: [absHandle, consWorld, flagPick, listAppend, view],
     scrutinee: (aloneOn address others)
   },
   axioms: [propext]
@@ -1022,14 +1117,16 @@ theorem{
   name: cons_shared_view,
   parameters: [store : Store, address : Nat, more : Nat, item : TargetSyntax::Value],
   statement: ((view (sharedCons store address more item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) = (cons item (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})))),
-  proof: simplify{definitions: [absHandle, absTerm, listAppend, sharedCons, view]},
+  proof: simplify{
+    definitions: [absHandle, absTerm, copyBuf, copy_run_abs, listAppend, sharedCons, snoc_top, view, walk_at]
+  },
   axioms: [propext]
 }
 
 theorem{
   name: cons_shared_store,
   parameters: [store : Store, address : Nat, more : Nat, item : TargetSyntax::Value],
-  statement: ((storeOf (sharedCons store address more item) store) = store),
+  statement: ((storeOf (sharedCons store address more item) store) = (storeSnoc store (copyBuf (bufAt store address) more item))),
   proof: simplify{definitions: [sharedCons, storeOf]},
   axioms: [propext]
 }
@@ -1322,7 +1419,7 @@ theorem{
     rest : (List Handle),
     item : TargetSyntax::Value
   ],
-  statement: ((storeOf (consWorld store (cons (record Handle {spine := spine, base := (ctor Terminal.TRun address held)}) rest) item (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})) store) = store),
+  statement: ((storeOf (consWorld store (cons (record Handle {spine := spine, base := (ctor Terminal.TRun address held)}) rest) item (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})) store) = (storeSnoc store (copyBuf (bufAt store address) more item))),
   proof: simplify{definitions: [consWorld, holder_blocks, sharedCons, storeOf]},
   axioms: [propext]
 }
