@@ -1,0 +1,90 @@
+# A trial, not part of the gate and not for merging: the first build and
+# tests of statement blocks (VR-25, SPEC.md section 22.15). It writes nothing
+# back. Each check runs even when an earlier one failed, so one run reports
+# every failure.
+name: trial statement blocks
+
+on:
+  push:
+    branches: [trial/statement-blocks]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      LEXLEAN_VERIFY_WIDTH: "2"
+      LEXLEAN_VERIFY_MEMORY_KIB: "12582912"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: The encoder tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p lexlean --lib statement_block
+      - name: The refutation tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p lexlean --lib refute
+      - name: Build the compiler and report its identity
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          cargo build --locked -p lexlean
+          target/debug/lexlean --version | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The model check
+        if: ${{ !cancelled() }}
+        run: cargo xtask validate-model
+      - name: The specification links
+        if: ${{ !cancelled() }}
+        run: cargo xtask validate-spec-links
+      - name: Conformance case VR-24
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p repo-conformance --test conformance -- --exact conformance_vr_24 --nocapture
+      - name: Conformance case VR-25
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p repo-conformance --test conformance -- --exact conformance_vr_25 --nocapture
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  windows-program:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - name: Build the compiler
+        run: cargo build --locked --release -p lexlean
+      - name: Report its identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          target/release/lexlean.exe --version
+          sha256sum target/release/lexlean.exe
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: trial-statement-blocks-windows
+          path: target/release/lexlean.exe
+          if-no-files-found: error
+          retention-days: 7
