@@ -18,6 +18,9 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- The conformance harnesses give rustc a 256 MiB stack, up from 64 MiB: on the macOS 15.8.3 Intel
+  runner image rustc stopped with SIGBUS deep in its parser's recursion on the generated harnesses of
+  `BS-38`, `BS-39` and `SL-05`, so the Intel lanes failed. No output changes.
 - When Lean rejects a closed `decide` claim, `verify` states the claim's negation, generated from
   its IR, and verifies it in a run of its own (`VR-24`, `LLV7019`, §22.14). The claim is refuted
   only when that run verified; otherwise it is uncertain, with the reason. Whether a claim is
