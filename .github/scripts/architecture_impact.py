@@ -10,6 +10,16 @@ FUNCTIONAL = ("crates/","spec/","model/","expected/","api/","bootstrap/","compil
               "examples/","features/","kappa/","kernel/","language/","lean/","oracle/",
               "schemas/","std-models/","std-reasoning/","stdlib/","tests/","tooling/","xtask/")
 
+# These exact artwork and inventory owners affect qualification, so they
+# take governance admission, never reduced descriptive documentation admission.
+# Unrecognized assets and all other CI/policy paths remain unknown.
+GOVERNANCE_ARTWORK = (
+    "assets/readme-banner.png", "assets/readme-banner.webp",
+    ".github/documentation-inventory.tsv", ".github/ci-impact.sh",
+    ".github/scripts/check_documentation_inventory.py",
+    ".github/scripts/test_documentation_inventory.py",
+)
+
 def git(*args):
     return subprocess.check_output(["git", *args])
 
@@ -24,13 +34,21 @@ def classify(base, head):
     for meta, name in zip(raw[:-1:2],raw[1:-1:2]):
         path=name.decode("utf-8")
         fields=meta.decode("ascii").split()
-        if len(fields)!=5 or fields[0][1:] not in ("000000","100644") or fields[1] not in ("000000","100644"):
+        if len(fields)!=5:
+            return "unknown"
+        modes = (fields[0][1:], fields[1])
+        if path == ".github/ci-impact.sh":
+            # The existing executable is a named governance owner. No mode
+            # transition, addition or deletion of this executable is admitted.
+            if modes != ("100755", "100755") or fields[4] != "M":
+                return "unknown"
+        elif any(mode not in ("000000", "100644") for mode in modes):
             return "unknown"
         if not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*",path) or any(x in (".","..") for x in path.split("/")):
             return "unknown"
         if path in ("README.md",) or path.startswith("docs/guides/"):
             kinds.add("docs")
-        elif path.startswith(("docs/adr/","docs/architecture/")) or path in ("ARCHITECTURE_INDEX.md","GOVERNANCE.md","docs/README.md"):
+        elif path.startswith(("docs/adr/","docs/architecture/")) or path in ("ARCHITECTURE_INDEX.md","GOVERNANCE.md","docs/README.md") + GOVERNANCE_ARTWORK:
             kinds.add("governance")
         elif path.startswith(FUNCTIONAL) or path in ("Cargo.toml","Cargo.lock","SPEC.md","CONFORMANCE.md","ERRORS.md","CHANGELOG.md"):
             kinds.add("functional")
