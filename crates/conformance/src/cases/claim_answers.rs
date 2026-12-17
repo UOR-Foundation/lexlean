@@ -214,10 +214,11 @@ fn one_module_at_a_time() {
         "simplified",
         "",
         "((2 + 2) = 5)",
-        "simplify{definitions: []}",
+        "simplify{definitions: [same]}",
         "",
     );
-    let found = result(&one_module(&simplified));
+    let same = "definition{\n  name: same,\n  parameters: [number : Nat],\n  result: Nat,\n  body: number,\n  axioms: []\n}\n\n";
+    let found = result(&one_module(&format!("{same}{simplified}")));
     assert_eq!(lines(&found), ["Main.simplified: uncertain"], "{found}");
     assert!(reason(&found, "simplified").contains("only a closed claim"));
 
