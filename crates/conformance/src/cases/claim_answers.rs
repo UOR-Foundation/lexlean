@@ -586,7 +586,7 @@ Close the goal by reflexivity.
         let project = P::example();
         project.write_raw(
             "src/Main.lex.tex",
-            &format!("\\begin{{lexlean}}{{Main}}\n\\title{{Core}}\n\\begin{{coremodule}}\n\\coredata{{{{\"declarations\":[{declarations}],\"imports\":[\"Init\"],\"nodes\":[{{\"k\":\"c\",\"n\":\"True\",\"u\":[]}},{{\"k\":\"c\",\"n\":\"True.intro\",\"u\":[]}},{{\"k\":\"c\",\"n\":\"False\",\"u\":[]}}],\"proof_nodes\":[1],\"spec\":\"lexlean/core-module/1\"}}}}\n\\end{{coremodule}}\n\\end{{lexlean}}\n"),
+            &format!("\\begin{{lexlean}}{{Main}}\n\\useglossary{{lexlean.std.nat@1.0.0}}\n\\title{{Natural number addition}}\n\\begin{{coremodule}}\n\\coredata{{{{\"declarations\":[{declarations}],\"imports\":[\"Init\"],\"nodes\":[{{\"k\":\"c\",\"n\":\"True\",\"u\":[]}},{{\"k\":\"c\",\"n\":\"True.intro\",\"u\":[]}},{{\"k\":\"c\",\"n\":\"False\",\"u\":[]}}],\"proof_nodes\":[1],\"spec\":\"lexlean/core-module/1\"}}}}\n\\end{{coremodule}}\n\\end{{lexlean}}\n"),
         );
         project.relock();
         result(&project)
