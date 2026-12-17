@@ -28,6 +28,8 @@ use super::{IntKind, OrderingValue, Prim, Program, Shape, Ty, Value};
 pub const TS_PATH: &str = "language/ts-1.2/TsLanguage.lex.tex";
 /// The embedded path of the C language module.
 pub const C_PATH: &str = "language/c-1.2/CLanguage.lex.tex";
+/// The embedded path of the JavaScript language module.
+pub const JS_PATH: &str = super::js::LANGUAGE_PATH;
 
 /// The bytes of an embedded file.
 ///
@@ -77,12 +79,20 @@ pub struct LanguageTarget {
 }
 
 /// The language targets, in registry order.
-pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
-    id: "ts-std",
-    manifest_spec: "lexlean/ts-package/1",
-    descriptor_kappas: super::ts::descriptor_kappas,
-    package: super::ts::package,
-}];
+pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[
+    LanguageTarget {
+        id: "ts-std",
+        manifest_spec: "lexlean/ts-package/1",
+        descriptor_kappas: super::ts::descriptor_kappas,
+        package: super::ts::package,
+    },
+    LanguageTarget {
+        id: "js-std",
+        manifest_spec: "lexlean/js-package/1",
+        descriptor_kappas: super::js::descriptor_kappas,
+        package: super::js::package,
+    },
+];
 
 /// The language target `id` names, if it is one.
 #[must_use]

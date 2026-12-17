@@ -1284,6 +1284,12 @@ pub(crate) fn run(id: &str) {
         "CL-29" => super::wasi::production_project(),
         // §17.24, §24.7: the ts-std projection and the manifests.
         "CL-41" => super::imperative_core::ts_std_projection(),
+        // §24.7, §17.24: the js-std projection and the differential on Node.js.
+        "CL-56" => super::js_std::projection(),
+        // §17.24, §24.7: the browser runner of a js-std app.
+        "CL-57" => super::js_std::browser(),
+        // §8.4, §17.24: the js-std projection on WASI is the native one.
+        "CL-58" => super::wasi::js_std_projection(),
         "CL-30" => super::wasi::serve(),
         "CL-31" => super::wasi::fmt_stdout(),
         "CL-32" => super::wasi::build_stdout(),

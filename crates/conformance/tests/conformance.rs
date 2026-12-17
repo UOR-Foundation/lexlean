@@ -2869,3 +2869,23 @@ fn conformance_ic_03() {
 fn conformance_ic_04() {
     repo_conformance::cases::run("IC-04");
 }
+
+#[test]
+fn conformance_pd_16() {
+    repo_conformance::cases::run("PD-16");
+}
+
+#[test]
+fn conformance_cl_56() {
+    repo_conformance::cases::run("CL-56");
+}
+
+#[test]
+fn conformance_cl_57() {
+    repo_conformance::cases::run("CL-57");
+}
+
+#[test]
+fn conformance_cl_58() {
+    repo_conformance::cases::run("CL-58");
+}
