@@ -28,7 +28,7 @@ jobs:
       - name: Lint the compiler
         run: cargo clippy --locked -p lexlean --all-targets -- -D warnings
       - name: Test the rules over made-up evidence
-        run: cargo test --locked -p lexlean --lib verify::
+        run: cargo test --locked -p lexlean --lib verify
   projects:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
