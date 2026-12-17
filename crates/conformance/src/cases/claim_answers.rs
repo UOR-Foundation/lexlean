@@ -667,7 +667,13 @@ fn lean_warns() {
             ["Main.open_false: uncertain", "Main.sum_true: uncertain"],
             "{found}"
         );
-        assert!(reason(&found, "sum_true").contains("that Lean rejects"));
+        // A warning beside an error is a rejection (LLV7002), so the negation
+        // of this true claim is tried, and it does not verify.
+        assert!(
+            reason(&found, "sum_true")
+                .starts_with("Lean did not accept it, which does not make it false; "),
+            "{found}"
+        );
     });
 }
 
