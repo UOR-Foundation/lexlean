@@ -120,6 +120,7 @@ pub(super) fn run() {
         attempts_at_a_false_answer();
         large_numbers();
         rests_on_a_rejected_claim();
+        beside_a_reasoner();
         texts_that_look_like_messages();
         other_layers();
     }
@@ -536,6 +537,27 @@ fn rests_on_a_rejected_claim() {
         ],
         "{found}"
     );
+}
+
+/// In a project with a reasoner, what each claim depends on is known too, so
+/// a false claim there is refuted and the claims beside it keep their answers.
+fn beside_a_reasoner() {
+    let project = P::copy_tests_project("negative/reasoning-forged-trace/project");
+    let source = project.read_raw("src/Main.lex.tex");
+    let end = "\\end{semanticmodule}";
+    project.write(
+        "src/Main.lex.tex",
+        &source.replace(end, &format!("\n{}{end}", falsehood())),
+    );
+    let found = result(&project);
+    let answers = lines(&found);
+    for line in [
+        "Main.sum_false: refuted",
+        "Main.forged_answer: uncertain",
+        "Main.clinic_fuel: not attested",
+    ] {
+        assert!(answers.iter().any(|found| found == line), "{line}: {found}");
+    }
 }
 
 /// A claim whose text looks like one of Lean's messages, at the place of the

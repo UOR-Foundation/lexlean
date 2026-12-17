@@ -270,17 +270,35 @@ fn normalize(
 
 /// The project declarations, among `known`, that a value of `module` names by
 /// member reference, wherever in it they stand: the references a declaration
-/// ID covers (§21.9), for any serializable part of a declaration. `None` when
-/// the value has no canonical JSON.
+/// ID covers (§21.9), for any serializable part of a declaration. An optional
+/// field that is absent names nothing. `None` when the value has no JSON.
 pub fn references_of<T: serde::Serialize + ?Sized>(
     module: &str,
     value: &T,
     known: &BTreeSet<Key>,
 ) -> Option<BTreeSet<Key>> {
-    let json = Json::parse_unbounded(&serde_json::to_vec(value).ok()?).ok()?;
+    let mut value = serde_json::to_value(value).ok()?;
+    drop_absent(&mut value);
+    let json = Json::parse_unbounded(&serde_json::to_vec(&value).ok()?).ok()?;
     let mut references = BTreeSet::new();
     collect(module, &json, known, &mut references);
     Some(references)
+}
+
+/// Remove every `null`, which canonical JSON does not have (§21.7): what a
+/// declaration elaborates to holds optional fields that are written as one.
+fn drop_absent(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(fields) => {
+            fields.retain(|_, field| !field.is_null());
+            fields.values_mut().for_each(drop_absent);
+        }
+        serde_json::Value::Array(items) => {
+            items.retain(|item| !item.is_null());
+            items.iter_mut().for_each(drop_absent);
+        }
+        _ => {}
+    }
 }
 
 /// The project declarations a normalized value references.
@@ -430,4 +448,29 @@ fn components(prepared: &BTreeMap<Key, Prepared>) -> Vec<Vec<Key>> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_absent_field_names_nothing_and_hides_nothing() {
+        let known = BTreeSet::from([
+            ("Main".to_owned(), "Bounded".to_owned()),
+            ("Base".to_owned(), "kept".to_owned()),
+        ]);
+        let part = serde_json::json!({
+            "kind": "follow",
+            "invariant": null,
+            "relation": {"name": "Bounded"},
+            "steps": [null, {"module": "Base", "name": "kept", "argument": null}]
+        });
+        assert_eq!(references_of("Main", &part, &known), Some(known.clone()));
+        let nothing = serde_json::json!({"invariant": null});
+        assert_eq!(
+            references_of("Main", &nothing, &known),
+            Some(BTreeSet::new())
+        );
+    }
 }
