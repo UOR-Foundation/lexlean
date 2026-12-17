@@ -119,11 +119,17 @@ pub(super) fn run() {
         what_is_no_answer();
         attempts_at_a_false_answer();
         large_numbers();
+        rests_on_a_rejected_claim();
+        texts_that_look_like_messages();
+        other_layers();
     }
     if support::posix_shell_backed("VR-24") {
         lean_dies();
         lean_reaches_the_time_limit();
+        lean_warns();
         the_replay_refuses();
+        the_replay_refuses_a_runtime_module();
+        the_replay_cannot_start();
         the_sources_change();
     }
 }
@@ -188,7 +194,6 @@ fn one_module_at_a_time() {
 
     // A claim that rests on a rejected one is uncertain, true or not, and the
     // reason names it; a claim beside them is not touched by it.
-    let recursion = "definition{\n  name: same,\n  parameters: [number : Nat],\n  result: Nat,\n  body: number,\n  axioms: []\n}\n\ntheorem{\n  name: countdown_decreases,\n  parameters: [number : Nat, steps : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{definitions: [same]},\n  axioms: []\n}\n\ndefinition{\n  name: countdown,\n  parameters: [number : Nat, steps : Nat],\n  result: Nat,\n  body: (if (number <? 2) then steps else (countdown (prim subtract number 2 : Nat) (steps + 1))),\n  axioms: [Quot.sound, propext],\n  termination: {evidence: [countdown_decreases], measure: number}\n}\n\n";
     let rests = claim(
         "rests",
         "",
@@ -196,7 +201,7 @@ fn one_module_at_a_time() {
         "decide{}",
         "Quot.sound, propext",
     );
-    let found = result(&one_module(&format!("{recursion}{rests}{}", truth())));
+    let found = result(&one_module(&format!("{RECURSION}{rests}{}", truth())));
     assert_eq!(
         lines(&found),
         [
@@ -427,11 +432,16 @@ fn lean_dies() {
     });
 }
 
+/// A `leanchecker` that refuses the modules `pattern` names and is the pinned
+/// one for every other.
+fn refusing(pattern: &str) -> String {
+    format!("#!/bin/sh\nreal=\"$(dirname \"$(readlink -f \"$(dirname \"$0\")/lean\")\")/leanchecker\"\ncase \"$*\" in\n  {pattern}) echo 'leanchecker: refused' >&2; exit 1 ;;\nesac\nexec \"$real\" \"$@\"\n")
+}
+
 fn the_replay_refuses() {
     // The replay refuses `Base`: its claims and those of every module above
     // it, two steps up too, are uncertain. `Other` does not rest on it.
-    let refusing = "#!/bin/sh\nreal=\"$(dirname \"$(readlink -f \"$(dirname \"$0\")/lean\")\")/leanchecker\"\ncase \"$*\" in\n  *Base*) echo 'leanchecker: refused' >&2; exit 1 ;;\nesac\nexec \"$real\" \"$@\"\n";
-    with_tool("leanchecker", refusing, || {
+    with_tool("leanchecker", &refusing("*Base*"), || {
         let found = result(&project(
             "1.2",
             &[
@@ -468,6 +478,190 @@ fn the_replay_refuses() {
         // A document theorem, whose project has no module of that name.
         let found = result(&P::example());
         assert_eq!(lines(&found), ["Main.add_zero: proved"], "{found}");
+    });
+}
+
+/// A definition whose termination rests on `countdown_decreases`, which its
+/// `simplify` proof does not settle.
+const RECURSION: &str = "definition{\n  name: same,\n  parameters: [number : Nat],\n  result: Nat,\n  body: number,\n  axioms: []\n}\n\ntheorem{\n  name: countdown_decreases,\n  parameters: [number : Nat, steps : Nat],\n  statement: (((number <? 2) = false) -> ((prim subtract number 2 : Nat) < number)),\n  proof: simplify{definitions: [same]},\n  axioms: []\n}\n\ndefinition{\n  name: countdown,\n  parameters: [number : Nat, steps : Nat],\n  result: Nat,\n  body: (if (number <? 2) then steps else (countdown (prim subtract number 2 : Nat) (steps + 1))),\n  axioms: [Quot.sound, propext],\n  termination: {evidence: [countdown_decreases], measure: number}\n}\n\n";
+
+/// What rests on a rejected claim, by every way there is.
+fn rests_on_a_rejected_claim() {
+    // Through an instance whose field is computed by such a definition.
+    let instance = "class{\n  name: Weights,\n  type_parameters: [],\n  parameters: [],\n  fields: [{name: base, type: Nat}]\n}\n\ninstance{\n  name: counted,\n  fields: [{field: base, value: (countdown 5 0)}],\n  arguments: [],\n  class: Weights,\n  priority: 1000\n}\n\n";
+    let weighs = claim(
+        "weighs",
+        "",
+        "((project instance_value{arguments: [], class: Weights, resolved: counted} base) = 2)",
+        "decide{}",
+        "Quot.sound, propext",
+    );
+    let found = result(&one_module(&format!(
+        "{RECURSION}{instance}{weighs}{}",
+        truth()
+    )));
+    assert_eq!(
+        lines(&found),
+        [
+            "Main.countdown_decreases: uncertain",
+            "Main.weighs: uncertain",
+            "Main.sum_true: not attested"
+        ],
+        "{found}"
+    );
+    assert!(
+        reason(&found, "weighs").contains("countdown_decreases"),
+        "{found}"
+    );
+
+    // A false claim proved from a rejected helper that says it holds.
+    let leans = claim(
+        "leans",
+        "",
+        "((2 + 1) = 2)",
+        "apply{arguments: [2], theorem: helper}",
+        "",
+    );
+    let found = result(&one_module(&format!(
+        "{}{leans}{}",
+        open("helper"),
+        truth()
+    )));
+    assert_eq!(
+        lines(&found),
+        [
+            "Main.helper: uncertain",
+            "Main.leans: uncertain",
+            "Main.sum_true: not attested"
+        ],
+        "{found}"
+    );
+}
+
+/// A claim whose text looks like one of Lean's messages, at the place of the
+/// claim after it, moves no answer.
+fn texts_that_look_like_messages() {
+    let spoof = claim(
+        "spoof",
+        "text : String",
+        "(text = \"Main.lean:9:2: error: false\")",
+        "decide{}",
+        "",
+    );
+    let found = result(&one_module(&format!("{spoof}{}", truth())));
+    assert_eq!(
+        lines(&found),
+        ["Main.spoof: uncertain", "Main.sum_true: not attested"],
+        "{found}"
+    );
+}
+
+/// Document and core theorems, whose places the compiler does not know:
+/// proved when published, and beside a failure never taken to be accepted.
+fn other_layers() {
+    let held = r"\begin{theorem}{add-zero}
+\noaxioms
+For every natural number \(n\), \(n + 0 = n\).
+\begin{proof}
+Close the goal by reflexivity.
+\end{proof}
+\end{theorem}
+";
+    let failing = held
+        .replace("{add-zero}", "{add-wrong}")
+        .replace("n + 0 = n", "n + 0 = 0");
+    let project = P::example();
+    project.write(
+        "src/Main.lex.tex",
+        &format!("\\begin{{lexlean}}{{Main}}\n\\useglossary{{lexlean.std.nat@1.0.0}}\n\\title{{Natural number addition}}\n\n{held}\n{failing}\\end{{lexlean}}\n"),
+    );
+    let found = result(&project);
+    assert_eq!(
+        lines(&found),
+        ["Main.add_zero: uncertain", "Main.add_wrong: uncertain"],
+        "{found}"
+    );
+
+    let core = |declarations: &str| {
+        let project = P::example();
+        project.write_raw(
+            "src/Main.lex.tex",
+            &format!("\\begin{{lexlean}}{{Main}}\n\\title{{Core}}\n\\begin{{coremodule}}\n\\coredata{{{{\"declarations\":[{declarations}],\"imports\":[\"Init\"],\"nodes\":[{{\"k\":\"c\",\"n\":\"True\",\"u\":[]}},{{\"k\":\"c\",\"n\":\"True.intro\",\"u\":[]}},{{\"k\":\"c\",\"n\":\"False\",\"u\":[]}}],\"proof_nodes\":[1],\"spec\":\"lexlean/core-module/1\"}}}}\n\\end{{coremodule}}\n\\end{{lexlean}}\n"),
+        );
+        project.relock();
+        result(&project)
+    };
+    let theorem = |name: &str, statement: usize| {
+        format!("{{\"class\":false,\"generated\":false,\"kind\":\"theorem\",\"levels\":[],\"name\":\"{name}\",\"policy\":{{\"kind\":\"none\"}},\"transparency\":\"semireducible\",\"type\":{statement},\"value\":1}}")
+    };
+    let found = core(&theorem("Core.holds", 0));
+    assert_eq!(lines(&found), ["Main.Core.holds: proved"], "{found}");
+    let found = core(&format!(
+        "{},{}",
+        theorem("Core.holds", 0),
+        theorem("Core.wrong", 2)
+    ));
+    assert_eq!(
+        lines(&found),
+        ["Main.Core.holds: uncertain", "Main.Core.wrong: uncertain"],
+        "{found}"
+    );
+}
+
+/// Lean warns of a claim in a module that it rejects elsewhere: the claim is
+/// not taken to be accepted.
+fn lean_warns() {
+    let warn = "if [ \"$code\" -ne 0 ]; then\n  line=$(grep -n 'sum_true' \"$module\" | head -n 1 | cut -d: -f1)\n  echo \"$module:$line:2: warning: something is odd\"\nfi";
+    with_tool("lake", &lake_then(warn), || {
+        let found = result(&one_module(&format!("{}{}", open("open_false"), truth())));
+        assert_eq!(
+            lines(&found),
+            ["Main.open_false: uncertain", "Main.sum_true: uncertain"],
+            "{found}"
+        );
+    });
+}
+
+/// The replay refuses a runtime module: whatever uses it, or rests on a module
+/// that does, is uncertain.
+fn the_replay_refuses_a_runtime_module() {
+    with_tool("leanchecker", &refusing("*LexLeanRuntime*"), || {
+        let joined = "definition{\n  name: joined,\n  parameters: [xs : (List String)],\n  result: String,\n  body: (prim join xs \",\" : String),\n  axioms: []\n}\n\n";
+        let found = result(&project(
+            "1.2",
+            &[
+                ("Base", module("Base", &[], &format!("{joined}{}", truth()))),
+                (
+                    "Other",
+                    module("Other", &[], &closed("apart", "((1 + 2) = 3)")),
+                ),
+                (
+                    "Main",
+                    module("Main", &["Base", "Other"], &closed("top", "((1 + 3) = 4)")),
+                ),
+            ],
+        ));
+        assert_eq!(found["diagnostics"][0]["code"], "LLV7003", "{found}");
+        assert_eq!(
+            lines(&found),
+            [
+                "Base.sum_true: uncertain",
+                "Main.top: uncertain",
+                "Other.apart: not attested"
+            ],
+            "{found}"
+        );
+    });
+}
+
+/// The replay cannot be started once Lean has accepted the module. Lean read
+/// the claim, so it is not `not checked`; the replay did not pass it, so it is
+/// not `not attested`.
+fn the_replay_cannot_start() {
+    let vanishing = "#!/bin/sh\nreal=\"$(dirname \"$(readlink -f \"$(dirname \"$0\")/lean\")\")/leanchecker\"\n\"$real\" \"$@\"\ncode=$?\nif [ \"$1\" = \"LexLeanIdentityProbe\" ]; then rm -f \"$0\"; fi\nexit \"$code\"\n";
+    with_tool("leanchecker", vanishing, || {
+        let found = result(&one_module(&truth()));
+        assert_eq!(lines(&found), ["Main.sum_true: uncertain"], "{found}");
     });
 }
 
