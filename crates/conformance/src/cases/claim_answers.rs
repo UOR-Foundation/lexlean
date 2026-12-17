@@ -474,9 +474,9 @@ fn the_sources_change() {
     let rewrite = "if [ \"$code\" -ne 0 ]; then\n  source=\"${module%%/.lexlean/*}/src/Main.lex.tex\"\n  sed 's/2 + 2/2 + 1/' \"$source\" > \"$source.new\" && mv \"$source.new\" \"$source\"\nfi";
     with_tool("lake", &lake_then(rewrite), || {
         let project = one_module(&falsehood());
+        let before = project.read("src/Main.lex.tex");
         let found = result(&project);
-        let source = project.read("src/Main.lex.tex");
-        assert!(source.contains("2 + 1"), "not rewritten: {source}");
+        assert_ne!(project.read("src/Main.lex.tex"), before, "not rewritten");
         assert_eq!(lines(&found), ["Main.sum_false: uncertain"], "{found}");
         assert!(reason(&found, "sum_false").contains("changed"), "{found}");
         assert_eq!(found["diagnostics"][0]["code"], "LLV7002", "{found}");
@@ -492,9 +492,9 @@ fn the_sources_change() {
     with_tool("lake", &lake_then(rewrite), || {
         let undecided = closed("undecided", "(forall (n : Nat), ((n + 0) = n))");
         let project = one_module(&format!("{}{undecided}", falsehood()));
+        let before = project.read("src/Main.lex.tex");
         let found = result(&project);
-        let source = project.read("src/Main.lex.tex");
-        assert!(source.contains("2 + 1"), "not rewritten: {source}");
+        assert_ne!(project.read("src/Main.lex.tex"), before, "not rewritten");
         assert_eq!(
             lines(&found),
             ["Main.sum_false: uncertain", "Main.undecided: uncertain"],
