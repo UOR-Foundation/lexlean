@@ -916,7 +916,12 @@ definition{
 
 theorem{
   name: copy_run_abs,
-  parameters: [cells : RustMemory::Cells, length : Nat, item : TargetSyntax::Value, onto : (List TargetSyntax::Value)],
+  parameters: [
+    cells : RustMemory::Cells,
+    length : Nat,
+    item : TargetSyntax::Value,
+    onto : (List TargetSyntax::Value)
+  ],
   statement: ((absRun (copyRun cells length item) (length + 1) onto) = (cons item (absRun cells length onto))),
   proof: induction{
     branches: [
@@ -978,7 +983,11 @@ theorem{
   statement: ((bufAt (storeSnoc store buf) (storeLen store)) = buf),
   proof: induction{
     branches: [
-      {proof: simplify{definitions: [bufAt, storeLen, storeSnoc]}, binders: [], constructor: SEmpty},
+      {
+        proof: simplify{definitions: [bufAt, storeLen, storeSnoc]},
+        binders: [],
+        constructor: SEmpty
+      },
       {
         proof: simplify{definitions: [bufAt, hypothesis, storeLen, storeSnoc]},
         binders: [b, rest, hypothesis],
@@ -1118,7 +1127,17 @@ theorem{
   parameters: [store : Store, address : Nat, more : Nat, item : TargetSyntax::Value],
   statement: ((view (sharedCons store address more item) (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)}))) = (cons item (absHandle store (record Handle {spine := (nil TargetSyntax::Value), base := (ctor Terminal.TRun address more)})))),
   proof: simplify{
-    definitions: [absHandle, absTerm, copyBuf, copy_run_abs, listAppend, sharedCons, snoc_top, view, walk_at]
+    definitions: [
+      absHandle,
+      absTerm,
+      copyBuf,
+      copy_run_abs,
+      listAppend,
+      sharedCons,
+      snoc_top,
+      view,
+      walk_at
+    ]
   },
   axioms: [propext]
 }
