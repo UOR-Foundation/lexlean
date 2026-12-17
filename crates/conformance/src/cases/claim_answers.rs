@@ -275,17 +275,17 @@ fn several_modules() {
 fn what_is_no_answer() {
     // A project that does not check has no claims to answer for.
     let mistaken = format!("{}{}", falsehood(), closed("mistaken", "((2 + 2) = true)"));
-    let project = one_module(&mistaken);
-    let found = result(&project);
+    let built = one_module(&mistaken);
+    let found = result(&built);
     assert_eq!(found["success"], false);
     assert!(found.get("answers").is_none(), "{found}");
-    let (_, _, stderr) = project.cli(&["verify"]);
+    let (_, _, stderr) = built.cli(&["verify"]);
     assert!(stderr.contains("no claim was checked"), "{stderr}");
 
     // No other command states answers.
-    let project = one_module(&falsehood());
+    let built = one_module(&falsehood());
     for command in ["check", "build"] {
-        let (exit, json, stderr) = project.cli(&[command, "--diagnostic-format", "json"]);
+        let (exit, json, stderr) = built.cli(&[command, "--diagnostic-format", "json"]);
         assert_eq!(exit, 0, "{stderr}");
         assert!(!json.contains("\"answers\""), "{command}: {json}");
     }
