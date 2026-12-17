@@ -530,6 +530,29 @@ All 221 LexLean library tests pass on release/v0.4 with ordinary test stacks.
 This is library evidence, not a complete `vv` or consuming-app attestation.
 
 
+### `serve`'s interface cutoff can skip a module it must link (CL-50)
+
+A kept check takes a module without linking it only while every module it
+imports was linked again to the same interface
+(`SemanticModule::import_interface`: its declarations without the body of
+a definition or the proof of a theorem).
+
+Planted on `6dd79ce732`: `import_interface` returned the empty string for
+every module, so an added declaration looked like a body edit.
+`cargo test -p repo-conformance --all-features --test conformance --
+--exact conformance_cl_50` then failed (0 passed, 1 failed, in 12.12 s) at
+state 3, a definition added to `Ledger`:
+
+```
+CL-50: state 3: the kept process links again only what the edit can have changed
+  left: 2
+ right: 3
+```
+
+`Flows`, which imports `Ledger`, was taken from the kept check instead of
+linked again. Without the defect CL-50 passes on `6dd79ce732` (1 passed, 0
+failed, in 293.24 s).
+
 Each gate below was made to fail by planting a defect, running the gate's command, recording the failure, and removing the defect. The observed lines are verbatim gate output (paths abbreviated to the repository root). `cargo xtask release-check` requires a `### <gate> can fail` record for every gate and audit named in `repo_model::release::GATES`.
 
 ### The compiler-semantics IDs `relock-identity` reads
