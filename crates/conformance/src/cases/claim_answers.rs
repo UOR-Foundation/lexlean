@@ -360,7 +360,10 @@ fn large_numbers() {
     let model = format!(
         "{}{}",
         closed("large_sum", "((100000 + 1) = 100001)"),
-        closed("large_product", "((100000 * 100000) = 10000000000)")
+        closed(
+            "large_product",
+            "((prim multiply 100000 100000 : Nat) = 10000000000)"
+        )
     );
     let found = result(&one_module(&model));
     assert_eq!(
