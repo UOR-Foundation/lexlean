@@ -157,6 +157,16 @@ impl Claims {
         Self { declared }
     }
 
+    /// The declarations of the stopped module one of Lean's messages lies in.
+    #[must_use]
+    pub fn refused(&self, evidence: &Evidence) -> BTreeSet<Key> {
+        Messages::of(self, evidence)
+            .owners
+            .into_iter()
+            .cloned()
+            .collect()
+    }
+
     /// The semantic theorems of `module`: the claims whose dependencies can
     /// be told one by one.
     #[must_use]
@@ -299,9 +309,9 @@ pub fn ended_cleanly(exit_code: i32, stdout: &str, stderr: &str) -> bool {
 pub struct Relations {
     /// Each module with itself and all it imports, directly or through others.
     pub imports: BTreeMap<String, BTreeSet<String>>,
-    /// What a semantic theorem of the stopped module depends on, itself
-    /// included. A claim that is missing here is taken to depend on every
-    /// declaration of its module.
+    /// Which of the declarations Lean refused ([`Claims::refused`]) a semantic
+    /// theorem of the stopped module depends on, itself included. A claim that
+    /// is missing here is taken to depend on every declaration of its module.
     pub needs: BTreeMap<Key, BTreeSet<Key>>,
 }
 
@@ -437,9 +447,13 @@ fn from_refutation(
         return Some((Answer::Uncertain, reason));
     }
     let why = match (verdict, &evidence.unrefuted) {
-        (Some(Err(reason)), _) => format!("its negation did not verify: {reason}"),
+        // Lean's messages run over several lines; a reason is one (§20.6).
+        (Some(Err(reason)), _) => format!(
+            "its negation did not verify: {}",
+            reason.lines().next().unwrap_or_default()
+        ),
         (_, Some(reason)) => reason.clone(),
-        _ => "only a closed claim proved by `decide` can be refuted".to_owned(),
+        _ => "only a closed claim proved by `decide` that Lean rejects can be refuted".to_owned(),
     };
     Some((
         Answer::Uncertain,

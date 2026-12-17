@@ -288,7 +288,9 @@ pub fn narrow(checked: &mut CheckedProject, claims: &[Claim]) -> Result<(), Diag
     Ok(())
 }
 
-/// What each of `claims`, semantic theorems, depends on, itself included.
+/// Which of `refused` each of `claims`, semantic theorems, depends on, itself
+/// included. Only those are kept: the whole of what every claim depends on
+/// would grow with the square of the module.
 ///
 /// # Errors
 ///
@@ -296,8 +298,9 @@ pub fn narrow(checked: &mut CheckedProject, claims: &[Claim]) -> Result<(), Diag
 pub(crate) fn needs(
     checked: &CheckedProject,
     claims: &[Claim],
+    refused: &BTreeSet<Key>,
 ) -> Result<BTreeMap<Claim, BTreeSet<Key>>, Diagnostic> {
-    if claims.is_empty() {
+    if claims.is_empty() || refused.is_empty() {
         return Ok(BTreeMap::new());
     }
     let graph = Graph::of(checked)?;
@@ -305,7 +308,8 @@ pub(crate) fn needs(
     Ok(claims
         .iter()
         .map(|claim| {
-            let needed = graph.closure(std::slice::from_ref(claim), &modules);
+            let mut needed = graph.closure(std::slice::from_ref(claim), &modules);
+            needed.retain(|key| refused.contains(key));
             (claim.clone(), needed)
         })
         .collect())

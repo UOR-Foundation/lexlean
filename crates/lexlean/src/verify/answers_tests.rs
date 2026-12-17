@@ -196,6 +196,9 @@ fn a_rejected_claim_is_uncertain_with_its_reason() {
     assert!(alone(&evidence, &Verdicts::new()).contains("only a closed claim"));
     let tried = Verdicts::from([(key("Main", "alone"), Err("LLS8002: a limit".to_owned()))]);
     assert!(alone(&evidence, &tried).contains("its negation did not verify: LLS8002"));
+    // Lean's message runs over several lines; the reason is the first.
+    let long = Verdicts::from([(key("Main", "alone"), Err("LLV7002: one\n  two".to_owned()))]);
+    assert!(alone(&evidence, &long).ends_with("LLV7002: one"));
     let mut whole = evidence;
     whole.unrefuted = Some("the sources changed".to_owned());
     assert!(alone(&whole, &Verdicts::new()).contains("the sources changed"));
@@ -218,6 +221,19 @@ fn a_message_in_a_definition_reaches_every_claim_that_uses_it() {
         .map(|answer| answer.answer)
         .collect();
     assert_eq!(main, [Uncertain; 3]);
+}
+
+/// The declarations a claim's dependencies are looked for among: each a
+/// message lies in, and each without a place.
+#[test]
+fn what_lean_refused_is_told_by_its_messages() {
+    let refused = |messages: &[Option<Range>]| claims().refused(&stopping(CLEAN, messages));
+    assert_eq!(
+        refused(&[Some((3, 4)), Some((12, 14))]),
+        BTreeSet::from([key("Main", "def_helper"), key("Main", "first")])
+    );
+    assert!(refused(&[]).is_empty());
+    assert!(claims().refused(&accepting(&["Base"])).is_empty());
 }
 
 #[test]

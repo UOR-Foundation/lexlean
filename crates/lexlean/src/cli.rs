@@ -1822,7 +1822,11 @@ fn run_request(
         CommandKind::Production { .. } => "production",
     };
 
-    let mut outcome = Outcome::default();
+    let mut outcome = Outcome {
+        // A run that ends before the project is checked says so.
+        answers: matches!(command, CommandKind::Verify { .. }).then_some(None),
+        ..Outcome::default()
+    };
     let result: Result<(), LexLeanError> = (|| match command {
         CommandKind::Explain { code: requested } => match explain_text(&requested) {
             Some(text) => {

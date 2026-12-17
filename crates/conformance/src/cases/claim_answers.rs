@@ -79,6 +79,7 @@ fn lines(result: &serde_json::Value) -> Vec<String> {
         .map(|row| {
             let word = |name: &str| row[name].as_str().expect("text").to_owned();
             assert!(!word("reason").is_empty(), "{row}");
+            assert!(!word("reason").contains('\n'), "{row}");
             assert_eq!(row.as_object().expect("a row").len(), 4, "{row}");
             format!("{}.{}: {}", word("module"), word("claim"), word("answer"))
         })
@@ -123,6 +124,7 @@ pub(super) fn run() {
         beside_a_reasoner();
         texts_that_look_like_messages();
         other_layers();
+        nested_deeper_than_the_callers_stack();
     }
     if support::posix_shell_backed("VR-24") {
         lean_dies();
@@ -289,6 +291,8 @@ fn what_is_no_answer() {
     assert_eq!(found["success"], false);
     assert!(found.get("answers").is_none(), "{found}");
     let (_, _, stderr) = built.cli(&["verify"]);
+    assert!(stderr.contains("no claim was checked"), "{stderr}");
+    let (_, _, stderr) = built.cli(&["verify", "--all", "src/Main.lex.tex"]);
     assert!(stderr.contains("no claim was checked"), "{stderr}");
 
     // No other command states answers.
@@ -630,6 +634,28 @@ Close the goal by reflexivity.
     );
 }
 
+/// A claim nested deeper than its caller's stack holds is answered for: what
+/// reads the declarations after the check has a stack of its own, as the check
+/// has. Two megabytes are a thread's by default.
+fn nested_deeper_than_the_callers_stack() {
+    let deep = format!("{}1{}", "(1 + ".repeat(300), ")".repeat(300));
+    let project = one_module(&closed("deep", &format!("({deep} = 5)")));
+    let found = std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(2 << 20)
+            .spawn_scoped(scope, || result(&project))
+            .expect("a thread")
+            .join()
+            .expect("the claim is answered for")
+    });
+    let answers = lines(&found);
+    assert_eq!(answers.len(), 1, "{found}");
+    assert!(
+        ["Main.deep: refuted", "Main.deep: uncertain"].contains(&answers[0].as_str()),
+        "{found}"
+    );
+}
+
 /// Lean warns of a claim in a module that it rejects elsewhere: the claim is
 /// not taken to be accepted.
 fn lean_warns() {
@@ -641,6 +667,7 @@ fn lean_warns() {
             ["Main.open_false: uncertain", "Main.sum_true: uncertain"],
             "{found}"
         );
+        assert!(reason(&found, "sum_true").contains("that Lean rejects"));
     });
 }
 

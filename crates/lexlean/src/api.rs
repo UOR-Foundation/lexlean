@@ -1978,7 +1978,7 @@ impl Engine {
             .map_err(LexLeanError::from_diagnostic)?;
         let (mut checked, lock) = self.checked(&request.selection)?;
         // Now: what follows releases the places of the declarations.
-        let claims = answering::Claims::of(&checked);
+        let claims = self.deep(|| answering::Claims::of(&checked));
         let mut evidence = answering::Evidence::default();
         let mut verdicts = refute::Verdicts::new();
         let result = self.verify_checked(
@@ -2002,16 +2002,23 @@ impl Engine {
         let relations = answering::Relations {
             imports: refute::import_closures(&checked),
             // Without them, a claim is taken to depend on its whole module.
-            needs: crate::on_stack(
-                self.project.config.limits.compile_stack_plan().stack_bytes,
-                || refute::needs(&checked, &open),
-            )
-            .unwrap_or_default(),
+            needs: self
+                .deep(|| refute::needs(&checked, &open, &claims.refused(&evidence)))
+                .unwrap_or_default(),
         };
         *answers = Some(answering::answers(
             &claims, &relations, &evidence, &verdicts,
         ));
         result
+    }
+
+    /// Run `work`, which reads the declarations of a checked project, on the
+    /// stack its check had: the caller's may be too small for their nesting.
+    fn deep<T: Send>(&self, work: impl FnOnce() -> T + Send) -> T {
+        crate::on_stack(
+            self.project.config.limits.compile_stack_plan().stack_bytes,
+            work,
+        )
     }
 
     /// [`Self::verify_part_observed`], after the check.
@@ -2165,14 +2172,13 @@ impl Engine {
                 return error;
             }
         };
-        let claims = refute::candidates(&checked, failed, &error.diagnostics);
+        let claims = self.deep(|| refute::candidates(&checked, failed, &error.diagnostics));
         if claims.is_empty() {
             return error;
         }
-        let Ok(blocked) = crate::on_stack(
-            self.project.config.limits.compile_stack_plan().stack_bytes,
-            || refute::blocked(&checked, failed, &claims, &error.diagnostics),
-        ) else {
+        let Ok(blocked) =
+            self.deep(|| refute::blocked(&checked, failed, &claims, &error.diagnostics))
+        else {
             evidence.unrefuted =
                 Some("what the rejected claims depend on could not be read".to_owned());
             return error;
@@ -2205,7 +2211,8 @@ impl Engine {
                         group.extend(groups.drain(..).flatten());
                     }
                     for claim in group {
-                        let reason = refute::reason(&checked, failed, &claim, &failure);
+                        let reason =
+                            self.deep(|| refute::reason(&checked, failed, &claim, &failure));
                         verdicts.insert(claim, Err(reason));
                     }
                 }
@@ -2216,7 +2223,7 @@ impl Engine {
                 }
             }
         }
-        refute::report(error, &checked, failed, verdicts)
+        self.deep(|| refute::report(error, &checked, failed, verdicts))
     }
 
     /// One refutation run (§22.14): a fresh check of the project, narrowed to
@@ -2237,20 +2244,19 @@ impl Engine {
         LexLeanError,
     > {
         use crate::verify::refute;
-        let (mut copy, _) = self.checked(&request.selection)?;
-        if copy.source_id != source {
-            // A failure that is no claim's (`refute::outside`): it ends the
-            // splitting.
-            return Err(LexLeanError::from_diagnostic(Diagnostic::new(
-                code!("LLB6003"),
-                SOURCES_CHANGED,
-            )));
-        }
-        crate::on_stack(
-            self.project.config.limits.compile_stack_plan().stack_bytes,
-            || refute::narrow(&mut copy, claims),
-        )
-        .map_err(LexLeanError::from_diagnostic)?;
+        let mut copy = match self.checked(&request.selection) {
+            Ok((copy, _)) if copy.source_id == source => copy,
+            // Changed, also when it no longer checks. A failure that is no
+            // claim's (`refute::outside`): it ends the splitting.
+            _ => {
+                return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                    code!("LLB6003"),
+                    SOURCES_CHANGED,
+                )));
+            }
+        };
+        self.deep(|| refute::narrow(&mut copy, claims))
+            .map_err(LexLeanError::from_diagnostic)?;
         let mut negated = render_build(&self.project, &copy)?;
         let negations =
             refute::negations(&negated, claims).map_err(LexLeanError::from_diagnostic)?;
