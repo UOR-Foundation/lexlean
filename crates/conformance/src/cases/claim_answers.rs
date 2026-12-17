@@ -118,9 +118,11 @@ pub(super) fn run() {
         several_modules();
         what_is_no_answer();
         attempts_at_a_false_answer();
+        large_numbers();
     }
     if support::posix_shell_backed("VR-24") {
         lean_dies();
+        lean_reaches_the_time_limit();
         the_replay_refuses();
         the_sources_change();
     }
@@ -348,6 +350,48 @@ fn attempts_at_a_false_answer() {
         ],
         "{found}"
     );
+}
+
+/// True claims of large numbers. What is expected is stated before the run:
+/// Lean decides both within the project's limits, so both are proved. Were a
+/// limit reached, they would be uncertain, as `lean_reaches_the_time_limit`
+/// shows, and this case would fail.
+fn large_numbers() {
+    let model = format!(
+        "{}{}",
+        closed("large_sum", "((100000 + 1) = 100001)"),
+        closed("large_product", "((100000 * 100000) = 10000000000)")
+    );
+    let found = result(&one_module(&model));
+    assert_eq!(
+        lines(&found),
+        ["Main.large_sum: proved", "Main.large_product: proved"],
+        "{found}"
+    );
+}
+
+/// Lean does not finish within `child_timeout_ms`. It was asked and gave no
+/// verdict, so the claims are uncertain, and the reason is the limit. (Not
+/// checked is for a module that Lean was never asked about, or could not be.)
+fn lean_reaches_the_time_limit() {
+    let slow = lake_then("exit \"$code\"").replace("module=\"$argument\" ;;", "sleep 120 ;;");
+    with_tool("lake", &slow, || {
+        let project = one_module(&format!("{}{}", truth(), falsehood()));
+        project.edit(
+            "lexlean.toml",
+            "child_timeout_ms = 300000",
+            "child_timeout_ms = 30000",
+        );
+        project.relock();
+        let found = result(&project);
+        assert_eq!(found["diagnostics"][0]["code"], "LLS8002", "{found}");
+        assert_eq!(
+            lines(&found),
+            ["Main.sum_true: uncertain", "Main.sum_false: uncertain"],
+            "{found}"
+        );
+        assert!(reason(&found, "sum_true").contains("LLS8002"), "{found}");
+    });
 }
 
 fn lean_dies() {
