@@ -49,6 +49,9 @@ pub struct PackageRequest<'a> {
     pub program: &'a Program,
     /// `Kappa::of(program.to_file_bytes())`, as a label.
     pub program_kappa: &'a str,
+    /// `program` lowered to the core, once per root: every language target
+    /// of the root prints from this one lowering.
+    pub lowered: &'a Lowered,
     pub entry: u64,
     pub export: &'a str,
     pub name: &'a str,
@@ -69,7 +72,11 @@ pub struct LanguageTarget {
     /// The `spec` of the language's `lexlean-package.json` (Rust keeps
     /// `lexlean/rust-package/2`).
     pub manifest_spec: &'static str,
-    /// The runtime's and the renderer's κ-labels, as the descriptor records them.
+    /// The embedded path of the language module the target prints from.
+    pub module: &'static str,
+    /// The runtime's κ-label and the κ-label of the target's own sources.
+    /// The descriptor records the first as it is and the second inside the
+    /// renderer digest [`LanguageTarget::kappas`] gives.
     pub descriptor_kappas: fn() -> Result<(Kappa, Kappa), String>,
     /// The package's files, by path relative to the package directory
     /// (LexLean's manifest, `lexlean-package.json`, is added by the caller).
@@ -80,9 +87,53 @@ pub struct LanguageTarget {
 pub const LANGUAGE_TARGETS: &[LanguageTarget] = &[LanguageTarget {
     id: "ts-std",
     manifest_spec: "lexlean/ts-package/1",
+    module: TS_PATH,
     descriptor_kappas: super::ts::descriptor_kappas,
     package: super::ts::package,
 }];
+
+impl LanguageTarget {
+    /// The runtime's and the renderer's κ-labels, as the descriptor records
+    /// them, computed once per process: both are functions of embedded
+    /// sources alone, so no package or descriptor request hashes them again.
+    ///
+    /// The renderer digest is the same recipe for every language and covers
+    /// everything that decides a module's text: the generic printer, the
+    /// lowering to the core, the target's own sources and its language
+    /// module. An edit to any of them moves it; an edit elsewhere does not.
+    ///
+    /// # Errors
+    ///
+    /// As the target's `descriptor_kappas`, and when its language module is
+    /// not embedded. A failure is kept like a success: it is a function of
+    /// the same embedded data, which cannot change in the process, so a
+    /// language module that does not decode is not decoded again on every
+    /// request.
+    pub fn kappas(&self) -> Result<(Kappa, Kappa), String> {
+        type Kept = Result<(Kappa, Kappa), String>;
+        static KEPT: OnceLock<Mutex<HashMap<&'static str, Kept>>> = OnceLock::new();
+        let kept = KEPT.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Some(hit) = kept.lock().ok().and_then(|held| held.get(self.id).cloned()) {
+            return hit;
+        }
+        let fresh = self.digests();
+        if let Ok(mut held) = kept.lock() {
+            held.insert(self.id, fresh.clone());
+        }
+        fresh
+    }
+
+    /// The digests [`LanguageTarget::kappas`] keeps.
+    fn digests(&self) -> Result<(Kappa, Kappa), String> {
+        let (runtime, own) = (self.descriptor_kappas)()?;
+        let mut hasher = FramedHasher::new("lexlean-language-renderer-v1");
+        hasher.frame("language.rs", include_bytes!("language.rs"));
+        hasher.frame("imperative.rs", include_bytes!("imperative.rs"));
+        hasher.frame_kappa("target", own);
+        hasher.frame_kappa("module", Kappa::of(embedded_bytes(self.module)?));
+        Ok((runtime, hasher.finish()))
+    }
+}
 
 /// The language target `id` names, if it is one.
 #[must_use]
@@ -95,6 +146,8 @@ pub fn language_target(id: &str) -> Option<&'static LanguageTarget> {
 pub struct Language {
     rows: BTreeMap<String, Vec<String>>,
     runtime: Vec<String>,
+    /// The runtime as a module carries it, printed once when the module is decoded.
+    runtime_text: String,
     /// The κ-label of the module's source: the language κ of every cache key.
     kappa: Kappa,
 }
@@ -110,16 +163,32 @@ pub struct PrintedFrom {
     pub end: usize,
 }
 
-type Lines = Arc<Vec<(usize, String)>>;
+/// A printed piece of a module, as its text: spliced into every module that
+/// holds it, never printed twice.
+type Fragment = Arc<str>;
+
+/// The text of printed lines: each at its depth, two spaces a level, and an
+/// empty line bare.
+fn push_lines(lines: &[(usize, String)], out: &mut String) {
+    for (depth, line) in lines {
+        if !line.is_empty() {
+            for _ in 0..*depth {
+                out.push_str("  ");
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+}
 
 /// A function's printed result type, its printed parameters, and the lines a
 /// looped body starts with.
 type Signature = (String, Vec<String>, Vec<(usize, String)>);
 
-/// The printed lines of core functions, by the κ of their derivation: kept
+/// The printed text of core functions, by the κ of their derivation: kept
 /// for the life of the process, so a kept `serve` prints a function once.
-fn printed() -> &'static Mutex<HashMap<Kappa, Lines>> {
-    static PRINTED: OnceLock<Mutex<HashMap<Kappa, Lines>>> = OnceLock::new();
+fn printed() -> &'static Mutex<HashMap<Kappa, Fragment>> {
+    static PRINTED: OnceLock<Mutex<HashMap<Kappa, Fragment>>> = OnceLock::new();
     PRINTED.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -151,6 +220,135 @@ fn function_key(language: Kappa, context: Kappa, index: usize, function: &Functi
             .as_bytes(),
     );
     hasher.finish()
+}
+
+/// The program-level facts a printed function may read beyond its own JSON:
+/// the records and the function types' heap bits. They are in every
+/// function's key, so a fragment printed under other facts is never served.
+fn print_context(program: &CoreProgram) -> Kappa {
+    let mut hasher = FramedHasher::new("lexlean-core-print-context-v1");
+    hasher.frame(
+        "records",
+        serde_json::to_string(&program.records)
+            .unwrap_or_default()
+            .as_bytes(),
+    );
+    hasher.frame(
+        "fn_heap",
+        serde_json::to_string(&program.fn_heap)
+            .unwrap_or_default()
+            .as_bytes(),
+    );
+    hasher.finish()
+}
+
+/// A program lowered to the core once, with what every print of it shares:
+/// the print context and, per language, the derivation key of each function.
+/// The keys are the ones [`function_key`] gives, computed once, so a repeat
+/// print of an unchanged program serializes nothing.
+#[derive(Debug)]
+pub struct Lowered {
+    pub core: CoreProgram,
+    context: OnceLock<Kappa>,
+    keys: Mutex<HashMap<Kappa, Arc<Vec<Kappa>>>>,
+    /// The declarations a module of this program opens with, per language.
+    declared: Mutex<HashMap<Kappa, Fragment>>,
+}
+
+impl Lowered {
+    /// `program` lowered to the imperative core.
+    ///
+    /// # Errors
+    ///
+    /// As [`super::imperative::lower`].
+    pub fn of(program: &Program) -> Result<Self, String> {
+        Ok(Self {
+            core: super::imperative::lower(program)?,
+            context: OnceLock::new(),
+            keys: Mutex::new(HashMap::new()),
+            declared: Mutex::new(HashMap::new()),
+        })
+    }
+
+    /// The declarations already printed for `language`, if any.
+    fn declared(&self, language: Kappa) -> Option<Fragment> {
+        self.declared
+            .lock()
+            .ok()
+            .and_then(|held| held.get(&language).cloned())
+    }
+
+    fn keep_declared(&self, language: Kappa, text: &Fragment) {
+        if let Ok(mut held) = self.declared.lock() {
+            held.insert(language, Arc::clone(text));
+        }
+    }
+
+    fn context(&self) -> Kappa {
+        *self.context.get_or_init(|| print_context(&self.core))
+    }
+
+    /// The derivation key of every function under `language`, in function order.
+    fn keys(&self, language: Kappa) -> Arc<Vec<Kappa>> {
+        if let Some(hit) = self
+            .keys
+            .lock()
+            .ok()
+            .and_then(|held| held.get(&language).cloned())
+        {
+            return hit;
+        }
+        let context = self.context();
+        let fresh = Arc::new(
+            self.core
+                .functions
+                .iter()
+                .enumerate()
+                .map(|(index, function)| function_key(language, context, index, function))
+                .collect::<Vec<_>>(),
+        );
+        if let Ok(mut held) = self.keys.lock() {
+            held.insert(language, Arc::clone(&fresh));
+        }
+        fresh
+    }
+}
+
+/// How many lowered programs a process keeps: a kept `serve` projects the
+/// roots of one project, and a large program's core is megabytes. Past this
+/// the one used longest ago is dropped, so an edit's old lowering leaves as
+/// new ones arrive and a project with more roots still keeps the latest.
+const LOWERED_KEPT: usize = 8;
+
+/// `program` lowered once per process, by the κ-label of its canonical file
+/// bytes. `program_kappa` must be `Kappa::of(&program.to_file_bytes())`: the
+/// key is the program's content and nothing a caller chooses, so a hit is
+/// what a fresh lowering gives. A failed lowering is not kept.
+///
+/// # Errors
+///
+/// As [`Lowered::of`].
+pub fn lowered(program_kappa: Kappa, program: &Program) -> Result<Arc<Lowered>, String> {
+    // In order of last use, the latest last.
+    type Kept = Vec<(Kappa, Arc<Lowered>)>;
+    static KEPT: OnceLock<Mutex<Kept>> = OnceLock::new();
+    let kept = KEPT.get_or_init(|| Mutex::new(Vec::new()));
+    if let Ok(mut held) = kept.lock() {
+        if let Some(at) = held.iter().position(|(kappa, _)| *kappa == program_kappa) {
+            let hit = held.remove(at);
+            let lowered = Arc::clone(&hit.1);
+            held.push(hit);
+            return Ok(lowered);
+        }
+    }
+    let fresh = Arc::new(Lowered::of(program)?);
+    if let Ok(mut held) = kept.lock() {
+        if held.len() >= LOWERED_KEPT {
+            held.remove(0);
+        }
+        held.push((program_kappa, Arc::clone(&fresh)));
+    }
+    Ok(fresh)
 }
 
 fn fail<T>(reason: impl Into<String>) -> Result<T, String> {
@@ -303,9 +501,19 @@ impl Language {
                 return fail(format!("states the row `{key}` twice"));
             }
         }
+        let runtime: Vec<String> = runtime_parts.into_values().flatten().collect();
+        // The runtime as every module of the language carries it: its lines,
+        // then one empty line.
+        let mut runtime_text = String::new();
+        for line in &runtime {
+            runtime_text.push_str(line);
+            runtime_text.push('\n');
+        }
+        runtime_text.push('\n');
         Ok(Self {
             rows,
-            runtime: runtime_parts.into_values().flatten().collect(),
+            runtime,
+            runtime_text,
             kappa: Kappa::of(source.as_bytes()),
         })
     }
@@ -694,6 +902,9 @@ fn stmt_types(block: &[Stmt], out: &mut Vec<(Ty, bool)>) {
 pub struct Printer<'a> {
     language: &'a Language,
     program: &'a CoreProgram,
+    /// The shared lowering the program came from, when the caller has one:
+    /// its print context and function keys are computed once, not per print.
+    lowered: Option<&'a Lowered>,
     temp: u64,
     /// The function being printed: whether it is fallible, its printed
     /// result type (fallible form when fallible), and its parameter types.
@@ -708,10 +919,21 @@ impl<'a> Printer<'a> {
         Self {
             language,
             program,
+            lowered: None,
             temp: 0,
             fallible: false,
             result: String::new(),
             parameter_types: Vec::new(),
+        }
+    }
+
+    /// A printer over a shared lowering: the same text as [`Printer::new`]
+    /// over its core, with the cache keys taken from the lowering.
+    #[must_use]
+    pub fn of(language: &'a Language, lowered: &'a Lowered) -> Self {
+        Self {
+            lowered: Some(lowered),
+            ..Self::new(language, &lowered.core)
         }
     }
 
@@ -1620,54 +1842,72 @@ impl<'a> Printer<'a> {
         program_kappa: &str,
     ) -> Result<(String, Vec<PrintedFrom>), String> {
         let lang = self.language;
-        let mut spans: Vec<(Kappa, usize, usize)> = Vec::new();
-        // The program-level facts a printed function may read beyond its own
-        // JSON: the records and the function types' heap bits. They are in
-        // every function's key, so a fragment printed under other facts is
-        // never served.
-        let context = {
-            let mut hasher = FramedHasher::new("lexlean-core-print-context-v1");
-            hasher.frame(
-                "records",
-                serde_json::to_string(&self.program.records)
-                    .unwrap_or_default()
-                    .as_bytes(),
-            );
-            hasher.frame(
-                "fn_heap",
-                serde_json::to_string(&self.program.fn_heap)
-                    .unwrap_or_default()
-                    .as_bytes(),
-            );
-            hasher.finish()
-        };
-        let mut lines: Vec<(usize, String)> = Vec::new();
-        lines.extend(render(
-            lang.row("module/header")?,
-            &Holes::default().t("kappa", program_kappa),
-        )?);
-        lines.extend(lang.runtime.iter().map(|line| (0, line.clone())));
-        lines.push((0, String::new()));
-        if lang.declares() {
-            lines.extend(self.declarations()?);
-            lines.extend(self.prototypes()?);
+        let mut spans: Vec<PrintedFrom> = Vec::new();
+        // Every function's key holds the print context; a shared lowering
+        // has both already.
+        let context = self
+            .lowered
+            .map_or_else(|| print_context(self.program), Lowered::context);
+        let keys = self.lowered.map(|lowered| lowered.keys(lang.kappa));
+        // The module is spliced from fragments of text: the header, the
+        // runtime (one fragment per language), the declarations (one per
+        // language and lowering), each function (one per derivation key),
+        // then the export. Only the header and the export are printed anew
+        // for an unchanged program.
+        let mut text = String::new();
+        push_lines(
+            &render(
+                lang.row("module/header")?,
+                &Holes::default().t("kappa", program_kappa),
+            )?,
+            &mut text,
+        );
+        text.push_str(&lang.runtime_text);
+        let kept = self
+            .lowered
+            .and_then(|lowered| lowered.declared(lang.kappa));
+        let declared = if let Some(hit) = kept {
+            hit
         } else {
-            for (index, adt) in program.adts.iter().enumerate() {
-                lines.extend(self.adt(index, adt)?);
+            let mut lines = Vec::new();
+            if lang.declares() {
+                lines.extend(self.declarations()?);
+                lines.extend(self.prototypes()?);
+            } else {
+                // The core's own copy of the ADTs (`lower` copies them
+                // unchanged), so what is kept on a lowering is a function
+                // of that lowering alone, whatever program a caller passes.
+                let core = self.program;
+                for (index, adt) in core.adts.iter().enumerate() {
+                    lines.extend(self.adt(index, adt)?);
+                }
             }
-        }
+            let mut fresh = String::new();
+            push_lines(&lines, &mut fresh);
+            let fresh: Fragment = Arc::from(fresh);
+            if let Some(lowered) = self.lowered {
+                lowered.keep_declared(lang.kappa, &fresh);
+            }
+            fresh
+        };
+        text.push_str(&declared);
         for (index, function) in self.program.functions.iter().enumerate() {
-            let key = function_key(lang.kappa, context, index, function);
+            let key = keys
+                .as_ref()
+                .and_then(|kept| kept.get(index).copied())
+                .unwrap_or_else(|| function_key(lang.kappa, context, index, function));
             let cached = printed()
                 .lock()
                 .ok()
                 .and_then(|held| held.get(&key).cloned());
-            let printed_lines = if let Some(hit) = cached {
+            let fragment = if let Some(hit) = cached {
                 HITS.fetch_add(1, AtomicOrdering::Relaxed);
                 hit
             } else {
                 MISSES.fetch_add(1, AtomicOrdering::Relaxed);
-                let fresh: Lines = Arc::new(self.function(index, function)?);
+                let mut fresh = String::new();
+                push_lines(&self.function(index, function)?, &mut fresh);
+                let fresh: Fragment = Arc::from(fresh);
                 if let Ok(mut held) = printed().lock() {
                     if held.len() >= 1 << 16 {
                         held.clear();
@@ -1676,9 +1916,14 @@ impl<'a> Printer<'a> {
                 }
                 fresh
             };
-            let start = lines.len();
-            lines.extend(printed_lines.iter().cloned());
-            spans.push((key, start, lines.len()));
+            let start = text.len();
+            text.push_str(&fragment);
+            spans.push(PrintedFrom {
+                function: key,
+                language: lang.kappa,
+                start,
+                end: text.len(),
+            });
         }
         let root = program
             .functions
@@ -1700,7 +1945,10 @@ impl<'a> Printer<'a> {
             params.push(lang.inline("export/param", &holes)?);
             args.push(lang.inline("export/arg", &holes)?);
         }
-        lines.extend(bodies.into_iter().map(|body| (0, body)));
+        for body in bodies {
+            text.push_str(&body);
+            text.push('\n');
+        }
         let fallible = self
             .program
             .functions
@@ -1718,30 +1966,8 @@ impl<'a> Printer<'a> {
             .b("guards", guards)
             .t("entry", entry.to_string())
             .l("args", args);
-        lines.extend(render(lang.row("export")?, &holes)?);
-        let mut text = String::new();
-        let mut offsets = Vec::with_capacity(lines.len() + 1);
-        for (depth, line) in lines {
-            offsets.push(text.len());
-            if !line.is_empty() {
-                for _ in 0..depth {
-                    text.push_str("  ");
-                }
-            }
-            text.push_str(&line);
-            text.push('\n');
-        }
-        offsets.push(text.len());
-        let provenance = spans
-            .into_iter()
-            .map(|(function, first, end)| PrintedFrom {
-                function,
-                language: lang.kappa,
-                start: offsets[first],
-                end: offsets[end],
-            })
-            .collect();
-        Ok((text, provenance))
+        push_lines(&render(lang.row("export")?, &holes)?, &mut text);
+        Ok((text, spans))
     }
 }
 
@@ -1792,6 +2018,52 @@ mod tests {
         eprintln!("generic printer: {same} identical, {} differ", differ.len());
         assert!(differ.is_empty(), "{}", differ.join("\n"));
         assert!(same > 100, "too few fixtures rendered: {same}");
+    }
+
+    /// A print over a shared lowering is the print over its core, byte for
+    /// byte and span for span, and the lowering is kept by the program's κ.
+    #[test]
+    fn a_shared_lowering_prints_what_a_fresh_one_does() {
+        let language = Language::embedded_ts().expect("the ts-std language module");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let mut checked = 0;
+        for (name, fixture) in fixtures(&dir).expect("fixtures") {
+            let kappa = crate::artifact::content_id::Kappa::of(&fixture.program.to_file_bytes());
+            let Ok(shared) = super::lowered(kappa, &fixture.program) else {
+                assert!(
+                    imperative::lower(&fixture.program).is_err(),
+                    "{name}: only the shared lowering fails"
+                );
+                continue;
+            };
+            let core = imperative::lower(&fixture.program).expect("lowers");
+            assert_eq!(shared.core, core, "{name}: the kept core differs");
+            let fresh = Printer::new(language, &core).module_with_provenance(
+                &fixture.program,
+                fixture.entry,
+                "run",
+                "k",
+            );
+            // Twice: the second print takes its keys from the lowering.
+            for _ in 0..2 {
+                let kept = Printer::of(language, &shared).module_with_provenance(
+                    &fixture.program,
+                    fixture.entry,
+                    "run",
+                    "k",
+                );
+                assert_eq!(fresh, kept, "{name}: a shared lowering prints differently");
+            }
+            let again = super::lowered(kappa, &fixture.program).expect("kept");
+            assert_eq!(again.core, core, "{name}: a kept lowering differs");
+            assert_eq!(
+                ts::render(&fixture.program, fixture.entry, "run", "k"),
+                ts::render_lowered(&shared, &fixture.program, fixture.entry, "run", "k"),
+                "{name}: ts-std differs over a shared lowering"
+            );
+            checked += 1;
+        }
+        assert!(checked > 100);
     }
 
     /// A second print of the same program is all cache hits and the same

@@ -631,6 +631,23 @@ pub fn render(
     Ok(text)
 }
 
+/// The `ts-std` module of a program already lowered to the core: the text
+/// [`render`] gives, without lowering again.
+///
+/// # Errors
+///
+/// A reason when the program cannot be rendered faithfully.
+pub fn render_lowered(
+    lowered: &super::language::Lowered,
+    program: &Program,
+    entry: u64,
+    name: &str,
+    program_kappa: &str,
+) -> Result<String, String> {
+    let language = super::language::Language::embedded_ts()?;
+    super::language::Printer::of(language, lowered).module(program, entry, name, program_kappa)
+}
+
 /// The runtime's and the renderer's κ-labels, as the `ts-std` descriptor
 /// records them.
 ///
@@ -656,7 +673,8 @@ pub fn descriptor_kappas() -> Result<
 pub fn package(
     request: &super::language::PackageRequest<'_>,
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let text = render(
+    let text = render_lowered(
+        request.lowered,
         request.program,
         request.entry,
         request.export,

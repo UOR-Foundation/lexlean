@@ -140,7 +140,7 @@ impl Json {
 
 /// Minimal JSON escaping (§21.7): the required escapes plus `\u00XX` for the
 /// remaining control scalars; everything else is raw UTF-8.
-fn write_escaped(text: &str, out: &mut String) {
+pub(super) fn write_escaped(text: &str, out: &mut String) {
     out.push('"');
     for scalar in text.chars() {
         match scalar {
