@@ -1,0 +1,34 @@
+module
+import LexLeanTarget.TsRefines
+#print axioms LexLeanTarget.TsRefines.fits_i16
+#print axioms LexLeanTarget.TsRefines.fits_i32
+#print axioms LexLeanTarget.TsRefines.fits_i64
+#print axioms LexLeanTarget.TsRefines.fits_i8
+#print axioms LexLeanTarget.TsRefines.fits_u16
+#print axioms LexLeanTarget.TsRefines.fits_u32
+#print axioms LexLeanTarget.TsRefines.fits_u64
+#print axioms LexLeanTarget.TsRefines.fits_u8
+#print axioms LexLeanTarget.TsRefines.refines_int
+#print axioms LexLeanTarget.TsRefines.refines_intAdd
+#print axioms LexLeanTarget.TsRefines.refines_intMul
+#print axioms LexLeanTarget.TsRefines.refines_intNeg
+#print axioms LexLeanTarget.TsRefines.refines_intQuot_value
+#print axioms LexLeanTarget.TsRefines.refines_intRem_value
+#print axioms LexLeanTarget.TsRefines.refines_intSub
+#print axioms LexLeanTarget.TsRefines.refines_natAdd_complete
+#print axioms LexLeanTarget.TsRefines.refines_natAdd_sound
+#print axioms LexLeanTarget.TsRefines.refines_natMul_complete
+#print axioms LexLeanTarget.TsRefines.refines_natMul_sound
+#print axioms LexLeanTarget.TsRefines.refines_natQuot
+#print axioms LexLeanTarget.TsRefines.refines_natRem
+#print axioms LexLeanTarget.TsRefines.refines_natSub
+#print axioms LexLeanTarget.TsRefines.refines_nat_complete
+#print axioms LexLeanTarget.TsRefines.refines_nat_sound
+#print axioms LexLeanTarget.TsRefines.tsFits
+#print axioms LexLeanTarget.TsRefines.tsInt
+#print axioms LexLeanTarget.TsRefines.tsIntQuot
+#print axioms LexLeanTarget.TsRefines.tsIntRem
+#print axioms LexLeanTarget.TsRefines.tsNat
+#print axioms LexLeanTarget.TsRefines.tsNatQuot
+#print axioms LexLeanTarget.TsRefines.tsNatRem
+#print axioms LexLeanTarget.TsRefines.tsNatSub
