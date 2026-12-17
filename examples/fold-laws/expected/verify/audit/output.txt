@@ -30,6 +30,7 @@
 'FoldLaws.Arithmetic.mul_comm_law' does not depend on any axioms
 'FoldLaws.Arithmetic.mul_comm_simp' depends on axioms: [propext]
 'FoldLaws.Arithmetic.mul_le_mul_law' depends on axioms: [propext, Quot.sound]
+'FoldLaws.Arithmetic.mul_le_mul_right_simp' depends on axioms: [propext, Quot.sound]
 'FoldLaws.Arithmetic.mul_le_mul_simp' depends on axioms: [propext, Quot.sound]
 'FoldLaws.Arithmetic.mul_left_comm_law' depends on axioms: [propext]
 'FoldLaws.Arithmetic.mul_left_comm_simp' depends on axioms: [propext]
@@ -44,6 +45,8 @@
 'FoldLaws.Arithmetic.mul_succ_simp' depends on axioms: [propext]
 'FoldLaws.Arithmetic.mul_zero_law' does not depend on any axioms
 'FoldLaws.Arithmetic.one_mul_law' does not depend on any axioms
+'FoldLaws.Arithmetic.reservation_covers_use' depends on axioms: [propext]
+'FoldLaws.Arithmetic.reservation_covers_use_nat' does not depend on any axioms
 'FoldLaws.Arithmetic.right_distrib_law' depends on axioms: [propext]
 'FoldLaws.Arithmetic.right_distrib_simp' depends on axioms: [propext]
 'FoldLaws.Arithmetic.shift_injected' depends on axioms: [propext, Quot.sound]
@@ -224,6 +227,7 @@
 'LexLeanLaws.bit_eq_testBit' depends on axioms: [propext, Quot.sound]
 'LexLeanLaws.checkedAdd_fits' depends on axioms: [propext, Quot.sound]
 'LexLeanLaws.checkedAdd_fits.match_1' does not depend on any axioms
+'LexLeanLaws.int_mul_le_mul_right' depends on axioms: [propext]
 'LexLeanLaws.ite_eq_iff' depends on axioms: [propext]
 'LexLeanLaws.length_list' does not depend on any axioms
 'LexLeanLaws.length_utf8Encode' does not depend on any axioms
@@ -272,6 +276,7 @@
 'LexLeanLaws.nat_mul_div_mul_left' depends on axioms: [propext]
 'LexLeanLaws.nat_mul_le_mul' does not depend on any axioms
 'LexLeanLaws.nat_mul_le_mul_left_iff' does not depend on any axioms
+'LexLeanLaws.nat_mul_le_mul_right' does not depend on any axioms
 'LexLeanLaws.nat_mul_left_comm' depends on axioms: [propext]
 'LexLeanLaws.nat_mul_lt_mul_of_pos_right' does not depend on any axioms
 'LexLeanLaws.nat_mul_mod_left' depends on axioms: [propext]

@@ -18,6 +18,13 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- Multiplication keeps the order (`PF-28`, §17.12): `LexLeanRuntime.Laws` states
+  `nat_mul_le_mul_right` (`a <= b -> a * c <= b * c`) and `int_mul_le_mul_right`
+  (`a <= b -> 0 <= c -> a * c <= b * c`), proved in Lean core and registered in
+  `language/runtime-1.2/laws.toml`. Each states its hypotheses in its conclusion, so a reservation
+  that covers any use within its bounds proves by `law` with no premise theorem; the fold-laws
+  example proves it over `Nat` and `Int`, and Lean refuses the `Int` copy without its nonnegative
+  price. No Mathlib and no nonlinear procedure.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.

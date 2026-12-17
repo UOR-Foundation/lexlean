@@ -217,6 +217,15 @@ public theorem mul_le_mul_law : ((LexLeanRuntime.multiply (2) (4) : Nat) <= (Lex
 public theorem mul_le_mul_simp (a : Nat) (c : Nat) : ((LexLeanRuntime.multiply (a) (c) : Nat) <= (LexLeanRuntime.multiply ((a + 1)) ((c + 2)) : Nat)) := by
   simp only [LexLeanLaws.nat_mul_le_mul, le_add_two, le_succ]
 
+public theorem mul_le_mul_right_simp (a : Nat) (c : Nat) : ((LexLeanRuntime.multiply (a) (c) : Nat) <= (LexLeanRuntime.multiply ((a + 1)) (c) : Nat)) := by
+  simp only [LexLeanLaws.nat_mul_le_mul_right, le_succ]
+
+public theorem reservation_covers_use_nat (used : Nat) (reserved : Nat) (price : Nat) : ((used <= reserved) -> ((LexLeanRuntime.multiply (used) (price) : Nat) <= (LexLeanRuntime.multiply (reserved) (price) : Nat))) := by
+  exact @LexLeanLaws.nat_mul_le_mul_right (used) (reserved) (price)
+
+public theorem reservation_covers_use (used : Int) (reserved : Int) (price : Int) : ((used <= reserved) -> (((0 : Int) <= price) -> ((LexLeanRuntime.multiply (used) (price) : Int) <= (LexLeanRuntime.multiply (reserved) (price) : Int)))) := by
+  exact @LexLeanLaws.int_mul_le_mul_right (used) (reserved) (price)
+
 public theorem mul_lt_mul_law : ((LexLeanRuntime.multiply (2) (4) : Nat) < (LexLeanRuntime.multiply (3) (4) : Nat)) := by
   exact @LexLeanLaws.nat_mul_lt_mul_of_pos_right (2) (3) (4) two_lt_three four_pos
 

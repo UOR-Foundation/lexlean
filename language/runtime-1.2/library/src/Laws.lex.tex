@@ -1456,6 +1456,20 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
   reducibility: abbrev{},
   transparency: semireducible
 }
+theorem LexLeanLaws.int_mul_le_mul_right : @37055 := @37066 {
+  all: [LexLeanLaws.int_mul_le_mul_right],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [propext]},
+  transparency: semireducible
+}
+theorem LexLeanLaws.nat_mul_le_mul_right : @37073 := @37085 {
+  all: [LexLeanLaws.nat_mul_le_mul_right],
+  class: false,
+  generated: false,
+  policy: exact{axioms: []},
+  transparency: semireducible
+}
 
 @0 := Ordering
 @2 := (t : @0) -> Sort u
@@ -2047,7 +2061,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @995 := @994 @773
 @996 := Int.instLEInt
 @997 := @995 @996
-@1000 := proof(@993 proof(proof(@997 @13) @12))
+@998 := proof(@997 @13)
+@1000 := proof(@993 proof(@998 @12))
 @1001 := proof(Int.not_lt)
 @1004 := proof(@1000 proof(proof(@1001 @12) @13))
 @1005 := proof(Int.le_of_lt)
@@ -8858,7 +8873,9 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @12492 := HMul.hMul.{0, 0, 0}
 @12495 := @12492 @773 @773 @773
 @12496 := instHMul.{0}
-@12500 := @12495 (@12496 @773 Int.instMul)
+@12497 := @12496 @773
+@12498 := Int.instMul
+@12500 := @12495 (@12497 @12498)
 @12501 := @12500 @3
 @12502 := @763 @13
 @12503 := @12502 @28
@@ -21280,11 +21297,11 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
         @22315)
       @34064)
 @34116 := proof(Nat.zero_le)
+@34120 := proof(proof(@34115 proof(@34116 @25541)) proof(@34116 @22384))
+@34121 := proof(Nat.le_refl)
 @34128 := proof(@34079
       proof(fun (h._@.LexLeanRuntime.Laws.#2389146026._hygCtx._hyg.#20 : @34080) =>
-        proof(@34108
-            proof(proof(proof(@34115 proof(@34116 @25541)) proof(@34116 @22384))
-                proof(proof(Nat.le_refl) proof(proof(@3706 @25541) @25541))))))
+        proof(@34108 proof(@34120 proof(@34121 proof(proof(@3706 @25541) @25541))))))
 @34129 := proof(@19829 @34065)
 @34130 := proof(@2055 @34129)
 @34131 := proof(@34130 @22386)
@@ -22263,7 +22280,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @35878 := proof(fun (a : @43) =>
     proof(fun (b : @43) => proof(fun (z : @43) => proof(fun (h : @35788) => proof(@35872 @35873)))))
 @35879 := @20813 @13
-@35882 := LexLeanRuntime.multiply @43 @15835
+@35880 := LexLeanRuntime.multiply
+@35882 := @35880 @43 @15835
 @35883 := @35882 @12
 @35884 := @35883 @13
 @35885 := @16121 @35884
@@ -22816,5 +22834,28 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
       proof(fun (c : @43) => proof(proof(proof(proof(Nat.right_distrib) @13) @3) @28))))
 @37038 := (a : @43) -> @44 (@35882 @351 @28) @351
 @37041 := proof(fun (a : @43) => proof(proof(Nat.zero_mul) @28))
+@37042 := @998 @3
+@37044 := @35880 @773 @12498
+@37055 := (a : @773) ->
+  (b : @773) ->
+  (c : @773) ->
+  (a._@._internal._hyg.#0 : @37042) ->
+  (a._@._internal._hyg.#0 : @17333) -> @997 (@37044 @19 @13) (@37044 @12 @13)
+@37066 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (c : @773) =>
+        proof(fun (h : @37042) =>
+          proof(fun (hc : @17333) =>
+            proof(proof(proof(proof(proof(proof(Int.mul_le_mul_of_nonneg_right) @19) @12) @13) @3)
+                @28))))))
+@37073 := (a : @43) ->
+  (b : @43) -> (c : @43) -> (a._@._internal._hyg.#0 : @36843) -> @2055 (@35883 @3) @36256
+@37085 := proof(fun (a : @43) =>
+    proof(fun (b : @43) =>
+      proof(fun (c : @43) =>
+        proof(fun (h : @36843) =>
+          proof(proof(proof(proof(proof(proof(proof(LexLeanLaws.nat_mul_le_mul) @12) @13) @3) @3)
+                @28)
+              proof(@34121 @3))))))
 \end{coremodule}
 \end{lexlean}

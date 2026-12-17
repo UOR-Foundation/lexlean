@@ -83,7 +83,7 @@ fn conditional_lemma_pair(
 
 /// The natural-number arithmetic laws PF-28 claims, closed: the families its
 /// statement names (multiply, quotient, remainder and truncated subtraction).
-const NAT_ARITHMETIC_LAWS: [&str; 23] = [
+const NAT_ARITHMETIC_LAWS: [&str; 24] = [
     "nat_mul_comm",
     "nat_mul_assoc",
     "nat_mul_left_comm",
@@ -96,6 +96,7 @@ const NAT_ARITHMETIC_LAWS: [&str; 23] = [
     "nat_zero_mul",
     "nat_mul_succ",
     "nat_mul_le_mul",
+    "nat_mul_le_mul_right",
     "nat_mul_lt_mul_of_pos_right",
     "nat_le_of_mul_le_mul_left",
     "nat_mul_le_mul_left_iff",
@@ -1190,7 +1191,7 @@ pub(crate) fn run(id: &str) {
                 .find(|module| module.name == runtime::LAWS)
                 .expect("the laws module is a runtime module");
             let arithmetic = registered_nat_laws();
-            assert_eq!(arithmetic.len(), 23, "the natural-number laws");
+            assert_eq!(arithmetic.len(), 24, "the natural-number laws");
             for (name, lean) in &arithmetic {
                 let (_, axioms) = laws
                     .declarations
@@ -1227,6 +1228,33 @@ pub(crate) fn run(id: &str) {
                         "`{name}` is a rewrite of a simplify proof\n{lean}"
                     );
                 }
+            }
+            // A reservation covers any use within its bounds: multiplying by
+            // a price keeps the order, over Nat and over Int with a
+            // nonnegative price, the order the conclusion's hypothesis, so a
+            // law proof with no premise theorem proves it.
+            let (_, axioms) = laws
+                .declarations
+                .iter()
+                .find(|(declared, _)| declared == "LexLeanLaws.int_mul_le_mul_right")
+                .expect("`int_mul_le_mul_right` is a declaration of the laws module");
+            assert_eq!(
+                axioms,
+                &["propext"],
+                "`int_mul_le_mul_right` pins {axioms:?}"
+            );
+            for (theorem, law) in [
+                (
+                    "reservation_covers_use_nat",
+                    "LexLeanLaws.nat_mul_le_mul_right",
+                ),
+                ("reservation_covers_use", "LexLeanLaws.int_mul_le_mul_right"),
+            ] {
+                assert!(
+                    lean.contains(&format!("theorem {theorem} "))
+                        && lean.contains(&format!("  exact @{law} (used) (reserved) (price)\n")),
+                    "`{theorem}` applies `{law}`\n{lean}"
+                );
             }
             assert!(
                 lean.contains("  simp only [Nat.ble_eq, Nat.le_refl]\n"),
@@ -1266,6 +1294,23 @@ pub(crate) fn run(id: &str) {
                 assert_eq!(
                     refused_theorems(&wrong, file, &error),
                     ["mul_succ_law", "mul_succ_simp"],
+                    "{error}"
+                );
+                // A reservation that claims to cover the use at any price
+                // links, and Lean refuses it: a negative price reverses the
+                // order.
+                let overclaim = fold_laws_with(
+                    file,
+                    &[(
+                        "statement: ((used <= reserved) -> (((0 : Int) <= price) -> ((prim multiply used price : Int) <= (prim multiply reserved price : Int)))),",
+                        "statement: ((used <= reserved) -> ((prim multiply used price : Int) <= (prim multiply reserved price : Int))),",
+                    )],
+                );
+                overclaim.check_ok();
+                let error = overclaim.verify_fails_with("LLV7002");
+                assert_eq!(
+                    refused_theorems(&overclaim, file, &error),
+                    ["reservation_covers_use"],
                     "{error}"
                 );
             }
