@@ -99,5 +99,7 @@ jobs:
           bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Install the WebAssembly standard library
+        run: bash .github/retry.sh rustup target add wasm32-wasip1 wasm32-unknown-unknown aarch64-unknown-linux-gnu
       - name: Test what the change is next to, the command line, verification, and the specification's source
         run: cargo test --locked -p repo-conformance --all-features --test conformance --no-fail-fast -- --skip conformance_vr_24 conformance_vr_ conformance_cl_ conformance_ns_ conformance_dg_
