@@ -629,22 +629,7 @@ fn render_build_inline(
     // §21.9: every declaration of a language-1.2 semantic module is named by
     // its content and the IDs of the project declarations it references.
     let declaration_rows = if project.config.language == "1.2" {
-        let semantic: Vec<(&str, &crate::ir::semantic::SemanticModule)> = checked
-            .modules
-            .iter()
-            .filter_map(|(name, module)| {
-                module
-                    .document
-                    .semantic
-                    .as_ref()
-                    .map(|semantic| (name.as_str(), semantic))
-            })
-            .collect();
-        crate::artifact::declaration_id::declaration_ids(
-            crate::compiler_semantics_id_for(&project.config.language),
-            &project.config.language,
-            &semantic,
-        )
+        crate::link::declaration_rows(&project.config.language, &checked.modules)
     } else {
         BTreeMap::new()
     };
@@ -1615,6 +1600,59 @@ impl Engine {
         .to_file_bytes())
     }
 
+    /// What a check of this project and `selection` is a check of.
+    fn check_key(&self, selection: &Selection) -> CheckKey {
+        (
+            self.project.root.clone(),
+            Kappa::of(format!("{:?}", self.project).as_bytes()),
+            selection.clone(),
+        )
+    }
+
+    /// The declaration rows (§21.9) of `module` in source order, from the
+    /// check of this project and `selection` that `serve` keeps; `None` as
+    /// for [`Self::kept_declaration`].
+    #[allow(dead_code)]
+    pub(crate) fn kept_declarations(
+        &self,
+        selection: &Selection,
+        module: &str,
+    ) -> Option<Vec<crate::artifact::declaration_id::DeclarationRow>> {
+        let key = self.check_key(selection);
+        KEPT.with(|kept| {
+            kept.borrow()
+                .iter()
+                .find(|entry| entry.key == key)?
+                .resume
+                .declarations(module)
+                .map(<[_]>::to_vec)
+        })
+    }
+
+    /// The declaration row (§21.9) of `name` in `module`, from the check of
+    /// this project and `selection` that `serve` keeps: its declaration ID,
+    /// as `build` publishes it, and its signature label. `None` outside
+    /// `serve`, before [`Self::checked_shared`] has checked the project in
+    /// this process, and for a declaration the project does not hold. The
+    /// readers are the facets that key what they keep by a declaration.
+    #[allow(dead_code)]
+    pub(crate) fn kept_declaration(
+        &self,
+        selection: &Selection,
+        module: &str,
+        name: &str,
+    ) -> Option<crate::artifact::declaration_id::DeclarationRow> {
+        let key = self.check_key(selection);
+        KEPT.with(|kept| {
+            kept.borrow()
+                .iter()
+                .find(|entry| entry.key == key)?
+                .resume
+                .declaration(module, name)
+                .cloned()
+        })
+    }
+
     /// The checked project for reading only. Inside [`share_checks`] one
     /// check of a project and selection is shared by every reader: the
     /// files cannot change between the facets of one `serve` request
@@ -1623,11 +1661,7 @@ impl Engine {
         &self,
         selection: &Selection,
     ) -> Result<std::rc::Rc<(CheckedProject, Lock)>, LexLeanError> {
-        let key = (
-            self.project.root.clone(),
-            Kappa::of(format!("{:?}", self.project).as_bytes()),
-            selection.clone(),
-        );
+        let key = self.check_key(selection);
         let held = SHARED.with(|shared| {
             shared.borrow().as_ref().and_then(|rows| {
                 rows.iter()
