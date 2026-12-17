@@ -94,7 +94,7 @@ fn module_path(build: &RenderedBuild, module: &str) -> Option<String> {
 /// The normalized-source byte range of every declaration of a semantic
 /// module, in source order: the ranges the Lean backend maps each declaration
 /// to, so the ranges a rejection of that declaration is located in.
-fn declaration_ranges(normalized: &str) -> Option<Vec<(usize, usize)>> {
+pub(crate) fn declaration_ranges(normalized: &str) -> Option<Vec<(usize, usize)>> {
     crate::backend::semantic::notation_declaration_spans(normalized, "semanticmodule")
         .or_else(|| crate::backend::semantic::declaration_spans_in(normalized, "\\semanticdata{"))
 }
@@ -286,6 +286,42 @@ pub fn narrow(checked: &mut CheckedProject, claims: &[Claim]) -> Result<(), Diag
         }
     }
     Ok(())
+}
+
+/// What each of `claims`, semantic theorems, depends on, itself included.
+///
+/// # Errors
+///
+/// `LLI9001` when a declaration has no canonical form.
+pub(crate) fn needs(
+    checked: &CheckedProject,
+    claims: &[Claim],
+) -> Result<BTreeMap<Claim, BTreeSet<Key>>, Diagnostic> {
+    if claims.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let graph = Graph::of(checked)?;
+    let modules = imported(checked, claims);
+    Ok(claims
+        .iter()
+        .map(|claim| {
+            let needed = graph.closure(std::slice::from_ref(claim), &modules);
+            (claim.clone(), needed)
+        })
+        .collect())
+}
+
+/// Each module of the project with itself and all it imports, directly or
+/// through others.
+pub(crate) fn import_closures(checked: &CheckedProject) -> BTreeMap<String, BTreeSet<String>> {
+    checked
+        .modules
+        .keys()
+        .map(|module| {
+            let start = (module.clone(), String::new());
+            (module.clone(), imported(checked, &[start]))
+        })
+        .collect()
 }
 
 /// What each semantic declaration of a project depends on.

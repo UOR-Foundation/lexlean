@@ -401,11 +401,8 @@ fn refutation_is_per_claim() {
     assert_eq!(row["observed"], serde_json::json!([]), "{row}");
 }
 
-/// VR-24: a language-1.1 attestation cannot record a refutation, so a false
-/// closed claim of a language-1.1 project is rejected and nothing more.
-fn refutation_needs_language_1_2() {
-    let _guard = support::env_shared();
-    let source = r#"\begin{lexlean}{Main}
+/// A false closed claim of a language-1.1 project.
+pub(super) const LANGUAGE_1_1_FALSEHOOD: &str = r#"\begin{lexlean}{Main}
 \useglossary{lexlean.std.nat@1.1.0}
 \title{Natural number addition}
 \begin{semanticmodule}
@@ -413,7 +410,12 @@ fn refutation_needs_language_1_2() {
 \end{semanticmodule}
 \end{lexlean}
 "#;
-    let (project, exit, diagnostics) = verify_source("1.1", source);
+
+/// VR-24: a language-1.1 attestation cannot record a refutation, so a false
+/// closed claim of a language-1.1 project is rejected and nothing more.
+fn refutation_needs_language_1_2() {
+    let _guard = support::env_shared();
+    let (project, exit, diagnostics) = verify_source("1.1", LANGUAGE_1_1_FALSEHOOD);
     assert_eq!(exit, 1, "{diagnostics:?}");
     assert!(!diagnostics.is_empty());
     for diagnostic in &diagnostics {
@@ -1787,6 +1789,7 @@ pub(crate) fn run(id: &str) {
             refutation_needs_language_1_2();
             refutation_reaches_a_limit();
             refutation_corpus();
+            super::claim_answers::run();
         }
         other => panic!("no verification case is wired for {other}"),
     }

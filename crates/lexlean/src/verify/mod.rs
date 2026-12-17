@@ -20,6 +20,7 @@
 //!   processes per module) is recorded in the attestation and checked for
 //!   unexpected absolute paths.
 
+pub mod answers;
 pub mod axiom;
 pub mod child;
 pub mod leanchecker;
@@ -777,7 +778,15 @@ pub fn run(
     build: &mut RenderedBuild,
     operational: &Operational,
 ) -> Result<VerifyOutcome, LexLeanError> {
-    match run_part(project, lock, checked, build, operational, &Part::Whole)? {
+    match run_part(
+        project,
+        lock,
+        checked,
+        build,
+        operational,
+        &Part::Whole,
+        &mut answers::Evidence::default(),
+    )? {
         PartOutcome::Verified(outcome) => Ok(outcome),
         PartOutcome::Shard { .. } => Err(fail(internal(
             "the whole verification published no verified directory",
@@ -792,6 +801,9 @@ pub fn run(
 /// without PDF rendering, whose verification is the probe, the elaborations,
 /// the replays, and the audit members and nothing else.
 ///
+/// `evidence` receives what the run leaves behind for the answers of §20.6,
+/// also when the run fails.
+///
 /// # Errors
 ///
 /// What [`run`] reports, a plan that names a module the project has not, a
@@ -805,7 +817,20 @@ pub fn run_part(
     build: &mut RenderedBuild,
     operational: &Operational,
     part: &Part<'_>,
+    evidence: &mut answers::Evidence,
 ) -> Result<PartOutcome, LexLeanError> {
+    for module in &build.modules {
+        // Read now: the generated text is released as each module passes.
+        let uses = crate::backend::runtime::imported_by([module.lean_text.as_str()])
+            .map_err(fail)?
+            .into_iter()
+            .map(|used| used.name.clone())
+            .collect();
+        evidence.runtime_uses.insert(module.module.clone(), uses);
+        evidence
+            .lean_modules
+            .insert(module.module.clone(), module.lean_module.clone());
+    }
     if let Some(plan) = part.plan() {
         let has_roots = checked
             .modules
@@ -1767,40 +1792,58 @@ pub fn run_part(
                 })
             },
             |module_index, result| {
-                let record = result.map_err(fail)?;
+                let document_module = build.modules[module_index].module.clone();
+                let record = match result {
+                    Ok(record) => record,
+                    Err(diagnostic) => {
+                        evidence.stopped = Some((document_module, answers::Stop::of(&diagnostic)));
+                        return Err(fail(diagnostic));
+                    }
+                };
                 let module_name = lean_names[module_index].clone();
                 if record.exit_code != 0 {
                     // Lean reports compile errors on stdout under `lake env
                     // lean`; remap over both streams (§20.4).
                     let combined = format!("{}\n{}", record.stdout, record.stderr);
-                    return Err(LexLeanError::from_diagnostics(remap_lean_output(
+                    let diagnostics = remap_lean_output(
                         checked,
                         build,
                         &module_name,
                         &combined,
                         LeanOutcome::Rejected,
-                    )));
+                    );
+                    let clean =
+                        answers::ended_cleanly(record.exit_code, &record.stdout, &record.stderr);
+                    evidence.rejected(&document_module, clean, &diagnostics);
+                    return Err(LexLeanError::from_diagnostics(diagnostics));
                 }
                 // Any warning or unknown informational message fails
                 // verification (§20.2, §22.3), remapped like an error.
                 if !record.stdout.trim().is_empty() || !record.stderr.trim().is_empty() {
                     let combined = format!("{}\n{}", record.stdout, record.stderr);
-                    return Err(LexLeanError::from_diagnostics(remap_lean_output(
+                    let diagnostics = remap_lean_output(
                         checked,
                         build,
                         &module_name,
                         &combined,
                         LeanOutcome::Noisy,
-                    )));
+                    );
+                    let clean = false;
+                    evidence.rejected(&document_module, clean, &diagnostics);
+                    return Err(LexLeanError::from_diagnostics(diagnostics));
                 }
                 let module_path = module_name.replace('.', "/");
                 let olean = olean_root.join(format!("{module_path}.olean"));
                 if !olean.as_std_path().is_file() {
+                    evidence.stopped = Some((document_module, answers::Stop::Unfinished));
                     return Err(fail(Diagnostic::new(
                         code!("LLV7002"),
                         format!("`{module_name}` produced no olean"),
                     )));
                 }
+                // Before the record is written: Lean accepted the module,
+                // whatever becomes of the record.
+                evidence.accepted.insert(document_module);
                 write_staged(
                     staging.path(),
                     &format!("process/lean/{module_name}.json"),
@@ -1837,7 +1880,10 @@ pub fn run_part(
             &normalizer,
             store_session,
         )
-        .map_err(fail)?;
+        .map_err(|diagnostic| {
+            evidence.replay_refused.insert(module.name.clone());
+            fail(diagnostic)
+        })?;
         write_staged(
             staging.path(),
             &format!("process/leanchecker/{}.json", module.name),
@@ -1882,8 +1928,11 @@ pub fn run_part(
         },
         &|result: &Result<ChildRecord, Diagnostic>| result.is_err(),
         |module_index, result| {
-            let record = result.map_err(fail)?;
             let module_name = &lean_names[module_index];
+            let record = result.map_err(|diagnostic| {
+                evidence.replay_refused.insert(module_name.clone());
+                fail(diagnostic)
+            })?;
             write_staged(
                 staging.path(),
                 &format!("process/leanchecker/{module_name}.json"),
@@ -1949,6 +1998,8 @@ pub fn run_part(
             result.as_ref().map_or(true, |record| record.exit_code != 0)
         },
         |audit_index, result| {
+            // Until this member has passed, the audit has failed (§20.6).
+            evidence.audit_failed = true;
             let audit_record = result.map_err(fail)?;
             let audit = &audit_modules[audit_index];
             if audit_record.exit_code != 0 {
@@ -1976,6 +2027,7 @@ pub fn run_part(
                     ))));
                 }
             }
+            evidence.audit_failed = false;
             write_staged(
                 staging.path(),
                 &format!("audit/{}.process.json", audit.name),
@@ -2071,11 +2123,14 @@ pub fn run_part(
     // Stage 11: per-declaration policy enforcement (§22.6).
     let mut declaration_rows: Vec<Json> = Vec::new();
     let mut policy_diagnostics = Vec::new();
+    let mut refused_axioms: BTreeSet<String> = BTreeSet::new();
+    let mut attested: BTreeSet<String> = BTreeSet::new();
     let mut reject_policy = |name: &str, mut diagnostic: Diagnostic| {
         if let Some(span) = declaration_spans.get(name) {
             diagnostic = diagnostic.with_span(span.clone());
         }
         policy_diagnostics.push(diagnostic);
+        refused_axioms.insert(name.to_owned());
     };
     // One attestation row per audited name, with the policy it was held to.
     let row = |name: &str, kind: &str, axioms: &[String], observed_set: Vec<String>| {
@@ -2125,6 +2180,7 @@ pub fn run_part(
                         );
                     }
                     declaration_rows.push(row(name, kind, axioms, observed_set));
+                    attested.insert(name.to_owned());
                 }
                 policy::Rule::Model { members } => {
                     // §17.12 (models): every Lean declaration a model
@@ -2186,6 +2242,7 @@ pub fn run_part(
                         );
                     }
                     declaration_rows.push(row(name, kind, axioms, observed_set));
+                    attested.insert(name.to_owned());
                 }
                 policy::Rule::Runtime => {
                     // §17.12: every declaration of a runtime module the
@@ -2210,12 +2267,14 @@ pub fn run_part(
                         );
                     }
                     declaration_rows.push(row(name, kind, axioms, observed_set));
+                    attested.insert(name.to_owned());
                 }
             }
         }
     }
 
     if !policy_diagnostics.is_empty() {
+        evidence.refused_axioms = refused_axioms;
         return Err(LexLeanError::from_diagnostics(policy_diagnostics));
     }
 
@@ -3065,6 +3124,7 @@ pub fn run_part(
         return match validate_existing(staging.path(), &target) {
             Ok(()) => {
                 telemetry_run.succeeded();
+                evidence.attested = Some(attested);
                 Ok(PartOutcome::Verified(VerifyOutcome {
                     attestation_id: this_attestation_id,
                     root: target,
@@ -3088,6 +3148,7 @@ pub fn run_part(
     })?;
     crate::artifact::fsync_dir(verified_root.as_std_path());
     telemetry_run.succeeded();
+    evidence.attested = Some(attested);
     Ok(PartOutcome::Verified(VerifyOutcome {
         attestation_id: this_attestation_id,
         root: target,
