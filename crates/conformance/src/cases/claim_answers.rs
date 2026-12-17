@@ -427,14 +427,12 @@ fn the_replay_refuses() {
 fn the_sources_change() {
     // While Lean reads the project, its one claim is rewritten. Nothing is
     // refuted: a refutation would be of the new claim.
-    let rewrite = "if [ \"$code\" -ne 0 ]; then\n  sed 's/(2 + 2)/(2 + 1)/' src/Main.lex.tex > src/changed && mv src/changed src/Main.lex.tex\nfi";
+    let rewrite = "if [ \"$code\" -ne 0 ]; then\n  source=\"${module%%/.lexlean/*}/src/Main.lex.tex\"\n  sed 's/2 + 2/2 + 1/' \"$source\" > \"$source.new\" && mv \"$source.new\" \"$source\"\nfi";
     with_tool("lake", &lake_then(rewrite), || {
         let project = one_module(&falsehood());
         let found = result(&project);
-        assert!(
-            project.read("src/Main.lex.tex").contains("(2 + 1)"),
-            "the source was rewritten"
-        );
+        let source = project.read("src/Main.lex.tex");
+        assert!(source.contains("2 + 1"), "not rewritten: {source}");
         assert_eq!(lines(&found), ["Main.sum_false: uncertain"], "{found}");
         assert!(reason(&found, "sum_false").contains("changed"), "{found}");
         assert_eq!(found["diagnostics"][0]["code"], "LLV7002", "{found}");
@@ -446,10 +444,13 @@ fn the_sources_change() {
     // claims and fails, since no procedure settles one of them; the source
     // changes as it fails, and the run of the other claim alone refutes
     // nothing.
-    let rewrite = "if [ \"$code\" -ne 0 ] && grep -qF '¬(' \"$module\"; then\n  sed 's/(2 + 2)/(2 + 1)/' src/Main.lex.tex > src/changed && mv src/changed src/Main.lex.tex\nfi";
+    let rewrite = "if [ \"$code\" -ne 0 ] && grep -qF '¬(' \"$module\"; then\n  source=\"${module%%/.lexlean/*}/src/Main.lex.tex\"\n  sed 's/2 + 2/2 + 1/' \"$source\" > \"$source.new\" && mv \"$source.new\" \"$source\"\nfi";
     with_tool("lake", &lake_then(rewrite), || {
         let undecided = closed("undecided", "(forall (n : Nat), ((n + 0) = n))");
-        let found = result(&one_module(&format!("{}{undecided}", falsehood())));
+        let project = one_module(&format!("{}{undecided}", falsehood()));
+        let found = result(&project);
+        let source = project.read("src/Main.lex.tex");
+        assert!(source.contains("2 + 1"), "not rewritten: {source}");
         assert_eq!(
             lines(&found),
             ["Main.sum_false: uncertain", "Main.undecided: uncertain"],
