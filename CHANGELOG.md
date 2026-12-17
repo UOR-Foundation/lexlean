@@ -18,6 +18,16 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- A check `serve` refuses while it links keeps the modules before the one it refused, so the second
+  facet of the request and the edit that fixes the refusal link only that module and what reads it,
+  not every module (`CL-53`, §23.4). Answers are unchanged byte for byte.
+- `serve` links again only what an edit can have changed: a module without production roots is
+  taken from the kept check while what it reads of the modules it imports is the same, so a body
+  edit does not link the modules that import its module again (`CL-50`, §23.4). Answers are
+  unchanged byte for byte.
+- A kept WASI instance of `serve` answering the check and the projection holds at most 224 MiB of
+  linear memory and does not grow as saves repeat (`CL-49`, §23.4): the label of the embedded tree
+  is taken without holding the rows read to their data form beside its message.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
