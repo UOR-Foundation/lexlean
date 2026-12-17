@@ -1,0 +1,47 @@
+# An engine that refuses LexLean more memory in the middle of a large model: what prism-code (prismpm#976) says then.
+name: trial refused in the middle
+
+on:
+  push:
+    branches: [trial/refused-middle]
+
+permissions:
+  contents: read
+
+jobs:
+  middle:
+    name: ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [node, chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: UOR-Foundation/prismpm
+          ref: 43cc92e8515cf713f0cbbb27998e15cd22c7f7d0
+          path: prismpm
+          sparse-checkout: sdk/npm/prism-code
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Hologram-Technologies/hologram
+          ref: e751ab3b75112fe524e20c92715a61c1c9c4b80b
+          path: hologram
+          sparse-checkout: agent/app
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: The browser
+        if: matrix.engine != 'node'
+        run: |
+          npm install -g playwright@1.56.1
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: The checks
+        run: node .github/trial/refused-middle/middle.mjs ${{ matrix.engine }} "$PWD/prismpm/sdk/npm/prism-code" "$PWD/hologram/agent/app"
