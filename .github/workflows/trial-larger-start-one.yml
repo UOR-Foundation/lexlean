@@ -1,0 +1,57 @@
+# One way of the trial in trial-larger-start-alone.yml.
+name: trial larger start, one way
+
+on:
+  workflow_call:
+    inputs:
+      way: { type: string, required: true }
+      file: { type: string, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  one:
+    name: ${{ inputs.way }}, ${{ inputs.file }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PINNED: pc/package/wasm/pinned/4f/302c18e02a46b0d015c57bd389a0754b301ec876aa7a637f786c4562274ecb
+      LARGER: 8f5b213ee36dd90d74191512ffd6d8e5194b27e5fcef30414ac989798c87b1e5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Hologram-Technologies/hologram
+          ref: 4f2cc6f1818b2f3c5a265f4f3fae10aad81b1219
+          path: main-tree
+          sparse-checkout: ui/app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Hologram-Technologies/hologram
+          ref: 384837d740f489af0fbf87e0faf3c8112661d313
+          path: pr449-tree
+          sparse-checkout: ui/app
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: The two files and WebKit
+        run: |
+          set -euo pipefail
+          npm pack prism-code@0.11.14 > /dev/null && mkdir pc && tar -xzf prism-code-0.11.14.tgz -C pc
+          node .github/trial/larger-start/bytes.mjs copy "$PINNED" larger.wasm
+          echo "$LARGER  larger.wasm" | sha256sum -c -
+          npm install -g playwright@1.56.1
+          npx playwright install --with-deps webkit
+      - name: The checks, with WebKit's fast memories off
+        env:
+          JSC_useWasmFastMemory: "0"
+          JSC_useWebAssemblyFastMemory: "0"
+          FILE: ${{ inputs.file == 'larger' && 'larger.wasm' || 'pinned' }}
+        run: |
+          [ "$FILE" = pinned ] && FILE="$PINNED"
+          node .github/trial/larger-start/alone.mjs webkit "$PWD/pc/package" "$PWD/$PINNED" "$PWD/$FILE" "${{ inputs.way }}" "main=$PWD/main-tree/ui/app" "pr449=$PWD/pr449-tree/ui/app"

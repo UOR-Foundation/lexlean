@@ -1,0 +1,32 @@
+# A trial, not part of the gate and not for merging: does the file that run
+# 49928481374 built start and answer right in WebKit's slow state, by itself?
+# The file is made again from the pinned one and held to that build's SHA-256.
+# It publishes nothing and writes nothing back.
+name: trial larger start, alone
+
+on:
+  push:
+    branches: [trial/larger-start]
+
+permissions:
+  contents: read
+
+jobs:
+  pinned:
+    name: "A. the pinned file, for comparison"
+    uses: ./.github/workflows/trial-larger-start-one.yml
+    with: { way: fresh, file: pinned }
+  fresh:
+    name: "A. the larger start, a fresh browser for each check"
+    uses: ./.github/workflows/trial-larger-start-one.yml
+    with: { way: fresh, file: larger }
+  in-a-row:
+    name: "B. the larger start, ten checks in a row"
+    uses: ./.github/workflows/trial-larger-start-one.yml
+    with: { way: in-a-row, file: larger }
+  new-worker:
+    name: "B again, with a new worker for each check"
+    needs: [fresh, in-a-row]
+    if: always() && needs.fresh.result == 'success' && needs.in-a-row.result == 'failure'
+    uses: ./.github/workflows/trial-larger-start-one.yml
+    with: { way: new-worker, file: larger }
