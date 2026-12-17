@@ -203,13 +203,28 @@ impl FramedHasher {
 /// enforces bytewise-sorted path order and unique paths.
 #[must_use]
 pub fn tree_kappa(files: &[(&str, &[u8])]) -> Kappa {
+    Kappa::of(&tree_message(files))
+}
+
+/// The message [`tree_kappa`] labels, allocated once at its length: a caller
+/// whose rows are large drops them before it labels the message, which the
+/// label reads whole.
+#[must_use]
+pub fn tree_message(files: &[(&str, &[u8])]) -> Vec<u8> {
+    const DOMAIN: &[u8] = b"lexlean-tree-v2\0";
     debug_assert!(
         files
             .windows(2)
             .all(|pair| pair[0].0.as_bytes() < pair[1].0.as_bytes()),
         "tree κ input must be strictly sorted by path bytes"
     );
-    let mut message = b"lexlean-tree-v2\0".to_vec();
+    let length = DOMAIN.len()
+        + files
+            .iter()
+            .map(|(path, bytes)| 4 + path.len() + 8 + bytes.len())
+            .sum::<usize>();
+    let mut message = Vec::with_capacity(length);
+    message.extend_from_slice(DOMAIN);
     for (path, bytes) in files {
         let path_bytes = path.as_bytes();
         message.extend_from_slice(
@@ -221,7 +236,7 @@ pub fn tree_kappa(files: &[(&str, &[u8])]) -> Kappa {
         message.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
         message.extend_from_slice(bytes);
     }
-    Kappa::of(&message)
+    message
 }
 
 /// The source ID (§21.3). `sources` are `(project-relative path, normalized
