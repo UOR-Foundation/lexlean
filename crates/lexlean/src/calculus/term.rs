@@ -154,7 +154,9 @@ pub fn value(value: &Value) -> Json {
     }
 }
 
-fn shape(shape: Shape) -> Json {
+/// A shape as a `TargetSyntax.Shape` term.
+#[must_use]
+pub fn shape(shape: Shape) -> Json {
     let simple = |name: &str| syntax(&format!("Shape.{name}"), Vec::new());
     match shape {
         Shape::None => simple("none"),
@@ -176,7 +178,9 @@ fn shape(shape: Shape) -> Json {
     }
 }
 
-fn prim(prim: &Prim) -> Json {
+/// A primitive as a `TargetSyntax.Prim` term.
+#[must_use]
+pub fn prim(prim: &Prim) -> Json {
     let simple = |name: &str| syntax(&format!("Prim.{name}"), Vec::new());
     match prim {
         Prim::NatAdd => simple("natAdd"),
@@ -299,7 +303,9 @@ pub fn expr(expr: &Expr) -> Json {
     }
 }
 
-fn adt(adt: &Adt) -> Json {
+/// An ADT as a `TargetSyntax.Adt` record.
+#[must_use]
+pub fn adt(adt: &Adt) -> Json {
     let ty_type = named(SYNTAX, "Ty");
     let list_of_tys = json!({"kind": "list", "element": ty_type});
     json!({"kind": "record", "type": member(SYNTAX, "Adt"), "fields": [
