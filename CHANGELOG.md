@@ -18,6 +18,12 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- A `linear_arithmetic` proof may state facts (`PF-29`, §17.12, ADR-0010, proposed): a registered
+  law that takes no premise theorem, a prior theorem, or a hypothesis a branch binds, applied to
+  checked arguments. Each fact stands in the context before the fixed script, a hypothesis a fact
+  names is cleared, and a premise the context holds is discharged, so `omega` reads what the fact
+  concludes. A bound on a sum of products is then provable by induction. With no fact the script
+  and every committed output are unchanged.
 - The host lanes of CI gain two, `printer` (the part `bootstrap-print`, BS-06) and `reader` (the parts
   `bootstrap-semantic-read` and `bootstrap-core-read`, BS-37 and BS-40), taken from `print` and `validate`:
   on the Intel host BS-06 ran 3 h 33 min beside 23 other cases and the lane was cut at its 240-minute
