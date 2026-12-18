@@ -24,6 +24,10 @@ and Unreleased holds what has landed since.
   names is cleared, and a premise the context holds is discharged, so `omega` reads what the fact
   concludes. A bound on a sum of products is then provable by induction. With no fact the script
   and every committed output are unchanged.
+- The runtime law `int_mul_within` (`PF-29`, §17.12): `-p <= a <= p` and `-q <= b <= q` give
+  `-(p * q) <= a * b <= p * q` over `Int`, the four orders hypotheses of its conclusion, so a
+  `law` proof applies it and a `linear_arithmetic` proof states it as a fact. Proved in Lean core
+  and added to the committed law module by declaration (`tests/runtime-library/LAWS.md`).
 - The host lanes of CI gain two, `printer` (the part `bootstrap-print`, BS-06) and `reader` (the parts
   `bootstrap-semantic-read` and `bootstrap-core-read`, BS-37 and BS-40), taken from `print` and `validate`:
   on the Intel host BS-06 ran 3 h 33 min beside 23 other cases and the lane was cut at its 240-minute
