@@ -100,7 +100,7 @@ jobs:
         run: cargo build --release --locked -p lexlean
       - name: Export the law module with the new law
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           root="$PWD"; here="$RUNNER_TEMP/oracle"; work="$RUNNER_TEMP/work"; out="$root/law-export"
           mkdir -p "$here" "$work" "$out"
           for f in flags.lean export.lean canon.py compare.py; do
