@@ -1864,7 +1864,7 @@ fn linear_arithmetic(
         String::new()
     } else {
         format!(
-            "{pad}     try simp only [*, eq_self, true_implies] at {}\n",
+            "{pad}     try set_option linter.unusedSimpArgs false in simp only [*, eq_self, true_implies] at {}\n",
             names.join(" ")
         )
     };

@@ -1286,7 +1286,7 @@ pub(crate) fn run(id: &str) {
                 assert!(lean.contains(stated), "{stated:?} is not in\n{lean}");
             }
             assert_eq!(
-                lean.matches("try simp only [*, eq_self, true_implies] at llFact1\n")
+                lean.matches("try set_option linter.unusedSimpArgs false in simp only [*, eq_self, true_implies] at llFact1\n")
                     .count(),
                 6,
                 "one discharge in each attempt of the three proofs with a fact\n{lean}"
