@@ -1279,7 +1279,7 @@ pub(crate) fn run(id: &str) {
             // hypothesis a fact names is cleared; the premise is discharged
             // between the two rewritings of the fixed script.
             for stated in [
-                "    intros\n    have llFact1 := bound (start + head)\n    clear bound\n    subst_vars\n    first\n",
+                "    intros\n    have llFact1 := bound ((start + head))\n    clear bound\n    subst_vars\n    first\n",
                 "  intros\n  have llFact1 := @LexLeanLaws.nat_mul_comm (a) (b)\n  first\n",
                 "  intros\n  have llFact1 := running_total_within (limit) (0) (values)\n  first\n",
             ] {

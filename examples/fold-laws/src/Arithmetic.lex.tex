@@ -489,9 +489,7 @@ definition{
   name: ceiling,
   parameters: [limit : Nat, values : (List Nat)],
   result: Nat,
-  body: (match values
-    | List.nil => 0
-    | List.cons head tail => (limit + (ceiling limit tail))),
+  body: (match values | List.nil => 0 | List.cons head tail => (limit + (ceiling limit tail))),
   recursive_argument: values
 }
 
@@ -543,7 +541,9 @@ theorem{
   name: twice_within,
   parameters: [limit : Nat, values : (List Nat)],
   statement: (((capped limit values) = true) -> (((runningTotal 0 values) + (runningTotal 0 values)) <= ((ceiling limit values) + (ceiling limit values)))),
-  proof: linear_arithmetic{facts: [apply{theorem: running_total_within, arguments: [limit, 0, values]}]},
+  proof: linear_arithmetic{
+    facts: [apply{arguments: [limit, 0, values], theorem: running_total_within}]
+  },
   axioms: [Quot.sound, propext]
 }
 \end{semanticmodule}
