@@ -1,0 +1,103 @@
+# A trial, not part of the gate and not for merging: the facts a
+# linear_arithmetic proof may state (PF-29). It writes nothing back.
+name: trial arithmetic facts
+
+on:
+  push:
+    branches: [trial/arithmetic-facts]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-arithmetic-facts
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: bash .github/retry.sh rustup toolchain install
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint the compiler and the conformance cases
+        if: always()
+        run: cargo clippy --locked -p lexlean -p repo-conformance --all-targets -- -D warnings
+      - name: Test the compiler's own units
+        if: always()
+        run: cargo test --locked -p lexlean --lib semantic
+  example:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      LEXLEAN_VERIFY_WIDTH: "2"
+      LEXLEAN_VERIFY_MEMORY_KIB: "12582912"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: bash .github/retry.sh rustup toolchain install
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Build the compiler
+        run: cargo build --release --locked -p lexlean
+      - name: Format, check and build the example, and show the generated proofs
+        run: |
+          set -uo pipefail
+          cd examples/fold-laws
+          ../../target/release/lexlean fmt --check; echo "fmt exit=$?"
+          ../../target/release/lexlean fmt 2>&1 | tail -n 5
+          git diff --stat -- src | tail -n 3
+          echo "FMT-BEGIN"; git diff -- src | head -n 200; echo "FMT-END"
+          ../../target/release/lexlean check; echo "check exit=$?"
+          ../../target/release/lexlean build; echo "build exit=$?"
+          lean="$(find .lexlean -name Arithmetic.lean | head -n 1)"
+          echo "LEAN-BEGIN"; grep -n -B2 -A14 "llFact1" "$lean" | cut -c1-240 | head -n 160; echo "LEAN-END"
+      - name: Verify the example
+        if: always()
+        run: |
+          set -uo pipefail
+          cd examples/fold-laws
+          ../../target/release/lexlean verify 2>&1 | tail -n 60; echo "verify exit=${PIPESTATUS[0]}"
+      - name: Test the requirement and its neighbours
+        if: always()
+        run: cargo test --locked -p repo-conformance --all-features --test conformance --no-fail-fast conformance_pf_29 conformance_pf_19 conformance_pf_26 -- --nocapture
+  records:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: bash .github/retry.sh rustup toolchain install
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Write what is generated from the specification
+        run: |
+          set -uo pipefail
+          cargo xtask validate-model --write; echo "write exit=$?"
+          cargo xtask validate-model; echo "validate exit=$?"
+      - name: Show what changed
+        if: always()
+        run: |
+          set -euo pipefail
+          git add -A
+          git diff --cached --stat | tail -n 40
+          echo "PATCH-BEGIN"
+          git diff --cached --binary | gzip -9 | base64 -w 160
+          echo "PATCH-END"
