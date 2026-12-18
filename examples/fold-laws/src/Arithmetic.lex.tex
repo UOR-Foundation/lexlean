@@ -546,5 +546,23 @@ theorem{
   },
   axioms: [Quot.sound, propext]
 }
+
+theorem{
+  name: product_within,
+  parameters: [a : Int, b : Int, p : Int, q : Int],
+  statement: (((prim negate p : Int) <= a) -> ((a <= p) -> (((prim negate q : Int) <= b) -> ((b <= q) -> (((prim negate (prim multiply p q : Int) : Int) <= (prim multiply a b : Int)) /\ ((prim multiply a b : Int) <= (prim multiply p q : Int))))))),
+  proof: law{name: int_mul_within, arguments: [a, b, p, q]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: weighted_term_within,
+  parameters: [weight : Int, value : Int, limit : Int],
+  statement: (((-128 : Int) <= weight) -> ((weight <= (127 : Int)) -> (((prim negate limit : Int) <= value) -> ((value <= limit) -> (((prim negate (prim multiply (128 : Int) limit : Int) : Int) <= (prim multiply weight value : Int)) /\ ((prim multiply weight value : Int) <= (prim multiply (128 : Int) limit : Int))))))),
+  proof: linear_arithmetic{
+    facts: [law{name: int_mul_within, arguments: [weight, value, (128 : Int), limit]}]
+  },
+  axioms: [Quot.sound, propext]
+}
 \end{semanticmodule}
 \end{lexlean}

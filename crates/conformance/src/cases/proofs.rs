@@ -1288,11 +1288,20 @@ pub(crate) fn run(id: &str) {
             assert_eq!(
                 lean.matches("try set_option linter.unusedSimpArgs false in simp only [*, eq_self, true_implies] at llFact1\n")
                     .count(),
-                6,
-                "one discharge in each attempt of the three proofs with a fact\n{lean}"
+                8,
+                "one discharge in each attempt of the four proofs with a fact\n{lean}"
             );
             // A proof with no fact keeps the script it always had.
             assert!(lean.contains(&linear_script(&[])), "{lean}");
+            // The bound of a product of two signed values: the law proves
+            // its own statement, and as a fact it gives the arithmetic the
+            // product it cannot reach, a bound of 128 standing for 127.
+            for stated in [
+                "  exact @LexLeanLaws.int_mul_within (a) (b) (p) (q)\n",
+                "  intros\n  have llFact1 := @LexLeanLaws.int_mul_within (weight) (value) ",
+            ] {
+                assert!(lean.contains(stated), "{stated:?} is not in\n{lean}");
+            }
             let file = "src/Arithmetic.lex.tex";
             let law = "facts: [law{name: nat_mul_comm, arguments: [a, b]}]";
             fold_laws_rejected(

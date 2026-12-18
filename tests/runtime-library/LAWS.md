@@ -236,3 +236,39 @@ text does not merge; the module was merged as data instead.
 - **Check.** The Lean `lexlean build` generates from the merged module is
   checked by the runtime and proof suites (`RT-01`, `PF-22`, `PF-26`..`PF-28`)
   in the gate, as for every other change of this module.
+
+## The bound of a product of two signed values (PF-29)
+
+**Why.** A sum of products of signed values, a weight times an input, is
+bounded term by term: `-p <= a <= p` and `-q <= b <= q` give
+`-(p * q) <= a * b <= p * q`. `omega` reads the product as an atom, and no
+law stated it over `Int`.
+
+**What.** One theorem in `LexLeanLaws`, its four orders hypotheses of its
+conclusion: `int_mul_within (a b p q : Int) : negate p ≤ a → a ≤ p → negate q
+≤ b → b ≤ q → negate (multiply p q) ≤ multiply a b ∧ multiply a b ≤ multiply
+p q`. Its proof states the hypotheses and the goal over the plain operations,
+takes the four products of the nonnegative differences and sums
+(`Int.mul_nonneg`), distributes them, and closes both sides by `omega`. It
+pins `[Quot.sound, propext]`. No nonlinear decision procedure and no library
+beyond Lean core. A `law` proof applies it to a theorem stated the same way,
+and a `linear_arithmetic` proof states it as a fact (PF-29).
+
+**Export.** The authored module was the Lean `lexlean build` generates from
+the committed source with the theorem appended, compiled with the pinned
+Lean 4.32.2 against the generated `Portable` and `Collections` and exported
+with the oracle of #117 (`flags.lean`, `export.lean`, `canon.py`), restored
+on a runner from `b58f1952`. The export has 199 declarations: the committed
+192, the theorem, and six private proof rows Lean realized for it
+(`int_mul_within._proof_1` to `_proof_6`), each pinning `[Quot.sound,
+propext]`. As for #600, the committed module was kept whole and the seven
+declarations were added after its last one, their term graphs re-interned
+into its node table (1680 new nodes; a node equal to one the table holds is
+that node), only the new nodes marked as proof nodes. Written with
+`lexlean::sdk::write_module`, the source is canonical as written and the data
+read back equals the merged data.
+
+**Check.** The Lean `lexlean build` generates from the new source was
+compiled and exported the same way: 199 declarations, each equal to the
+authored export's as a tree. The committed 192 declarations and 37042 nodes
+are the first of the merged module, unchanged.

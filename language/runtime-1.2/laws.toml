@@ -460,6 +460,16 @@ type_parameters = []
 premises = 2
 parameters = [{ kind = "nat" }, { kind = "nat" }, { kind = "nat" }, { kind = "nat" }]
 
+# -p <= a <= p and -q <= b <= q give -(p * q) <= a * b <= p * q, the four
+# orders as hypotheses of the conclusion: the bound of a product of two signed
+# values, which a linear_arithmetic proof states as a fact.
+[[law]]
+name = "int_mul_within"
+lean = "LexLeanLaws.int_mul_within"
+type_parameters = []
+premises = 0
+parameters = [{ kind = "int" }, { kind = "int" }, { kind = "int" }, { kind = "int" }]
+
 # a < b and 0 < c give a * c < b * c.
 [[law]]
 name = "nat_mul_lt_mul_of_pos_right"

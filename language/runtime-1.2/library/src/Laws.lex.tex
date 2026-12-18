@@ -1456,6 +1456,55 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
   reducibility: abbrev{},
   transparency: semireducible
 }
+theorem _private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_1 : @37052 := @37195 {
+  all: ["_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_1"],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [Quot.sound, propext]},
+  transparency: semireducible
+}
+theorem _private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_2 : @37205 := @37339 {
+  all: ["_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_2"],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [Quot.sound, propext]},
+  transparency: semireducible
+}
+theorem _private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_3 : @37350 := @37529 {
+  all: ["_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_3"],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [Quot.sound, propext]},
+  transparency: semireducible
+}
+theorem _private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_4 : @37540 := @37713 {
+  all: ["_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_4"],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [Quot.sound, propext]},
+  transparency: semireducible
+}
+theorem _private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_5 : @37747 := @38127 {
+  all: ["_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_5"],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [Quot.sound, propext]},
+  transparency: semireducible
+}
+theorem _private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_6 : @38143 := @38322 {
+  all: ["_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_6"],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [Quot.sound, propext]},
+  transparency: semireducible
+}
+theorem LexLeanLaws.int_mul_within : @38356 := @38721 {
+  all: [LexLeanLaws.int_mul_within],
+  class: false,
+  generated: false,
+  policy: exact{axioms: [Quot.sound, propext]},
+  transparency: semireducible
+}
 
 @0 := Ordering
 @2 := (t : @0) -> Sort u
@@ -2047,7 +2096,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @995 := @994 @773
 @996 := Int.instLEInt
 @997 := @995 @996
-@1000 := proof(@993 proof(proof(@997 @13) @12))
+@998 := proof(@997 @13)
+@1000 := proof(@993 proof(@998 @12))
 @1001 := proof(Int.not_lt)
 @1004 := proof(@1000 proof(proof(@1001 @12) @13))
 @1005 := proof(Int.le_of_lt)
@@ -3622,7 +3672,9 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @3154 := proof(@3153 @3146)
 @3155 := proof(Lean.Omega.Constraint.addInequality_sat)
 @3156 := Neg.neg.{0}
-@3159 := @3156 @773 Int.instNegInt
+@3157 := @3156 @773
+@3158 := Int.instNegInt
+@3159 := @3157 @3158
 @3160 := proof(@3159 @3106)
 @3161 := proof(@3155 @3160)
 @3162 := proof(@3161 @3133)
@@ -6474,7 +6526,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
                                   proof(proof(@3175 @8177) proof(@7667 @8092)))
                                 proof(@7910 @8092)))))))))
 @8307 := proof(@7301 @8092)
-@8309 := proof(proof(@7070 @7303) @7071)
+@8308 := proof(@7070 @7303)
+@8309 := proof(@8308 @7071)
 @8310 := proof(@8309 @3200)
 @8311 := proof(@8310 @8092)
 @8312 := proof(@7308 @8092)
@@ -8470,7 +8523,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @11793 := proof(@11780 proof(@11788 proof(@11790 @11602)))
 @11794 := proof(@11661 @11793)
 @11795 := proof(@3221 @11620)
-@11797 := proof(@3129 proof(@3129 @3232))
+@11796 := proof(@3129 @3232)
+@11797 := proof(@3129 @11796)
 @11798 := proof(@3198 @11797)
 @11801 := proof(@3188 proof(proof(@3229 @11798) @3233))
 @11802 := proof(@11801 @11602)
@@ -8858,7 +8912,9 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @12492 := HMul.hMul.{0, 0, 0}
 @12495 := @12492 @773 @773 @773
 @12496 := instHMul.{0}
-@12500 := @12495 (@12496 @773 Int.instMul)
+@12497 := @12496 @773
+@12498 := Int.instMul
+@12500 := @12495 (@12497 @12498)
 @12501 := @12500 @3
 @12502 := @763 @13
 @12503 := @12502 @28
@@ -9049,7 +9105,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @12822 := proof(@12816 @12821)
 @12825 := proof(@384 proof(proof(@304 @12815) @12821))
 @12827 := proof(proof(@3539 @12807) @12818)
-@12830 := proof(@949 proof(proof(@3013 @66) @28))
+@12828 := proof(@3013 @66)
+@12830 := proof(@949 proof(@12828 @28))
 @12831 := proof(@12500 @66)
 @12833 := proof(proof(@763 @39) @13)
 @12835 := proof(proof(@3706 @12833) @107)
@@ -11378,7 +11435,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @17107 := proof(@5159 @17106)
 @17108 := proof(@3166 @17107)
 @17110 := proof(proof(@17108 @17003) @996)
-@17116 := proof(proof(proof(@3212 @13) @17106) proof(proof(proof(@3215 @16996) @13) @28))
+@17111 := proof(@3212 @13)
+@17116 := proof(proof(@17111 @17106) proof(proof(proof(@3215 @16996) @13) @28))
 @17117 := proof(@17110 @17116)
 @17118 := proof(@3221 @17107)
 @17122 := proof(proof(@17118 proof(proof(@3175 @17034) @17018)) @17003)
@@ -11446,7 +11504,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @17214 := proof(@3221 @17173)
 @17215 := proof(@3254 @16989)
 @17218 := proof(proof(@17214 proof(@3159 @17215)) @17208)
-@17220 := proof(proof(@13225 @12) @17215)
+@17219 := proof(@13225 @12)
+@17220 := proof(@17219 @17215)
 @17225 := proof(proof(proof(@3273 @17215) @12) proof(proof(@3276 @12) @16987))
 @17227 := proof(@17218 proof(@17220 @17225))
 @17228 := proof(@3273 @17208)
@@ -11479,6 +11538,11 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @17283 := proof(@3175 @12)
 @17285 := proof(proof(@3013 @17174) @3106)
 @17286 := proof(@17283 @17285)
+@17289 := proof(proof(proof(@3166 @17286) @17181) @996)
+@17290 := proof(@3212 @12)
+@17296 := proof(@17289 proof(proof(@17290 @17285) proof(proof(proof(@3215 @17174) @12) @28)))
+@17301 := proof(proof(proof(@3221 @17286) proof(proof(@3175 @17215) @17197)) @17181)
+@17302 := proof(@3246 @12)
 @17331 := proof(fun (a : @773) =>
     proof(fun (b : @773) =>
       proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3339684452._hygCtx._hyg.#197 : @17153) =>
@@ -11487,14 +11551,9 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
               proof(@17168
                   proof(@17170
                       proof(@17172
-                          proof(proof(proof(proof(proof(@3166 @17286) @17181) @996)
-                                proof(proof(proof(@3212 @12) @17285)
-                                    proof(proof(proof(@3215 @17174) @12) @28)))
-                              proof(proof(proof(proof(proof(@3221 @17286)
-                                        proof(proof(@3175 @17215) @17197))
-                                      @17181)
-                                    proof(proof(proof(proof(proof(proof(@3246 @12) @17215) @17285)
-                                            @17197)
+                          proof(@17296
+                              proof(proof(@17301
+                                    proof(proof(proof(proof(proof(@17302 @17215) @17285) @17197)
                                           @17225)
                                         proof(proof(proof(proof(proof(@3221 @17285)
                                                   proof(proof(@3013 @17195) @17068))
@@ -11546,7 +11605,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @17379 := proof(@3212 @2997)
 @17380 := proof(@17379 @17368)
 @17382 := proof(proof(@3215 @17173) @2997)
-@17384 := proof(proof(Lean.Omega.Int.lt_of_not_le) @2997)
+@17383 := proof(Lean.Omega.Int.lt_of_not_le)
+@17384 := proof(@17383 @2997)
 @17389 := proof(@17378 proof(@17380 proof(@17382 proof(proof(@17384 @17173) @28))))
 @17390 := proof(@3221 @17369)
 @17391 := proof(@3188 @17371)
@@ -11594,7 +11654,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
                           proof(@17460 proof(@17469 proof(@17472 proof(@17473 @16989))))))))))))
 @17488 := @949 (@10902 @3 @28)
 @17489 := @10894 @17333
-@17491 := Int.decLe @2997
+@17490 := Int.decLe
+@17491 := @17490 @2997
 @17492 := @17491 @3
 @17493 := @17489 @17492
 @17494 := @17332 @28
@@ -13139,7 +13200,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @20174 := proof(proof(@18903 @3151) @3160)
 @20175 := proof(@3129 @19965)
 @20177 := proof(proof(@20174 @20175) @3160)
-@20179 := proof(@3129 proof(@3129 @13185))
+@20178 := proof(@3129 @13185)
+@20179 := proof(@3129 @20178)
 @20180 := proof(@3129 @20179)
 @20181 := proof(@3199 @20180)
 @20183 := proof(proof(@20177 @20181) @19925)
@@ -13368,7 +13430,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @20581 := proof(@20575 @20580)
 @20584 := proof(@3135 proof(@19906 proof(@20572 @20581)))
 @20585 := proof(@20569 @20584)
-@20588 := proof(proof(proof(@17360 @19929) @14282) @20584)
+@20586 := proof(@17360 @19929)
+@20588 := proof(proof(@20586 @14282) @20584)
 @20590 := proof(proof(@3161 @14282) @20584)
 @20592 := proof(proof(@3706 @20570) @107)
 @20593 := proof(@3792 @20592)
@@ -13754,9 +13817,9 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @21286 := proof(@3135 proof(@21268 @21284))
 @21287 := proof(@11582 @21286)
 @21288 := proof(@11604 @21286)
-@21295 := proof(proof(proof(proof(@20857 @14283) @3160)
-        proof(@3129 proof(@3129 proof(@3199 @19072))))
-      @21286)
+@21290 := proof(proof(@20857 @14283) @3160)
+@21293 := proof(@3129 proof(@3129 proof(@3199 @19072)))
+@21295 := proof(proof(@21290 @21293) @21286)
 @21296 := proof(@3161 @14283)
 @21297 := proof(@21296 @21286)
 @21298 := proof(@3175 @21273)
@@ -16873,7 +16936,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @26211 := proof(@3077 @26210)
 @26216 := proof(proof(@7388 proof(proof(@1877 @26199) @351)) proof(@26205 @2997))
 @26221 := proof(proof(proof(@26211 @26216) @781) proof(proof(@7412 @26199) @351))
-@26223 := proof(@3129 proof(@3129 @14284))
+@26222 := proof(@3129 @14284)
+@26223 := proof(@3129 @26222)
 @26224 := proof(@3129 @26223)
 @26225 := proof(@3129 @26224)
 @26226 := proof(@3129 @26225)
@@ -17131,7 +17195,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
           proof(@26353
               proof(@26362 proof(@26676 proof(@26677 proof(proof(@26680 @26681) @26485)))))))
 @26694 := proof(@3129 proof(@3129 proof(@3129 proof(@3199 proof(@5169 @7439)))))
-@26697 := proof(@3129 proof(@3129 proof(@3129 @26694)))
+@26695 := proof(@3129 @26694)
+@26697 := proof(@3129 proof(@3129 @26695))
 @26698 := proof(@3129 @26697)
 @26702 := proof(proof(proof(proof(@26363 @26698) @3106) @26225) @26273)
 @26703 := proof(@3129 @20180)
@@ -18398,7 +18463,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @28967 := proof(@3129 @26709)
 @28970 := proof(@3129 proof(@3129 proof(@5169 @28967)))
 @28972 := proof(proof(@28966 @28970) @28562)
-@28976 := proof(@3129 proof(@3129 proof(@5169 proof(@3129 @20226))))
+@28973 := proof(@3129 @20226)
+@28976 := proof(@3129 proof(@3129 proof(@5169 @28973)))
 @28977 := proof(@8099 @28976)
 @28978 := proof(@28977 @28562)
 @28979 := proof(@8102 @28976)
@@ -18918,14 +18984,16 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
               proof(proof(proof(@3830 @28535) @23078)
                   proof(proof(proof(@7133 @23078) @28535) @48)))))
 @30031 := proof(@3221 @30010)
-@30034 := proof(@3188 proof(proof(@3229 @22044) @3239))
+@30032 := proof(@3229 @22044)
+@30034 := proof(@3188 proof(@30032 @3239))
 @30035 := proof(@30034 @29419)
 @30038 := proof(proof(@30031 proof(@29591 @30035)) @30015)
 @30041 := proof(proof(proof(@29596 @30009) @30035) @29610)
 @30053 := proof(proof(proof(proof(@3221 @30009) proof(proof(@3013 @29765) @29850)) @30035)
       proof(proof(proof(proof(proof(proof(@3268 @28799) @29765) @3106) @29850) @29791) @29959))
 @30057 := proof(proof(@3273 @30035) proof(proof(@3013 @29795) @29850))
-@30059 := proof(proof(@3322 @22044) @3239)
+@30058 := proof(@3322 @22044)
+@30059 := proof(@30058 @3239)
 @30064 := proof(@30038 proof(@30041 proof(@30053 proof(@30057 proof(@30059 @29419)))))
 @30065 := proof(@3273 @30015)
 @30066 := proof(@3188 @30012)
@@ -20507,7 +20575,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @32807 := proof(proof(@7684 @26408) @32385)
 @32809 := proof(proof(@7099 @27251) @32385)
 @32814 := proof(proof(proof(proof(proof(@27013 @19965) @3160) @28967) @32385) @32583)
-@32816 := proof(@3129 proof(@3129 @27038))
+@32815 := proof(@3129 @27038)
+@32816 := proof(@3129 @32815)
 @32818 := proof(proof(@3152 @32816) @32385)
 @32820 := proof(proof(@3161 @32816) @32385)
 @32822 := proof(proof(@3013 @32405) @3106)
@@ -22263,7 +22332,8 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
 @35878 := proof(fun (a : @43) =>
     proof(fun (b : @43) => proof(fun (z : @43) => proof(fun (h : @35788) => proof(@35872 @35873)))))
 @35879 := @20813 @13
-@35882 := LexLeanRuntime.multiply @43 @15835
+@35880 := LexLeanRuntime.multiply
+@35882 := @35880 @43 @15835
 @35883 := @35882 @12
 @35884 := @35883 @13
 @35885 := @16121 @35884
@@ -22816,5 +22886,875 @@ abbrev _private.LexLeanRuntime.Laws.#0.LexLeanLaws.splitExact_fits.match_1.split
       proof(fun (c : @43) => proof(proof(proof(proof(Nat.right_distrib) @13) @3) @28))))
 @37038 := (a : @43) -> @44 (@35882 @351 @28) @351
 @37041 := proof(fun (a : @43) => proof(proof(Nat.zero_mul) @28))
+@37043 := @997 @12 @3
+@37044 := @5159 @19
+@37046 := @438 (@17332 @37044)
+@37052 := (a : @773) ->
+  (b : @773) ->
+  (p : @773) ->
+  (q : @773) ->
+  (h2 : @37043) ->
+  (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#163 : @37046) -> @781
+@37053 := proof(@3128 @66)
+@37054 := proof(@3128 @19)
+@37055 := proof(@37054 @16987)
+@37056 := proof(@12545 @37055)
+@37058 := proof(@3135 proof(@37053 @37056))
+@37059 := proof(@8086 @37058)
+@37061 := proof(proof(@20586 @5228) @37058)
+@37062 := proof(@8238 @37058)
+@37063 := proof(@17283 @66)
+@37065 := proof(proof(@3013 @37063) @3106)
+@37066 := proof(@17366 @37065)
+@37067 := proof(@3166 @37066)
+@37068 := proof(@3205 @7439)
+@37071 := proof(proof(@3188 proof(@17372 @37068)) @37058)
+@37081 := proof(proof(proof(@37067 @37071) @996)
+      proof(proof(@17379 @37065)
+          proof(proof(proof(@3215 @37063) @2997) proof(proof(@17384 @37063) @28))))
+@37082 := proof(@3221 @37066)
+@37083 := proof(@17391 @37058)
+@37084 := proof(@3175 @37083)
+@37085 := proof(@3198 @7439)
+@37089 := proof(proof(@3188 proof(proof(@3229 @37085) @3239)) @37058)
+@37092 := proof(proof(@37082 proof(@37084 @37089)) @37071)
+@37093 := proof(@17401 @37083)
+@37095 := proof(proof(@37093 @37065) @37089)
+@37098 := proof(proof(@384 proof(@12765 @37083)) @11427)
+@37099 := proof(@37095 @37098)
+@37100 := proof(@3221 @37065)
+@37101 := proof(@8106 @37058)
+@37102 := proof(@3013 @37101)
+@37103 := proof(@3351 @37058)
+@37106 := proof(proof(@37100 proof(@37102 @37103)) @37089)
+@37110 := proof(proof(proof(proof(@3268 @37063) @37101) @3106) @37103)
+@37111 := proof(@3221 @37063)
+@37112 := proof(@3283 @37058)
+@37113 := proof(@3175 @37112)
+@37114 := proof(@3254 @37058)
+@37117 := proof(proof(@37111 proof(@37113 @37114)) @37101)
+@37120 := proof(proof(proof(@17302 @37112) @66) @37114)
+@37122 := proof(proof(@3273 @37112) @12)
+@37124 := proof(proof(@3298 @66) @12)
+@37127 := proof(@37120 proof(@37122 proof(@37124 @37055)))
+@37129 := proof(proof(@3273 @37114) @66)
+@37130 := proof(@3276 @66)
+@37143 := proof(proof(@37117 proof(@37127 proof(@37129 proof(@37130 @37056))))
+      proof(proof(proof(@3273 @37101) proof(proof(@3175 proof(@3315 @37058)) proof(@3331 @37058)))
+          proof(@8219 @37058)))
+@37144 := proof(@37110 @37143)
+@37147 := proof(proof(@384 proof(@3403 @37103)) @3407)
+@37195 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (p : @773) =>
+        proof(fun (q : @773) =>
+          proof(fun (h2 : @37043) =>
+            proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#163 : @37046) =>
+              proof(@37059
+                  proof(proof(@37061
+                        proof(@37062
+                            proof(@37081
+                                proof(proof(@37092
+                                      proof(@37099
+                                          proof(proof(@37106 proof(@37144 @37147))
+                                              proof(proof(proof(@3273 @37089)
+                                                    proof(proof(@3013
+                                                          proof(proof(@3188 @37085) @37058))
+                                                        @37103))
+                                                  proof(proof(proof(@3322 @37085) @3239) @37058)))))
+                                    proof(proof(proof(@3273 @37071)
+                                          proof(@37084 proof(proof(@3188 @37068) @37058)))
+                                        proof(proof(@17437 @37068) @37058))))))
+                      proof(proof(proof(@20079 @7439) @37058)
+                          proof(proof(proof(@7078 @7439) @37058)
+                              proof(proof(proof(proof(proof(@3166 @37063) @37101) @996)
+                                    proof(proof(@17290 @66) @3))
+                                  @37143)))))))))))
+@37196 := @998 @28
+@37199 := @438 (@17332 (@5143 @12))
+@37205 := (a : @773) ->
+  (b : @773) ->
+  (p : @773) ->
+  (q : @773) ->
+  (h4 : @37196) ->
+  (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#167 : @37199) -> @781
+@37207 := proof(proof(@3127 @14283) @37058)
+@37209 := proof(proof(@20586 @14283) @37058)
+@37210 := proof(@21296 @37058)
+@37212 := proof(proof(@3013 @37044) @3106)
+@37213 := proof(@17366 @37212)
+@37214 := proof(@3166 @37213)
+@37215 := proof(@3205 @19953)
+@37218 := proof(proof(@3188 proof(@17372 @37215)) @37058)
+@37228 := proof(proof(proof(@37214 @37218) @996)
+      proof(proof(@17379 @37212)
+          proof(proof(proof(@3215 @37044) @2997) proof(proof(@17384 @37044) @28))))
+@37229 := proof(@3221 @37213)
+@37230 := proof(@3198 @19953)
+@37234 := proof(proof(@3188 proof(proof(@3229 @37230) @3239)) @37058)
+@37237 := proof(proof(@37229 proof(@37084 @37234)) @37218)
+@37240 := proof(proof(proof(@37093 @37212) @37234) @37098)
+@37241 := proof(@3221 @37212)
+@37244 := proof(proof(@3188 proof(@14301 @3261)) @37058)
+@37248 := proof(proof(@37241 proof(proof(@3013 @37244) @37103)) @37234)
+@37252 := proof(proof(proof(proof(@3268 @37044) @37244) @3106) @37103)
+@37253 := proof(@3221 @37044)
+@37254 := proof(@11688 @37058)
+@37255 := proof(@3175 @37254)
+@37256 := proof(@3287 @37058)
+@37259 := proof(proof(@37253 proof(@37255 @37256)) @37244)
+@37262 := proof(proof(proof(@5210 @37254) @19) @37256)
+@37264 := proof(proof(@3273 @37254) @13)
+@37268 := proof(proof(proof(proof(@11701 @66) @12) @19) @13)
+@37271 := proof(@37262 proof(@37264 proof(@37268 @3130)))
+@37273 := proof(proof(@3273 @37256) @19)
+@37276 := proof(proof(proof(@3306 @66) @12) @19)
+@37290 := proof(proof(@37259 proof(@37271 proof(@37273 proof(@37276 @16987))))
+      proof(proof(proof(@3273 @37244) proof(proof(@3175 proof(@11718 @37058)) proof(@3318 @37058)))
+          proof(proof(@14332 @3261) @37058)))
+@37339 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (p : @773) =>
+        proof(fun (q : @773) =>
+          proof(fun (h4 : @37196) =>
+            proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#167 : @37199) =>
+              proof(@37207
+                  proof(proof(@37209
+                        proof(@37210
+                            proof(@37228
+                                proof(proof(@37237
+                                      proof(@37240
+                                          proof(proof(@37248 proof(proof(@37252 @37290) @37147))
+                                              proof(proof(proof(@3273 @37234)
+                                                    proof(proof(@3013
+                                                          proof(proof(@3188 @37230) @37058))
+                                                        @37103))
+                                                  proof(proof(proof(@3322 @37230) @3239) @37058)))))
+                                    proof(proof(proof(@3273 @37218)
+                                          proof(@37084 proof(proof(@3188 @37215) @37058)))
+                                        proof(proof(@17437 @37215) @37058))))))
+                      proof(proof(proof(@20079 @19953) @37058)
+                          proof(proof(proof(@7078 @19953) @37058)
+                              proof(proof(proof(proof(proof(@3166 @37044) @37244) @996)
+                                    proof(proof(@17111 @19) @3))
+                                  @37290)))))))))))
+@37341 := @997 @16974 @12
+@37342 := @3176 @19
+@37344 := @438 (@17332 @37342)
+@37350 := (a : @773) ->
+  (b : @773) ->
+  (p : @773) ->
+  (q : @773) ->
+  (h1 : @37341) ->
+  (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#202 : @37344) -> @781
+@37351 := proof(@7300 @3201)
+@37355 := proof(proof(@3128 proof(proof(@12500 @37063) @37044)) @3130)
+@37356 := proof(@3136 @37355)
+@37357 := proof(@37054 @37356)
+@37358 := proof(@12545 @37357)
+@37360 := proof(@3135 proof(@37053 @37358))
+@37361 := proof(@37351 @37360)
+@37363 := proof(proof(@8309 @3201) @37360)
+@37365 := proof(proof(@3152 @5171) @37360)
+@37367 := proof(proof(@3161 @5171) @37360)
+@37368 := proof(@12556 @66)
+@37370 := proof(proof(@3013 @37368) @3106)
+@37371 := proof(@17366 @37370)
+@37372 := proof(@3166 @37371)
+@37375 := proof(proof(@3188 proof(@17372 @18945)) @37360)
+@37385 := proof(proof(proof(@37372 @37375) @996)
+      proof(proof(@17379 @37370)
+          proof(proof(proof(@3215 @37368) @2997) proof(proof(@17384 @37368) @28))))
+@37386 := proof(@3221 @37371)
+@37387 := proof(@17391 @37360)
+@37388 := proof(@3175 @37387)
+@37389 := proof(@18966 @37360)
+@37392 := proof(proof(@37386 proof(@37388 @37389)) @37375)
+@37393 := proof(@17401 @37387)
+@37395 := proof(proof(@37393 @37370) @37389)
+@37398 := proof(proof(@384 proof(@12765 @37387)) @11427)
+@37399 := proof(@37395 @37398)
+@37400 := proof(@3221 @37370)
+@37403 := proof(proof(@3188 proof(@3259 @3230)) @37360)
+@37404 := proof(@3013 @37403)
+@37405 := proof(@3351 @37360)
+@37408 := proof(proof(@37400 proof(@37404 @37405)) @37389)
+@37412 := proof(proof(proof(proof(@3268 @37368) @37403) @3106) @37405)
+@37413 := proof(@3221 @37368)
+@37414 := proof(@3283 @37360)
+@37415 := proof(@3013 @37414)
+@37416 := proof(@3254 @37360)
+@37419 := proof(proof(@37413 proof(@37415 @37416)) @37403)
+@37422 := proof(proof(proof(@12646 @37414) @66) @37416)
+@37426 := proof(proof(proof(@3273 @37414) @12) proof(@37124 @37357))
+@37427 := proof(@37422 @37426)
+@37431 := proof(proof(proof(@3273 @37416) @66) proof(@37130 @37358))
+@37433 := proof(@37419 proof(@37427 @37431))
+@37434 := proof(@3273 @37403)
+@37435 := proof(@3315 @37360)
+@37436 := proof(@3013 @37435)
+@37437 := proof(@3331 @37360)
+@37444 := proof(@37412
+      proof(@37433 proof(proof(@37434 proof(@37436 @37437)) proof(proof(@3323 @3230) @37360))))
+@37447 := proof(proof(@384 proof(@3403 @37405)) @3407)
+@37471 := proof(@37363
+      proof(@37365
+          proof(@37367
+              proof(@37385
+                  proof(proof(@37392
+                        proof(@37399
+                            proof(proof(@37408 proof(@37444 @37447))
+                                proof(proof(proof(@3273 @37389)
+                                      proof(proof(@3013 proof(@3392 @37360)) @37405))
+                                    proof(@19040 @37360)))))
+                      proof(proof(proof(@3273 @37375) proof(@37388 proof(@19047 @37360)))
+                          proof(proof(@17437 @18945) @37360)))))))
+@37473 := proof(proof(@7078 @3201) @37360)
+@37474 := proof(@3175 @66)
+@37475 := proof(@37474 @17173)
+@37476 := proof(@3166 @37475)
+@37479 := proof(proof(@3188 proof(@5189 @13279)) @37360)
+@37485 := proof(proof(proof(@37476 @37479) @996) proof(proof(proof(@3212 @66) @17173) @3))
+@37486 := proof(@3221 @37475)
+@37487 := proof(@3175 @37416)
+@37488 := proof(@13298 @37360)
+@37529 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (p : @773) =>
+        proof(fun (q : @773) =>
+          proof(fun (h1 : @37341) =>
+            proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#202 : @37344) =>
+              proof(@37361
+                  proof(@37471
+                      proof(@37473
+                          proof(@37485
+                              proof(proof(proof(proof(@37486 proof(@37487 @37488)) @37479)
+                                    proof(proof(proof(proof(proof(proof(@3246 @66) @37416) @17173)
+                                            @37488)
+                                          @37431)
+                                        proof(proof(proof(proof(@17214 proof(@3159 @37414)) @37488)
+                                              proof(proof(@17219 @37414) @37426))
+                                            proof(proof(proof(@3273 @37488) proof(@3159 @37435))
+                                                proof(@13334 @37360)))))
+                                  proof(proof(proof(@3273 @37479)
+                                        proof(proof(@3175 @37437) proof(@13344 @37360)))
+                                      proof(proof(@5221 @13279) @37360)))))))))))))
+@37531 := @997 @13526 @13
+@37534 := @438 (@17332 (@3078 @12))
+@37540 := (a : @773) ->
+  (b : @773) ->
+  (p : @773) ->
+  (q : @773) ->
+  (h3 : @37531) ->
+  (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#206 : @37534) -> @781
+@37542 := proof(proof(@7300 @11796) @37360)
+@37544 := proof(proof(@8309 @11796) @37360)
+@37546 := proof(proof(@3152 @20178) @37360)
+@37548 := proof(proof(@3161 @20178) @37360)
+@37550 := proof(proof(@3013 @37342) @3106)
+@37551 := proof(@17366 @37550)
+@37552 := proof(@3166 @37551)
+@37553 := proof(@3205 @11796)
+@37556 := proof(proof(@3188 proof(@17372 @37553)) @37360)
+@37566 := proof(proof(proof(@37552 @37556) @996)
+      proof(proof(@17379 @37550)
+          proof(proof(proof(@3215 @37342) @2997) proof(proof(@17384 @37342) @28))))
+@37567 := proof(@3221 @37551)
+@37568 := proof(@3198 @11796)
+@37572 := proof(proof(@3188 proof(proof(@3229 @37568) @3239)) @37360)
+@37575 := proof(proof(@37567 proof(@37388 @37572)) @37556)
+@37578 := proof(proof(proof(@37393 @37550) @37572) @37398)
+@37579 := proof(@3221 @37550)
+@37582 := proof(proof(@3188 proof(@11665 @3261)) @37360)
+@37586 := proof(proof(@37579 proof(proof(@3013 @37582) @37405)) @37572)
+@37590 := proof(proof(proof(proof(@3268 @37342) @37582) @3106) @37405)
+@37591 := proof(@3221 @37342)
+@37592 := proof(@11688 @37360)
+@37593 := proof(@3013 @37592)
+@37594 := proof(@3287 @37360)
+@37597 := proof(proof(@37591 proof(@37593 @37594)) @37582)
+@37600 := proof(proof(proof(@3269 @37592) @19) @37594)
+@37604 := proof(proof(proof(@3273 @37592) @13) proof(@37268 @37355))
+@37605 := proof(@37600 @37604)
+@37609 := proof(proof(proof(@3273 @37594) @19) proof(@37276 @37356))
+@37611 := proof(@37597 proof(@37605 @37609))
+@37612 := proof(@3273 @37582)
+@37613 := proof(@11718 @37360)
+@37614 := proof(@3013 @37613)
+@37615 := proof(@3318 @37360)
+@37650 := proof(@37544
+      proof(@37546
+          proof(@37548
+              proof(@37566
+                  proof(proof(@37575
+                        proof(@37578
+                            proof(proof(@37586
+                                  proof(proof(@37590
+                                        proof(@37611
+                                            proof(proof(@37612 proof(@37614 @37615))
+                                                proof(proof(@11724 @3261) @37360))))
+                                      @37447))
+                                proof(proof(proof(@3273 @37572)
+                                      proof(proof(@3013 proof(proof(@3188 @37568) @37360)) @37405))
+                                    proof(proof(proof(@3322 @37568) @3239) @37360)))))
+                      proof(proof(proof(@3273 @37556)
+                            proof(@37388 proof(proof(@3188 @37553) @37360)))
+                          proof(proof(@17437 @37553) @37360)))))))
+@37652 := proof(proof(@7078 @11796) @37360)
+@37653 := proof(@3175 @19)
+@37654 := proof(@37653 @16995)
+@37655 := proof(@3166 @37654)
+@37656 := proof(@3198 @19933)
+@37659 := proof(proof(@3188 proof(@20767 @37656)) @37360)
+@37665 := proof(proof(proof(@37655 @37659) @996) proof(proof(proof(@3212 @19) @16995) @3))
+@37666 := proof(@3221 @37654)
+@37667 := proof(@3175 @37594)
+@37670 := proof(proof(@3188 proof(@13204 @11664)) @37360)
+@37713 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (p : @773) =>
+        proof(fun (q : @773) =>
+          proof(fun (h3 : @37531) =>
+            proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#206 : @37534) =>
+              proof(@37542
+                  proof(@37650
+                      proof(@37652
+                          proof(@37665
+                              proof(proof(proof(proof(@37666 proof(@37667 @37670)) @37659)
+                                    proof(proof(proof(proof(proof(proof(@3246 @19) @37594) @16995)
+                                            @37670)
+                                          @37609)
+                                        proof(proof(proof(proof(@17033 proof(@3159 @37592)) @37670)
+                                              proof(proof(@17038 @37592) @37604))
+                                            proof(proof(proof(@3273 @37670) proof(@3159 @37613))
+                                                proof(proof(@13269 @11664) @37360)))))
+                                  proof(proof(proof(@3273 @37659)
+                                        proof(proof(@3175 @37615)
+                                            proof(proof(@3188 @37656) @37360)))
+                                      proof(proof(@20796 @37656) @37360)))))))))))))
+@37717 := @3175 (@12501 @28) (@12539 @28)
+@37718 := @3175 @37717
+@37720 := @3175 (@12501 @13)
+@37721 := @12539 @13
+@37722 := @37720 @37721
+@37724 := @17332 (@37718 @37722)
+@37728 := @3013 (@12516 @3) (@12799 @3)
+@37729 := @3013 @37728
+@37731 := @3013 (@12516 @12)
+@37732 := @12799 @12
+@37733 := @37731 @37732
+@37735 := @17332 (@37729 @37733)
+@37737 := @997 (@3159 @37721)
+@37738 := @12831 @19
+@37740 := @438 (@37737 @37738)
+@37747 := (a : @773) ->
+  (b : @773) ->
+  (p : @773) ->
+  (q : @773) ->
+  (e1 : @37724) ->
+  (e2 : @37735) ->
+  (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#298 : @37740) -> @781
+@37753 := proof(@3129 proof(@3129 proof(@3129 proof(@3129 proof(@3129 proof(@3199 @18887))))))
+@37754 := proof(@17357 @37753)
+@37755 := proof(@3128 @39)
+@37756 := proof(@3128 @37732)
+@37757 := proof(@12945 @12)
+@37758 := proof(@3128 @37757)
+@37759 := proof(@12799 @66)
+@37760 := proof(@3128 @37759)
+@37761 := proof(@12945 @66)
+@37763 := proof(proof(@3128 @37761) @3130)
+@37764 := proof(@37760 @37763)
+@37765 := proof(@37758 @37764)
+@37771 := proof(@3135 proof(@37755 proof(@37054 proof(@37053 proof(@12545 proof(@37756 @37765))))))
+@37772 := proof(@37754 @37771)
+@37775 := proof(proof(proof(@8308 @3151) @37753) @37771)
+@37783 := proof(proof(@3152
+        proof(@3129 proof(@3129 proof(@3129 proof(@3129 proof(@3129 proof(@5169 @19072)))))))
+      @37771)
+@37787 := proof(proof(proof(proof(@19077 @26695) @3160) @26709) @37771)
+@37789 := proof(proof(@7078 @26695) @37771)
+@37791 := proof(proof(@3175 @37732) @37757)
+@37792 := proof(@3175 @37791)
+@37794 := proof(proof(@3175 @37759) @37761)
+@37795 := proof(@37792 @37794)
+@37796 := proof(@3166 @37795)
+@37797 := proof(@3198 @26222)
+@37798 := proof(@3196 @37797)
+@37799 := proof(@3198 @26224)
+@37802 := proof(proof(@3188 proof(@37798 @37799)) @37771)
+@37805 := proof(proof(proof(@37796 @37802) @996) @13)
+@37806 := proof(@3221 @37795)
+@37809 := proof(proof(@3188 proof(@20465 @19966)) @37771)
+@37810 := proof(@3175 @37809)
+@37811 := proof(@32754 @37771)
+@37814 := proof(proof(@37806 proof(@37810 @37811)) @37802)
+@37818 := proof(proof(proof(proof(@3246 @37791) @37809) @37794) @37811)
+@37819 := proof(@3221 @37791)
+@37820 := proof(@11736 @37771)
+@37821 := proof(@3175 @37820)
+@37822 := proof(@19986 @37771)
+@37825 := proof(proof(@37819 proof(@37821 @37822)) @37809)
+@37829 := proof(proof(proof(proof(@3246 @37732) @37820) @37757) @37822)
+@37838 := proof(proof(proof(@3273 @37820) @37732)
+      proof(proof(proof(proof(proof(proof(@11749 @39) @19) @66) @12) @37732) @37765))
+@37839 := proof(@37829 @37838)
+@37849 := proof(proof(proof(@3273 @37822) @37757)
+      proof(proof(proof(proof(proof(proof(proof(@19999 @39) @19) @66) @12) @37732) @37757) @37764))
+@37851 := proof(@37825 proof(@37839 @37849))
+@37852 := proof(@3273 @37809)
+@37853 := proof(@11768 @37771)
+@37854 := proof(@3175 @37853)
+@37855 := proof(@20052 @37771)
+@37861 := proof(@37851 proof(proof(@37852 proof(@37854 @37855)) proof(proof(@20529 @19966) @37771)))
+@37862 := proof(@37818 @37861)
+@37863 := proof(@3221 @37794)
+@37864 := proof(@20192 @37771)
+@37865 := proof(@3175 @37864)
+@37866 := proof(@26862 @37771)
+@37869 := proof(proof(@37863 proof(@37865 @37866)) @37811)
+@37873 := proof(proof(proof(proof(@3246 @37759) @37864) @37761) @37866)
+@37884 := proof(proof(proof(@3273 @37864) @37759)
+      proof(proof(proof(proof(proof(proof(proof(proof(@20200 @39) @19) @66) @12) @37732) @37757)
+            @37759)
+          @37763))
+@37885 := proof(@37873 @37884)
+@37897 := proof(proof(proof(@3273 @37866) @37761)
+      proof(proof(proof(proof(proof(proof(proof(proof(proof(@26877 @39) @19) @66) @12) @37732)
+                @37757)
+              @37759)
+            @37761)
+          @3130))
+@37899 := proof(@37869 proof(@37885 @37897))
+@37900 := proof(@3273 @37811)
+@37901 := proof(@20331 @37771)
+@37902 := proof(@3175 @37901)
+@37903 := proof(@26908 @37771)
+@37908 := proof(@37899 proof(proof(@37900 proof(@37902 @37903)) proof(@32793 @37771)))
+@37910 := proof(@37814 proof(@37862 @37908))
+@37911 := proof(@3273 @37802)
+@37913 := proof(proof(@3188 @37797) @37771)
+@37914 := proof(@3175 @37913)
+@37916 := proof(proof(@3188 @37799) @37771)
+@37926 := proof(@37787
+      proof(@37789
+          proof(@37805
+              proof(@37910
+                  proof(proof(@37911 proof(@37914 @37916))
+                      proof(proof(proof(@3430 @37797) @37799) @37771))))))
+@37928 := proof(proof(@3152 @32815) @37771)
+@37930 := proof(proof(@3161 @32815) @37771)
+@37931 := proof(@3159 @37732)
+@37932 := proof(@3175 @37931)
+@37934 := proof(proof(@3013 @37761) @3106)
+@37935 := proof(@37932 @37934)
+@37936 := proof(@3166 @37935)
+@37937 := proof(@3198 @19934)
+@37941 := proof(proof(@3188 proof(proof(@3196 @37937) @29912)) @37771)
+@37953 := proof(proof(proof(@37936 @37941) @996)
+      proof(proof(proof(@3212 @37931) @37934)
+          proof(proof(proof(@3215 @37761) @37931) proof(proof(proof(@17383 @37931) @37761) @28))))
+@37954 := proof(@3221 @37935)
+@37957 := proof(proof(@3188 proof(@13204 @11671)) @37771)
+@37958 := proof(@3175 @37957)
+@37959 := proof(@29938 @37771)
+@37962 := proof(proof(@37954 proof(@37958 @37959)) @37941)
+@37982 := proof(proof(proof(proof(proof(@3246 @37931) @37957) @37934) @37959)
+      proof(proof(proof(proof(proof(@3221 @37931) proof(@3159 @37820)) @37957)
+            proof(proof(proof(@13225 @37732) @37820) @37838))
+          proof(proof(proof(@3273 @37957) proof(@3159 @37853)) proof(proof(@13269 @11671) @37771))))
+@37983 := proof(@3221 @37934)
+@37984 := proof(@3013 @37866)
+@37985 := proof(@3351 @37771)
+@37988 := proof(proof(@37983 proof(@37984 @37985)) @37959)
+@37993 := proof(proof(proof(proof(proof(@3268 @37761) @37866) @3106) @37985) @37897)
+@37996 := proof(proof(@384 proof(@3403 @37985)) @3407)
+@38022 := proof(@37928
+      proof(@37930
+          proof(@37953
+              proof(proof(@37962
+                    proof(@37982
+                        proof(proof(@37988 proof(@37993 @37996))
+                            proof(proof(proof(@3273 @37959) proof(proof(@3013 @37903) @37985))
+                                proof(@29967 @37771)))))
+                  proof(proof(proof(@3273 @37941)
+                        proof(proof(@3175 proof(proof(@3188 @37937) @37771)) proof(@29975 @37771)))
+                      proof(proof(proof(@3430 @37937) @29912) @37771))))))
+@38025 := proof(@37775 proof(@37783 proof(@37926 @38022)))
+@38028 := proof(@3129 proof(@3129 proof(@3129 @11624)))
+@38032 := proof(proof(proof(proof(@19077 @38028) @3160) @26709) @37771)
+@38034 := proof(proof(@7078 @38028) @37771)
+@38035 := proof(@3013 @37732)
+@38036 := proof(@38035 @37757)
+@38037 := proof(@3013 @38036)
+@38039 := proof(proof(@3013 @37759) @37761)
+@38040 := proof(@38037 @38039)
+@38041 := proof(@3166 @38040)
+@38042 := proof(@3198 @28973)
+@38045 := proof(proof(@3188 proof(@30032 @38042)) @37771)
+@38048 := proof(proof(proof(@38041 @38045) @996) @3)
+@38049 := proof(@3221 @38040)
+@38050 := proof(@22066 @37771)
+@38051 := proof(@3013 @38050)
+@38054 := proof(proof(@3188 proof(@21768 @26838)) @37771)
+@38057 := proof(proof(@38049 proof(@38051 @38054)) @38045)
+@38061 := proof(proof(proof(proof(@3268 @38036) @38050) @38039) @38054)
+@38062 := proof(@3221 @38036)
+@38063 := proof(@3013 @37820)
+@38066 := proof(proof(@38062 proof(@38063 @37822)) @38050)
+@38068 := proof(proof(@3268 @37732) @37820)
+@38073 := proof(@38066 proof(proof(proof(proof(@38068 @37757) @37822) @37838) @37849))
+@38074 := proof(@3273 @38050)
+@38075 := proof(@3013 @37853)
+@38080 := proof(@38073 proof(proof(@38074 proof(@38075 @37855)) proof(@22110 @37771)))
+@38081 := proof(@38061 @38080)
+@38101 := proof(proof(proof(proof(proof(@3221 @38039) proof(proof(@3013 @37864) @37866)) @38054)
+        proof(proof(proof(proof(proof(proof(@3268 @37759) @37864) @37761) @37866) @37884) @37897))
+      proof(proof(proof(@3273 @38054) proof(proof(@3013 @37901) @37903))
+          proof(proof(@21823 @26838) @37771)))
+@38103 := proof(@38057 proof(@38081 @38101))
+@38104 := proof(@3273 @38045)
+@38105 := proof(@22118 @37771)
+@38106 := proof(@3013 @38105)
+@38108 := proof(proof(@3188 @38042) @37771)
+@38127 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (p : @773) =>
+        proof(fun (q : @773) =>
+          proof(fun (e1 : @37724) =>
+            proof(fun (e2 : @37735) =>
+              proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#298 : @37740) =>
+                proof(@37772
+                    proof(@38025
+                        proof(proof(@38032
+                              proof(@38034
+                                  proof(@38048
+                                      proof(@38103
+                                          proof(proof(@38104 proof(@38106 @38108))
+                                              proof(proof(@30058 @38042) @37771))))))
+                            @38022))))))))))
+@38130 := @17332 (@3013 @37717 @37722)
+@38133 := @17332 (@3175 @37728 @37733)
+@38136 := @438 (@997 @37738 @37721)
+@38143 := (a : @773) ->
+  (b : @773) ->
+  (p : @773) ->
+  (q : @773) ->
+  (e3 : @38130) ->
+  (e4 : @38133) ->
+  (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#302 : @38136) -> @781
+@38146 := proof(@3129 proof(@3129 proof(@3129 @21293)))
+@38148 := proof(proof(@17357 @38146) @37771)
+@38150 := proof(proof(@17361 @38146) @37771)
+@38155 := proof(@3129 proof(@3129 proof(@3129 proof(@3129 proof(@3199 @5172)))))
+@38159 := proof(proof(proof(proof(@19077 @38155) @3160) @30106) @37771)
+@38161 := proof(proof(@7078 @38155) @37771)
+@38163 := proof(proof(@3175 @38036) @38039)
+@38164 := proof(@3166 @38163)
+@38167 := proof(proof(@3188 proof(@29911 @38042)) @37771)
+@38193 := proof(@38159
+      proof(@38161
+          proof(proof(proof(proof(@38164 @38167) @996) @3)
+              proof(proof(proof(proof(proof(@3221 @38163) proof(proof(@3175 @38050) @38054)) @38167)
+                    proof(proof(proof(proof(proof(proof(@3246 @38036) @38050) @38039) @38054)
+                          @38080)
+                        @38101))
+                  proof(proof(proof(@3273 @38167) proof(proof(@3175 @38105) @38108))
+                      proof(proof(@29979 @38042) @37771))))))
+@38195 := proof(proof(@3152 @29563) @37771)
+@38197 := proof(proof(@3161 @29563) @37771)
+@38198 := proof(@3175 @37761)
+@38199 := proof(@38035 @3106)
+@38200 := proof(@38198 @38199)
+@38201 := proof(@3166 @38200)
+@38202 := proof(@3205 @11670)
+@38205 := proof(proof(@3188 proof(@26839 @38202)) @37771)
+@38217 := proof(proof(proof(@38201 @38205) @996)
+      proof(proof(proof(@3212 @37761) @38199)
+          proof(proof(proof(@3215 @37732) @37761) proof(proof(proof(@17383 @37761) @37732) @28))))
+@38218 := proof(@3221 @38200)
+@38219 := proof(@3175 @37866)
+@38222 := proof(proof(@3188 proof(@11672 @3239)) @37771)
+@38261 := proof(@38195
+      proof(@38197
+          proof(@38217
+              proof(proof(proof(proof(@38218 proof(@38219 @38222)) @38205)
+                    proof(proof(proof(proof(proof(proof(@3246 @37761) @37866) @38199) @38222)
+                          @37897)
+                        proof(proof(proof(proof(proof(@3221 @38199) proof(@38063 @37985)) @38222)
+                              proof(proof(proof(proof(@38068 @3106) @37985) @37838) @37996))
+                            proof(proof(proof(@3273 @38222) proof(@38075 @37985))
+                                proof(proof(@11774 @3239) @37771)))))
+                  proof(proof(proof(@3273 @38205)
+                        proof(proof(@3175 @37903) proof(proof(@3188 @38202) @37771)))
+                      proof(proof(@26915 @38202) @37771))))))
+@38263 := proof(@38150 proof(@38193 @38261))
+@38268 := proof(proof(@3152 proof(@3129 proof(@3129 proof(@3129 @21385)))) @37771)
+@38271 := proof(@3129 proof(@3129 proof(@3129 @14150)))
+@38275 := proof(proof(proof(proof(@19077 @38271) @3160) @30106) @37771)
+@38277 := proof(proof(@7078 @38271) @37771)
+@38279 := proof(proof(@3013 @37791) @37794)
+@38280 := proof(@3166 @38279)
+@38284 := proof(proof(@3188 proof(proof(@3229 @37797) @37799)) @37771)
+@38322 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (p : @773) =>
+        proof(fun (q : @773) =>
+          proof(fun (e3 : @38130) =>
+            proof(fun (e4 : @38133) =>
+              proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#302 : @38136) =>
+                proof(@38148
+                    proof(@38263
+                        proof(@38268
+                            proof(proof(@38275
+                                  proof(@38277
+                                      proof(proof(proof(proof(@38280 @38284) @996) @13)
+                                          proof(proof(proof(proof(proof(@3221 @38279)
+                                                    proof(proof(@3013 @37809) @37811))
+                                                  @38284)
+                                                proof(proof(proof(proof(proof(proof(@3268 @37791)
+                                                            @37809)
+                                                          @37794)
+                                                        @37811)
+                                                      @37861)
+                                                    @37908))
+                                              proof(proof(proof(@3273 @38284)
+                                                    proof(proof(@3013 @37913) @37916))
+                                                  proof(proof(proof(@3322 @37797) @37799)
+                                                      @37771))))))
+                                @38261)))))))))))
+@38325 := LexLeanRuntime.negate @773 @3158
+@38328 := @997 (@38325 @3) @12
+@38330 := @997 @19 @13
+@38333 := @997 (@38325 @13) @19
+@38335 := @997 @66 @12
+@38337 := @35880 @773 @12498
+@38339 := @38337 @66 @19
+@38341 := @997 (@38325 @38339)
+@38343 := @38337 @81 @39
+@38348 := @7388 (@38341 @38343) (@997 @38343 @38339)
+@38356 := (a : @773) ->
+  (b : @773) ->
+  (p : @773) ->
+  (q : @773) ->
+  (a._@._internal._hyg.#0 : @38328) ->
+  (a._@._internal._hyg.#0 : @38330) ->
+  (a._@._internal._hyg.#0 : @38333) -> (a._@._internal._hyg.#0 : @38335) -> @38348
+@38357 := proof(@384 @38348)
+@38358 := proof(@37474 @81)
+@38359 := proof(@12500 @38358)
+@38360 := proof(@37653 @39)
+@38362 := proof(@17332 proof(@38359 @38360))
+@38363 := proof(Int.mul_nonneg)
+@38365 := proof(proof(@38363 @38358) @38360)
+@38366 := proof(@17332 @38358)
+@38369 := proof(proof(@3624 @38366) proof(@17491 @38358))
+@38370 := proof(@438 @38366)
+@38371 := proof(_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_1)
+@38380 := proof(@38365
+      proof(@38369
+          proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#163 : @38370) =>
+            proof(proof(proof(proof(proof(proof(@38371 @48) @81) @39) @66) @12) @28))))
+@38381 := proof(@17332 @38360)
+@38384 := proof(proof(@3624 @38381) proof(@17491 @38360))
+@38385 := proof(@438 @38381)
+@38386 := proof(_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_2)
+@38395 := proof(@38380
+      proof(@38384
+          proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#167 : @38385) =>
+            proof(proof(proof(proof(proof(proof(@38386 @48) @81) @39) @66) @3) @28))))
+@38397 := proof(proof(@3013 @39) @48)
+@38398 := proof(@12500 @38397)
+@38399 := proof(@12828 @81)
+@38401 := proof(@17332 proof(@38398 @38399))
+@38403 := proof(proof(@38363 @38397) @38399)
+@38404 := proof(@17332 @38397)
+@38407 := proof(proof(@3624 @38404) proof(@17491 @38397))
+@38408 := proof(@438 @38404)
+@38409 := proof(_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_3)
+@38418 := proof(@38403
+      proof(@38407
+          proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#202 : @38408) =>
+            proof(proof(proof(proof(proof(proof(@38409 @76) @48) @81) @39) @66) @28))))
+@38419 := proof(@17332 @38399)
+@38422 := proof(proof(@3624 @38419) proof(@17491 @38399))
+@38423 := proof(@438 @38419)
+@38424 := proof(_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_4)
+@38433 := proof(@38418
+      proof(@38422
+          proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#206 : @38423) =>
+            proof(proof(proof(proof(proof(proof(@38424 @76) @48) @81) @39) @12) @28))))
+@38435 := proof(proof(@3175 @81) @76)
+@38438 := proof(@17332 proof(proof(@12500 @38435) @38397))
+@38440 := proof(proof(@38363 @38435) @38397)
+@38441 := proof(@17332 @38435)
+@38444 := proof(proof(@3624 @38441) proof(@17491 @38435))
+@38445 := proof(@438 @38441)
+@38463 := proof(proof(@38440
+        proof(@38444
+            proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#241 : @38445) =>
+              proof(proof(proof(proof(proof(proof(@38371 @4542) @76) @48) @81) @66) @28))))
+      proof(@38407
+          proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#245 : @38408) =>
+            proof(proof(proof(proof(proof(proof(@38424 @4542) @76) @48) @81) @19) @28))))
+@38465 := proof(proof(@3013 @48) @4542)
+@38468 := proof(@17332 proof(proof(@12500 @38465) @38435))
+@38470 := proof(proof(@38363 @38465) @38435)
+@38471 := proof(@17332 @38465)
+@38493 := proof(proof(@38470
+        proof(proof(proof(@3624 @38471) proof(@17491 @38465))
+            proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#280 : proof(@438
+                  @38471)) =>
+              proof(proof(proof(proof(proof(proof(@38409 @4572) @4542) @76) @48) @81) @28))))
+      proof(@38444
+          proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#284 : @38445) =>
+            proof(proof(proof(proof(proof(proof(@38386 @4572) @4542) @76) @48) @19) @28))))
+@38494 := proof(And.intro)
+@38496 := proof(proof(@12500 @76) @48)
+@38497 := proof(@3159 @38496)
+@38498 := proof(@997 @38497)
+@38500 := proof(proof(@12500 @4572) @4542)
+@38501 := proof(@38498 @38500)
+@38502 := proof(@38494 @38501)
+@38504 := proof(proof(@997 @38500) @38496)
+@38505 := proof(@38502 @38504)
+@38509 := proof(proof(@3624 @38501) proof(proof(@17490 @38497) @38500))
+@38510 := proof(@438 @38501)
+@38515 := proof(proof(proof(proof(proof(_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_5)
+            @4587)
+          @4572)
+        @4542)
+      @76)
+@38517 := proof(proof(@3175 @4542) @4587)
+@38518 := proof(@12500 @38517)
+@38520 := proof(proof(@3175 @76) @4572)
+@38521 := proof(@38518 @38520)
+@38523 := proof(@6101 proof(@17332 @38521))
+@38524 := proof(@12500 @4542)
+@38525 := proof(@38524 @76)
+@38526 := proof(@3175 @38525)
+@38527 := proof(@12500 @4587)
+@38528 := proof(@38527 @76)
+@38529 := proof(@38526 @38528)
+@38530 := proof(@3175 @38529)
+@38531 := proof(@38524 @4572)
+@38532 := proof(@3175 @38531)
+@38533 := proof(@38527 @4572)
+@38534 := proof(@38532 @38533)
+@38535 := proof(@38530 @38534)
+@38537 := proof(@38523 proof(@17332 @38535))
+@38540 := proof(proof(proof(@3539 @38521) @38535) @17332)
+@38541 := proof(@3221 @38521)
+@38542 := proof(@38518 @76)
+@38543 := proof(@3175 @38542)
+@38544 := proof(@38518 @4572)
+@38547 := proof(proof(@38541 proof(@38543 @38544)) @38535)
+@38548 := proof(Int.mul_sub)
+@38552 := proof(@38547 proof(proof(proof(@38548 @38517) @76) @4572))
+@38554 := proof(proof(@670 @773) @773)
+@38558 := proof(proof(proof(proof(@38554 @38543) @38530) @38544) @38534)
+@38560 := proof(@941 proof((a._@._internal._hyg.#0 : @773) -> @773))
+@38562 := proof(proof(@38560 @38542) @38529)
+@38563 := proof(@38562 @3175)
+@38566 := proof(proof(proof(Int.sub_mul) @4542) @4587)
+@38567 := proof(@38566 @76)
+@38569 := proof(@38558 proof(@38563 @38567))
+@38570 := proof(@38566 @4572)
+@38576 := proof(@38515 proof(proof(@38537 proof(@38540 proof(@38552 proof(@38569 @38570)))) @19))
+@38578 := proof(proof(@3013 @4542) @4587)
+@38579 := proof(@12500 @38578)
+@38581 := proof(proof(@3013 @76) @4572)
+@38582 := proof(@38579 @38581)
+@38584 := proof(@6101 proof(@17332 @38582))
+@38586 := proof(proof(@3013 @38525) @38528)
+@38587 := proof(@3013 @38586)
+@38589 := proof(proof(@3013 @38531) @38533)
+@38590 := proof(@38587 @38589)
+@38592 := proof(@38584 proof(@17332 @38590))
+@38595 := proof(proof(proof(@3539 @38582) @38590) @17332)
+@38596 := proof(@3221 @38582)
+@38597 := proof(@38579 @76)
+@38598 := proof(@3013 @38597)
+@38599 := proof(@38579 @4572)
+@38606 := proof(proof(proof(@38596 proof(@38598 @38599)) @38590)
+      proof(proof(proof(@12863 @38578) @76) @4572))
+@38610 := proof(proof(proof(proof(@38554 @38598) @38587) @38599) @38589)
+@38612 := proof(proof(@38560 @38597) @38586)
+@38613 := proof(@38612 @3013)
+@38616 := proof(proof(proof(Int.add_mul) @4542) @4587)
+@38617 := proof(@38616 @76)
+@38619 := proof(@38610 proof(@38613 @38617))
+@38620 := proof(@38616 @4572)
+@38630 := proof(@38505
+      proof(@38509
+          proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#298 : @38510) =>
+            proof(proof(@38576
+                  proof(proof(@38592 proof(@38595 proof(@38606 proof(@38619 @38620)))) @12))
+                @28))))
+@38634 := proof(proof(@3624 @38504) proof(proof(@17490 @38500) @38496))
+@38635 := proof(@438 @38504)
+@38640 := proof(proof(proof(proof(proof(_private.LexLeanRuntime.Laws.#0.LexLeanLaws.int_mul_within._proof_6)
+            @4587)
+          @4572)
+        @4542)
+      @76)
+@38641 := proof(@38518 @38581)
+@38643 := proof(@6101 proof(@17332 @38641))
+@38644 := proof(@3013 @38529)
+@38645 := proof(@38644 @38534)
+@38647 := proof(@38643 proof(@17332 @38645))
+@38650 := proof(proof(proof(@3539 @38641) @38645) @17332)
+@38651 := proof(@3221 @38641)
+@38652 := proof(@3013 @38542)
+@38672 := proof(@38640
+      proof(proof(@38647
+            proof(@38650
+                proof(proof(proof(proof(@38651 proof(@38652 @38544)) @38645)
+                      proof(proof(proof(@12863 @38517) @76) @4572))
+                    proof(proof(proof(proof(proof(proof(@38554 @38652) @38644) @38544) @38534)
+                          proof(proof(@38562 @3013) @38567))
+                        @38570))))
+          @13))
+@38673 := proof(@38579 @38520)
+@38675 := proof(@6101 proof(@17332 @38673))
+@38676 := proof(@3175 @38586)
+@38677 := proof(@38676 @38589)
+@38679 := proof(@38675 proof(@17332 @38677))
+@38682 := proof(proof(proof(@3539 @38673) @38677) @17332)
+@38683 := proof(@3221 @38673)
+@38684 := proof(@3175 @38597)
+@38721 := proof(fun (a : @773) =>
+    proof(fun (b : @773) =>
+      proof(fun (p : @773) =>
+        proof(fun (q : @773) =>
+          proof(fun (h1 : @38328) =>
+            proof(fun (h2 : @38330) =>
+              proof(fun (h3 : @38333) =>
+                proof(fun (h4 : @38335) =>
+                  proof(@38357
+                      proof(have e1 : @38362 := @38395;
+                        proof(have e2 : @38401 := @38433;
+                          proof(have e3 : @38438 := @38463;
+                            proof(have e4 : @38468 := @38493;
+                              proof(@38630
+                                  proof(@38634
+                                      proof(fun (a._@._internal.#0.LexLeanRuntime.Laws.#3917648134._hygCtx._hyg.#302 : @38635) =>
+                                        proof(proof(@38672
+                                              proof(proof(@38679
+                                                    proof(@38682
+                                                        proof(proof(proof(proof(@38683
+                                                                  proof(@38684 @38599))
+                                                                @38677)
+                                                              proof(proof(proof(@38548 @38578) @76)
+                                                                  @4572))
+                                                            proof(proof(proof(proof(proof(proof(@38554
+                                                                          @38684)
+                                                                        @38676)
+                                                                      @38599)
+                                                                    @38589)
+                                                                  proof(proof(@38612 @3175) @38617))
+                                                                @38620))))
+                                                  @3))
+                                            @28)))))))))))))))))
 \end{coremodule}
 \end{lexlean}
