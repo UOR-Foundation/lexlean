@@ -77,6 +77,141 @@ jobs:
       - name: Test the requirement and its neighbours
         if: always()
         run: cargo test --locked -p repo-conformance --all-features --test conformance --no-fail-fast -- --nocapture conformance_pf_29 conformance_pf_19 conformance_pf_26
+  law:
+    # The export of one new law into the runtime library's law module, by the
+    # procedure of tests/runtime-library/LAWS.md, with its one-time oracle
+    # restored from the checkpoint commit that carried it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the pinned Rust toolchain
+        run: bash .github/retry.sh rustup toolchain install
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Build the compiler
+        run: cargo build --release --locked -p lexlean
+      - name: Export the law module with the new law
+        run: |
+          set -uo pipefail
+          root="$PWD"; here="$RUNNER_TEMP/oracle"; work="$RUNNER_TEMP/work"; out="$root/law-export"
+          mkdir -p "$here" "$work" "$out"
+          for f in flags.lean export.lean canon.py compare.py; do
+            git show "b58f1952:tests/runtime-library/laws-oracle/$f" > "$here/$f"
+          done
+          LEXLEAN="$root/target/release/lexlean"
+          PATH="$(dirname "$(elan which lean)"):$PATH"; export PATH
+          lean --version
+          modules() { # <project copy>: the Lean the compiler generates from it
+            ( cd "$1" && "$LEXLEAN" lock > /dev/null && "$LEXLEAN" build > /dev/null ); echo "build of $1 exit=$?" >&2
+            ls -d "$1"/.lexlean/build/*/modules
+          }
+          export_env() { # <src dir with LexLeanRuntime/*.lean> <out dir>
+            local src="$1" o="$2"
+            mkdir -p "$o/olean/LexLeanRuntime" "$o/flags" "$o/export"
+            export LEAN_PATH="$o/olean"
+            for m in Portable Collections Laws; do
+              lean -R "$src" -o "$o/olean/LexLeanRuntime/$m.olean" "$src/LexLeanRuntime/$m.lean" > "$o/$m.log" 2>&1
+              echo "lean $m exit=$?"; grep -v "^$" "$o/$m.log" | cut -c1-400 | head -n 60
+            done
+            ( cd "$o/flags" && lean --run "$here/flags.lean" > flags.log 2>&1; echo "flags exit=$?"; tail -n 5 flags.log )
+            EXPORT_DIR="$o/export" EXPORT_MODS=Laws lean --run "$here/export.lean" > "$o/export.log" 2>&1
+            echo "export exit=$?"; tail -n 5 "$o/export.log"
+            ( FLAGS="$o/flags" EXPORT="$o/export" python3 "$here/canon.py" "$o/lextex" > "$o/canon.log" 2>&1; echo "canon exit=$?"; tail -n 5 "$o/canon.log" )
+          }
+          count() { python3 - "$1" <<'PY'
+          import json, re, sys
+          text = open(sys.argv[1]).read()
+          doc = json.loads(re.search(r"\\coredata\{(.*)\}\n\\end\{coremodule\}", text, re.S).group(1))
+          print(sys.argv[1].split("/")[-3], "declarations", len(doc["declarations"]), "nodes", len(doc["nodes"]), "imports", doc["imports"])
+          PY
+          }
+
+          echo "== 1. the Lean generated from the committed source"
+          cp -r language/runtime-1.2/library "$work/runtime"
+          generated="$(modules "$work/runtime")"
+          ls "$generated/LexLeanRuntime"
+          echo "HEAD-BEGIN"; head -n 14 "$generated/LexLeanRuntime/Laws.lean" | cut -c1-200; echo "HEAD-END"
+          echo "TAIL-BEGIN"; tail -n 6 "$generated/LexLeanRuntime/Laws.lean" | cut -c1-200; echo "TAIL-END"
+
+          echo "== 2. the committed module, exported as it is"
+          export_env "$generated" "$work/committed"
+          count "$work/committed/lextex/Laws.lex.tex"
+
+          echo "== 3. the authored module: the same Lean with the law appended"
+          mkdir -p "$work/authored/LexLeanRuntime"
+          cp "$generated"/LexLeanRuntime/*.lean "$work/authored/LexLeanRuntime/"
+          if head -n 3 "$generated/LexLeanRuntime/Laws.lean" | grep -q '^module'; then public="public "; else public=""; fi
+          cat >> "$work/authored/LexLeanRuntime/Laws.lean" <<LEAN
+
+          ${public}theorem LexLeanLaws.int_mul_within (a b p q : Int) :
+              (LexLeanRuntime.negate p : Int) ≤ a → a ≤ p → (LexLeanRuntime.negate q : Int) ≤ b → b ≤ q →
+                (LexLeanRuntime.negate (LexLeanRuntime.multiply p q : Int) : Int) ≤ (LexLeanRuntime.multiply a b : Int) ∧
+                  (LexLeanRuntime.multiply a b : Int) ≤ (LexLeanRuntime.multiply p q : Int) := by
+            intro h1 h2 h3 h4
+            try simp only [LexLeanRuntime.negate, LexLeanRuntime.multiply] at *
+            have e1 : 0 ≤ (p - a) * (q - b) := Int.mul_nonneg (by omega) (by omega)
+            have e2 : 0 ≤ (p + a) * (q + b) := Int.mul_nonneg (by omega) (by omega)
+            have e3 : 0 ≤ (p - a) * (q + b) := Int.mul_nonneg (by omega) (by omega)
+            have e4 : 0 ≤ (p + a) * (q - b) := Int.mul_nonneg (by omega) (by omega)
+            simp only [Int.sub_mul, Int.mul_sub, Int.add_mul, Int.mul_add] at e1 e2 e3 e4
+            constructor <;> omega
+
+          #print axioms LexLeanLaws.int_mul_within
+          LEAN
+          tail -n 16 "$work/authored/LexLeanRuntime/Laws.lean" | cut -c1-200
+          export_env "$work/authored" "$work/first"
+          count "$work/first/lextex/Laws.lex.tex"
+
+          echo "== 4. the export printed in the notation"
+          python3 - "$work/first/lextex/Laws.lex.tex" <<'PY'
+          import json, re, sys
+          path = sys.argv[1]
+          text = open(path).read()
+          found = re.search(r"\\coredata\{(.*)\}\n\\end\{coremodule\}", text, re.S)
+          doc = json.loads(found.group(1))
+          print("imports of the export:", doc["imports"])
+          doc["imports"] = ["Init", "LexLeanRuntime.Portable", "LexLeanRuntime.Collections"]
+          data = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+          open(path, "w").write(text[:found.start(1)] + data + text[found.end(1):])
+          PY
+          head -c 600 "$work/first/lextex/Laws.lex.tex"; echo
+          cp -r language/runtime-1.2/library "$work/notation"
+          cp "$work/first/lextex/Laws.lex.tex" "$work/notation/src/Laws.lex.tex"
+          ( cd "$work/notation" && "$LEXLEAN" lock > /dev/null; echo "lock exit=$?"; "$LEXLEAN" fmt; echo "fmt exit=$?" )
+          cp "$work/notation/src/Laws.lex.tex" "$out/Laws.lex.tex"
+          wc -c -l language/runtime-1.2/library/src/Laws.lex.tex "$out/Laws.lex.tex"
+          diff language/runtime-1.2/library/src/Laws.lex.tex "$out/Laws.lex.tex" > "$out/Laws.diff"; echo "diff lines: $(wc -l < "$out/Laws.diff")"
+          head -n 60 "$out/Laws.diff" | cut -c1-220
+          grep -n -A8 "LexLeanLaws.int_mul_within" "$out/Laws.lex.tex" | cut -c1-220 | head -n 30
+
+          echo "== 5. the Lean generated from the new source, exported and compared"
+          regenerated="$(modules "$work/notation")"
+          export_env "$regenerated" "$work/second"
+          count "$work/second/lextex/Laws.lex.tex"
+          mkdir -p "$work/compare/original" "$work/compare/regenerated" "$work/against/original" "$work/against/regenerated"
+          cp "$work/first/lextex/Laws.lex.tex" "$work/compare/original/"
+          cp "$work/second/lextex/Laws.lex.tex" "$work/compare/regenerated/"
+          python3 "$here/compare.py" "$work/compare/original" "$work/compare/regenerated" | tail -n 30; echo "compare exit=${PIPESTATUS[0]}"
+          echo "== 6. the committed module against the new one"
+          cp "$work/committed/lextex/Laws.lex.tex" "$work/against/original/"
+          cp "$work/first/lextex/Laws.lex.tex" "$work/against/regenerated/"
+          python3 "$here/compare.py" "$work/against/original" "$work/against/regenerated" | tail -n 30; echo "against exit=${PIPESTATUS[0]}"
+          cp "$work"/first/*.log "$out/" 2>/dev/null
+          exit 0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: law-export
+          path: law-export
+          retention-days: 3
   records:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
