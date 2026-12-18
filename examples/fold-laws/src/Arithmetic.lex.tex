@@ -562,7 +562,7 @@ theorem{
   proof: linear_arithmetic{
     facts: [law{name: int_mul_within, arguments: [weight, value, (128 : Int), limit]}]
   },
-  axioms: [Quot.sound, propext]
+  axioms: [Classical.choice, Quot.sound, propext]
 }
 \end{semanticmodule}
 \end{lexlean}
