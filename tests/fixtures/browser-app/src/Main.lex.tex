@@ -30,7 +30,7 @@ definition{
   name: view,
   parameters: [count : UInt64, note : String],
   result: LexLeanStd.View::Node,
-  body: (ctor LexLeanStd.View::Node.element "main" (nil LexLeanStd.View::Attribute) (cons (button "add" 1 "+") (cons (ctor LexLeanStd.View::Node.element "input" (cons (ctor LexLeanStd.View::Attribute.attribute "value" note) (cons (ctor LexLeanStd.View::Attribute.on "input" 2) (nil LexLeanStd.View::Attribute))) (nil LexLeanStd.View::Node)) (cons (button "big" 3 "big") (cons (ctor LexLeanStd.View::Node.text (prim format_decimal count : String)) (cons (ctor LexLeanStd.View::Node.text note) (nil LexLeanStd.View::Node))))))),
+  body: (ctor LexLeanStd.View::Node.element "main" (cons (ctor LexLeanStd.View::Attribute.on "focus" 4) (nil LexLeanStd.View::Attribute)) (cons (button "add" 1 "+") (cons (ctor LexLeanStd.View::Node.element "input" (cons (ctor LexLeanStd.View::Attribute.attribute "value" note) (cons (ctor LexLeanStd.View::Attribute.on "input" 2) (nil LexLeanStd.View::Attribute))) (nil LexLeanStd.View::Node)) (cons (button "big" 3 "big") (cons (ctor LexLeanStd.View::Node.text (prim format_decimal count : String)) (cons (ctor LexLeanStd.View::Node.text note) (nil LexLeanStd.View::Node))))))),
   axioms: [Classical.choice, Quot.sound, propext],
   executable: true
 }
@@ -81,14 +81,24 @@ definition{
 }
 
 definition{
+  name: fetches,
+  parameters: [],
+  result: (List LexLeanStd.View::Request),
+  body: (cons (ctor LexLeanStd.View::Request.fetch "a" (origin) "POST" (prim utf8_encode "ask" : Bytes)) (cons (ctor LexLeanStd.View::Request.fetch "b" "https://other.test/x" "GET" (prim utf8_encode "" : Bytes)) (nil LexLeanStd.View::Request))),
+  executable: true
+}
+
+definition{
   name: react,
   parameters: [count : UInt64, note : String, total : Nat, event : LexLeanStd.View::Event],
   result: (Counter * (List LexLeanStd.View::Request)),
   body: (match event
     | LexLeanStd.View::Event.start => (answer count note total (nil LexLeanStd.View::Request))
-    | LexLeanStd.View::Event.handler message value => (if (message =? 1) then (increment count note (total + 1)) else (if (message =? 2) then (answer count value total (nil LexLeanStd.View::Request)) else (if (message =? 3) then (answer count note (total + 18446744073709551615) (nil LexLeanStd.View::Request)) else (answer count note total (nil LexLeanStd.View::Request)))))
+    | LexLeanStd.View::Event.handler message value => (if (message =? 1) then (increment count note (total + 1)) else (if (message =? 2) then (answer count value total (nil LexLeanStd.View::Request)) else (if (message =? 3) then (answer count note (total + 18446744073709551615) (nil LexLeanStd.View::Request)) else (if (message =? 4) then (answer count note total (fetches)) else (answer count note total (nil LexLeanStd.View::Request))))))
     | LexLeanStd.View::Event.message from data => (answer (0 : UInt64) note total (cons (ctor LexLeanStd.View::Request.log "reset") (nil LexLeanStd.View::Request)))
-    | LexLeanStd.View::Event.broadcast channel data => (answer count (textOf data) total (nil LexLeanStd.View::Request))),
+    | LexLeanStd.View::Event.broadcast channel data => (answer count (textOf data) total (nil LexLeanStd.View::Request))
+    | LexLeanStd.View::Event.fetched id status data => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "fetched " (cons id (cons " " (cons (prim format_decimal status : String) (cons " " (cons (textOf data) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))
+    | LexLeanStd.View::Event.progress id received size => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "progress " (cons id (cons " " (cons (prim format_decimal received : String) (cons " of " (cons (prim format_decimal size : String) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))),
   axioms: [Classical.choice, Quot.sound, propext],
   executable: true
 }

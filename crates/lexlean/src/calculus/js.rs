@@ -136,6 +136,7 @@ fn view_types(program: &Program, event: u64, request: u64) -> bool {
                     vec![string()],
                     vec![string(), bytes()],
                     vec![string()],
+                    vec![string(), string(), string(), bytes()],
                 ][..],
             )
         && adt(event)
@@ -145,6 +146,8 @@ fn view_types(program: &Program, event: u64, request: u64) -> bool {
                     vec![Ty::Nat, string()],
                     vec![string(), bytes()],
                     vec![string(), bytes()],
+                    vec![string(), Ty::Nat, bytes()],
+                    vec![string(), Ty::Nat, Ty::Nat],
                 ][..],
             )
 }
