@@ -1,0 +1,49 @@
+# A trial, not part of the gate and not for merging: fetching in a browser
+# app's view (CL-57). It writes nothing back.
+name: trial view fetch
+
+on:
+  push:
+    branches: [trial/view-fetch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-view-fetch
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: bash .github/retry.sh rustup toolchain install
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint the compiler and the conformance cases
+        if: always()
+        run: cargo clippy --locked -p lexlean -p repo-conformance --all-targets -- -D warnings
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Rust toolchain
+        run: bash .github/retry.sh rustup toolchain install
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Node.js
+        run: node --version
+      - name: The browser app, its neighbours, and the records
+        run: cargo test --locked -p repo-conformance --all-features --test conformance --no-fail-fast -- --nocapture conformance_cl_56 conformance_cl_57 conformance_rp_
