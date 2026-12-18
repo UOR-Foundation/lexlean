@@ -155,8 +155,8 @@ jobs:
               (LexLeanRuntime.negate p : Int) ≤ a → a ≤ p → (LexLeanRuntime.negate q : Int) ≤ b → b ≤ q →
                 (LexLeanRuntime.negate (LexLeanRuntime.multiply p q : Int) : Int) ≤ (LexLeanRuntime.multiply a b : Int) ∧
                   (LexLeanRuntime.multiply a b : Int) ≤ (LexLeanRuntime.multiply p q : Int) := by
-            intro h1 h2 h3 h4
-            try simp only [LexLeanRuntime.negate, LexLeanRuntime.multiply] at *
+            intro (h1 : -p ≤ a) (h2 : a ≤ p) (h3 : -q ≤ b) (h4 : b ≤ q)
+            show -(p * q) ≤ a * b ∧ a * b ≤ p * q
             have e1 : 0 ≤ (p - a) * (q - b) := Int.mul_nonneg (by omega) (by omega)
             have e2 : 0 ≤ (p + a) * (q + b) := Int.mul_nonneg (by omega) (by omega)
             have e3 : 0 ≤ (p - a) * (q + b) := Int.mul_nonneg (by omega) (by omega)
