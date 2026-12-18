@@ -51,27 +51,32 @@ jobs:
           bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
       - name: Build the compiler
         run: cargo build --release --locked -p lexlean
-      - name: Format, check and build the example, and show the generated proofs
+      - name: Lock, format, check and build the example, and show the generated proofs
         run: |
-          set -uo pipefail
+          set +e
+          for example in fold-laws recursion; do
+            ( cd "examples/$example" && ../../target/release/lexlean lock; echo "lock $example exit=$?" )
+          done
+          git status --short | head -n 10
           cd examples/fold-laws
-          ../../target/release/lexlean fmt --check; echo "fmt exit=$?"
-          ../../target/release/lexlean fmt 2>&1 | tail -n 5
-          git diff --stat -- src | tail -n 3
+          ../../target/release/lexlean fmt --check; echo "fmt check exit=$?"
+          ../../target/release/lexlean fmt; echo "fmt exit=$?"
           echo "FMT-BEGIN"; git diff -- src | head -n 200; echo "FMT-END"
           ../../target/release/lexlean check; echo "check exit=$?"
           ../../target/release/lexlean build; echo "build exit=$?"
           lean="$(find .lexlean -name Arithmetic.lean | head -n 1)"
-          echo "LEAN-BEGIN"; grep -n -B2 -A14 "llFact1" "$lean" | cut -c1-240 | head -n 160; echo "LEAN-END"
+          echo "LEAN-BEGIN"; grep -n -B3 -A14 "llFact1 :=" "$lean" | cut -c1-240 | head -n 160; echo "LEAN-END"
       - name: Verify the example
         if: always()
         run: |
-          set -uo pipefail
+          set +e
           cd examples/fold-laws
-          ../../target/release/lexlean verify 2>&1 | tail -n 60; echo "verify exit=${PIPESTATUS[0]}"
+          ../../target/release/lexlean verify > verify.txt 2>&1; echo "verify exit=$?"
+          grep -n -i -B2 -A12 "running_total_within\|mul_comm_fact\|twice_within\|capped\|ceiling\|runningTotal\|error" verify.txt | cut -c1-300 | head -n 120
+          tail -n 15 verify.txt
       - name: Test the requirement and its neighbours
         if: always()
-        run: cargo test --locked -p repo-conformance --all-features --test conformance --no-fail-fast conformance_pf_29 conformance_pf_19 conformance_pf_26 -- --nocapture
+        run: cargo test --locked -p repo-conformance --all-features --test conformance --no-fail-fast -- --nocapture conformance_pf_29 conformance_pf_19 conformance_pf_26
   records:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
