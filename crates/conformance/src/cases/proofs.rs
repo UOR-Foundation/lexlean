@@ -1270,6 +1270,88 @@ pub(crate) fn run(id: &str) {
                 );
             }
         }
+        // §17.12: facts of a linear_arithmetic proof.
+        "PF-29" => {
+            let project = P::copy_example("fold-laws");
+            project.check_ok();
+            let lean = support::lean_text(&support::rendered(&project), "Arithmetic");
+            // Each fact is stated after the goal is introduced; the
+            // hypothesis a fact names is cleared; the premise is discharged
+            // between the two rewritings of the fixed script.
+            for stated in [
+                "    intros\n    have llFact1 := bound (start + head)\n    clear bound\n    subst_vars\n    first\n",
+                "  intros\n  have llFact1 := @LexLeanLaws.nat_mul_comm (a) (b)\n  first\n",
+                "  intros\n  have llFact1 := running_total_within (limit) (0) (values)\n  first\n",
+            ] {
+                assert!(lean.contains(stated), "{stated:?} is not in\n{lean}");
+            }
+            assert_eq!(
+                lean.matches("try simp only [*, eq_self, true_implies] at llFact1\n")
+                    .count(),
+                6,
+                "one discharge in each attempt of the three proofs with a fact\n{lean}"
+            );
+            // A proof with no fact keeps the script it always had.
+            assert!(lean.contains(&linear_script(&[])), "{lean}");
+            let file = "src/Arithmetic.lex.tex";
+            let law = "facts: [law{name: nat_mul_comm, arguments: [a, b]}]";
+            fold_laws_rejected(
+                file,
+                law,
+                "facts: [law{name: nat_mul_triple, arguments: [a, b]}]",
+                "linear_arithmetic fact: ",
+            );
+            fold_laws_rejected(
+                file,
+                law,
+                "facts: [law{name: nat_mul_le_mul, arguments: [a, b, a, b]}]",
+                "linear_arithmetic fact: law `nat_mul_le_mul` expects 2 premise(s), received 0",
+            );
+            fold_laws_rejected(
+                file,
+                law,
+                "facts: [law{name: nat_mul_comm, arguments: [a]}]",
+                "linear_arithmetic fact: law `nat_mul_comm` expects 2 argument(s), received 1",
+            );
+            fold_laws_rejected(
+                file,
+                law,
+                "facts: [apply{theorem: twice_within, arguments: [a]}]",
+                "linear_arithmetic fact: proof application names a forward or missing theorem `twice_within`",
+            );
+            fold_laws_rejected(
+                file,
+                law,
+                "facts: [hypothesis{name: a, arguments: []}]",
+                "linear_arithmetic fact names `a`, which is not a hypothesis in scope",
+            );
+            fold_laws_rejected(
+                file,
+                "parameters: [limit : Nat, start : Nat, values : (List Nat)],\n  statement: (((capped",
+                "parameters: [limit : Nat, start : Nat, values : (List Nat), llFact1 : Nat],\n  statement: (((capped",
+                "linear_arithmetic facts reserve internal binders `llFactN`, and `llFact1` is in scope",
+            );
+            let _ = support::verify_ok_backed("PF-29", &project);
+            // Without its fact the step links, and Lean refuses it: the
+            // hypothesis is in the context, but its premise is no arithmetic.
+            if support::lean_backed("PF-29") {
+                let bare = fold_laws_with(
+                    file,
+                    &[(
+                        "        proof: linear_arithmetic{\n          definitions: [capped, ceiling, runningTotal],\n          facts: [hypothesis{name: bound, arguments: [(start + head)]}]\n        },",
+                        "        proof: linear_arithmetic{definitions: [capped, ceiling, runningTotal]},",
+                    )],
+                );
+                bare.check_ok();
+                let _guard = support::env_shared();
+                let error = bare.verify_fails_with("LLV7002");
+                assert_eq!(
+                    refused_theorems(&bare, file, &error),
+                    ["running_total_within"],
+                    "{error}"
+                );
+            }
+        }
         // §17.12, §22.6: the fold laws as LexLean source.
         "PF-22" => {
             use lexlean::backend::runtime;

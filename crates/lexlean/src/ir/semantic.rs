@@ -825,6 +825,66 @@ pub enum SemanticReflection {
     },
 }
 
+/// Language 1.2: one fact a `linear_arithmetic` proof states before its
+/// script (§17.12, *Arithmetic facts*): a registered law, a prior theorem, or
+/// a hypothesis a branch binds, applied to checked arguments. What the fact
+/// states is the law's, the theorem's, or the hypothesis's own statement at
+/// those arguments, so a fact adds no claim: Lean checks the application.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(deny_unknown_fields)]
+pub enum SemanticFact {
+    /// A registered law that takes no premise theorem.
+    Law {
+        name: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        type_arguments: Vec<SemanticType>,
+        arguments: Vec<SemanticTerm>,
+    },
+    /// A prior theorem.
+    Apply {
+        theorem: MemberRef,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        type_arguments: Vec<SemanticType>,
+        arguments: Vec<SemanticTerm>,
+    },
+    /// A hypothesis bound by an enclosing `cases` or `induction` branch.
+    Hypothesis {
+        name: String,
+        arguments: Vec<SemanticTerm>,
+    },
+}
+
+impl SemanticFact {
+    /// The terms the fact is applied to.
+    #[must_use]
+    pub fn arguments(&self) -> &[SemanticTerm] {
+        match self {
+            Self::Law { arguments, .. }
+            | Self::Apply { arguments, .. }
+            | Self::Hypothesis { arguments, .. } => arguments,
+        }
+    }
+
+    /// The terms the fact is applied to, to rewrite in place.
+    pub fn arguments_mut(&mut self) -> &mut [SemanticTerm] {
+        match self {
+            Self::Law { arguments, .. }
+            | Self::Apply { arguments, .. }
+            | Self::Hypothesis { arguments, .. } => arguments,
+        }
+    }
+
+    /// The explicit type arguments of the law or theorem.
+    #[must_use]
+    pub fn type_arguments(&self) -> &[SemanticType] {
+        match self {
+            Self::Law { type_arguments, .. } | Self::Apply { type_arguments, .. } => type_arguments,
+            Self::Hypothesis { .. } => &[],
+        }
+    }
+}
+
 /// Closed language-1.1 proof forms.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -858,10 +918,15 @@ pub enum SemanticProof {
     /// pinned toolchain's `omega` decision procedure. When it names document
     /// definitions, it first substitutes every hypothesis equating a local
     /// with a value and unfolds exactly those definitions, so a measure over
-    /// constructors becomes linear.
+    /// constructors becomes linear. When it states facts, each stands in
+    /// the context as a hypothesis before the rewriting, and a premise of a
+    /// fact that the context already holds is discharged, so `omega` reads
+    /// what the fact concludes (§17.12, *Arithmetic facts*).
     LinearArithmetic {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         definitions: Vec<MemberRef>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        facts: Vec<SemanticFact>,
     },
     Simplify {
         definitions: Vec<MemberRef>,
@@ -2452,10 +2517,14 @@ fn proof_node_count(proof: &SemanticProof) -> u64 {
         | SemanticProof::Evaluation
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
-        | SemanticProof::LinearArithmetic { .. }
         | SemanticProof::Congruence
         | SemanticProof::Simplify { .. }
         | SemanticProof::BooleanReflection { .. } => 0,
+        SemanticProof::LinearArithmetic { facts, .. } => facts
+            .iter()
+            .flat_map(SemanticFact::arguments)
+            .map(term_node_count)
+            .sum(),
         SemanticProof::Constructor { branches } => branches.iter().map(proof_node_count).sum(),
         SemanticProof::Cases { branches, .. } | SemanticProof::Induction { branches, .. } => {
             branches
@@ -3240,10 +3309,14 @@ fn proof_terms(proof: &SemanticProof, visit: &mut impl FnMut(&SemanticTerm)) {
         | SemanticProof::Evaluation
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
-        | SemanticProof::LinearArithmetic { .. }
         | SemanticProof::Simplify { .. }
         | SemanticProof::Congruence
         | SemanticProof::BooleanReflection { .. } => {}
+        SemanticProof::LinearArithmetic { facts, .. } => {
+            for argument in facts.iter().flat_map(SemanticFact::arguments) {
+                visit_terms(argument, visit);
+            }
+        }
         SemanticProof::Constructor { branches } => {
             for branch in branches {
                 proof_terms(branch, visit);
@@ -3282,10 +3355,14 @@ fn proof_terms_mut(proof: &mut SemanticProof, visit: &mut impl FnMut(&mut Semant
         | SemanticProof::Evaluation
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
-        | SemanticProof::LinearArithmetic { .. }
         | SemanticProof::Simplify { .. }
         | SemanticProof::Congruence
         | SemanticProof::BooleanReflection { .. } => {}
+        SemanticProof::LinearArithmetic { facts, .. } => {
+            for argument in facts.iter_mut().flat_map(SemanticFact::arguments_mut) {
+                visit_terms_mut(argument, visit);
+            }
+        }
         SemanticProof::Constructor { branches } => {
             for branch in branches {
                 proof_terms_mut(branch, visit);
@@ -3754,13 +3831,18 @@ fn proof_type_arguments(proof: &SemanticProof, visit: &mut impl FnMut(&SemanticT
     match proof {
         SemanticProof::Reflexivity
         | SemanticProof::Evaluation
-        | SemanticProof::LinearArithmetic { .. }
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
         | SemanticProof::Simplify { .. }
         | SemanticProof::TermCases { .. }
         | SemanticProof::Congruence
         | SemanticProof::BooleanReflection { .. } => {}
+        SemanticProof::LinearArithmetic { facts, .. } => {
+            facts
+                .iter()
+                .flat_map(SemanticFact::type_arguments)
+                .for_each(visit);
+        }
         SemanticProof::Constructor { branches } => {
             for branch in branches {
                 proof_type_arguments(branch, visit);
@@ -8909,6 +8991,192 @@ fn infer_term(
     }
 }
 
+/// An exact application of one prior theorem: the theorem is prior, and its
+/// type arguments and arguments are checked against its parameters.
+fn check_application(
+    theorem: &MemberRef,
+    type_arguments: &[SemanticType],
+    arguments: &[SemanticTerm],
+    locals: &BTreeMap<String, SemanticType>,
+    env: &Environment<'_>,
+) -> Result<(), String> {
+    check_member(theorem, env)?;
+    if !type_arguments.is_empty() {
+        require_language_1_2(env, "theorem type arguments")?;
+    }
+    let parameters = env.proof_rules.get(&member_key(theorem)).ok_or_else(|| {
+        format!(
+            "proof application names a forward or missing theorem `{}`",
+            member_key(theorem)
+        )
+    })?;
+    let type_parameters = env
+        .proof_type_parameters
+        .get(&member_key(theorem))
+        .cloned()
+        .unwrap_or_default();
+    if type_parameters.len() != type_arguments.len() {
+        return Err(format!(
+            "theorem `{}` expects {} explicit type argument(s), received {}",
+            member_key(theorem),
+            type_parameters.len(),
+            type_arguments.len()
+        ));
+    }
+    for argument in type_arguments {
+        check_type_argument(argument, env)?;
+    }
+    let instantiation: BTreeMap<String, SemanticType> = type_parameters
+        .into_iter()
+        .zip(type_arguments.iter().cloned())
+        .collect();
+    let parameters: Vec<SemanticType> = parameters
+        .iter()
+        .map(|parameter| substitute_type(parameter, &instantiation))
+        .collect();
+    let parameters = &parameters;
+    if parameters.len() != arguments.len() {
+        return Err(format!(
+            "theorem `{}` expects {} argument(s), received {}",
+            member_key(theorem),
+            parameters.len(),
+            arguments.len()
+        ));
+    }
+    let local_names = locals.keys().cloned().collect();
+    for (argument, expected) in arguments.iter().zip(parameters) {
+        check_term(argument, &local_names, env, None, &BTreeSet::new())?;
+        require_type(
+            infer_term(argument, locals, env)?,
+            expected,
+            "theorem application argument",
+        )?;
+    }
+    Ok(())
+}
+
+/// An exact application of one registered law: its type arguments and
+/// arguments are checked against the registry, and each premise names a
+/// prior theorem.
+fn check_law(
+    name: &str,
+    type_arguments: &[SemanticType],
+    arguments: &[SemanticTerm],
+    premises: &[MemberRef],
+    locals: &BTreeMap<String, SemanticType>,
+    env: &Environment<'_>,
+) -> Result<(), String> {
+    require_language_1_2(env, "law proof")?;
+    let law = laws::law(name)?;
+    if law.type_parameters.len() != type_arguments.len() {
+        return Err(format!(
+            "law `{name}` expects {} explicit type argument(s), received {}",
+            law.type_parameters.len(),
+            type_arguments.len()
+        ));
+    }
+    for argument in type_arguments {
+        check_type_argument(argument, env)?;
+    }
+    let instantiation: BTreeMap<String, SemanticType> = law
+        .type_parameters
+        .iter()
+        .cloned()
+        .zip(type_arguments.iter().cloned())
+        .collect();
+    if law.parameters.len() != arguments.len() {
+        return Err(format!(
+            "law `{name}` expects {} argument(s), received {}",
+            law.parameters.len(),
+            arguments.len()
+        ));
+    }
+    let local_names = locals.keys().cloned().collect();
+    for (argument, parameter) in arguments.iter().zip(&law.parameters) {
+        check_term(argument, &local_names, env, None, &BTreeSet::new())?;
+        require_type(
+            infer_term(argument, locals, env)?,
+            &substitute_type(parameter, &instantiation),
+            "law application argument",
+        )?;
+    }
+    if law.premises != premises.len() {
+        return Err(format!(
+            "law `{name}` expects {} premise(s), received {}",
+            law.premises,
+            premises.len()
+        ));
+    }
+    // A premise is discharged by a prior theorem; what it states is
+    // checked by Lean against the law, as `apply` leaves the
+    // statement to Lean.
+    for premise in premises {
+        check_member(premise, env)?;
+        if !env.proof_rules.contains_key(&member_key(premise)) {
+            return Err(format!(
+                "law `{name}` premise names a forward or missing theorem `{}`",
+                member_key(premise)
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The name `linear_arithmetic` gives its facts, numbered from one (§17.12,
+/// *Arithmetic facts*).
+pub(crate) const FACT_HYPOTHESIS: &str = "llFact";
+
+/// The facts of a `linear_arithmetic` proof (§17.12, *Arithmetic facts*). A
+/// law or theorem fact is checked as the `law` or `apply` proof of the same
+/// fields is; a law that takes premise theorems is refused, since a fact
+/// names none. A hypothesis fact names a proposition a branch bound; what it
+/// takes is checked by Lean, as the statement of a premise is.
+fn check_facts(
+    facts: &[SemanticFact],
+    locals: &BTreeMap<String, SemanticType>,
+    env: &Environment<'_>,
+) -> Result<(), String> {
+    if !facts.is_empty() {
+        if let Some(local) = locals
+            .keys()
+            .find(|local| local.starts_with(FACT_HYPOTHESIS))
+        {
+            return Err(format!(
+                "linear_arithmetic facts reserve internal binders `{FACT_HYPOTHESIS}N`, and `{local}` is in scope"
+            ));
+        }
+    }
+    for fact in facts {
+        match fact {
+            SemanticFact::Law {
+                name,
+                type_arguments,
+                arguments,
+            } => check_law(name, type_arguments, arguments, &[], locals, env)
+                .map_err(|reason| format!("linear_arithmetic fact: {reason}"))?,
+            SemanticFact::Apply {
+                theorem,
+                type_arguments,
+                arguments,
+            } => check_application(theorem, type_arguments, arguments, locals, env)
+                .map_err(|reason| format!("linear_arithmetic fact: {reason}"))?,
+            SemanticFact::Hypothesis { name, arguments } => {
+                if locals.get(name) != Some(&SemanticType::Prop) {
+                    return Err(format!(
+                        "linear_arithmetic fact names `{name}`, which is not a hypothesis in scope"
+                    ));
+                }
+                let local_names = locals.keys().cloned().collect();
+                for argument in arguments {
+                    check_term(argument, &local_names, env, None, &BTreeSet::new())?;
+                    infer_term(argument, locals, env)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn check_proof(
     proof: &SemanticProof,
     locals: &BTreeMap<String, SemanticType>,
@@ -8920,8 +9188,9 @@ fn check_proof(
         // the module check runs once the theorem is admitted.
         SemanticProof::RegionCheck => require_language_1_2(env, "region_check proof"),
         SemanticProof::Evaluation => require_language_1_2(env, "evaluation proof"),
-        SemanticProof::LinearArithmetic { definitions } => {
+        SemanticProof::LinearArithmetic { definitions, facts } => {
             require_language_1_2(env, "linear_arithmetic proof")?;
+            check_facts(facts, locals, env)?;
             if definitions
                 .windows(2)
                 .any(|pair| member_key(&pair[0]) >= member_key(&pair[1]))
@@ -8950,122 +9219,13 @@ fn check_proof(
             theorem,
             type_arguments,
             arguments,
-        } => {
-            check_member(theorem, env)?;
-            if !type_arguments.is_empty() {
-                require_language_1_2(env, "theorem type arguments")?;
-            }
-            let parameters = env.proof_rules.get(&member_key(theorem)).ok_or_else(|| {
-                format!(
-                    "proof application names a forward or missing theorem `{}`",
-                    member_key(theorem)
-                )
-            })?;
-            let type_parameters = env
-                .proof_type_parameters
-                .get(&member_key(theorem))
-                .cloned()
-                .unwrap_or_default();
-            if type_parameters.len() != type_arguments.len() {
-                return Err(format!(
-                    "theorem `{}` expects {} explicit type argument(s), received {}",
-                    member_key(theorem),
-                    type_parameters.len(),
-                    type_arguments.len()
-                ));
-            }
-            for argument in type_arguments {
-                check_type_argument(argument, env)?;
-            }
-            let instantiation: BTreeMap<String, SemanticType> = type_parameters
-                .into_iter()
-                .zip(type_arguments.iter().cloned())
-                .collect();
-            let parameters: Vec<SemanticType> = parameters
-                .iter()
-                .map(|parameter| substitute_type(parameter, &instantiation))
-                .collect();
-            let parameters = &parameters;
-            if parameters.len() != arguments.len() {
-                return Err(format!(
-                    "theorem `{}` expects {} argument(s), received {}",
-                    member_key(theorem),
-                    parameters.len(),
-                    arguments.len()
-                ));
-            }
-            let local_names = locals.keys().cloned().collect();
-            for (argument, expected) in arguments.iter().zip(parameters) {
-                check_term(argument, &local_names, env, None, &BTreeSet::new())?;
-                require_type(
-                    infer_term(argument, locals, env)?,
-                    expected,
-                    "theorem application argument",
-                )?;
-            }
-            Ok(())
-        }
+        } => check_application(theorem, type_arguments, arguments, locals, env),
         SemanticProof::Law {
             name,
             type_arguments,
             arguments,
             premises,
-        } => {
-            require_language_1_2(env, "law proof")?;
-            let law = laws::law(name)?;
-            if law.type_parameters.len() != type_arguments.len() {
-                return Err(format!(
-                    "law `{name}` expects {} explicit type argument(s), received {}",
-                    law.type_parameters.len(),
-                    type_arguments.len()
-                ));
-            }
-            for argument in type_arguments {
-                check_type_argument(argument, env)?;
-            }
-            let instantiation: BTreeMap<String, SemanticType> = law
-                .type_parameters
-                .iter()
-                .cloned()
-                .zip(type_arguments.iter().cloned())
-                .collect();
-            if law.parameters.len() != arguments.len() {
-                return Err(format!(
-                    "law `{name}` expects {} argument(s), received {}",
-                    law.parameters.len(),
-                    arguments.len()
-                ));
-            }
-            let local_names = locals.keys().cloned().collect();
-            for (argument, parameter) in arguments.iter().zip(&law.parameters) {
-                check_term(argument, &local_names, env, None, &BTreeSet::new())?;
-                require_type(
-                    infer_term(argument, locals, env)?,
-                    &substitute_type(parameter, &instantiation),
-                    "law application argument",
-                )?;
-            }
-            if law.premises != premises.len() {
-                return Err(format!(
-                    "law `{name}` expects {} premise(s), received {}",
-                    law.premises,
-                    premises.len()
-                ));
-            }
-            // A premise is discharged by a prior theorem; what it states is
-            // checked by Lean against the law, as `apply` leaves the
-            // statement to Lean.
-            for premise in premises {
-                check_member(premise, env)?;
-                if !env.proof_rules.contains_key(&member_key(premise)) {
-                    return Err(format!(
-                        "law `{name}` premise names a forward or missing theorem `{}`",
-                        member_key(premise)
-                    ));
-                }
-            }
-            Ok(())
-        }
+        } => check_law(name, type_arguments, arguments, premises, locals, env),
         SemanticProof::Simplify { definitions } => {
             if definitions.is_empty() {
                 return Err("simplify requires at least one named definition".to_owned());

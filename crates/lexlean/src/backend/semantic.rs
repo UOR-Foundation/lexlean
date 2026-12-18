@@ -10,9 +10,9 @@ use crate::ir::semantic::model::{CheckProof, CheckStatement, CrossCheck};
 use crate::ir::semantic::BUILTIN_CONSTRUCTOR_OWNERS;
 use crate::ir::semantic::{
     mentions_type_parameter, MemberRef, SemanticAssignment, SemanticBranch, SemanticDeclaration,
-    SemanticModule, SemanticParameter, SemanticPrimitive, SemanticProof, SemanticProofBranch,
-    SemanticReflection, SemanticReflectionComparison, SemanticReflectionField, SemanticTerm,
-    SemanticType,
+    SemanticFact, SemanticModule, SemanticParameter, SemanticPrimitive, SemanticProof,
+    SemanticProofBranch, SemanticReflection, SemanticReflectionComparison, SemanticReflectionField,
+    SemanticTerm, SemanticType,
 };
 use crate::link::CheckedModule;
 use crate::source::coverage::Origin;
@@ -187,8 +187,19 @@ fn proof_uses(proof: &SemanticProof, local: &str) -> bool {
         | SemanticProof::Congruence => false,
         // The lowered request lists every field of the theorem's one parameter.
         SemanticProof::RegionCheck => true,
-        SemanticProof::LinearArithmetic { definitions }
-        | SemanticProof::Simplify { definitions } => definitions
+        SemanticProof::LinearArithmetic { definitions, facts } => {
+            definitions
+                .iter()
+                .any(|member| member.module.is_none() && member.name == local)
+                || facts.iter().any(|fact| {
+                    matches!(fact, SemanticFact::Hypothesis { name, .. } if name == local)
+                        || fact
+                            .arguments()
+                            .iter()
+                            .any(|argument| term_uses(argument, local))
+                })
+        }
+        SemanticProof::Simplify { definitions } => definitions
             .iter()
             .any(|member| member.module.is_none() && member.name == local),
         SemanticProof::Constructor { branches } => {
@@ -1398,6 +1409,34 @@ impl Render<'_> {
         ))
     }
 
+    /// The application a fact of `linear_arithmetic` states (§17.12,
+    /// *Arithmetic facts*): the law, the theorem, or the hypothesis at its
+    /// arguments, as the `law` and `apply` proofs write theirs.
+    fn fact(&self, fact: &SemanticFact) -> String {
+        let head = match fact {
+            // Linking resolved the law; a law it did not resolve never
+            // reaches the backend.
+            SemanticFact::Law { name, .. } => format!(
+                "@{}",
+                crate::ir::semantic::laws::law(name)
+                    .map_or_else(|_| identifier(name), law_lean_name)
+            ),
+            SemanticFact::Apply { theorem, .. } => self.member(theorem),
+            SemanticFact::Hypothesis { name, .. } => identifier(name),
+        };
+        let arguments = fact
+            .type_arguments()
+            .iter()
+            .map(|argument| format!(" ({})", self.ty(argument)))
+            .chain(
+                fact.arguments()
+                    .iter()
+                    .map(|argument| format!(" ({})", self.term(argument))),
+            )
+            .collect::<String>();
+        format!("{head}{arguments}")
+    }
+
     /// `owners` names, for each theorem parameter of a document inductive
     /// type, that type: `nested_induction` names the recursor Lean generated
     /// for the scrutinee's type (§16.9, `SM-37`).
@@ -1425,12 +1464,27 @@ impl Render<'_> {
                     "phase lean-backend: region_check is a whole proof, never a branch",
                 ))
             }
-            SemanticProof::LinearArithmetic { definitions } => {
+            SemanticProof::LinearArithmetic { definitions, facts } => {
                 let unfolded = definitions
                     .iter()
                     .map(|member| self.member(member))
                     .collect::<Vec<_>>();
-                linear_arithmetic(&pad, &unfolded)
+                let stated = facts
+                    .iter()
+                    .map(|fact| self.fact(fact))
+                    .collect::<Vec<_>>();
+                // A hypothesis stated as a fact leaves the context once the
+                // facts stand: the rewriting that discharges a fact's premise
+                // would otherwise rewrite the fact itself by the hypothesis
+                // it is an instance of.
+                let used = facts
+                    .iter()
+                    .filter_map(|fact| match fact {
+                        SemanticFact::Hypothesis { name, .. } => Some(identifier(name)),
+                        SemanticFact::Law { .. } | SemanticFact::Apply { .. } => None,
+                    })
+                    .collect::<BTreeSet<_>>();
+                linear_arithmetic(&pad, &unfolded, &stated, &used)
             }
             SemanticProof::Simplify { definitions } => format!(
                 "{pad}simp only [{}]\n",
@@ -1749,7 +1803,19 @@ const FIXED_WIDTH: &[(&str, &str)] = &[
 /// its bits, so `omega` knows its range; split every `if` and `match` left
 /// in the goal; and decide each case with `omega`. A goal the simplifier
 /// closed leaves nothing for `omega`.
-fn linear_arithmetic(pad: &str, definitions: &[String]) -> String {
+///
+/// With facts (§17.12, *Arithmetic facts*), each is stated after the goal is
+/// introduced, as `llFact1`, `llFact2`, ..., so the rewriting reads it as it
+/// reads every hypothesis; a hypothesis a fact names is then cleared; then a
+/// premise of a fact that the context holds is rewritten to `True` and
+/// dropped, so what the fact concludes is a hypothesis `omega` reads. With no fact the script is the one it has
+/// always been, byte for byte.
+fn linear_arithmetic(
+    pad: &str,
+    definitions: &[String],
+    facts: &[String],
+    used: &BTreeSet<String>,
+) -> String {
     let rewrites = crate::ir::semantic::laws::registry()
         .map(|registry| registry.rewrites.as_slice())
         .unwrap_or_default();
@@ -1777,15 +1843,40 @@ fn linear_arithmetic(pad: &str, definitions: &[String]) -> String {
     };
     let mut cases = lemmas.clone();
     cases.extend(LINEAR_CASES.iter().map(|lemma| (*lemma).to_owned()));
+    let names = (1..=facts.len())
+        .map(|index| format!("{}{index}", crate::ir::semantic::FACT_HYPOTHESIS))
+        .collect::<Vec<_>>();
+    let stated = facts
+        .iter()
+        .zip(&names)
+        .map(|(fact, name)| format!("{pad}have {name} := {fact}\n"))
+        .chain((!used.is_empty()).then(|| {
+            format!(
+                "{pad}clear {}\n",
+                used.iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            )
+        }))
+        .collect::<String>();
+    let discharge = if names.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "{pad}     try simp only [*, eq_self, true_implies] at {}\n",
+            names.join(" ")
+        )
+    };
     let attempt = |lemmas: &[String], last: &str| {
         format!(
-            "(try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{pad}     try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{pad}     all_goals (repeat' split)\n{pad}     all_goals omega{last})\n",
+            "(try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{discharge}{pad}     try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{pad}     all_goals (repeat' split)\n{pad}     all_goals omega{last})\n",
             lemmas.join(", "),
             bits.join(", ")
         )
     };
     format!(
-        "{pad}intros\n{subst}{pad}first\n{pad}  | {}{pad}  | {}",
+        "{pad}intros\n{stated}{subst}{pad}first\n{pad}  | {}{pad}  | {}",
         attempt(&lemmas, &format!("\n{pad}     done")),
         attempt(&cases, "")
     )

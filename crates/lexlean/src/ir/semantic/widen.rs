@@ -26,8 +26,9 @@ use super::model::{CheckStatement, Elaboration};
 use super::reasoning::Formula;
 use super::{
     branch_binder_types, elimination_binder_types, infer_term, nested_branch_types, nested_family,
-    Environment, SemanticDeclaration, SemanticFailure, SemanticInteger, SemanticParameter,
-    SemanticPrimitive, SemanticProof, SemanticProofBranch, SemanticTerm, SemanticType,
+    Environment, SemanticDeclaration, SemanticFact, SemanticFailure, SemanticInteger,
+    SemanticParameter, SemanticPrimitive, SemanticProof, SemanticProofBranch, SemanticTerm,
+    SemanticType,
 };
 
 type Locals = BTreeMap<String, SemanticType>;
@@ -212,9 +213,14 @@ fn proof(
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
         | SemanticProof::Congruence
-        | SemanticProof::LinearArithmetic { .. }
         | SemanticProof::Simplify { .. }
         | SemanticProof::BooleanReflection { .. } => return Ok(()),
+        SemanticProof::LinearArithmetic { facts, .. } => {
+            for argument in facts.iter_mut().flat_map(SemanticFact::arguments_mut) {
+                term(argument, locals, env, counter)?;
+            }
+            return Ok(());
+        }
         SemanticProof::Apply { arguments, .. } | SemanticProof::Law { arguments, .. } => {
             for argument in arguments {
                 term(argument, locals, env, counter)?;

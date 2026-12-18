@@ -881,6 +881,11 @@ fn conformance_pf_28() {
 }
 
 #[test]
+fn conformance_pf_29() {
+    repo_conformance::cases::run("PF-29");
+}
+
+#[test]
 fn conformance_ln_01() {
     repo_conformance::cases::run("LN-01");
 }

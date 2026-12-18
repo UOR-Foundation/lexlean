@@ -474,5 +474,77 @@ theorem{
   proof: simplify{definitions: [LexLeanLaws.nat_mul_left_comm, shift_step]},
   axioms: [Quot.sound, propext]
 }
+
+definition{
+  name: capped,
+  parameters: [limit : Nat, values : (List Nat)],
+  result: Bool,
+  body: (match values
+    | List.nil => true
+    | List.cons head tail => ((head <=? limit) && (capped limit tail))),
+  recursive_argument: values
+}
+
+definition{
+  name: ceiling,
+  parameters: [limit : Nat, values : (List Nat)],
+  result: Nat,
+  body: (match values
+    | List.nil => 0
+    | List.cons head tail => (limit + (ceiling limit tail))),
+  recursive_argument: values
+}
+
+definition{
+  name: runningTotal,
+  parameters: [start : Nat, values : (List Nat)],
+  result: Nat,
+  body: (match values
+    | List.nil => start
+    | List.cons head tail => (runningTotal (start + head) tail)),
+  recursive_argument: values
+}
+
+theorem{
+  name: running_total_within,
+  parameters: [limit : Nat, start : Nat, values : (List Nat)],
+  statement: (((capped limit values) = true) -> ((runningTotal start values) <= (start + (ceiling limit values)))),
+  proof: induction{
+    branches: [
+      {
+        proof: linear_arithmetic{definitions: [capped, ceiling, runningTotal]},
+        binders: [],
+        constructor: nil
+      },
+      {
+        proof: linear_arithmetic{
+          definitions: [capped, ceiling, runningTotal],
+          facts: [hypothesis{name: bound, arguments: [(start + head)]}]
+        },
+        binders: [head, tail, bound],
+        constructor: cons
+      }
+    ],
+    generalizing: [start],
+    scrutinee: values
+  },
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: mul_comm_fact,
+  parameters: [a : Nat, b : Nat],
+  statement: ((prim multiply a b : Nat) <= (prim multiply b a : Nat)),
+  proof: linear_arithmetic{facts: [law{name: nat_mul_comm, arguments: [a, b]}]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: twice_within,
+  parameters: [limit : Nat, values : (List Nat)],
+  statement: (((capped limit values) = true) -> (((runningTotal 0 values) + (runningTotal 0 values)) <= ((ceiling limit values) + (ceiling limit values)))),
+  proof: linear_arithmetic{facts: [apply{theorem: running_total_within, arguments: [limit, 0, values]}]},
+  axioms: [Quot.sound, propext]
+}
 \end{semanticmodule}
 \end{lexlean}
