@@ -97,8 +97,8 @@ definition{
     | LexLeanStd.View::Event.handler message value => (if (message =? 1) then (increment count note (total + 1)) else (if (message =? 2) then (answer count value total (nil LexLeanStd.View::Request)) else (if (message =? 3) then (answer count note (total + 18446744073709551615) (nil LexLeanStd.View::Request)) else (if (message =? 4) then (answer count note total (fetches)) else (answer count note total (nil LexLeanStd.View::Request))))))
     | LexLeanStd.View::Event.message from data => (answer (0 : UInt64) note total (cons (ctor LexLeanStd.View::Request.log "reset") (nil LexLeanStd.View::Request)))
     | LexLeanStd.View::Event.broadcast channel data => (answer count (textOf data) total (nil LexLeanStd.View::Request))
-    | LexLeanStd.View::Event.fetched id status data => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "fetched " (cons id (cons " " (cons (prim format_decimal status : String) (cons " " (cons (textOf data) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))
-    | LexLeanStd.View::Event.progress id received size => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "progress " (cons id (cons " " (cons (prim format_decimal received : String) (cons " of " (cons (prim format_decimal size : String) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))),
+    | LexLeanStd.View::Event.fetched name status data => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "fetched " (cons name (cons " " (cons (prim format_decimal status : String) (cons " " (cons (textOf data) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))
+    | LexLeanStd.View::Event.progress name received size => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "progress " (cons name (cons " " (cons (prim format_decimal received : String) (cons " of " (cons (prim format_decimal size : String) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))),
   axioms: [Classical.choice, Quot.sound, propext],
   executable: true
 }
