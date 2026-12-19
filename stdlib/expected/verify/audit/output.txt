@@ -540,3 +540,7 @@
 'LexLeanStd.Text.trim' does not depend on any axioms
 'LexLeanStd.Text.trimEnd' does not depend on any axioms
 'LexLeanStd.Text.trimStart' does not depend on any axioms
+'LexLeanStd.View.Attribute' does not depend on any axioms
+'LexLeanStd.View.Event' does not depend on any axioms
+'LexLeanStd.View.Node' does not depend on any axioms
+'LexLeanStd.View.Request' does not depend on any axioms

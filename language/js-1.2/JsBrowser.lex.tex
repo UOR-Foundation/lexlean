@@ -1,0 +1,61 @@
+\begin{lexlean}{JsBrowser}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: runtime0,
+  parameters: [],
+  result: (List String),
+  body: (cons "// LexLean js-std browser runner: it carries out the requests a browser app's step returns and feeds each event back to it. It decides nothing." (cons "import { run as step, OVERFLOW } from \"./index.js\";" (cons "const freeze = Object.freeze;" (cons "const START = freeze({ c: 0 });" (cons "const handlerEvent = (message, value) => freeze({ c: 1, f0: message, f1: value });" (cons "const messageEvent = (origin, data) => freeze({ c: 2, f0: origin, f1: data });" (cons "const broadcastEvent = (channel, data) => freeze({ c: 3, f0: channel, f1: data });" (cons "const fetchedEvent = (id, status, body) => freeze({ c: 4, f0: id, f1: status, f2: body });" (cons "const progressEvent = (id, received, total) => freeze({ c: 5, f0: id, f1: received, f2: total });" (cons "const NOTHING = new Uint8Array(0);" (cons "const items = (list) => { const out = []; for (let x = list; x !== null; x = x.t) out.push(x.h); return out; };" (cons "export function start(root, host = globalThis) {" (cons "  const doc = root.ownerDocument;" (cons "  const accepted = new Set();" (cons "  const channels = new Map();" (cons "  const queue = [];" (cons "  const held = new WeakMap();" (cons "  let state = freeze({ c: 0 });" (cons "  let busy = false;" (cons "  let stopped = false;" (cons "  const deliver = (event) => {" (cons "    queue.push(event);" (cons "    if (busy) return;" (cons "    busy = true;" (nil String)))))))))))))))))))))))))
+}
+
+definition{
+  name: runtime1,
+  parameters: [],
+  result: (List String),
+  body: (cons "    try {" (cons "      while (queue.length > 0 && !stopped) {" (cons "        const answer = step(state, queue.shift());" (cons "        if (answer === OVERFLOW) {" (cons "          stopped = true;" (cons "          host.console.error(\"lexlean: the step overflowed; the app stopped\");" (cons "          break;" (cons "        }" (cons "        state = freeze({ c: 1, f0: answer[0] });" (cons "        for (const request of items(answer[1])) perform(request);" (cons "      }" (cons "    } finally {" (cons "      busy = false;" (cons "    }" (cons "  };" (cons "  const channel = (name) => {" (cons "    if (!channels.has(name)) channels.set(name, new host.BroadcastChannel(name));" (cons "    return channels.get(name);" (cons "  };" (cons "  const fetchFor = async (id, address, method, body) => {" (cons "    let url = null;" (cons "    try { url = new URL(address, host.location?.href); } catch { url = null; }" (cons "    if (url === null || !accepted.has(url.origin)) {" (cons "      deliver(fetchedEvent(id, 0n, NOTHING));" (nil String)))))))))))))))))))))))))
+}
+
+definition{
+  name: runtime2,
+  parameters: [],
+  result: (List String),
+  body: (cons "      return;" (cons "    }" (cons "    try {" (cons "      const plain = method === \"GET\" || method === \"HEAD\";" (cons "      const response = await host.fetch(url.href, { method, body: plain ? undefined : body });" (cons "      const length = Number(response.headers?.get(\"content-length\"));" (cons "      const total = Number.isSafeInteger(length) && length > 0 ? length : 0;" (cons "      const parts = [];" (cons "      let received = 0;" (cons "      if (typeof response.body?.getReader === \"function\") {" (cons "        const reader = response.body.getReader();" (cons "        for (;;) {" (cons "          const { done, value } = await reader.read();" (cons "          if (done || stopped) break;" (cons "          parts.push(value);" (cons "          received += value.length;" (cons "          deliver(progressEvent(id, BigInt(received), BigInt(total)));" (cons "        }" (cons "      } else {" (cons "        const whole = new Uint8Array(await response.arrayBuffer());" (cons "        parts.push(whole);" (cons "        received = whole.length;" (cons "      }" (cons "      if (stopped) return;" (nil String)))))))))))))))))))))))))
+}
+
+definition{
+  name: runtime3,
+  parameters: [],
+  result: (List String),
+  body: (cons "      const data = new Uint8Array(received);" (cons "      let at = 0;" (cons "      for (const part of parts) { data.set(part, at); at += part.length; }" (cons "      deliver(fetchedEvent(id, BigInt(response.status), data));" (cons "    } catch {" (cons "      deliver(fetchedEvent(id, 0n, NOTHING));" (cons "    }" (cons "  };" (cons "  const perform = (request) => {" (cons "    switch (request.c) {" (cons "      case 0: patch(root, [request.f0]); break;" (cons "      case 1: {" (cons "        const target = request.f0 === \"parent\" ? host.parent : request.f0 === \"opener\" ? host.opener : host.frames?.[request.f0];" (cons "        if (target) target.postMessage(request.f2, request.f1);" (cons "        break;" (cons "      }" (cons "      case 2: accepted.add(request.f0); break;" (cons "      case 3: {" (cons "        const name = request.f0;" (cons "        channel(name).onmessage = (e) => { if (e.data instanceof Uint8Array) deliver(broadcastEvent(name, e.data)); };" (cons "        break;" (cons "      }" (cons "      case 4: channel(request.f0).postMessage(request.f1); break;" (cons "      case 5: host.console.log(request.f0); break;" (nil String)))))))))))))))))))))))))
+}
+
+definition{
+  name: runtime4,
+  parameters: [],
+  result: (List String),
+  body: (cons "      case 6: fetchFor(request.f0, request.f1, request.f2, request.f3); break;" (cons "    }" (cons "  };" (cons "  const listening = (e) => { if (accepted.has(e.origin) && e.data instanceof Uint8Array) deliver(messageEvent(e.origin, e.data)); };" (cons "  host.addEventListener(\"message\", listening);" (cons "  const attributes = (element, list) => {" (cons "    const wanted = new Map();" (cons "    const events = new Map();" (cons "    for (const a of items(list)) {" (cons "      if (a.c === 1) events.set(a.f0, a.f1);" (cons "      else if (!/^on/i.test(a.f0)) wanted.set(a.f0, a.f1);" (cons "    }" (cons "    for (const name of element.getAttributeNames()) if (!wanted.has(name)) element.removeAttribute(name);" (cons "    for (const [name, value] of wanted) {" (cons "      if (element.getAttribute(name) !== value) element.setAttribute(name, value);" (cons "      if (name === \"value\" && typeof element.value === \"string\" && element.value !== value) element.value = value;" (cons "    }" (cons "    const listeners = held.get(element);" (cons "    for (const [name, entry] of listeners) {" (cons "      if (!events.has(name)) {" (cons "        element.removeEventListener(name, entry.listener);" (cons "        listeners.delete(name);" (cons "      }" (cons "    }" (nil String)))))))))))))))))))))))))
+}
+
+definition{
+  name: runtime5,
+  parameters: [],
+  result: (List String),
+  body: (cons "    for (const [name, message] of events) {" (cons "      const entry = listeners.get(name);" (cons "      if (entry) {" (cons "        entry.message = message;" (cons "        continue;" (cons "      }" (cons "      const fresh = { message, listener: null };" (cons "      fresh.listener = (e) => {" (cons "        if (name === \"submit\") e.preventDefault();" (cons "        deliver(handlerEvent(fresh.message, typeof e.target?.value === \"string\" ? e.target.value : \"\"));" (cons "      };" (cons "      element.addEventListener(name, fresh.listener);" (cons "      listeners.set(name, fresh);" (cons "    }" (cons "  };" (cons "  const make = (node) => {" (cons "    if (node.c === 1) return doc.createTextNode(node.f0);" (cons "    const element = doc.createElement(node.f0);" (cons "    held.set(element, new Map());" (cons "    attributes(element, node.f1);" (cons "    patch(element, items(node.f2));" (cons "    return element;" (cons "  };" (cons "  const same = (dom, node) => (node.c === 1 ? dom.nodeType === 3 : dom.nodeType === 1 && held.has(dom) && dom.localName === node.f0.toLowerCase());" (nil String)))))))))))))))))))))))))
+}
+
+definition{
+  name: runtime6,
+  parameters: [],
+  result: (List String),
+  body: (cons "  const patch = (parent, nodes) => {" (cons "    let at = 0;" (cons "    for (const node of nodes) {" (cons "      const dom = parent.childNodes[at];" (cons "      if (dom !== undefined && same(dom, node)) {" (cons "        if (node.c === 1) {" (cons "          if (dom.data !== node.f0) dom.data = node.f0;" (cons "        } else {" (cons "          attributes(dom, node.f1);" (cons "          patch(dom, items(node.f2));" (cons "        }" (cons "      } else if (dom !== undefined) {" (cons "        parent.replaceChild(make(node), dom);" (cons "      } else {" (cons "        parent.appendChild(make(node));" (cons "      }" (cons "      at++;" (cons "    }" (cons "    while (parent.childNodes.length > at) parent.removeChild(parent.lastChild);" (cons "  };" (cons "  deliver(START);" (cons "  return freeze({" (cons "    stop: () => {" (cons "      stopped = true;" (nil String)))))))))))))))))))))))))
+}
+
+definition{
+  name: runtime7,
+  parameters: [],
+  result: (List String),
+  body: (cons "      host.removeEventListener(\"message\", listening);" (cons "      for (const c of channels.values()) c.close();" (cons "    }," (cons "  });" (cons "}" (nil String))))))
+}
+\end{semanticmodule}
+\end{lexlean}

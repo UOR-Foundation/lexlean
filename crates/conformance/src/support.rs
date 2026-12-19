@@ -120,6 +120,14 @@ pub fn check_downstream_snapshot_api() {
             repo_root().join("crates/lexlean").as_str()
         );
         std::fs::write(temp.path().join("Cargo.toml"), manifest).expect("manifest");
+        // The workspace's lock, so the crate resolves to the versions the
+        // repository pins. With no lock Cargo takes the newest of each, and a
+        // version yanked upstream then stops the offline resolution.
+        std::fs::copy(
+            repo_root().join("Cargo.lock").as_std_path(),
+            temp.path().join("Cargo.lock"),
+        )
+        .expect("the workspace lock");
         std::fs::write(
             temp.path().join("src/lib.rs"),
             r#"use lexlean::{
@@ -952,6 +960,28 @@ impl P {
             .expect("verify fails");
         expect_code(&error, code);
         error
+    }
+
+    /// Verify, expecting failure with nothing but refutations (`LLV7019`): the
+    /// names of the claims refuted, sorted.
+    pub fn verify_refutes(&self) -> Vec<String> {
+        let error = self.verify_fails_with("LLV7019");
+        let mut names: Vec<String> = error
+            .diagnostics
+            .iter()
+            .map(|diagnostic| {
+                assert_eq!(diagnostic.code.as_str(), "LLV7019", "{error}");
+                diagnostic
+                    .message
+                    .strip_prefix('`')
+                    .and_then(|message| message.split_once("` is refuted"))
+                    .unwrap_or_else(|| panic!("a refutation names its claim: {error}"))
+                    .0
+                    .to_owned()
+            })
+            .collect();
+        names.sort();
+        names
     }
 
     /// Format-check, expecting success.

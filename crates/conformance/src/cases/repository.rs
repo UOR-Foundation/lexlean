@@ -2850,9 +2850,15 @@ pub(crate) fn run(id: &str) {
                 bootstrap_conditions, 1,
                 "the bootstrap legs run when the plan names one"
             );
-            assert_eq!(admission_conditions, 1, "only the plan has the protected PR preflight");
+            assert_eq!(
+                admission_conditions, 1,
+                "only the plan has the protected PR preflight"
+            );
             assert_eq!(governance_conditions, 1, "one focused governance step");
-            assert_eq!(ordinary_docs_conditions, 3, "three ordinary documentation steps");
+            assert_eq!(
+                ordinary_docs_conditions, 3,
+                "three ordinary documentation steps"
+            );
             assert_eq!(honesty_conditions, 1, "honesty follows a successful plan");
             assert_eq!(draft_conditions, 1, "drafts skip all runner-backed CI");
             assert_eq!(
@@ -2875,11 +2881,11 @@ pub(crate) fn run(id: &str) {
                 for (from, to) in [
                     (
                         format!(
-                            "lane: [producer, lower, core, print, validate, moves]\n    runs-on: {}\n",
+                            "lane: [producer, lower, core, print, printer, validate, reader, moves]\n    runs-on: {}\n",
                             host.runner
                         ),
                         format!(
-                            "lane: [producer, lower, core, print, validate]\n    runs-on: {}\n",
+                            "lane: [producer, lower, core, print, printer, validate, reader]\n    runs-on: {}\n",
                             host.runner
                         ),
                     ),

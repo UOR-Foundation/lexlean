@@ -1,0 +1,51 @@
+\begin{lexlean}{View}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+inductive{
+  name: Attribute,
+  type_parameters: [],
+  parameters: [],
+  constructors: [{name: attribute, fields: [String, String]}, {name: on, fields: [String, Nat]}]
+}
+
+inductive{
+  name: Node,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: element, fields: [String, (List Attribute), (List Node)]},
+    {name: text, fields: [String]}
+  ]
+}
+
+inductive{
+  name: Request,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: render, fields: [Node]},
+    {name: post, fields: [String, String, Bytes]},
+    {name: accept, fields: [String]},
+    {name: listen, fields: [String]},
+    {name: broadcast, fields: [String, Bytes]},
+    {name: log, fields: [String]},
+    {name: fetch, fields: [String, String, String, Bytes]}
+  ]
+}
+
+inductive{
+  name: Event,
+  type_parameters: [],
+  parameters: [],
+  constructors: [
+    {name: start, fields: []},
+    {name: handler, fields: [Nat, String]},
+    {name: message, fields: [String, Bytes]},
+    {name: broadcast, fields: [String, Bytes]},
+    {name: fetched, fields: [String, Nat, Bytes]},
+    {name: progress, fields: [String, Nat, Nat]}
+  ]
+}
+\end{semanticmodule}
+\end{lexlean}

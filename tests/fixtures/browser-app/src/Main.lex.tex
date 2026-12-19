@@ -1,0 +1,126 @@
+\begin{lexlean}{Main}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{LexLeanStd.View}
+\title{Natural number addition}
+\begin{semanticmodule}
+structure{
+  name: Counter,
+  type_parameters: [],
+  parameters: [],
+  fields: [{name: count, type: UInt64}, {name: note, type: String}, {name: total, type: Nat}]
+}
+
+definition{
+  name: origin,
+  parameters: [],
+  result: String,
+  body: "https://parent.test",
+  executable: true
+}
+
+definition{
+  name: button,
+  parameters: [name : String, message : Nat, label : String],
+  result: LexLeanStd.View::Node,
+  body: (ctor LexLeanStd.View::Node.element "button" (cons (ctor LexLeanStd.View::Attribute.attribute "id" name) (cons (ctor LexLeanStd.View::Attribute.on "click" message) (nil LexLeanStd.View::Attribute))) (cons (ctor LexLeanStd.View::Node.text label) (nil LexLeanStd.View::Node))),
+  executable: true
+}
+
+definition{
+  name: view,
+  parameters: [count : UInt64, note : String],
+  result: LexLeanStd.View::Node,
+  body: (ctor LexLeanStd.View::Node.element "main" (cons (ctor LexLeanStd.View::Attribute.on "focus" 4) (nil LexLeanStd.View::Attribute)) (cons (button "add" 1 "+") (cons (ctor LexLeanStd.View::Node.element "input" (cons (ctor LexLeanStd.View::Attribute.attribute "value" note) (cons (ctor LexLeanStd.View::Attribute.on "input" 2) (nil LexLeanStd.View::Attribute))) (nil LexLeanStd.View::Node)) (cons (button "big" 3 "big") (cons (ctor LexLeanStd.View::Node.text (prim format_decimal count : String)) (cons (ctor LexLeanStd.View::Node.text note) (nil LexLeanStd.View::Node))))))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: answer,
+  parameters: [
+    count : UInt64,
+    note : String,
+    total : Nat,
+    requests : (List LexLeanStd.View::Request)
+  ],
+  result: (Counter * (List LexLeanStd.View::Request)),
+  body: ((record Counter {count := count, note := note, total := total}), (cons (ctor LexLeanStd.View::Request.render (view count note)) requests)),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: added,
+  parameters: [count : UInt64, note : String, total : Nat],
+  result: (Counter * (List LexLeanStd.View::Request)),
+  body: (answer count note total (cons (ctor LexLeanStd.View::Request.post "parent" (origin) (prim utf8_encode (prim format_decimal count : String) : Bytes)) (cons (ctor LexLeanStd.View::Request.broadcast "counts" (prim utf8_encode (prim format_decimal count : String) : Bytes)) (cons (ctor LexLeanStd.View::Request.log (prim join (cons "count " (cons (prim format_decimal count : String) (nil String))) "" : String)) (nil LexLeanStd.View::Request))))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: increment,
+  parameters: [count : UInt64, note : String, total : Nat],
+  result: (Counter * (List LexLeanStd.View::Request)),
+  body: (match (prim checked_add count (1 : UInt64) : (Option UInt64))
+    | Option.some next => (added next note total)
+    | Option.none => (answer count note total (cons (ctor LexLeanStd.View::Request.log "full") (nil LexLeanStd.View::Request)))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: shown,
+  parameters: [n : Nat],
+  result: String,
+  body: (if (n =? 0) then "0" else (if (n =? 2) then "2" else (if (n =? 5) then "5" else (if (n =? 200) then "200" else "?")))),
+  executable: true
+}
+
+definition{
+  name: textOf,
+  parameters: [data : Bytes],
+  result: String,
+  body: (match (prim utf8_decode data : (Option String))
+    | Option.some text => text
+    | Option.none => ""),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: fetches,
+  parameters: [],
+  result: (List LexLeanStd.View::Request),
+  body: (cons (ctor LexLeanStd.View::Request.fetch "a" (origin) "POST" (prim utf8_encode "ask" : Bytes)) (cons (ctor LexLeanStd.View::Request.fetch "b" "https://other.test/x" "GET" (prim utf8_encode "" : Bytes)) (nil LexLeanStd.View::Request))),
+  executable: true
+}
+
+definition{
+  name: react,
+  parameters: [count : UInt64, note : String, total : Nat, event : LexLeanStd.View::Event],
+  result: (Counter * (List LexLeanStd.View::Request)),
+  body: (match event
+    | LexLeanStd.View::Event.start => (answer count note total (nil LexLeanStd.View::Request))
+    | LexLeanStd.View::Event.handler message value => (if (message =? 1) then (increment count note (total + 1)) else (if (message =? 2) then (answer count value total (nil LexLeanStd.View::Request)) else (if (message =? 3) then (answer count note (total + 18446744073709551615) (nil LexLeanStd.View::Request)) else (if (message =? 4) then (answer count note total (fetches)) else (answer count note total (nil LexLeanStd.View::Request))))))
+    | LexLeanStd.View::Event.message from data => (answer (0 : UInt64) note total (cons (ctor LexLeanStd.View::Request.log "reset") (nil LexLeanStd.View::Request)))
+    | LexLeanStd.View::Event.broadcast channel data => (answer count (textOf data) total (nil LexLeanStd.View::Request))
+    | LexLeanStd.View::Event.fetched name status data => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "fetched " (cons name (cons " " (cons (shown status) (cons " " (cons (textOf data) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))
+    | LexLeanStd.View::Event.progress name received size => (answer count note total (cons (ctor LexLeanStd.View::Request.log (prim join (cons "progress " (cons name (cons " " (cons (shown received) (cons " of " (cons (shown size) (nil String))))))) "" : String)) (nil LexLeanStd.View::Request)))),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true
+}
+
+definition{
+  name: step,
+  parameters: [state : (Option Counter), event : LexLeanStd.View::Event],
+  result: (Counter * (List LexLeanStd.View::Request)),
+  body: (match state
+    | Option.none => (answer (0 : UInt64) "" 0 (cons (ctor LexLeanStd.View::Request.accept (origin)) (cons (ctor LexLeanStd.View::Request.listen "counts") (nil LexLeanStd.View::Request))))
+    | Option.some held => (react (project held count) (project held note) (project held total) event)),
+  axioms: [Classical.choice, Quot.sound, propext],
+  executable: true,
+  production: {effects: [allocation, overflow], targets: [js-std, rust-std, ts-std]}
+}
+\end{semanticmodule}
+\end{lexlean}

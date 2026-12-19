@@ -66,6 +66,17 @@ pub enum Part<'a> {
         /// The output directories of every other part.
         parts: &'a [Utf8PathBuf],
     },
+    /// A refutation run (§22.14): the whole verification of a copy of the
+    /// project that holds only the claims it negates and what they depend on,
+    /// without production roots and without PDF rendering, with its
+    /// attestation published under `root` and never among the project's
+    /// verified directories.
+    Refutation {
+        /// The directory the run publishes its verified directory under.
+        root: &'a Utf8Path,
+        /// The negation of each claim, which the attestation names (§22.9).
+        negations: &'a BTreeMap<crate::verify::refute::Claim, crate::verify::refute::Negation>,
+    },
 }
 
 impl Part<'_> {
@@ -73,7 +84,7 @@ impl Part<'_> {
     #[must_use]
     pub fn plan(&self) -> Option<&Plan> {
         match self {
-            Self::Whole => None,
+            Self::Whole | Self::Refutation { .. } => None,
             Self::Shard { plan, .. } | Self::Join { plan, .. } => Some(plan),
         }
     }
@@ -82,7 +93,7 @@ impl Part<'_> {
     #[must_use]
     pub fn inputs(&self) -> &[Utf8PathBuf] {
         match self {
-            Self::Whole => &[],
+            Self::Whole | Self::Refutation { .. } => &[],
             Self::Shard { imports, .. } => imports,
             Self::Join { parts, .. } => parts,
         }
@@ -91,7 +102,10 @@ impl Part<'_> {
     /// Does this part publish a verified directory?
     #[must_use]
     pub fn publishes(&self) -> bool {
-        matches!(self, Self::Whole | Self::Join { .. })
+        matches!(
+            self,
+            Self::Whole | Self::Join { .. } | Self::Refutation { .. }
+        )
     }
 
     /// Is a module one this part elaborates?

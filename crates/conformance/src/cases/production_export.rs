@@ -826,7 +826,7 @@ pub fn run(id: &str) {
                     .iter()
                     .map(|d| d.id.as_str())
                     .collect::<Vec<_>>(),
-                ["rust-core", "rust-std", "ts-std"]
+                ["js-std", "rust-core", "rust-std", "ts-std"]
             );
             let recompute = |value: &serde_json::Value| {
                 let mut body = value.clone();
@@ -1312,6 +1312,9 @@ pub fn run(id: &str) {
                 (&["spec"], Some(serde_json::json!("lexlean/attestation/3"))),
                 (&["status"], None),
                 (&["status"], Some(serde_json::json!("unverified"))),
+                // §22.14: what a refutation run verified is a negation, so
+                // its attestation is no evidence for a bundle.
+                (&["status"], Some(serde_json::json!("refutation"))),
             ];
             for (path, value) in attestation_tampers {
                 let what = format!("hash-correct attestation {} = {value:?}", path.join("."));

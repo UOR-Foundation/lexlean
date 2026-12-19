@@ -18,6 +18,38 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- The host lanes of CI gain two, `printer` (the part `bootstrap-print`, BS-06) and `reader` (the parts
+  `bootstrap-semantic-read` and `bootstrap-core-read`, BS-37 and BS-40), taken from `print` and `validate`:
+  on the Intel host BS-06 ran 3 h 33 min beside 23 other cases and the lane was cut at its 240-minute
+  bound with 16 cases unrun, and `validate` ended 7 minutes under it. No case, assertion or bound changes.
+- The conformance harnesses give rustc a 256 MiB stack, up from 64 MiB: on the macOS 15.8.3 Intel
+  runner image rustc stopped with SIGBUS deep in its parser's recursion on the generated harnesses of
+  `BS-38`, `BS-39` and `SL-05`, so the Intel lanes failed. No output changes.
+- When Lean rejects a closed `decide` claim, `verify` states the claim's negation, generated from
+  its IR, and verifies it in a run of its own (`VR-24`, `LLV7019`, §22.14). The claim is refuted
+  only when that run verified; otherwise it is uncertain, with the reason. Whether a claim is
+  refuted depends only on the claim and what it depends on. A claim in a module that imports a
+  failed one is not checked. A refutation's attestation has the
+  status `refutation`, never `verified`, and names each negation with its statement (§22.9).
+  Only language 1.2 refutes. Its compiler-semantics ID moves, so a lock made before needs
+  `lexlean lock`; a project of any language locked by 0.4.7 or earlier needs that for 0.5.0.
+- `verify` answers for every theorem of a project that checks (`VR-24`, §20.6): proved, refuted,
+  uncertain, not attested, or not checked, each with its reason. The JSON result has them as `answers`;
+  human mode writes a line to stderr for each claim that is not proved. A project edited while it is
+  verified refutes nothing. Diagnostics, their codes, and exit codes are as before.
+- `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
+  §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
+  with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or
+  Bun loads a projected `src/index.js` with no build step. It is projected uncertified, as `ts-std`
+  is: `production build` refuses it with `LLC0203`. Node.js runs every committed calculus fixture to
+  the interpreter's outcome, the production example's theorems, and the argument refusals.
+- A browser app is a `js-std` root of the type `Option S -> View::Event -> S * List View::Request`
+  over the new standard-library module `LexLeanStd.View` (§17.22, `CL-57`). Its package carries
+  `src/browser.js`, one runner stated line by line in `language/js-1.2/JsBrowser.lex.tex`: it keeps
+  the state, patches the page from each `render`, feeds DOM events back as `handler`, and carries out
+  `post`, `accept`, `listen`, `broadcast`, `log` and `fetch`. A fetch reaches only an origin the step
+  accepted, and comes back as `progress` for each part received and `fetched` with the status and the
+  body; a refused or failed one is `fetched` with status 0. It decides nothing; the app is its step.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.

@@ -12,10 +12,12 @@ use crate::api::{
     command_result_json, BuildRequest, CheckRequest, CleanResult, CommandIds, Engine,
     FormatRequest, LockRequest, Selection, VerifyRequest,
 };
+use crate::artifact::canonical_json::Json;
 use crate::code;
 use crate::config::{is_module_segment, is_project_name, LexiconSource, Limits, ProjectConfig};
 use crate::diagnostic::Diagnostic;
 use crate::error::LexLeanError;
+use crate::verify::answers::{Answer, ClaimAnswer};
 
 /// The diagnostic output modes (§20.6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -523,6 +525,50 @@ struct Outcome {
     /// `lexlean/lean-modules/1` document for `lean-modules`, and the
     /// documents of `build --stdout` and `fmt --stdout` (§23.4).
     document: Option<Vec<u8>>,
+    /// For `verify`, what it establishes of each claim (§20.6): `None` inside
+    /// when the run ended before the project was checked.
+    answers: Option<Option<Vec<ClaimAnswer>>>,
+}
+
+/// The `answers` member of the command result (§20.6).
+fn answers_json(answers: &[ClaimAnswer]) -> Json {
+    Json::Arr(
+        answers
+            .iter()
+            .map(|answer| {
+                Json::object(vec![
+                    ("module", Json::Str(answer.module.clone())),
+                    ("claim", Json::Str(answer.claim.clone())),
+                    ("answer", Json::Str(answer.answer.as_str().to_owned())),
+                    ("reason", Json::Str(answer.reason.clone())),
+                ])
+            })
+            .collect(),
+    )
+}
+
+/// The answers in human mode: one line on stderr for each claim that is not
+/// proved, after the diagnostics (§23.7).
+fn print_human_answers(stderr: &mut dyn Write, answers: Option<&[ClaimAnswer]>) {
+    let Some(answers) = answers else {
+        let _ = writeln!(
+            stderr,
+            "no claim was checked: the run ended before the project was checked"
+        );
+        return;
+    };
+    for answer in answers {
+        if answer.answer != Answer::Proved {
+            let _ = writeln!(
+                stderr,
+                "{}: `{}` of `{}`: {}",
+                answer.answer.as_str(),
+                answer.claim,
+                answer.module,
+                answer.reason
+            );
+        }
+    }
 }
 
 /// Emit a finished command's result in the selected mode and return the
@@ -552,10 +598,12 @@ fn emit(
             &outcome.ids,
             outcome.explanation.as_deref(),
         );
+        if let (Some(Some(answers)), Json::Obj(members)) = (&outcome.answers, &mut json) {
+            members.insert("answers".to_owned(), answers_json(answers));
+        }
         if json_mode.explain {
             // One entry for each distinct code reported, the text `explain`
             // prints for it: a caller repairs from one result (§20.6).
-            use crate::artifact::canonical_json::Json;
             let codes: BTreeSet<&str> = diagnostics
                 .iter()
                 .map(|diagnostic| diagnostic.code.as_str())
@@ -583,6 +631,9 @@ fn emit(
         }
         if let Some(error) = &error {
             print_human_diagnostics(stderr, error, palette(color));
+        }
+        if let Some(answers) = &outcome.answers {
+            print_human_answers(stderr, answers.as_deref());
         }
     }
     exit_code
@@ -1771,7 +1822,11 @@ fn run_request(
         CommandKind::Production { .. } => "production",
     };
 
-    let mut outcome = Outcome::default();
+    let mut outcome = Outcome {
+        // A run that ends before the project is checked says so.
+        answers: matches!(command, CommandKind::Verify { .. }).then_some(None),
+        ..Outcome::default()
+    };
     let result: Result<(), LexLeanError> = (|| match command {
         CommandKind::Explain { code: requested } => match explain_text(&requested) {
             Some(text) => {
@@ -1932,9 +1987,11 @@ fn run_request(
                     Ok(())
                 }
                 CommandKind::Verify { all, inputs } => {
-                    let result = engine.verify(VerifyRequest {
+                    let (result, answers) = engine.verify_answered(&VerifyRequest {
                         selection: selection_from(all, inputs)?,
-                    })?;
+                    });
+                    outcome.answers = Some(answers);
+                    let result = result?;
                     outcome.modules = result.units.keys().cloned().collect();
                     outcome.ids.source_id = Some(result.source_id);
                     outcome.ids.semantic_id = Some(result.semantic_id);

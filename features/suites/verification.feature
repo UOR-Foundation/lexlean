@@ -169,3 +169,12 @@ Feature: verification
     And a shard whose plan elaborates a module before its imports, and a join that is handed one shard too few, are refused
     And a join reading a part whose toolchain addresses name another lake is refused
     And a join reading a replay record whose executable digest is not its own leanchecker's is refused
+
+  @VR-24 @build
+  Scenario: A whole verification of a language-1.2 project that fails because Lean rejected a closed `decide` claim verifies the compiler's negation of that claim in a run that holds only the claims it negates and what they depend on, published under `<build_root>/refutations/` and never under `verified/`, and reports the claim refuted (LLV7019) only when its negation verified, naming the negation, its attestation, and its observed axioms; whether a claim is refuted depends only on the claim and what it depends on; an open claim, a claim proved otherwise, or a claim whose negation did not verify stays uncertain (LLV7002), the last with its own reason, and an author's own opposite theorem never counts as a refutation; and the result of a `verify` whose project checks gives every theorem the author wrote exactly one answer with its reason: proved, refuted, uncertain, not attested, or not checked, where uncertain is the answer whenever the run leaves no evidence for another.
+    Given a natural-number model with a true closed claim and a false closed claim, both proved by decide
+    When it is verified
+    Then the false claim is reported refuted with LLV7019, naming the negation the compiler stated and the refutation's attestation, which is published under refutations, says that it is a refutation, and holds the negation to an allow policy over the claim's axioms, and the project has no verified directory
+    And the false claim is refuted beside a false open claim, a true claim its tactic rejects, another false closed claim, or an author's own opposite theorem, and an open claim is not refuted
+    And a claim whose negation cannot verify, or that depends on a declaration that fails, stays LLV7002 with its own reason, and the claims beside it are refuted
+    And every true claim of a corpus of 60 closed claims verifies, and the opposite of every one is refuted; and each theorem has one answer, which is proved only when the attestation states it and refuted only when its negation verified: not when Lean dies, reaches a limit, or cannot start, when the replay refuses a module, when an import fails, or when the sources change during the run

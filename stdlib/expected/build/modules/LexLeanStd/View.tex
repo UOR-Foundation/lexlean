@@ -1,0 +1,31 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\begin{document}
+\section*{Semantic declarations}
+\subsection*{\texttt{Attribute}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Constructor \texttt{attribute}: \texttt{(String, String)}.\par
+\noindent Constructor \texttt{on}: \texttt{(String, Nat)}.\par
+\subsection*{\texttt{Node}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Constructor \texttt{element}: \texttt{(String, List (Attribute), List (Node))}.\par
+\noindent Constructor \texttt{text}: \texttt{(String)}.\par
+\subsection*{\texttt{Request}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Constructor \texttt{render}: \texttt{(Node)}.\par
+\noindent Constructor \texttt{post}: \texttt{(String, String, ByteArray)}.\par
+\noindent Constructor \texttt{accept}: \texttt{(String)}.\par
+\noindent Constructor \texttt{listen}: \texttt{(String)}.\par
+\noindent Constructor \texttt{broadcast}: \texttt{(String, ByteArray)}.\par
+\noindent Constructor \texttt{log}: \texttt{(String)}.\par
+\noindent Constructor \texttt{fetch}: \texttt{(String, String, String, ByteArray)}.\par
+\subsection*{\texttt{Event}}
+\noindent Kind: \texttt{inductive}.\par
+\noindent Constructor \texttt{start}: \texttt{()}.\par
+\noindent Constructor \texttt{handler}: \texttt{(Nat, String)}.\par
+\noindent Constructor \texttt{message}: \texttt{(String, ByteArray)}.\par
+\noindent Constructor \texttt{broadcast}: \texttt{(String, ByteArray)}.\par
+\noindent Constructor \texttt{fetched}: \texttt{(String, Nat, ByteArray)}.\par
+\noindent Constructor \texttt{progress}: \texttt{(String, Nat, Nat)}.\par
+\end{document}
