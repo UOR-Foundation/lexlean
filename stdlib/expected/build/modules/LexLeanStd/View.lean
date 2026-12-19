@@ -21,11 +21,14 @@ public inductive Request where
   | listen (_ : String)
   | broadcast (_ : String) (_ : ByteArray)
   | log (_ : String)
+  | fetch (_ : String) (_ : String) (_ : String) (_ : ByteArray)
 
 public inductive Event where
   | start
   | handler (_ : Nat) (_ : String)
   | message (_ : String) (_ : ByteArray)
   | broadcast (_ : String) (_ : ByteArray)
+  | fetched (_ : String) (_ : Nat) (_ : ByteArray)
+  | progress (_ : String) (_ : Nat) (_ : Nat)
 
 end LexLeanStd.View

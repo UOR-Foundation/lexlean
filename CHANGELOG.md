@@ -47,7 +47,9 @@ and Unreleased holds what has landed since.
   over the new standard-library module `LexLeanStd.View` (§17.22, `CL-57`). Its package carries
   `src/browser.js`, one runner stated line by line in `language/js-1.2/JsBrowser.lex.tex`: it keeps
   the state, patches the page from each `render`, feeds DOM events back as `handler`, and carries out
-  `post`, `accept`, `listen`, `broadcast` and `log`. It decides nothing; the app is its step.
+  `post`, `accept`, `listen`, `broadcast`, `log` and `fetch`. A fetch reaches only an origin the step
+  accepted, and comes back as `progress` for each part received and `fetched` with the status and the
+  body; a refused or failed one is `fetched` with status 0. It decides nothing; the app is its step.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
