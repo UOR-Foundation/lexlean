@@ -5,10 +5,12 @@ revision-bound contracts here, never grant approvals through index prose.
 
 ## Architecture owner register
 
-These are proposed scopes recovered from the current source tree, not accepted
-owner assignments. CODEOWNERS identifies @afflom for review visibility but does
-not establish scoped decision authority. Coverage is NOT_ESTABLISHED pending
-owner confirmation. SPEC.md remains the normative implementation contract.
+Repository-local ownership: primary @afflom; secondary @Knapp-Kevin, per
+[owner direction](https://github.com/UOR-Foundation/lexlean/issues/530#issuecomment-7737006291). See [governance](../GOVERNANCE.md)
+for amendment and independent-review routing. These are proposed technical
+scopes recovered from the current source tree, not separate scoped domain
+appointments. Coverage remains NOT_ESTABLISHED pending domain confirmation.
+SPEC.md remains the normative implementation contract.
 
 | Domain | Owner | Status | Paths | Record |
 | --- | --- | --- | --- | --- |
@@ -38,6 +40,7 @@ authority; none appoints an owner or creates a new approval.
 - [JavaScript as a language target, and one generated browser runner](adr/ADR-0006-js-std-target.md) (accepted 2026-12-14; decision record for #728)
 - [Runtime laws that multiplication by a factor keeps the order](adr/ADR-0007-multiplication-order-laws.md) (accepted 2026-12-14; decision record for #731)
 - [rust-std reads a list's contiguous run in one step](adr/ADR-0008-rust-std-list-run.md) (accepted 2026-12-14; decision record for #729)
+- [verify gives every claim an answer](adr/ADR-0009-claim-answers.md) (proposed 2026-12-19; decision record for #740)
 
 [Repository-wide outstanding work](architecture/outstanding-work.md) maps all 108 issues and the remaining 15 PRs, complementing the 41-PR campaign record.
 [Foundation governance alignment](architecture/foundation-governance-alignment.md) binds the active organizational policy and identifies local discrepancies through #530.

@@ -18,6 +18,7 @@ pub use bootstrap::perf as bootstrap_perf;
 mod calculus;
 mod certification;
 mod ci_impact;
+mod claim_answers;
 mod cli_api;
 mod collections_model;
 mod configuration_lock;

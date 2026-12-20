@@ -29,10 +29,14 @@ and Unreleased holds what has landed since.
   its IR, and verifies it in a run of its own (`VR-24`, `LLV7019`, §22.14). The claim is refuted
   only when that run verified; otherwise it is uncertain, with the reason. Whether a claim is
   refuted depends only on the claim and what it depends on. A claim in a module that imports a
-  failed one gets no answer until that module is repaired. A refutation's attestation has the
+  failed one is not checked. A refutation's attestation has the
   status `refutation`, never `verified`, and names each negation with its statement (§22.9).
   Only language 1.2 refutes. Its compiler-semantics ID moves, so a lock made before needs
   `lexlean lock`; a project of any language locked by 0.4.7 or earlier needs that for 0.5.0.
+- `verify` answers for every theorem of a project that checks (`VR-24`, §20.6): proved, refuted,
+  uncertain, not attested, or not checked, each with its reason. The JSON result has them as `answers`;
+  human mode writes a line to stderr for each claim that is not proved. A project edited while it is
+  verified refutes nothing. Diagnostics, their codes, and exit codes are as before.
 - `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
   §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
   with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or
@@ -43,7 +47,9 @@ and Unreleased holds what has landed since.
   over the new standard-library module `LexLeanStd.View` (§17.22, `CL-57`). Its package carries
   `src/browser.js`, one runner stated line by line in `language/js-1.2/JsBrowser.lex.tex`: it keeps
   the state, patches the page from each `render`, feeds DOM events back as `handler`, and carries out
-  `post`, `accept`, `listen`, `broadcast` and `log`. It decides nothing; the app is its step.
+  `post`, `accept`, `listen`, `broadcast`, `log` and `fetch`. A fetch reaches only an origin the step
+  accepted, and comes back as `progress` for each part received and `fetched` with the status and the
+  body; a refused or failed one is `fetched` with status 0. It decides nothing; the app is its step.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
