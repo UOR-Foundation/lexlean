@@ -1,0 +1,30 @@
+\begin{lexlean}{CRefinesNarrowU}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{CoreSpec}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: u8_add_widened_no_wrap,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inU8 left) = true) -> (((CoreSpec::inU8 right) = true) -> ((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = false))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inU8, CoreSpec::intWithin]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: u16_add_widened_no_wrap,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inU16 left) = true) -> (((CoreSpec::inU16 right) = true) -> ((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = false))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inU16, CoreSpec::intWithin]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: u32_add_widened_no_wrap,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inU32 left) = true) -> (((CoreSpec::inU32 right) = true) -> ((prim less_than (18446744073709551615 : Int) (prim subtract left (prim negate right : Int) : Int) : Bool) = false))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inU32, CoreSpec::intWithin]},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

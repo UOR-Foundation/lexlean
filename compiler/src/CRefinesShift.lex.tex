@@ -1,0 +1,69 @@
+\begin{lexlean}{CRefinesShift}
+\useglossary{lexlean.std.nat@1.2.0}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: shift_count_defined_8,
+  parameters: [count : Nat],
+  statement: (((prim subtract count (prim multiply (prim quotient count 8 0 : Nat) 8 : Nat) : Nat) <? 8) = true),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_count_exact_8,
+  parameters: [count : Nat],
+  statement: (((count <? 8) = true) -> ((prim subtract count (prim multiply (prim quotient count 8 0 : Nat) 8 : Nat) : Nat) = count)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_count_defined_16,
+  parameters: [count : Nat],
+  statement: (((prim subtract count (prim multiply (prim quotient count 16 0 : Nat) 16 : Nat) : Nat) <? 16) = true),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_count_exact_16,
+  parameters: [count : Nat],
+  statement: (((count <? 16) = true) -> ((prim subtract count (prim multiply (prim quotient count 16 0 : Nat) 16 : Nat) : Nat) = count)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_count_defined_32,
+  parameters: [count : Nat],
+  statement: (((prim subtract count (prim multiply (prim quotient count 32 0 : Nat) 32 : Nat) : Nat) <? 32) = true),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_count_exact_32,
+  parameters: [count : Nat],
+  statement: (((count <? 32) = true) -> ((prim subtract count (prim multiply (prim quotient count 32 0 : Nat) 32 : Nat) : Nat) = count)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_count_defined_64,
+  parameters: [count : Nat],
+  statement: (((prim subtract count (prim multiply (prim quotient count 64 0 : Nat) 64 : Nat) : Nat) <? 64) = true),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: shift_count_exact_64,
+  parameters: [count : Nat],
+  statement: (((count <? 64) = true) -> ((prim subtract count (prim multiply (prim quotient count 64 0 : Nat) 64 : Nat) : Nat) = count)),
+  proof: linear_arithmetic{},
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

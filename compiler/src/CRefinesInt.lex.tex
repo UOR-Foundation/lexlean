@@ -1,0 +1,129 @@
+\begin{lexlean}{CRefinesInt}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{CoreSpec}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: addFits,
+  parameters: [left : Int, right : Int],
+  result: Bool,
+  body: (if (prim less_than (0 : Int) right : Bool) then (not (prim less_than (prim subtract (9223372036854775807 : Int) right : Int) left : Bool)) else (not (prim less_than left (prim subtract (prim negate (9223372036854775808 : Int) : Int) right : Int) : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: subFits,
+  parameters: [left : Int, right : Int],
+  result: Bool,
+  body: (if (prim less_than right (0 : Int) : Bool) then (not (prim less_than (prim subtract (9223372036854775807 : Int) (prim negate right : Int) : Int) left : Bool)) else (not (prim less_than left (prim subtract (prim negate (9223372036854775808 : Int) : Int) (prim negate right : Int) : Int) : Bool))),
+  axioms: [propext],
+  executable: true
+}
+
+definition{
+  name: negFits,
+  parameters: [number : Int],
+  result: Bool,
+  body: (prim less_than (prim negate (9223372036854775808 : Int) : Int) number : Bool),
+  axioms: [propext],
+  executable: true
+}
+
+theorem{
+  name: int_add_fits_complete,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inInt64 left) = true) -> (((CoreSpec::inInt64 right) = true) -> (((CoreSpec::inInt64 (prim subtract left (prim negate right : Int) : Int)) = true) -> ((addFits left right) = true)))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, addFits]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_add_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inInt64 left) = true) -> (((CoreSpec::inInt64 right) = true) -> (((addFits left right) = true) -> ((CoreSpec::inInt64 (prim subtract left (prim negate right : Int) : Int)) = true)))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, addFits]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_add_guard_max_defined,
+  parameters: [right : Int],
+  statement: (((CoreSpec::inInt64 right) = true) -> (((prim less_than (0 : Int) right : Bool) = true) -> ((CoreSpec::inInt64 (prim subtract (9223372036854775807 : Int) right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_add_guard_min_defined,
+  parameters: [right : Int],
+  statement: (((CoreSpec::inInt64 right) = true) -> (((prim less_than (0 : Int) right : Bool) = false) -> ((CoreSpec::inInt64 (prim subtract (prim negate (9223372036854775808 : Int) : Int) right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_add_spec_some,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inInt64 left) = true) -> (((CoreSpec::inInt64 right) = true) -> (((addFits left right) = true) -> ((CoreSpec::intAdd left right) = (ctor Option.some [Int] (prim subtract left (prim negate right : Int) : Int)))))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intAdd, CoreSpec::intChecked, CoreSpec::intWithin, addFits]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_add_spec_none,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inInt64 left) = true) -> (((CoreSpec::inInt64 right) = true) -> (((addFits left right) = false) -> ((CoreSpec::intAdd left right) = (ctor Option.none [Int]))))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intAdd, CoreSpec::intChecked, CoreSpec::intWithin, addFits]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_sub_fits_complete,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inInt64 left) = true) -> (((CoreSpec::inInt64 right) = true) -> (((CoreSpec::inInt64 (prim subtract left right : Int)) = true) -> ((subFits left right) = true)))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, subFits]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_sub_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inInt64 left) = true) -> (((CoreSpec::inInt64 right) = true) -> (((subFits left right) = true) -> ((CoreSpec::inInt64 (prim subtract left right : Int)) = true)))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, subFits]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_sub_guard_max_defined,
+  parameters: [right : Int],
+  statement: (((CoreSpec::inInt64 right) = true) -> (((prim less_than right (0 : Int) : Bool) = true) -> ((CoreSpec::inInt64 (prim subtract (9223372036854775807 : Int) (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_sub_guard_min_defined,
+  parameters: [right : Int],
+  statement: (((CoreSpec::inInt64 right) = true) -> (((prim less_than right (0 : Int) : Bool) = false) -> ((CoreSpec::inInt64 (prim subtract (prim negate (9223372036854775808 : Int) : Int) (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: int_neg_fits_complete,
+  parameters: [number : Int],
+  statement: (((CoreSpec::inInt64 number) = true) -> (((CoreSpec::inInt64 (prim negate number : Int)) = true) -> ((negFits number) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, negFits]},
+  axioms: [Quot.sound, propext]
+}
+
+theorem{
+  name: int_neg_defined,
+  parameters: [number : Int],
+  statement: (((CoreSpec::inInt64 number) = true) -> (((negFits number) = true) -> ((CoreSpec::inInt64 (prim negate number : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inInt64, CoreSpec::intWithin, negFits]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

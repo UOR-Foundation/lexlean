@@ -1,0 +1,78 @@
+\begin{lexlean}{CRefinesNarrowS}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{CoreSpec}
+\title{Natural number addition}
+\begin{semanticmodule}
+theorem{
+  name: i8_add_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inI8 left) = true) -> (((CoreSpec::inI8 right) = true) -> ((CoreSpec::inInt64 (prim subtract left (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI8, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i8_sub_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inI8 left) = true) -> (((CoreSpec::inI8 right) = true) -> ((CoreSpec::inInt64 (prim subtract left right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI8, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i8_neg_widened_defined,
+  parameters: [number : Int],
+  statement: (((CoreSpec::inI8 number) = true) -> ((CoreSpec::inInt64 (prim negate number : Int)) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI8, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i16_add_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inI16 left) = true) -> (((CoreSpec::inI16 right) = true) -> ((CoreSpec::inInt64 (prim subtract left (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI16, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i16_sub_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inI16 left) = true) -> (((CoreSpec::inI16 right) = true) -> ((CoreSpec::inInt64 (prim subtract left right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI16, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i16_neg_widened_defined,
+  parameters: [number : Int],
+  statement: (((CoreSpec::inI16 number) = true) -> ((CoreSpec::inInt64 (prim negate number : Int)) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI16, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i32_add_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inI32 left) = true) -> (((CoreSpec::inI32 right) = true) -> ((CoreSpec::inInt64 (prim subtract left (prim negate right : Int) : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI32, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i32_sub_widened_defined,
+  parameters: [left : Int, right : Int],
+  statement: (((CoreSpec::inI32 left) = true) -> (((CoreSpec::inI32 right) = true) -> ((CoreSpec::inInt64 (prim subtract left right : Int)) = true))),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI32, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+
+theorem{
+  name: i32_neg_widened_defined,
+  parameters: [number : Int],
+  statement: (((CoreSpec::inI32 number) = true) -> ((CoreSpec::inInt64 (prim negate number : Int)) = true)),
+  proof: linear_arithmetic{definitions: [CoreSpec::inI32, CoreSpec::inInt64, CoreSpec::intWithin]},
+  axioms: [Classical.choice, Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}
