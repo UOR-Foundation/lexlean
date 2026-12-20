@@ -552,13 +552,22 @@ class Element extends Base {
 }
 const doc = { createElement: (t) => new Element(doc, t), createTextNode: (d) => new Text(doc, d) };
 const show = (n) => n.nodeType === 3 ? JSON.stringify(n.data) : "<" + n.localName + [...n.attrs].map(([k, v]) => " " + k + "=" + JSON.stringify(v)).join("") + ">" + n.childNodes.map(show).join("") + "</" + n.localName + ">";
-const posted = [], logs = [], windowListeners = new Map();
+const posted = [], logs = [], fetched = [], windowListeners = new Map();
 const host = {
   console: { log: (l) => logs.push(l), error: (l) => logs.push("error: " + l) },
   BroadcastChannel,
   parent: { postMessage: (d, o) => posted.push(o + " " + new TextDecoder().decode(d)) },
   addEventListener: (n, f) => windowListeners.set(n, f),
   removeEventListener: (n) => windowListeners.delete(n),
+  fetch: async (url, init) => {
+    fetched.push(url + " " + init.method + " " + (init.body ? new TextDecoder().decode(init.body) : "-"));
+    const parts = [new TextEncoder().encode("he"), new TextEncoder().encode("llo")];
+    return {
+      status: 200,
+      headers: { get: (n) => (n === "content-length" ? "5" : null) },
+      body: { getReader: () => ({ read: async () => (parts.length > 0 ? { done: false, value: parts.shift() } : { done: true }) }) },
+    };
+  },
 };
 const heard = [];
 const peer = new BroadcastChannel("counts");
@@ -591,6 +600,12 @@ check("broadcast_sent", heard.join("|") === "1");
 peer.postMessage(new TextEncoder().encode("from peer"));
 await tick();
 check("broadcast_received", main.childNodes[4].data === "from peer" && input.getAttribute("value") === "from peer" && input.value === "from peer");
+const before = logs.length;
+main.fire("focus");
+check("fetch_unaccepted_origin_refused", logs.slice(before).join("|") === "fetched b 0 " && !fetched.some((f) => f.includes("other.test")));
+await tick();
+check("fetch_sent", fetched.join("|") === "https://parent.test/ POST ask");
+check("fetch_progress_and_answer", logs.slice(before).join("|") === "fetched b 0 |progress a 2 of 5|progress a 5 of 5|fetched a 200 hello");
 add.fire("click");
 big.fire("click");
 check("overflow_stops", logs[logs.length - 1].startsWith("error: ") && main.childNodes[3].data === "1");
@@ -604,7 +619,8 @@ for (const [name, ok] of checks) console.log(name + (ok ? " ok" : " FAILED"));
 
 /// `CL-57`: a browser app's package carries the runner, and the runner serves
 /// the app's step on a page: it renders, patches in place, feeds events back,
-/// carries out the messaging requests, and stops at an overflow.
+/// carries out the messaging requests, fetches only from an accepted origin
+/// with its progress, and stops at an overflow.
 pub(crate) fn browser() {
     let source = js::browser_text().expect("the runner");
     assert!(
@@ -669,7 +685,7 @@ pub(crate) fn browser() {
     std::fs::write(work.path().join("page.mjs"), PAGE).expect("the page");
     let printed = node(work.path(), "page.mjs");
     let lines: Vec<&str> = printed.lines().collect();
-    assert_eq!(lines.len(), 14, "CL-57: every check printed: {printed}");
+    assert_eq!(lines.len(), 17, "CL-57: every check printed: {printed}");
     assert!(
         lines.iter().all(|line| line.ends_with(" ok")),
         "CL-57: {printed}"

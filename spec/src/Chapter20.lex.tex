@@ -472,6 +472,20 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
+    arguments: [
+      (cons "The result of a `verify` whose project checks has one more member, `answers`: one object for each theorem the author wrote (semantic, document, and core), sorted by module and then in source order, with exactly the members `module`, `claim`, `answer`, and `reason`. A theorem the compiler generates is not listed. `answer` is one of five words. `proved`: the attestation this run published states the theorem. `refuted`: the negation of the theorem, as the compiler states it, verified over the same sources (§22.14). `not attested`: Lean reported nothing against the theorem, and the project has no attestation that states it, because something else failed or its own axiom policy refuses it. `not checked`: Lean gave no result on its module, since the run ended before that module or Lean could not be run on it. `uncertain`: anything else, so that where the run leaves no evidence for another answer, that is the answer. A theorem is `uncertain` in particular when Lean rejected it or a declaration it depends on, when Lean is not known to have read its module to the end, when the replay did not pass a module it rests on, and when the axiom audit failed. No answer says that a theorem is false except `refuted`, and none that it holds except `proved`. `reason` is one line of text. The member is absent when the project does not check, and from every other command (`VR-24`)." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0037,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
     arguments: [(cons "---" (nil String))],
     constructor: DocRows::Item.para,
     type_arguments: []

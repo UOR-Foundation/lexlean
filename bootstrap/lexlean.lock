@@ -1,6 +1,6 @@
 spec = "lexlean/lock/4"
 language = "1.2"
-compiler_semantics = "blake3:36cb83e78814c62149cbd48f8eb7382fa08d95f10a5d17e6282c19eb90dd89c6"
+compiler_semantics = "blake3:33c3e4f365e29abb4d13affbf86185d5f5368406685d724c28d695e13d9e98f7"
 project_config_kappa = "blake3:1d0f81748ac18bcbc910284abefbefe8ebd4c6c0b4efda6e4e3fcea936c3d30c"
 lean_toolchain = "leanprover/lean4:v4.32.2"
 
@@ -52,6 +52,6 @@ version = "1.0.0"
 kind = "path"
 source = "stdlib"
 module_prefix = "LexLeanStd"
-tree_kappa = "blake3:2cd9edbf12297a8ca105e2f20f18d294143cef238c30b6ecc338b2b608b7701a"
+tree_kappa = "blake3:ccb4e334304f764d8eded3e535bec6ae4819b9e4e406e2cbf93bc8fa7544e76f"
 manifest_kappa = "blake3:398fa706aa7c118627d3253d441ad415c45600e9fd4015f243d4d05621263da2"
 imports = []

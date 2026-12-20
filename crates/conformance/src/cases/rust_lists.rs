@@ -19,7 +19,7 @@ const IMPORTED: [&str; 2] = ["RustMemory", "TargetSyntax"];
 
 /// Each law with the functions its statement must be about: a theorem of the
 /// right name that states another function is refused.
-const LAWS: [(&str, &[&str]); 53] = [
+const LAWS: [(&str, &[&str]); 56] = [
     (
         "push_run_abs",
         &["flagPick", "absRun", "put", "lessThan", "size"],
@@ -77,9 +77,18 @@ const LAWS: [(&str, &[&str]); 53] = [
         "cons_view",
         &["view", "consWorld", "aloneOn", "inPlace", "flagPick"],
     ),
+    ("copy_run_abs", &["absRun", "copyRun"]),
+    ("walk_at", &["runWalk", "absRun", "bufAt"]),
+    ("snoc_top", &["bufAt", "storeSnoc", "storeLen"]),
     ("cons_shared_view", &["view", "sharedCons", "absHandle"]),
-    ("cons_shared_store", &["storeOf", "sharedCons"]),
-    ("cons_held_store", &["storeOf", "consWorld"]),
+    (
+        "cons_shared_store",
+        &["storeOf", "sharedCons", "storeSnoc", "copyBuf"],
+    ),
+    (
+        "cons_held_store",
+        &["storeOf", "consWorld", "storeSnoc", "copyBuf"],
+    ),
     (
         "inplace_view",
         &[
