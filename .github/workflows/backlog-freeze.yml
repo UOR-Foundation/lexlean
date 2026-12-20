@@ -1,0 +1,37 @@
+name: Backlog freeze
+on:
+  issues:
+    types: [opened, reopened, closed]
+  issue_comment:
+    types: [created, edited, deleted]
+  pull_request_target:
+    types: [opened, reopened, synchronize, closed, edited, ready_for_review]
+  workflow_run:
+    workflows: [ci]
+    types: [requested]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */3 * * *'
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  statuses: write
+jobs:
+  reconcile:
+    if: >-
+      github.repository == 'UOR-Foundation/lexlean' &&
+      (github.event_name != 'issue_comment' ||
+       startsWith(github.event.comment.body, '/backlog-') ||
+       github.event.action != 'created')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - run: python3 -I .github/scripts/backlog_freeze.py
+        env:
+          GH_TOKEN: ${{ github.token }}
