@@ -14,8 +14,8 @@ on:
     - cron: '23 */3 * * *'
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
+  issues: read
+  pull-requests: read
   statuses: write
 jobs:
   reconcile:

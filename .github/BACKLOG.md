@@ -6,11 +6,9 @@ is verified. These rules apply to maintainers too.
 
 The frozen cohort at 2026-12-20 19:42:50 UTC has 116 issues and 51 PRs.
 Each ID retires permanently on closure. Reopening cannot replenish the cohort.
-New issues and unadmitted new PRs close automatically. Existing PRs remain open
-for revision. Work on an existing branch where possible. For a replacement PR,
-arrange review on the original thread first. The maintainer can admit the closed
-submission and reopen it. Approved delivery PRs and explicit emergencies are
-tracked outside the frozen cohort, so the raw GitHub count can differ.
+New issues cannot authorize development. All PRs require scope admission.
+Open submissions are preserved, so raw GitHub counts can exceed the ceiling.
+The ratchet limits eligible backlog identities, not the number of submissions.
 
 Give the target ID, existing acceptance criteria, implementation and test evidence.
 An independent maintainer or administrator checks the diff for unrelated scope
@@ -18,7 +16,7 @@ and posts one plain comment with full current commit IDs and a substantive reaso
 
     /backlog-admit #719 HEAD_SHA BASE_SHA acceptance criteria and evidence reviewed
 
-For urgent regressions use the following on the PR, or omit both SHAs on the issue.
+For urgent regressions use the following on the PR.
 
     /backlog-exception critical HEAD_SHA BASE_SHA impact and rationale for immediate work
 

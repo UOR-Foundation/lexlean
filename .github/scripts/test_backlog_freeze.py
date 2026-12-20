@@ -59,5 +59,4 @@ class Freeze(unittest.TestCase):
                 patch.object(b, "api") as api, patch.dict(b.os.environ, GITHUB_EVENT_PATH="/dev/null"), \
                 patch.object(b.json, "load", return_value={}):
             b.main()
-            api.assert_called_once_with("/issues/742", "PATCH",
-                                        {"state": "closed", "state_reason": "not_planned"})
+            api.assert_not_called()

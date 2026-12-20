@@ -84,18 +84,6 @@ def evaluate(pr, active):
     return allowed
 
 
-def critical_issue(n):
-    for c in reversed(list(pages(f"/issues/{n}/comments"))):
-        body = (c["body"] or "").strip()
-        if not body.startswith("/backlog-") or c["user"]["type"] != "User":
-            continue
-        role = api("/collaborators/" + c["user"]["login"] + "/permission")
-        if role.get("role_name") in ("admin", "maintain") or role.get("permission") == "admin":
-            return (c["created_at"] == c["updated_at"] and c["created_at"] >= START
-                    and bool(re.fullmatch(r"/backlog-exception critical .{20,}", body)))
-    return False
-
-
 def main():
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf8") as stream:
         event = json.load(stream)
@@ -122,24 +110,9 @@ def main():
         if not full and n != requested and not (run and run["head_sha"] == sha):
             continue
         unique = sum(p["head"]["sha"] == sha for p in pulls) == 1
-        passed = evaluate(pr, active if unique else set())
-        if n not in active and not passed and (n in BASELINE or pr["created_at"] > START or
-                any(e["event"] == "reopened" and e["created_at"] >= START
-                    for e in pages(f"/issues/{n}/events"))):
-            # Close reversibly. The branch, comments and evidence remain intact.
-            current = api(f"/pulls/{n}")
-            if current["head"]["sha"] == sha and current["state"] == "open":
-                api(f"/pulls/{n}", "PATCH", {"state": "closed"})
-    for row in rows:
-        n = row["number"]
-        if "pull_request" in row or n in active or (not full and n != requested):
-            continue
-        if n not in BASELINE and row["created_at"] <= START and not any(
-                e["event"] == "reopened" and e["created_at"] >= START
-                for e in pages(f"/issues/{n}/events")):
-            continue
-        if not critical_issue(n):
-            api(f"/issues/{n}", "PATCH", {"state": "closed", "state_reason": "not_planned"})
+        evaluate(pr, active if unique else set())
+    if full:
+        print("Outside frozen cohort (not self-authorizing):", sorted(opened - active))
 
 
 if __name__ == "__main__":
