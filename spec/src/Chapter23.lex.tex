@@ -882,7 +882,7 @@ definition{
   result: DocRows::Item,
   body: constructor{
     arguments: [
-      (cons "- successful summaries to stdout;" (cons "- diagnostics to stderr;" (cons "- no progress spinner in noninteractive mode;" (cons "- paths project-relative where possible." (nil String)))))
+      (cons "- successful summaries to stdout;" (cons "- diagnostics to stderr, and after them, for `verify`, one line for each theorem that is not proved, or one sentence when the project does not check (§20.6);" (cons "- no progress spinner in noninteractive mode;" (cons "- paths project-relative where possible." (nil String)))))
     ],
     constructor: DocRows::Item.para,
     type_arguments: []

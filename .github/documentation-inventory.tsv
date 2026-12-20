@@ -13,6 +13,7 @@
 #                                          added or deleted under the controls
 #                                          of SPEC.md §9.4
 #   logo       the two logos               documentation route, in place
+#   banner     canonical README artwork (PNG/WebP); full gate only
 #   generated  written from spec/src                         the full gate
 #   contract   normative or evidence: AGENTS.md, VERIFICATION.md
 #   release    read by the cut and the release
@@ -43,6 +44,8 @@ generated	SPEC.md	written from spec/src by validate-model --write (NS-02, NS-05)
 contract	VERIFICATION.md	the evidence and falsifiability record cases and the release stage read; audit-source-authority, audit-deferral
 logo	assets/lexlean-logo.png	honesty: audit-documentation (README.md's image resolves, DOCUMENTATION_IMAGES holds its type); documentation: RP-03; not packaged
 logo	assets/lexlean-logo.svg	honesty: audit-documentation (README.md's image resolves, DOCUMENTATION_IMAGES holds its type); documentation: RP-03; not packaged
+banner	assets/readme-banner.png	README.md picture fallback; inventory checker validates committed PNG signature; full gate only
+banner	assets/readme-banner.webp	README.md picture source; inventory checker validates committed WebP RIFF header; full gate only
 fixture	bootstrap/PERFORMANCE.md	the bootstrap project's documentation; bootstrap cases read it (packages.rs, perf.rs); audit-errors scans its Markdown
 fixture	bootstrap/README.md	the bootstrap project's documentation; bootstrap cases read it (packages.rs, perf.rs); audit-errors scans its Markdown
 fixture	bootstrap/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare
@@ -62,6 +65,7 @@ contract	docs/adr/ADR-0005-proof-blocks.md	architecture recovery and authority e
 contract	docs/adr/ADR-0006-js-std-target.md	accepted decision record for a language target; full gate
 contract	docs/adr/ADR-0007-multiplication-order-laws.md	accepted decision record for runtime laws; full gate
 contract	docs/adr/ADR-0008-rust-std-list-run.md	accepted decision record for a runtime model change; full gate
+contract	docs/adr/ADR-0009-claim-answers.md	proposed decision record for verify's claim answers; full gate
 contract	docs/architecture/campaign-reconciliation.md	architecture recovery evidence and proposed campaign disposition; full gate
 contract	docs/architecture/decision-reconciliation.md	architecture decision recovery and authority evidence; full gate
 contract	docs/architecture/foundation-governance-alignment.md	architecture recovery and authority evidence; full gate

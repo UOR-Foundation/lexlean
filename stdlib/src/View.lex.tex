@@ -29,7 +29,8 @@ inductive{
     {name: accept, fields: [String]},
     {name: listen, fields: [String]},
     {name: broadcast, fields: [String, Bytes]},
-    {name: log, fields: [String]}
+    {name: log, fields: [String]},
+    {name: fetch, fields: [String, String, String, Bytes]}
   ]
 }
 
@@ -41,7 +42,9 @@ inductive{
     {name: start, fields: []},
     {name: handler, fields: [Nat, String]},
     {name: message, fields: [String, Bytes]},
-    {name: broadcast, fields: [String, Bytes]}
+    {name: broadcast, fields: [String, Bytes]},
+    {name: fetched, fields: [String, Nat, Bytes]},
+    {name: progress, fields: [String, Nat, Nat]}
   ]
 }
 \end{semanticmodule}

@@ -18,6 +18,7 @@ use crate::lock::{compute_lock, parse_lock, read_current_lock, Lock};
 use crate::project::Project;
 pub use crate::project::Selection;
 use crate::source::coverage::Coverage;
+use crate::verify::answers::{ClaimAnswer, Evidence};
 
 // The production export contract (§24.7): the stable façade through which a
 // consumer compiles production roots to certified Rust packages and replays
@@ -27,6 +28,9 @@ pub mod production;
 // The migration of a language-1.1 project to language 1.2 (§17.12): one
 // function beside the stable engine, which keeps its seven entry points.
 pub mod migrate;
+
+/// Why nothing is refuted of a project that changed under its verification.
+const SOURCES_CHANGED: &str = "the project's sources changed while it was being verified";
 
 /// The stable engine (§24.1).
 pub struct Engine {
@@ -1923,16 +1927,30 @@ impl Engine {
 
     /// Verify a selection through the complete fixed pipeline (§22).
     pub fn verify(&self, request: VerifyRequest) -> Result<VerifiedProject, LexLeanError> {
-        self.bound("verify", self.verify_inner(&request))
+        self.verify_answered(&request).0
     }
 
-    fn verify_inner(&self, request: &VerifyRequest) -> Result<VerifiedProject, LexLeanError> {
-        match self.verify_part_inner(request, &crate::verify::Part::Whole)? {
-            VerifyPartOutcome::Verified(verified) => Ok(verified),
-            VerifyPartOutcome::Shard { .. } => Err(host_failure(
-                "the whole verification published no verified directory".to_owned(),
-            )),
-        }
+    /// [`Engine::verify`], with the answer of every claim (§20.6): `None` when
+    /// the run ended before the project was checked. The answers are taken
+    /// before `limits.max_diagnostics` cuts the failure's diagnostics. It is
+    /// not a method of §24.1; the CLI is its one other caller.
+    pub(crate) fn verify_answered(
+        &self,
+        request: &VerifyRequest,
+    ) -> (
+        Result<VerifiedProject, LexLeanError>,
+        Option<Vec<ClaimAnswer>>,
+    ) {
+        let mut answers = None;
+        let result = self
+            .verify_part_observed(request, &crate::verify::Part::Whole, &mut answers)
+            .and_then(|outcome| match outcome {
+                VerifyPartOutcome::Verified(verified) => Ok(verified),
+                VerifyPartOutcome::Shard { .. } => Err(host_failure(
+                    "the whole verification published no verified directory".to_owned(),
+                )),
+            });
+        (self.bound("verify", result), answers)
     }
 
     fn verify_part_inner(
@@ -1940,6 +1958,18 @@ impl Engine {
         request: &VerifyRequest,
         part: &crate::verify::Part<'_>,
     ) -> Result<VerifyPartOutcome, LexLeanError> {
+        self.verify_part_observed(request, part, &mut None)
+    }
+
+    /// Verify `part`, and state in `answers` what the run establishes of each
+    /// claim (§20.6), once the project is checked.
+    fn verify_part_observed(
+        &self,
+        request: &VerifyRequest,
+        part: &crate::verify::Part<'_>,
+        answers: &mut Option<Vec<ClaimAnswer>>,
+    ) -> Result<VerifyPartOutcome, LexLeanError> {
+        use crate::verify::{answers as answering, refute};
         // The operational settings (§22.11, §22.12) are resolved before any
         // work, so that a malformed width is refused without a build having
         // been published, and they are handed to the verifier whole: nothing
@@ -1947,6 +1977,62 @@ impl Engine {
         let operational = crate::verify::operational::Operational::from_environment()
             .map_err(LexLeanError::from_diagnostic)?;
         let (mut checked, lock) = self.checked(&request.selection)?;
+        // Now: what follows releases the places of the declarations.
+        let claims = self.deep(|| answering::Claims::of(&checked));
+        let mut evidence = answering::Evidence::default();
+        let mut verdicts = refute::Verdicts::new();
+        let result = self.verify_checked(
+            request,
+            part,
+            &operational,
+            &mut checked,
+            &lock,
+            &mut evidence,
+            &mut verdicts,
+        );
+        if let Err(error) = &result {
+            if evidence.cause.is_empty() {
+                evidence.cause = answering::cause(error);
+            }
+        }
+        let open = evidence
+            .stopped
+            .as_ref()
+            .map_or_else(Vec::new, |(module, _)| claims.semantic_theorems(module));
+        let relations = answering::Relations {
+            imports: refute::import_closures(&checked),
+            // Without them, a claim is taken to depend on its whole module.
+            needs: self
+                .deep(|| refute::needs(&checked, &open, &claims.refused(&evidence)))
+                .unwrap_or_default(),
+        };
+        *answers = Some(answering::answers(
+            &claims, &relations, &evidence, &verdicts,
+        ));
+        result
+    }
+
+    /// Run `work`, which reads the declarations of a checked project, on the
+    /// stack its check had: the caller's may be too small for their nesting.
+    fn deep<T: Send>(&self, work: impl FnOnce() -> T + Send) -> T {
+        crate::on_stack(
+            self.project.config.limits.compile_stack_plan().stack_bytes,
+            work,
+        )
+    }
+
+    /// [`Self::verify_part_observed`], after the check.
+    #[allow(clippy::too_many_arguments)]
+    fn verify_checked(
+        &self,
+        request: &VerifyRequest,
+        part: &crate::verify::Part<'_>,
+        operational: &crate::verify::operational::Operational,
+        checked: &mut CheckedProject,
+        lock: &Lock,
+        evidence: &mut Evidence,
+        verdicts: &mut crate::verify::refute::Verdicts,
+    ) -> Result<VerifyPartOutcome, LexLeanError> {
         // A project with a production root is certified, which needs the
         // native library; a build without it refuses here, before a build is
         // rendered or published (§8.4), not partway through verification.
@@ -1959,7 +2045,7 @@ impl Engine {
             crate::production::preserve::require_library()
                 .map_err(LexLeanError::from_diagnostic)?;
         }
-        let mut rendered = render_build(&self.project, &checked)?;
+        let mut rendered = render_build(&self.project, checked)?;
         // Rendering is the last consumer of parser atoms,
         // declaration-origin tables, visibility sets, and the core
         // expression DAG. Diagnostics during verification use the frozen
@@ -1983,17 +2069,28 @@ impl Engine {
         publish_build_locked(&self.project, &rendered, &guard)?;
         let outcome = match crate::verify::run_part(
             &self.project,
-            &lock,
-            &checked,
+            lock,
+            checked,
             &mut rendered,
-            &operational,
+            operational,
             part,
+            evidence,
         ) {
             Ok(outcome) => outcome,
             // §22.14: only the whole verification refutes; a part has no
             // whole outcome to state a refutation against.
             Err(error) if matches!(part, crate::verify::Part::Whole) => {
-                return Err(self.refute(request, &lock, &operational, &rendered, error));
+                evidence.cause = crate::verify::answers::cause(&error);
+                return Err(self.refute(
+                    request,
+                    lock,
+                    operational,
+                    &rendered,
+                    error,
+                    checked.source_id,
+                    evidence,
+                    verdicts,
+                ));
             }
             Err(error) => return Err(error),
         };
@@ -2037,6 +2134,11 @@ impl Engine {
     /// every negation verifies. A group whose run fails is split in two, down
     /// to single claims, so that what is said of a claim never depends on
     /// another claim or on anything else the project holds.
+    ///
+    /// Every run here checks the project again, and a check whose source ID is
+    /// not `source`, the one that was verified, refutes nothing: the project
+    /// changed while it was being verified.
+    #[allow(clippy::too_many_arguments)]
     fn refute(
         &self,
         request: &VerifyRequest,
@@ -2044,35 +2146,48 @@ impl Engine {
         operational: &crate::verify::operational::Operational,
         failed: &RenderedBuild,
         error: LexLeanError,
+        source: Kappa,
+        evidence: &mut Evidence,
+        verdicts: &mut crate::verify::refute::Verdicts,
     ) -> LexLeanError {
         use crate::verify::refute;
         // The attestation of a language before 1.2 is a frozen shape that
         // states only `verified` (§22.9), so it cannot record a refutation.
-        if self.project.config.language != crate::LANGUAGE_1_2
-            || !error
-                .diagnostics
-                .iter()
-                .any(|diagnostic| diagnostic.code == code!("LLV7002"))
+        if self.project.config.language != crate::LANGUAGE_1_2 {
+            evidence.unrefuted =
+                Some("a project of a language before 1.2 cannot record a refutation".to_owned());
+            return error;
+        }
+        if !error
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == code!("LLV7002"))
         {
             return error;
         }
-        let Ok((checked, _)) = self.checked(&request.selection) else {
-            return error;
+        let checked = match self.checked(&request.selection) {
+            Ok((checked, _)) if checked.source_id == source => checked,
+            _ => {
+                evidence.unrefuted = Some(SOURCES_CHANGED.to_owned());
+                return error;
+            }
         };
-        let claims = refute::candidates(&checked, failed, &error.diagnostics);
+        let claims = self.deep(|| refute::candidates(&checked, failed, &error.diagnostics));
         if claims.is_empty() {
             return error;
         }
-        let Ok(blocked) = crate::on_stack(
-            self.project.config.limits.compile_stack_plan().stack_bytes,
-            || refute::blocked(&checked, failed, &claims, &error.diagnostics),
-        ) else {
+        let Ok(blocked) =
+            self.deep(|| refute::blocked(&checked, failed, &claims, &error.diagnostics))
+        else {
+            evidence.unrefuted =
+                Some("what the rejected claims depend on could not be read".to_owned());
             return error;
         };
-        let mut verdicts: refute::Verdicts = blocked
-            .into_iter()
-            .map(|(claim, reason)| (claim, Err(reason)))
-            .collect();
+        verdicts.extend(
+            blocked
+                .into_iter()
+                .map(|(claim, reason)| (claim, Err(reason))),
+        );
         let open: Vec<refute::Claim> = claims
             .into_iter()
             .filter(|claim| !verdicts.contains_key(claim))
@@ -2083,7 +2198,7 @@ impl Engine {
             vec![open]
         };
         while let Some(mut group) = groups.pop() {
-            match self.refutation_run(request, lock, operational, &group) {
+            match self.refutation_run(request, lock, operational, &group, source) {
                 Ok(refutations) => verdicts.extend(
                     refutations
                         .into_iter()
@@ -2096,7 +2211,8 @@ impl Engine {
                         group.extend(groups.drain(..).flatten());
                     }
                     for claim in group {
-                        let reason = refute::reason(&checked, failed, &claim, &failure);
+                        let reason =
+                            self.deep(|| refute::reason(&checked, failed, &claim, &failure));
                         verdicts.insert(claim, Err(reason));
                     }
                 }
@@ -2107,7 +2223,7 @@ impl Engine {
                 }
             }
         }
-        refute::report(error, &checked, failed, &verdicts)
+        self.deep(|| refute::report(error, &checked, failed, verdicts))
     }
 
     /// One refutation run (§22.14): a fresh check of the project, narrowed to
@@ -2119,6 +2235,7 @@ impl Engine {
         lock: &Lock,
         operational: &crate::verify::operational::Operational,
         claims: &[crate::verify::refute::Claim],
+        source: Kappa,
     ) -> Result<
         Vec<(
             crate::verify::refute::Claim,
@@ -2127,12 +2244,19 @@ impl Engine {
         LexLeanError,
     > {
         use crate::verify::refute;
-        let (mut copy, _) = self.checked(&request.selection)?;
-        crate::on_stack(
-            self.project.config.limits.compile_stack_plan().stack_bytes,
-            || refute::narrow(&mut copy, claims),
-        )
-        .map_err(LexLeanError::from_diagnostic)?;
+        let mut copy = match self.checked(&request.selection) {
+            Ok((copy, _)) if copy.source_id == source => copy,
+            // Changed, also when it no longer checks. A failure that is no
+            // claim's (`refute::outside`): it ends the splitting.
+            _ => {
+                return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+                    code!("LLB6003"),
+                    SOURCES_CHANGED,
+                )));
+            }
+        };
+        self.deep(|| refute::narrow(&mut copy, claims))
+            .map_err(LexLeanError::from_diagnostic)?;
         let mut negated = render_build(&self.project, &copy)?;
         let negations =
             refute::negations(&negated, claims).map_err(LexLeanError::from_diagnostic)?;
@@ -2147,6 +2271,7 @@ impl Engine {
                 root: &root,
                 negations: &negations,
             },
+            &mut Evidence::default(),
         )?;
         let crate::verify::PartOutcome::Verified(verified) = outcome else {
             return Err(LexLeanError::from_diagnostic(Diagnostic::new(

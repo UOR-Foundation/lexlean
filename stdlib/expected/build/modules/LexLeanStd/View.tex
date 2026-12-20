@@ -19,10 +19,13 @@
 \noindent Constructor \texttt{listen}: \texttt{(String)}.\par
 \noindent Constructor \texttt{broadcast}: \texttt{(String, ByteArray)}.\par
 \noindent Constructor \texttt{log}: \texttt{(String)}.\par
+\noindent Constructor \texttt{fetch}: \texttt{(String, String, String, ByteArray)}.\par
 \subsection*{\texttt{Event}}
 \noindent Kind: \texttt{inductive}.\par
 \noindent Constructor \texttt{start}: \texttt{()}.\par
 \noindent Constructor \texttt{handler}: \texttt{(Nat, String)}.\par
 \noindent Constructor \texttt{message}: \texttt{(String, ByteArray)}.\par
 \noindent Constructor \texttt{broadcast}: \texttt{(String, ByteArray)}.\par
+\noindent Constructor \texttt{fetched}: \texttt{(String, Nat, ByteArray)}.\par
+\noindent Constructor \texttt{progress}: \texttt{(String, Nat, Nat)}.\par
 \end{document}
