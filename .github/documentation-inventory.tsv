@@ -65,6 +65,7 @@ contract	docs/adr/ADR-0005-proof-blocks.md	architecture recovery and authority e
 contract	docs/adr/ADR-0006-js-std-target.md	accepted decision record for a language target; full gate
 contract	docs/adr/ADR-0007-multiplication-order-laws.md	accepted decision record for runtime laws; full gate
 contract	docs/adr/ADR-0008-rust-std-list-run.md	accepted decision record for a runtime model change; full gate
+contract	docs/adr/ADR-0744-release-format-repair.md	accepted scoped format repair for #733; full gate
 contract	docs/architecture/campaign-reconciliation.md	architecture recovery evidence and proposed campaign disposition; full gate
 contract	docs/architecture/decision-reconciliation.md	architecture decision recovery and authority evidence; full gate
 contract	docs/architecture/foundation-governance-alignment.md	architecture recovery and authority evidence; full gate
