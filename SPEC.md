@@ -8744,7 +8744,7 @@ the remaining slices is in the consumers. Certificate B's lookup rows
 a 64 KiB multiple, 3,473,408.
 
 `BS-07` holds the four roots to the oracle. On every host the rendered
-packages, compiled by the pinned rustc, run 1,392 vectors (417 per root: the
+packages, compiled by the pinned rustc, run the same vectors (417 per root: the
 committed target programs, the 22 programs of the rules of the analysis, the
 programs of the corpora of `BS-04` that the checker accepts); on the normative
 host the evaluator agrees on the 307 of them of at most 300 nodes and on 150
