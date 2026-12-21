@@ -1,6 +1,0 @@
-name = "PrismAtlasClaim"
-version = "0.1.0"
-defaultTargets = ["PrismAtlasClaim"]
-
-[[lean_lib]]
-name = "PrismAtlasClaim"

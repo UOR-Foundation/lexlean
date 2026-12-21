@@ -2,6 +2,8 @@
 
 The historical Prism project uses LexLean language 1.2 and its original lock. The native [UOR Atlas example](../../examples/uor-atlas/) uses a different graph. The two have separate verification commands. No language-model training or experiment is part of this import.
 
+The [original 53 files](https://github.com/UOR-Foundation/lexlean/tree/bdcd3abca66ab286dc3b77d897f7c73d98b9c1bd/research/atlas-core/app) are preserved in Git history and packaged as `app.tar.gz` for shallow checkouts. The current compiler considers 22 of the historical modules noncanonical under AU-04. This is a versioned input to the historical toolchain, not native product source. The replay checks the archive digest and extracted Git tree before executing the compiler.
+
 ## Reproduce the result
 
 From a committed checkout with Node.js 22 or later and npm, run `sh research/atlas-core/replay.sh` from the repository root. The script exports this project to a disposable directory and uses prism-code 0.11.8 for check, build and verify. The check requires 167 declared and verified theorems in 24 modules with no diagnostics. The pinned tool verifies this historical format. A migration to the current native compiler would require separate qualification.
