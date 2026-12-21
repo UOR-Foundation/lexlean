@@ -1,0 +1,22 @@
+name: Atlas import authoring qualification
+on:
+  push:
+    branches: [consolidation/qualify-atlas-5c354fc]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5c354fc4ebe146a6bbf061f69a534fe8178cdd5c
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Check the full authoring surface at the Atlas PR head
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 5c354fc4ebe146a6bbf061f69a534fe8178cdd5c
+          cargo test --locked -p repo-conformance --test conformance conformance_au_04 -- --exact | tee "$RUNNER_TEMP/result"
+          grep -F 'test conformance_au_04 ... ok' "$RUNNER_TEMP/result"
