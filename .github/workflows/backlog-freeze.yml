@@ -4,10 +4,8 @@ on:
     types: [opened, reopened, closed]
   issue_comment:
     types: [created, edited, deleted]
-  pull_request_target:
-    types: [opened, reopened, synchronize, closed, edited, ready_for_review]
   workflow_run:
-    workflows: [ci]
+    workflows: [ci, Backlog inventory signal]
     types: [requested]
   workflow_dispatch:
   schedule:
@@ -30,7 +28,8 @@ jobs:
     concurrency:
       group: >-
         backlog-${{ (github.event.action == 'closed' || github.event_name == 'schedule' ||
-        github.event_name == 'workflow_dispatch') && 'inventory' || github.run_id }}
+        github.event_name == 'workflow_dispatch' ||
+        github.event.workflow_run.name == 'Backlog inventory signal') && 'inventory' || github.run_id }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
