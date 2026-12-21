@@ -1,0 +1,35 @@
+name: Publish verified Atlas Core ancestry
+on:
+  push:
+    branches: [consolidation/publish-atlas-bdcd3ab]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: consolidation/atlas-core-import
+          fetch-depth: 0
+      - name: Verify and fast-forward only the reviewed Atlas staging branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=607a451d95cf6e57e8556c3aff1cc77ce89bfbf3
+          src=9db108c96dfb058d91d5581ee0728ebc83803eed
+          fold=bdcd3abca66ab286dc3b77d897f7c73d98b9c1bd
+          test "$(git rev-parse HEAD)" = "$stage"
+          git fetch --no-tags https://github.com/UOR-Foundation/atlas-core.git refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = "$src"
+          cd "$GITHUB_WORKSPACE"
+          printf '%s' 'IyB2MiBnaXQgYnVuZGxlCi05ZGIxMDhjOTZkZmIwNThkOTFkNTU4MWVlMDcyOGViYzgzODAzZWVkIGRvY3M6IHBvaW50IHRvIExleExlYW4ncyBBdGxhcyBtb2RlbCBiZWZvcmUgYXJjaGl2aW5nCi02MDdhNDUxZDk1Y2Y2ZTU3ZTg1NTZjM2FmZjFjYzc3Y2U4OWJmYmYzIFJlc3RvcmUgQXRsYXMgbW9kZWwgcmVwbGF5IGlucHV0cyBhbmQgc2VwYXJhdGUgaGlzdG9yaWNhbCBQcmlzbSBxdWFsaWZpY2F0aW9uIGZyb20gbmF0aXZlIGV4YW1wbGVzIFtza2lwIGNpXQpiZGNkM2FiY2E2NmFiMjg2ZGMzYjc3ZDg5N2Y3YzczZDk4YjljMWJkIHJlZnMvaGVhZHMvY29uc29saWRhdGlvbi9hdGxhcy1jb3JlLWhpc3RvcnkKClBBQ0sAAAACAAAAAZYTeJyVjbtOxDAURPt8xe1p7Dh+SQiB+AF6ROF7PVYikvXK9q7g7wkNPdOcZs7MaABxtJFTLAKf1LI4+Jl1MM4al7Nakp0zMxszXVPDZZBTPi1W52ilOFiPYK0Tk0rRIt4LQuTC5a8fM2sVJLpcWNmQo87WBg0oPwewBBOUAfKUbmOtjV5rxhc9yi+e9yppX2sfT6R99CFo5yM9qDOT1OPYxsA/lOmtoaPdQS9jT/0UG2jd+qjtm8p5PlbQHW0rGzId595O/cYdg97753Yl2T6mH7LGYLXpDW5Ag6HC5ZAf1Fl0Sbgkyh0FEg==' | base64 -d > "$RUNNER_TEMP/atlas.bundle"
+          echo "0487c8c9f86af62de813ef9e36af3ea8e2d75b1f45f623dbe98cb2d7f4b0538b  $RUNNER_TEMP/atlas.bundle" | sha256sum -c -
+          git bundle verify "$RUNNER_TEMP/atlas.bundle"
+          git fetch "$RUNNER_TEMP/atlas.bundle" refs/heads/consolidation/atlas-core-history
+          test "$(git rev-parse FETCH_HEAD)" = "$fold"
+          test "$(git show -s --format=%P "$fold")" = "$stage $src"
+          git diff --quiet "$stage" "$fold"
+          git diff --quiet "$src:prism-init/atlas-claim/app" "$fold:research/atlas-core/app"
+          git push origin "$fold:refs/heads/consolidation/atlas-core-import"
