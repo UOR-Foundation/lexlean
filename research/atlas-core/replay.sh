@@ -15,10 +15,12 @@ const step = process.argv[2]
 const report = JSON.parse(require('node:fs').readFileSync(step + '.json', 'utf8'))
 assert.equal(report.ok, true)
 assert.equal(report.command, step)
-if (step === 'check') {
-  assert.deepEqual(report.diagnostics, [])
-  const s = report.summary
-  assert.deepEqual([s.modulesChecked,s.theoremsDeclared,s.theoremsVerified], [24,167,167])
+assert.deepEqual(report.diagnostics, [])
+const s = report.summary
+assert.deepEqual([s.modulesChecked, s.theoremsDeclared, s.theoremsVerified], [24, 167, 167])
+if (step !== 'check') {
+  assert.deepEqual([s.vectorsPassed, s.vectorsTotal], [1, 1])
+  assert.equal(s.address, 'blake3:14c3fe8078c9091cdf0aa2eded3756c621e993bce41a88cbab5c14bf1dde18df')
 }
 console.log(step, report.summary)
 JS
