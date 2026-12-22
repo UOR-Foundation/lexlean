@@ -98,7 +98,11 @@ def main():
         raise ValueError("inconsistent inventory")
     pulls = list(pages("/pulls?state=open"))
     active = opened & BASELINE
-    full = not (requested or run) or event.get("action") == "closed"
+    # A closed PR may no longer appear in the run's PR list. Re-read live
+    # inventory for metadata signals, including base changes. Never trust a
+    # signal workflow's artifacts, code or assertion of approval.
+    full = (not (requested or run) or event.get("action") == "closed" or
+            bool(run and run.get("name") == "Backlog inventory signal"))
     if full:
         active = {n for n in active if not retired(n)}
         print("Remaining ceiling", len(active & ISSUES), len(active & PULLS))

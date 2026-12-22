@@ -17,6 +17,9 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- Update `serde`, `serde_core` and `serde_derive` to 1.0.230 so the offline
+  downstream consumer in `SM-16` can resolve a non-yanked release. Align
+  `serde_json` with the 1.0.157 version on the release branches.
 - Diagnostics carry machine-applicable repairs (SPEC.md §20.7, `PF-25`,
   `PF-27`, `VR-24`, `VR-25`; no new diagnostic code; every language identity
   moves, because the diagnostic schema is in each digest). A repair is a
