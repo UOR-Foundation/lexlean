@@ -78,7 +78,7 @@ set -euo pipefail
 
 inventory_path=.github/documentation-inventory.tsv
 # The classes of the inventory; a row of any other is a malformed inventory.
-inventory_classes=' readme guide logo generated contract release license ci authority compiled fixture '
+inventory_classes=' readme guide logo banner generated contract release license ci authority compiled fixture '
 rows_file=${LEXLEAN_CI_ROWS:-.github/vv-rows.json}
 repo=${REPO:-}
 
