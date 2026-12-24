@@ -120,6 +120,14 @@ pub fn check_downstream_snapshot_api() {
             repo_root().join("crates/lexlean").as_str()
         );
         std::fs::write(temp.path().join("Cargo.toml"), manifest).expect("manifest");
+        // The workspace's lock, so the crate resolves to the versions the
+        // repository pins. With no lock Cargo takes the newest of each, and a
+        // version yanked upstream then stops the offline resolution.
+        std::fs::copy(
+            repo_root().join("Cargo.lock").as_std_path(),
+            temp.path().join("Cargo.lock"),
+        )
+        .expect("the workspace lock");
         std::fs::write(
             temp.path().join("src/lib.rs"),
             r#"use lexlean::{

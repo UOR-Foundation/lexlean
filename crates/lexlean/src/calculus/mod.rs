@@ -16,6 +16,7 @@
 pub mod check;
 pub mod imperative;
 pub mod interp;
+pub mod js;
 pub mod language;
 pub mod library;
 pub mod realization;

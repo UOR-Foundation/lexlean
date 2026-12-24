@@ -18,6 +18,17 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
+  §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
+  with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or
+  Bun loads a projected `src/index.js` with no build step. It is projected uncertified, as `ts-std`
+  is: `production build` refuses it with `LLC0203`. Node.js runs every committed calculus fixture to
+  the interpreter's outcome, the production example's theorems, and the argument refusals.
+- A browser app is a `js-std` root of the type `Option S -> View::Event -> S * List View::Request`
+  over the new standard-library module `LexLeanStd.View` (§17.22, `CL-57`). Its package carries
+  `src/browser.js`, one runner stated line by line in `language/js-1.2/JsBrowser.lex.tex`: it keeps
+  the state, patches the page from each `render`, feeds DOM events back as `handler`, and carries out
+  `post`, `accept`, `listen`, `broadcast` and `log`. It decides nothing; the app is its step.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
