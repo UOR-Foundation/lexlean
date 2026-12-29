@@ -22,9 +22,24 @@ class AdmissionTests(unittest.TestCase):
         e = dict(self.e, pr=2, impact="functional")
         e["approvals"] = [dict(self.e["approvals"][0], pr=2)]
         self.assertFalse(admit(self.p,e)[0])
-        self.p["intake_exceptions"] = {"2": dict(status="accepted", base=e["base"], head=e["head"], decision=e["decision"])}
+        self.p["intake_exceptions"] = {"2": dict(status="accepted", decision=e["decision"])}
         self.assertTrue(admit(self.p,e)[0])
-        self.p["intake_exceptions"]["2"]["head"] = "d"*40
+        # The exact base and head stay bound by the independent approval.
+        for key in ("base","head"):
+            with self.subTest(moved=key):
+                self.assertFalse(admit(self.p,dict(e,**{key:"d"*40}))[0])
+        self.assertFalse(admit(self.p,dict(e,approvals=[]))[0])
+        self.assertFalse(admit(self.p,dict(e,author="owner"))[0])
+        for exception in (dict(status="accepted", decision="d"*40), dict(status="proposed", decision=e["decision"]),
+                          dict(status="accepted"), dict(status="accepted", decision=e["decision"], base=e["base"]), "accepted", None):
+            with self.subTest(exception=exception):
+                self.p["intake_exceptions"]["2"] = exception
+                self.assertFalse(admit(self.p,e)[0])
+
+    def test_exception_needs_a_decision(self):
+        e = dict(self.e, pr=2, impact="functional", decision=None)
+        e["approvals"] = [dict(self.e["approvals"][0], pr=2, decision=None)]
+        self.p["intake_exceptions"] = {"2": dict(status="accepted", decision=None)}
         self.assertFalse(admit(self.p,e)[0])
 
     def test_retired_pr_never_reopens_through_approval(self):

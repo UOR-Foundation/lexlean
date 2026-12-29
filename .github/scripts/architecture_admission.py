@@ -20,8 +20,13 @@ def admit(policy, evidence):
         return False, "retired intake identity"
     if number not in policy.get("existing_prs", []):
         exception = policy.get("intake_exceptions", {}).get(str(number))
-        if not isinstance(exception, dict) or exception.get("base") != evidence["base"] or exception.get("head") != evidence["head"] or exception.get("decision") != evidence.get("decision") or exception.get("status") != "accepted":
-            return False, "missing revision-bound intake exception"
+        # The exception is read from the policy on the base commit, so it cannot
+        # name that commit; and where the branch must be current with its base,
+        # landing the exception moves the head it would name. It binds the
+        # canonical decision revision. The base and the head are bound by the
+        # independent approval below, which is required for every such change.
+        if not isinstance(exception, dict) or set(exception) != {"status", "decision"} or exception.get("decision") != evidence.get("decision") or exception.get("status") != "accepted" or not re.fullmatch("[0-9a-f]{40}", str(evidence.get("decision", ""))):
+            return False, "missing decision-bound intake exception"
     if number not in policy.get("existing_prs", []) or evidence.get("impact") != "docs":
         approvals = evidence.get("approvals", [])
         if not any(a.get("state") == "APPROVED" and

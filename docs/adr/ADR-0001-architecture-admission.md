@@ -25,7 +25,10 @@ it reports all changed paths and owner/review gaps against an explicit index
 revision. It never trusts a self-asserted acceptance state.
 
 The eventual required check must use a protected validator/policy, authenticate
-owner approval and bind the decision revision and exact base/head. No
+owner approval and bind the decision revision and exact base/head. The
+approval carries the base and the head: an entry in the policy is read from
+the base commit, so it cannot name that commit, and it binds the decision
+revision only. No
 candidate-controlled status, label or text establishes approval. Do not
 execute untrusted candidate code with credentials. Existing qualification
 and reproducibility are mandatory. No ruleset, owner or security policy change
