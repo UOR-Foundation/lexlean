@@ -35,11 +35,10 @@ const MODULE: &str = "LexLeanBoot.CorePrint";
 const SOURCE: &str = "src/CorePrint.lex.tex";
 const ROOTS: [(&str, &[&str]); 1] = [("printCoreModule", &["allocation", "overflow", "recursion"])];
 
-/// The most a part of a certificate of a root may be, as the row states:
-/// `printCoreModule`'s certificate B measured 5,537,471 bytes with its lookup
-/// rows (SPEC.md §17.17, *Lookups*), past the default; the row's bound
-/// is that size rounded up to a 64 KiB multiple.
-const CERTIFICATE_BUDGET: u64 = 5_570_560;
+/// The most a part of a certificate of a root may be, as the row states.
+/// `printCoreModule` measured 5,895,502 bytes on the reconciled tree;
+/// the bound is the maximum rounded up to a 64 KiB multiple.
+const CERTIFICATE_BUDGET: u64 = 5_898_240;
 /// Committed core modules whose notation is at most this many bytes run under
 /// the evaluator (one in `EVALUATOR_EVERY`); every committed module the reader
 /// of `BS-38`'s case keeps runs under rustc.

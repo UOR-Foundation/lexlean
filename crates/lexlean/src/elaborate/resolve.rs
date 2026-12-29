@@ -11,6 +11,19 @@ pub struct LocalAlloc {
 }
 
 impl LocalAlloc {
+    /// An allocator whose next identity is `next`: one resumed where an
+    /// earlier check of the same modules left it (§23.4).
+    #[must_use]
+    pub fn resumed(next: u64) -> Self {
+        Self { next }
+    }
+
+    /// The identity [`Self::fresh`] gives next.
+    #[must_use]
+    pub fn next(&self) -> u64 {
+        self.next
+    }
+
     /// The next fresh identity.
     pub fn fresh(&mut self) -> LocalId {
         let id = LocalId(self.next);

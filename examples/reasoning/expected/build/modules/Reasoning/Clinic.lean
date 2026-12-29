@@ -104,10 +104,10 @@ public theorem fever_progress (s : Chart) : (Consistent (s) -> ((((Nat.beq ((s).
 
 @[expose] public def Fever.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.beq ((s).fever) (0)) && Reasoning.Clinic.feverish ((s).vitals))
 @[expose] public def Fever.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := 1, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Reasoning.Clinic.Chart)
-@[expose] public def Fever.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Fever.guard (s) then Option.some (Reasoning.Clinic.Fever.conclusion (s)) else Option.none)
-public theorem Fever.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Fever.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Fever.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Fever.guard (s) then (Option.some (Reasoning.Clinic.Fever.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Fever.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Fever.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Fever.guard (s)) (Reasoning.Clinic.Fever.conclusion (s)) (Reasoning.Clinic.fever_sound (s)) (__t))
-public theorem Fever.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Fever.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Fever.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Fever.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Fever.guard (s)) (Reasoning.Clinic.Fever.conclusion (s)) (Reasoning.Clinic.fever_progress (s) llJ) (__t)))
 
 public theorem tachycardia_sound (s : Chart) : ((((Nat.beq ((s).tachycardia) (0)) && tachycardic ((s).vitals)) = true) -> Justified (s) (({ vitals := (s).vitals, fever := (s).fever, tachycardia := 1, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Chart))) := by
@@ -140,10 +140,10 @@ public theorem tachycardia_progress (s : Chart) : (Consistent (s) -> ((((Nat.beq
 
 @[expose] public def Tachycardia.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.beq ((s).tachycardia) (0)) && Reasoning.Clinic.tachycardic ((s).vitals))
 @[expose] public def Tachycardia.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := (s).fever, tachycardia := 1, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Reasoning.Clinic.Chart)
-@[expose] public def Tachycardia.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Tachycardia.guard (s) then Option.some (Reasoning.Clinic.Tachycardia.conclusion (s)) else Option.none)
-public theorem Tachycardia.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Tachycardia.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Tachycardia.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Tachycardia.guard (s) then (Option.some (Reasoning.Clinic.Tachycardia.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Tachycardia.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Tachycardia.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Tachycardia.guard (s)) (Reasoning.Clinic.Tachycardia.conclusion (s)) (Reasoning.Clinic.tachycardia_sound (s)) (__t))
-public theorem Tachycardia.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Tachycardia.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Tachycardia.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Tachycardia.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Tachycardia.guard (s)) (Reasoning.Clinic.Tachycardia.conclusion (s)) (Reasoning.Clinic.tachycardia_progress (s) llJ) (__t)))
 
 public theorem tachypnea_sound (s : Chart) : ((((Nat.beq ((s).tachypnea) (0)) && tachypneic ((s).vitals)) = true) -> Justified (s) (({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := 1, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Chart))) := by
@@ -176,10 +176,10 @@ public theorem tachypnea_progress (s : Chart) : (Consistent (s) -> ((((Nat.beq (
 
 @[expose] public def Tachypnea.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.beq ((s).tachypnea) (0)) && Reasoning.Clinic.tachypneic ((s).vitals))
 @[expose] public def Tachypnea.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := 1, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Reasoning.Clinic.Chart)
-@[expose] public def Tachypnea.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Tachypnea.guard (s) then Option.some (Reasoning.Clinic.Tachypnea.conclusion (s)) else Option.none)
-public theorem Tachypnea.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Tachypnea.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Tachypnea.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Tachypnea.guard (s) then (Option.some (Reasoning.Clinic.Tachypnea.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Tachypnea.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Tachypnea.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Tachypnea.guard (s)) (Reasoning.Clinic.Tachypnea.conclusion (s)) (Reasoning.Clinic.tachypnea_sound (s)) (__t))
-public theorem Tachypnea.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Tachypnea.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Tachypnea.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Tachypnea.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Tachypnea.guard (s)) (Reasoning.Clinic.Tachypnea.conclusion (s)) (Reasoning.Clinic.tachypnea_progress (s) llJ) (__t)))
 
 public theorem leukocytosis_sound (s : Chart) : ((((Nat.beq ((s).leukocytosis) (0)) && leukocytic ((s).vitals)) = true) -> Justified (s) (({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := 1, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Chart))) := by
@@ -212,10 +212,10 @@ public theorem leukocytosis_progress (s : Chart) : (Consistent (s) -> ((((Nat.be
 
 @[expose] public def Leukocytosis.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.beq ((s).leukocytosis) (0)) && Reasoning.Clinic.leukocytic ((s).vitals))
 @[expose] public def Leukocytosis.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := 1, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Reasoning.Clinic.Chart)
-@[expose] public def Leukocytosis.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Leukocytosis.guard (s) then Option.some (Reasoning.Clinic.Leukocytosis.conclusion (s)) else Option.none)
-public theorem Leukocytosis.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Leukocytosis.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Leukocytosis.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Leukocytosis.guard (s) then (Option.some (Reasoning.Clinic.Leukocytosis.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Leukocytosis.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Leukocytosis.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Leukocytosis.guard (s)) (Reasoning.Clinic.Leukocytosis.conclusion (s)) (Reasoning.Clinic.leukocytosis_sound (s)) (__t))
-public theorem Leukocytosis.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Leukocytosis.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Leukocytosis.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Leukocytosis.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Leukocytosis.guard (s)) (Reasoning.Clinic.Leukocytosis.conclusion (s)) (Reasoning.Clinic.leukocytosis_progress (s) llJ) (__t)))
 
 public theorem sirs_sound (s : Chart) : ((((Nat.beq ((s).sirs) (0)) && (Nat.ble (2) (((((s).fever + (s).tachycardia) + (s).tachypnea) + (s).leukocytosis)))) = true) -> Justified (s) (({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := 1, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Chart))) := by
@@ -248,10 +248,10 @@ public theorem sirs_progress (s : Chart) : (Consistent (s) -> ((((Nat.beq ((s).s
 
 @[expose] public def Sirs.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.beq ((s).sirs) (0)) && (Nat.ble (2) (((((s).fever + (s).tachycardia) + (s).tachypnea) + (s).leukocytosis))))
 @[expose] public def Sirs.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := 1, sepsis := (s).sepsis, shock := (s).shock, level := (s).level } : Reasoning.Clinic.Chart)
-@[expose] public def Sirs.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Sirs.guard (s) then Option.some (Reasoning.Clinic.Sirs.conclusion (s)) else Option.none)
-public theorem Sirs.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Sirs.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Sirs.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Sirs.guard (s) then (Option.some (Reasoning.Clinic.Sirs.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Sirs.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Sirs.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Sirs.guard (s)) (Reasoning.Clinic.Sirs.conclusion (s)) (Reasoning.Clinic.sirs_sound (s)) (__t))
-public theorem Sirs.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Sirs.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Sirs.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Sirs.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Sirs.guard (s)) (Reasoning.Clinic.Sirs.conclusion (s)) (Reasoning.Clinic.sirs_progress (s) llJ) (__t)))
 
 public theorem sepsis_sound (s : Chart) : ((((Nat.beq ((s).sepsis) (0)) && ((Nat.beq ((s).sirs) (1)) && (Nat.beq (((s).vitals).infection) (1)))) = true) -> Justified (s) (({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := 1, shock := (s).shock, level := (s).level } : Chart))) := by
@@ -284,10 +284,10 @@ public theorem sepsis_progress (s : Chart) : (Consistent (s) -> ((((Nat.beq ((s)
 
 @[expose] public def Sepsis.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.beq ((s).sepsis) (0)) && ((Nat.beq ((s).sirs) (1)) && (Nat.beq (((s).vitals).infection) (1))))
 @[expose] public def Sepsis.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := 1, shock := (s).shock, level := (s).level } : Reasoning.Clinic.Chart)
-@[expose] public def Sepsis.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Sepsis.guard (s) then Option.some (Reasoning.Clinic.Sepsis.conclusion (s)) else Option.none)
-public theorem Sepsis.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Sepsis.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Sepsis.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Sepsis.guard (s) then (Option.some (Reasoning.Clinic.Sepsis.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Sepsis.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Sepsis.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Sepsis.guard (s)) (Reasoning.Clinic.Sepsis.conclusion (s)) (Reasoning.Clinic.sepsis_sound (s)) (__t))
-public theorem Sepsis.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Sepsis.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Sepsis.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Sepsis.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Sepsis.guard (s)) (Reasoning.Clinic.Sepsis.conclusion (s)) (Reasoning.Clinic.sepsis_progress (s) llJ) (__t)))
 
 public theorem shock_sound (s : Chart) : ((((Nat.beq ((s).shock) (0)) && ((Nat.beq ((s).sepsis) (1)) && hypotensive ((s).vitals))) = true) -> Justified (s) (({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := 1, level := (s).level } : Chart))) := by
@@ -320,10 +320,10 @@ public theorem shock_progress (s : Chart) : (Consistent (s) -> ((((Nat.beq ((s).
 
 @[expose] public def Shock.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.beq ((s).shock) (0)) && ((Nat.beq ((s).sepsis) (1)) && Reasoning.Clinic.hypotensive ((s).vitals)))
 @[expose] public def Shock.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := 1, level := (s).level } : Reasoning.Clinic.Chart)
-@[expose] public def Shock.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Shock.guard (s) then Option.some (Reasoning.Clinic.Shock.conclusion (s)) else Option.none)
-public theorem Shock.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Shock.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Shock.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Shock.guard (s) then (Option.some (Reasoning.Clinic.Shock.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Shock.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Shock.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Shock.guard (s)) (Reasoning.Clinic.Shock.conclusion (s)) (Reasoning.Clinic.shock_sound (s)) (__t))
-public theorem Shock.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Shock.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Shock.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Shock.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Shock.guard (s)) (Reasoning.Clinic.Shock.conclusion (s)) (Reasoning.Clinic.shock_progress (s) llJ) (__t)))
 
 public theorem escalate_sound (s : Chart) : ((((Nat.blt ((s).level) (3)) && (((Nat.beq ((s).level) (0)) && (Nat.beq ((s).sirs) (1))) || (((Nat.beq ((s).level) (1)) && (Nat.beq ((s).sepsis) (1))) || ((Nat.beq ((s).level) (2)) && (Nat.beq ((s).shock) (1)))))) = true) -> Justified (s) (({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := ((s).level + 1) } : Chart))) := by
@@ -356,10 +356,10 @@ public theorem escalate_progress (s : Chart) : (Consistent (s) -> ((((Nat.blt ((
 
 @[expose] public def Escalate.guard (s : Reasoning.Clinic.Chart) : Bool := ((Nat.blt ((s).level) (3)) && (((Nat.beq ((s).level) (0)) && (Nat.beq ((s).sirs) (1))) || (((Nat.beq ((s).level) (1)) && (Nat.beq ((s).sepsis) (1))) || ((Nat.beq ((s).level) (2)) && (Nat.beq ((s).shock) (1))))))
 @[expose] public def Escalate.conclusion (s : Reasoning.Clinic.Chart) : Reasoning.Clinic.Chart := ({ vitals := (s).vitals, fever := (s).fever, tachycardia := (s).tachycardia, tachypnea := (s).tachypnea, leukocytosis := (s).leukocytosis, sirs := (s).sirs, sepsis := (s).sepsis, shock := (s).shock, level := ((s).level + 1) } : Reasoning.Clinic.Chart)
-@[expose] public def Escalate.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Escalate.guard (s) then Option.some (Reasoning.Clinic.Escalate.conclusion (s)) else Option.none)
-public theorem Escalate.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Escalate.apply (s) = Option.some (__t)) -> Reasoning.Clinic.Justified (s) (__t)) :=
+@[expose] public def Escalate.apply (s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (if Reasoning.Clinic.Escalate.guard (s) then (Option.some (Reasoning.Clinic.Escalate.conclusion (s)) : Option (Reasoning.Clinic.Chart)) else (Option.none : Option (Reasoning.Clinic.Chart)))
+public theorem Escalate.apply_sound (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Escalate.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (s) (__t)) :=
   (LexLeanReasoning.guarded ((Reasoning.Clinic.Justified)) (s) (Reasoning.Clinic.Escalate.guard (s)) (Reasoning.Clinic.Escalate.conclusion (s)) (Reasoning.Clinic.escalate_sound (s)) (__t))
-public theorem Escalate.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Escalate.apply (s) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
+public theorem Escalate.apply_progress (s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (s) -> ((Reasoning.Clinic.Escalate.apply (s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (s)))) :=
   (fun llJ => (LexLeanReasoning.guardedRank ((Reasoning.Clinic.Pending)) (s) (Reasoning.Clinic.Escalate.guard (s)) (Reasoning.Clinic.Escalate.conclusion (s)) (Reasoning.Clinic.escalate_progress (s) llJ) (__t)))
 
 @[expose, reducible] public def Indicated (v : Vitals) (r : Nat) : Prop := ((r <= 3) /\ ((Hypotensive (v) /\ (((v).infection = 1) /\ (Febrile (v) /\ Tachycardic (v)))) -> (r = 3)))
@@ -466,27 +466,27 @@ public structure Triage.Ledger where
   frontier : Nat
 @[expose] public def Triage.observe (patient : Reasoning.Clinic.Vitals) : Reasoning.Clinic.Chart := ({ vitals := patient, fever := 0, tachycardia := 0, tachypnea := 0, leukocytosis := 0, sirs := 0, sepsis := 0, shock := 0, level := 0 } : Reasoning.Clinic.Chart)
 @[expose] public def Triage.fire (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Triage.Step) : Option (Reasoning.Clinic.Chart) := (match __step with | Reasoning.Clinic.Triage.Step.Fever => Reasoning.Clinic.Fever.apply (__s) | Reasoning.Clinic.Triage.Step.Tachycardia => Reasoning.Clinic.Tachycardia.apply (__s) | Reasoning.Clinic.Triage.Step.Tachypnea => Reasoning.Clinic.Tachypnea.apply (__s) | Reasoning.Clinic.Triage.Step.Leukocytosis => Reasoning.Clinic.Leukocytosis.apply (__s) | Reasoning.Clinic.Triage.Step.Sirs => Reasoning.Clinic.Sirs.apply (__s) | Reasoning.Clinic.Triage.Step.Sepsis => Reasoning.Clinic.Sepsis.apply (__s) | Reasoning.Clinic.Triage.Step.Shock => Reasoning.Clinic.Shock.apply (__s) | Reasoning.Clinic.Triage.Step.Escalate => Reasoning.Clinic.Escalate.apply (__s))
-@[expose] public def Triage.replay (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) (__step : Reasoning.Clinic.Triage.Step) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (match __acc with | Except.error __e => Except.error (__e) | Except.ok __s => (match Reasoning.Clinic.Triage.fire (__s) (__step) with | Option.none => Except.error (((true, true) : Prod Bool Bool)) | Option.some __t => Except.ok (__t)))
-@[expose] public def Triage.follow (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Triage.Step)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (LexLeanCollections.listFold ((Reasoning.Clinic.Triage.replay)) (Except.ok (Reasoning.Clinic.Triage.observe (patient))) (__trace) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))
-@[expose] public def Triage.extract (chart : Reasoning.Clinic.Chart) : Option (Nat) := Option.some ((chart).level)
-@[expose] public def Triage.accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Option (Nat) := (match Reasoning.Clinic.Triage.extract (__s) with | Option.none => Option.none | Option.some __v => (if Reasoning.Clinic.recommendationCheck (patient) (__v) then Option.some (__v) else Option.none))
-@[expose] public def Triage.answer (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Triage.Step)) : Option (Nat) := (match Reasoning.Clinic.Triage.follow (patient) (__trace) with | Except.ok __s => Reasoning.Clinic.Triage.accept (patient) (__s) | Except.error _ => Option.none)
-@[expose] public def Triage.select (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Triage.Step) := (match (match (match (if Reasoning.Clinic.Fever.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Fever) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Tachycardia.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Tachycardia) else Option.none)) with | Option.some __found => Option.some (__found) | Option.none => (match (if Reasoning.Clinic.Tachypnea.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Tachypnea) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Leukocytosis.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Leukocytosis) else Option.none))) with | Option.some __found => Option.some (__found) | Option.none => (match (match (if Reasoning.Clinic.Sirs.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Sirs) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Sepsis.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Sepsis) else Option.none)) with | Option.some __found => Option.some (__found) | Option.none => (match (if Reasoning.Clinic.Shock.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Shock) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Escalate.guard (__s) then Option.some (Reasoning.Clinic.Triage.Step.Escalate) else Option.none))))
+@[expose] public def Triage.replay (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) (__step : Reasoning.Clinic.Triage.Step) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (match __acc with | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) | Except.ok __s => (match Reasoning.Clinic.Triage.fire (__s) (__step) with | Option.none => (Except.error (((true, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) | Option.some __t => (Except.ok (__t) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))))
+@[expose] public def Triage.follow (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Triage.Step)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (LexLeanCollections.listFold ((Reasoning.Clinic.Triage.replay)) ((Except.ok (Reasoning.Clinic.Triage.observe (patient)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) (__trace) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))
+@[expose] public def Triage.extract (chart : Reasoning.Clinic.Chart) : Option (Nat) := (Option.some ((chart).level) : Option (Nat))
+@[expose] public def Triage.accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Option (Nat) := (match Reasoning.Clinic.Triage.extract (__s) with | Option.none => (Option.none : Option (Nat)) | Option.some __v => (if Reasoning.Clinic.recommendationCheck (patient) (__v) then (Option.some (__v) : Option (Nat)) else (Option.none : Option (Nat))))
+@[expose] public def Triage.answer (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Triage.Step)) : Option (Nat) := (match Reasoning.Clinic.Triage.follow (patient) (__trace) with | Except.ok __s => Reasoning.Clinic.Triage.accept (patient) (__s) | Except.error _ => (Option.none : Option (Nat)))
+@[expose] public def Triage.select (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Triage.Step) := (match (match (match (if Reasoning.Clinic.Fever.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Fever) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Triage.Step)) | Option.none => (if Reasoning.Clinic.Tachycardia.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Tachycardia) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step)))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Triage.Step)) | Option.none => (match (if Reasoning.Clinic.Tachypnea.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Tachypnea) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Triage.Step)) | Option.none => (if Reasoning.Clinic.Leukocytosis.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Leukocytosis) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step))))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Triage.Step)) | Option.none => (match (match (if Reasoning.Clinic.Sirs.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Sirs) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Triage.Step)) | Option.none => (if Reasoning.Clinic.Sepsis.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Sepsis) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step)))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Triage.Step)) | Option.none => (match (if Reasoning.Clinic.Shock.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Shock) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Triage.Step)) | Option.none => (if Reasoning.Clinic.Escalate.guard (__s) then (Option.some (Reasoning.Clinic.Triage.Step.Escalate) : Option (Reasoning.Clinic.Triage.Step)) else (Option.none : Option (Reasoning.Clinic.Triage.Step))))))
 @[expose] public def Triage.attempts (__s : Reasoning.Clinic.Chart) : Nat := ((let __scan6l : (Prod (Bool) (Nat)) := (let __scan2l : (Prod (Bool) (Nat)) := (let __scan0l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Fever.guard (__s), 1); (if (__scan0l).1 then __scan0l else (let __scan0r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Tachycardia.guard (__s), 1); ((__scan0r).1, ((__scan0l).2 + (__scan0r).2))))); (if (__scan2l).1 then __scan2l else (let __scan2r : (Prod (Bool) (Nat)) := (let __scan1l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Tachypnea.guard (__s), 1); (if (__scan1l).1 then __scan1l else (let __scan1r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Leukocytosis.guard (__s), 1); ((__scan1r).1, ((__scan1l).2 + (__scan1r).2))))); ((__scan2r).1, ((__scan2l).2 + (__scan2r).2))))); (if (__scan6l).1 then __scan6l else (let __scan6r : (Prod (Bool) (Nat)) := (let __scan5l : (Prod (Bool) (Nat)) := (let __scan3l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Sirs.guard (__s), 1); (if (__scan3l).1 then __scan3l else (let __scan3r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Sepsis.guard (__s), 1); ((__scan3r).1, ((__scan3l).2 + (__scan3r).2))))); (if (__scan5l).1 then __scan5l else (let __scan5r : (Prod (Bool) (Nat)) := (let __scan4l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Shock.guard (__s), 1); (if (__scan4l).1 then __scan4l else (let __scan4r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Escalate.guard (__s), 1); ((__scan4r).1, ((__scan4l).2 + (__scan4r).2))))); ((__scan5r).1, ((__scan5l).2 + (__scan5r).2))))); ((__scan6r).1, ((__scan6l).2 + (__scan6r).2)))))).2
-@[expose] public def Triage.next (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (match Reasoning.Clinic.Triage.select (__s) with | Option.none => Option.none | Option.some __step => Reasoning.Clinic.Triage.fire (__s) (__step))
+@[expose] public def Triage.next (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (match Reasoning.Clinic.Triage.select (__s) with | Option.none => (Option.none : Option (Reasoning.Clinic.Chart)) | Option.some __step => Reasoning.Clinic.Triage.fire (__s) (__step))
 @[expose] public def Triage.saturate (patient : Reasoning.Clinic.Vitals) : (Prod (Reasoning.Clinic.Chart) (Bool)) := (LexLeanCollections.iterateUntil ((Reasoning.Clinic.Triage.next)) (11) (Reasoning.Clinic.Triage.observe (patient)) : (Prod (Reasoning.Clinic.Chart) (Bool)))
 public structure Triage.Run where
   state : Reasoning.Clinic.Chart
   trace : List (Reasoning.Clinic.Triage.Step)
   ledger : Reasoning.Clinic.Triage.Ledger
 @[expose] public def Triage.start (patient : Reasoning.Clinic.Vitals) : Reasoning.Clinic.Triage.Run := ({ state := Reasoning.Clinic.Triage.observe (patient), trace := ([] : List (Reasoning.Clinic.Triage.Step)), ledger := ({ iterations := 0, attempts := 0, firings := 0, expansions := 0, verifications := 0, frontier := 0 } : Reasoning.Clinic.Triage.Ledger) } : Reasoning.Clinic.Triage.Run)
-@[expose] public def Triage.step (__r : Reasoning.Clinic.Triage.Run) : Option (Reasoning.Clinic.Triage.Run) := (match Reasoning.Clinic.Triage.select ((__r).state) with | Option.none => Option.none | Option.some __step => (match Reasoning.Clinic.Triage.fire ((__r).state) (__step) with | Option.none => Option.none | Option.some __t => Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (Reasoning.Clinic.Triage.Step)))) : List (Reasoning.Clinic.Triage.Step)), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + Reasoning.Clinic.Triage.attempts ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : Reasoning.Clinic.Triage.Ledger) } : Reasoning.Clinic.Triage.Run))))
+@[expose] public def Triage.step (__r : Reasoning.Clinic.Triage.Run) : Option (Reasoning.Clinic.Triage.Run) := (match Reasoning.Clinic.Triage.select ((__r).state) with | Option.none => (Option.none : Option (Reasoning.Clinic.Triage.Run)) | Option.some __step => (match Reasoning.Clinic.Triage.fire ((__r).state) (__step) with | Option.none => (Option.none : Option (Reasoning.Clinic.Triage.Run)) | Option.some __t => (Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (Reasoning.Clinic.Triage.Step)))) : List (Reasoning.Clinic.Triage.Step)), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + Reasoning.Clinic.Triage.attempts ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : Reasoning.Clinic.Triage.Ledger) } : Reasoning.Clinic.Triage.Run)) : Option (Reasoning.Clinic.Triage.Run))))
 @[expose] public def Triage.run (patient : Reasoning.Clinic.Vitals) : (Prod (Reasoning.Clinic.Triage.Run) (Bool)) := (LexLeanCollections.iterateUntil ((Reasoning.Clinic.Triage.step)) (11) (Reasoning.Clinic.Triage.start (patient)) : (Prod (Reasoning.Clinic.Triage.Run) (Bool)))
 @[expose] public def Triage.account (patient : Reasoning.Clinic.Vitals) : Reasoning.Clinic.Triage.Ledger := (let __final : (Prod (Reasoning.Clinic.Triage.Run) (Bool)) := Reasoning.Clinic.Triage.run (patient); (match (__final).2 with | Bool.true => ({ iterations := (((__final).1).ledger).iterations, attempts := ((((__final).1).ledger).attempts + Reasoning.Clinic.Triage.attempts (((__final).1).state)), firings := (((__final).1).ledger).firings, expansions := (((__final).1).ledger).expansions, verifications := ((((__final).1).ledger).verifications + 1), frontier := (((__final).1).ledger).frontier } : Reasoning.Clinic.Triage.Ledger) | Bool.false => ((__final).1).ledger))
-@[expose] public def Triage.conclude (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Except ((Prod Bool Bool)) (Nat) := (match Reasoning.Clinic.Triage.accept (patient) (__s) with | Option.some __v => Except.ok (__v) | Option.none => (match Reasoning.Clinic.Triage.extract (__s) with | Option.some _ => Except.error (((true, false) : Prod Bool Bool)) | Option.none => Except.error (((false, true) : Prod Bool Bool))))
-@[expose] public def Triage.verdict (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod (Reasoning.Clinic.Chart) (Bool)) := Reasoning.Clinic.Triage.saturate (patient); (match (__final).2 with | Bool.true => Reasoning.Clinic.Triage.conclude (patient) ((__final).1) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-@[expose] public def Triage (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Triage.Step)))) := (let __final : (Prod (Reasoning.Clinic.Triage.Run) (Bool)) := Reasoning.Clinic.Triage.run (patient); (match (__final).2 with | Bool.true => (match Reasoning.Clinic.Triage.conclude (patient) (((__final).1).state) with | Except.ok __v => Except.ok ((__v, ((__final).1).trace)) | Except.error __e => Except.error (__e)) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-public theorem Triage.fire_sound (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Triage.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.fire (__s) (__step) = Option.some (__t)) -> Reasoning.Clinic.Justified (__s) (__t)) :=
+@[expose] public def Triage.conclude (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Except ((Prod Bool Bool)) (Nat) := (match Reasoning.Clinic.Triage.accept (patient) (__s) with | Option.some __v => (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (match Reasoning.Clinic.Triage.extract (__s) with | Option.some _ => (Except.error (((true, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (Except.error (((false, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Triage.verdict (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod (Reasoning.Clinic.Chart) (Bool)) := Reasoning.Clinic.Triage.saturate (patient); (match (__final).2 with | Bool.true => Reasoning.Clinic.Triage.conclude (patient) ((__final).1) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Triage (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Triage.Step)))) := (let __final : (Prod (Reasoning.Clinic.Triage.Run) (Bool)) := Reasoning.Clinic.Triage.run (patient); (match (__final).2 with | Bool.true => (match Reasoning.Clinic.Triage.conclude (patient) (((__final).1).state) with | Except.ok __v => (Except.ok ((__v, ((__final).1).trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Triage.Step))))) | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Triage.Step)))))) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Triage.Step)))))))
+public theorem Triage.fire_sound (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Triage.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.fire (__s) (__step) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (__s) (__t)) :=
 by
   cases __step with
   | Fever =>
@@ -505,7 +505,7 @@ by
     exact Reasoning.Clinic.Shock.apply_sound __s __t
   | Escalate =>
     exact Reasoning.Clinic.Escalate.apply_sound __s __t
-public theorem Triage.fire_progress (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Triage.Step) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (__s) -> ((Reasoning.Clinic.Triage.fire (__s) (__step) = Option.some (__t)) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (__s)))) :=
+public theorem Triage.fire_progress (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Triage.Step) (__t : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (__s) -> ((Reasoning.Clinic.Triage.fire (__s) (__step) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (__s)))) :=
 by
   cases __step with
   | Fever =>
@@ -524,7 +524,7 @@ by
     exact Reasoning.Clinic.Shock.apply_progress __s __t
   | Escalate =>
     exact Reasoning.Clinic.Escalate.apply_progress __s __t
-public theorem Triage.replay_fire (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Triage.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.fire (__s) (__step) = Option.some (__t)) -> (Reasoning.Clinic.Triage.replay (Except.ok (__s)) (__step) = Except.ok (__t))) :=
+public theorem Triage.replay_fire (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Triage.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.fire (__s) (__step) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Triage.replay ((Except.ok (__s) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) (__step) = (Except.ok (__t) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.replay]
@@ -541,10 +541,10 @@ by
     · cases llE
       exact LexLeanReasoning.Star.tail _ llS _ (llH llS rfl) (Reasoning.Clinic.Triage.fire_sound llS __step _ ‹_›)
 public theorem Triage.derivation (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Triage.Step)) : (LexLeanReasoning.Reaches ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Triage.observe (patient)) (Reasoning.Clinic.Triage.follow (patient) (__trace))) :=
-  (LexLeanReasoning.foldInvariant ((Reasoning.Clinic.Triage.replay)) (fun (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) => (LexLeanReasoning.Reaches ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Triage.observe (patient)) (__acc))) (Reasoning.Clinic.Triage.replay_sound (patient)) (__trace) (Except.ok (Reasoning.Clinic.Triage.observe (patient))) (LexLeanReasoning.reachesStart ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Triage.observe (patient))))
-public theorem Triage.follow_invariant (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Triage.Step)) (__s : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.follow (patient) (__trace) = Except.ok (__s)) -> Reasoning.Clinic.Consistent (__s)) :=
+  (LexLeanReasoning.foldInvariant ((Reasoning.Clinic.Triage.replay)) (fun (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) => (LexLeanReasoning.Reaches ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Triage.observe (patient)) (__acc))) (Reasoning.Clinic.Triage.replay_sound (patient)) (__trace) ((Except.ok (Reasoning.Clinic.Triage.observe (patient)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) (LexLeanReasoning.reachesStart ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Triage.observe (patient))))
+public theorem Triage.follow_invariant (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Triage.Step)) (__s : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.follow (patient) (__trace) = (Except.ok (__s) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Consistent (__s)) :=
   (fun llE => (LexLeanReasoning.starPreserves ((Reasoning.Clinic.Justified)) ((Reasoning.Clinic.Consistent)) Reasoning.Clinic.Findings.preserves (Reasoning.Clinic.Triage.observe (patient)) (__s) (Reasoning.Clinic.Triage.derivation (patient) (__trace) (__s) llE) (Reasoning.Clinic.admitted_consistent (patient))))
-public theorem Triage.accept_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Triage.accept (patient) (__s) = Option.some (__v)) -> Reasoning.Clinic.Indicated (patient) (__v)) :=
+public theorem Triage.accept_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Triage.accept (patient) (__s) = (Option.some (__v) : Option (Nat))) -> Reasoning.Clinic.Indicated (patient) (__v)) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.accept] at llE
@@ -552,23 +552,23 @@ by
   · cases llE
   · have llC := LexLeanReasoning.checked _ _ _ llE
     exact llC.right ▸ Reasoning.Clinic.recommendation_sound _ _ llC.left
-public theorem Triage.next_sound (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.next (__s) = Option.some (__t)) -> Reasoning.Clinic.Justified (__s) (__t)) :=
+public theorem Triage.next_sound (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.next (__s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (__s) (__t)) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.next] at llE
   split at llE
   · cases llE
   · exact Reasoning.Clinic.Triage.fire_sound __s _ __t llE
-public theorem Triage.next_preserves (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.next (__s) = Option.some (__t)) -> (Reasoning.Clinic.Consistent (__s) -> Reasoning.Clinic.Consistent (__t))) :=
+public theorem Triage.next_preserves (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.next (__s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Consistent (__s) -> Reasoning.Clinic.Consistent (__t))) :=
   (fun llE llH => (Reasoning.Clinic.consistent_preserved (__s) (__t) llH (Reasoning.Clinic.Triage.next_sound (__s) (__t) llE)))
-public theorem Triage.next_progress (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.next (__s) = Option.some (__t)) -> (Reasoning.Clinic.Consistent (__s) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (__s)))) :=
+public theorem Triage.next_progress (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Triage.next (__s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Consistent (__s) -> (Reasoning.Clinic.Pending (__t) < Reasoning.Clinic.Pending (__s)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.next] at llE
   split at llE
   · cases llE
   · exact fun llJ => Reasoning.Clinic.Triage.fire_progress __s _ __t llJ llE
-public theorem Triage.step_none (__r : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = Option.none) -> (Reasoning.Clinic.Triage.next ((__r).state) = Option.none)) :=
+public theorem Triage.step_none (__r : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = (Option.none : Option (Reasoning.Clinic.Triage.Run))) -> (Reasoning.Clinic.Triage.next ((__r).state) = (Option.none : Option (Reasoning.Clinic.Chart)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.step] at llE
@@ -582,7 +582,7 @@ by
       rw [llH]
       assumption
     · cases llE
-public theorem Triage.step_some (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = Option.some (__q)) -> (Reasoning.Clinic.Triage.next ((__r).state) = Option.some ((__q).state))) :=
+public theorem Triage.step_some (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Triage.Run))) -> (Reasoning.Clinic.Triage.next ((__r).state) = (Option.some ((__q).state) : Option (Reasoning.Clinic.Chart)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.step] at llE
@@ -595,7 +595,7 @@ by
       dsimp only [Reasoning.Clinic.Triage.next]
       rw [llH]
       assumption
-public theorem Triage.step_trace (patient : Reasoning.Clinic.Vitals) (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = Option.some (__q)) -> ((Reasoning.Clinic.Triage.follow (patient) ((__r).trace) = Except.ok ((__r).state)) -> (Reasoning.Clinic.Triage.follow (patient) ((__q).trace) = Except.ok ((__q).state)))) :=
+public theorem Triage.step_trace (patient : Reasoning.Clinic.Vitals) (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Triage.Run))) -> ((Reasoning.Clinic.Triage.follow (patient) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Triage.follow (patient) ((__q).trace) = (Except.ok ((__q).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))))) :=
 by
   intro llE llH
   dsimp only [Reasoning.Clinic.Triage.step] at llE
@@ -610,7 +610,7 @@ by
       rw [llH]
       apply Reasoning.Clinic.Triage.replay_fire
       assumption
-public theorem Triage.step_count (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = Option.some (__q)) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
+public theorem Triage.step_count (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Triage.Run))) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.step] at llE
@@ -620,7 +620,7 @@ by
     · cases llE
     · cases llE
       rfl
-public theorem Triage.step_fired (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = Option.some (__q)) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
+public theorem Triage.step_fired (__r : Reasoning.Clinic.Triage.Run) (__q : Reasoning.Clinic.Triage.Run) : ((Reasoning.Clinic.Triage.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Triage.Run))) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.step] at llE
@@ -638,10 +638,10 @@ public theorem Triage.run_state (patient : Reasoning.Clinic.Vitals) : ((((Reason
 by
   dsimp only [Reasoning.Clinic.Triage.run, Reasoning.Clinic.Triage.saturate]
   exact (LexLeanReasoning.iterateUntilSimulate ((Reasoning.Clinic.Triage.step)) ((Reasoning.Clinic.Triage.next)) ((fun (__r : Reasoning.Clinic.Triage.Run) => (__r).state)) Reasoning.Clinic.Triage.step_none Reasoning.Clinic.Triage.step_some (11) (Reasoning.Clinic.Triage.start (patient)))
-public theorem Triage.run_trace (patient : Reasoning.Clinic.Vitals) : (Reasoning.Clinic.Triage.follow (patient) (((Reasoning.Clinic.Triage.run (patient)).1).trace) = Except.ok (((Reasoning.Clinic.Triage.run (patient)).1).state)) :=
+public theorem Triage.run_trace (patient : Reasoning.Clinic.Vitals) : (Reasoning.Clinic.Triage.follow (patient) (((Reasoning.Clinic.Triage.run (patient)).1).trace) = (Except.ok (((Reasoning.Clinic.Triage.run (patient)).1).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) :=
 by
   dsimp only [Reasoning.Clinic.Triage.run]
-  exact (LexLeanReasoning.iterateUntilInvariant ((Reasoning.Clinic.Triage.step)) (fun (__r : Reasoning.Clinic.Triage.Run) => (Reasoning.Clinic.Triage.follow (patient) ((__r).trace) = Except.ok ((__r).state))) (Reasoning.Clinic.Triage.step_trace (patient)) (11) (Reasoning.Clinic.Triage.start (patient)) rfl)
+  exact (LexLeanReasoning.iterateUntilInvariant ((Reasoning.Clinic.Triage.step)) (fun (__r : Reasoning.Clinic.Triage.Run) => (Reasoning.Clinic.Triage.follow (patient) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)))) (Reasoning.Clinic.Triage.step_trace (patient)) (11) (Reasoning.Clinic.Triage.start (patient)) rfl)
 public theorem Triage.iterations_bounded (patient : Reasoning.Clinic.Vitals) : ((((Reasoning.Clinic.Triage.run (patient)).1).ledger).iterations <= 11) :=
 by
   dsimp only [Reasoning.Clinic.Triage.run]
@@ -658,7 +658,7 @@ public theorem Triage.saturates (patient : Reasoning.Clinic.Vitals) : ((Reasonin
 by
   dsimp only [Reasoning.Clinic.Triage.saturate]
   exact (LexLeanReasoning.iterateUntilStops ((Reasoning.Clinic.Triage.next)) ((Reasoning.Clinic.Consistent)) ((Reasoning.Clinic.Pending)) (fun llA llB llE llH => (And.intro (Reasoning.Clinic.Triage.next_preserves llA llB llE llH) (Reasoning.Clinic.Triage.next_progress llA llB llE llH))) (11) (Reasoning.Clinic.Triage.observe (patient)) (Reasoning.Clinic.admitted_consistent (patient)) (Reasoning.Clinic.admitted_pending (patient)))
-public theorem Triage.conclude_accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Triage.conclude (patient) (__s) = Except.ok (__v)) -> (Reasoning.Clinic.Triage.accept (patient) (__s) = Option.some (__v))) :=
+public theorem Triage.conclude_accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Triage.conclude (patient) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> (Reasoning.Clinic.Triage.accept (patient) (__s) = (Option.some (__v) : Option (Nat)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.conclude] at llE
@@ -668,7 +668,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Triage.conclude_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Triage.conclude (patient) (__s) = Except.ok (__v)) -> Reasoning.Clinic.Indicated (patient) (__v)) :=
+public theorem Triage.conclude_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Triage.conclude (patient) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> Reasoning.Clinic.Indicated (patient) (__v)) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Triage.conclude] at llE
@@ -678,7 +678,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Triage.verdict_sound (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), ((Reasoning.Clinic.Triage.verdict (patient) = Except.ok (__v)) -> Reasoning.Clinic.Indicated (patient) (__v))) :=
+public theorem Triage.verdict_sound (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), ((Reasoning.Clinic.Triage.verdict (patient) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> Reasoning.Clinic.Indicated (patient) (__v))) :=
 by
   intro llV llE
   dsimp only [Reasoning.Clinic.Triage.verdict] at llE
@@ -686,7 +686,7 @@ by
   split at llE
   · exact Reasoning.Clinic.Triage.conclude_sound _ _ _ llE
   · cases llE
-public theorem Triage.explained (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), (forall (__trace : List (Reasoning.Clinic.Triage.Step)), ((Reasoning.Clinic.Triage (patient) = Except.ok ((__v, __trace))) -> ((Reasoning.Clinic.Triage.answer (patient) (__trace) = Option.some (__v)) /\ Reasoning.Clinic.Indicated (patient) (__v))))) :=
+public theorem Triage.explained (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), (forall (__trace : List (Reasoning.Clinic.Triage.Step)), ((Reasoning.Clinic.Triage (patient) = (Except.ok ((__v, __trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Triage.Step)))))) -> ((Reasoning.Clinic.Triage.answer (patient) (__trace) = (Option.some (__v) : Option (Nat))) /\ Reasoning.Clinic.Indicated (patient) (__v))))) :=
 by
   intro llV llT llE
   have llTrace := Reasoning.Clinic.Triage.run_trace patient
@@ -718,27 +718,27 @@ public structure Review.Ledger where
   frontier : Nat
 @[expose] public def Review.observe (patient : Reasoning.Clinic.Vitals) : Reasoning.Clinic.Chart := ({ vitals := patient, fever := 0, tachycardia := 0, tachypnea := 0, leukocytosis := 0, sirs := 0, sepsis := 0, shock := 0, level := 0 } : Reasoning.Clinic.Chart)
 @[expose] public def Review.fire (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Review.Step) : Option (Reasoning.Clinic.Chart) := (match __step with | Reasoning.Clinic.Review.Step.Fever => Reasoning.Clinic.Fever.apply (__s) | Reasoning.Clinic.Review.Step.Tachycardia => Reasoning.Clinic.Tachycardia.apply (__s) | Reasoning.Clinic.Review.Step.Tachypnea => Reasoning.Clinic.Tachypnea.apply (__s) | Reasoning.Clinic.Review.Step.Leukocytosis => Reasoning.Clinic.Leukocytosis.apply (__s) | Reasoning.Clinic.Review.Step.Sirs => Reasoning.Clinic.Sirs.apply (__s) | Reasoning.Clinic.Review.Step.Sepsis => Reasoning.Clinic.Sepsis.apply (__s) | Reasoning.Clinic.Review.Step.Shock => Reasoning.Clinic.Shock.apply (__s) | Reasoning.Clinic.Review.Step.Escalate => Reasoning.Clinic.Escalate.apply (__s))
-@[expose] public def Review.replay (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) (__step : Reasoning.Clinic.Review.Step) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (match __acc with | Except.error __e => Except.error (__e) | Except.ok __s => (match Reasoning.Clinic.Review.fire (__s) (__step) with | Option.none => Except.error (((true, true) : Prod Bool Bool)) | Option.some __t => Except.ok (__t)))
-@[expose] public def Review.follow (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Review.Step)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (LexLeanCollections.listFold ((Reasoning.Clinic.Review.replay)) (Except.ok (Reasoning.Clinic.Review.observe (patient))) (__trace) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))
-@[expose] public def Review.extract (chart : Reasoning.Clinic.Chart) : Option (Nat) := Option.some ((chart).level)
-@[expose] public def Review.accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Option (Nat) := (match Reasoning.Clinic.Review.extract (__s) with | Option.none => Option.none | Option.some __v => (if Reasoning.Clinic.dischargeCheck (patient) (__v) then Option.some (__v) else Option.none))
-@[expose] public def Review.answer (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Review.Step)) : Option (Nat) := (match Reasoning.Clinic.Review.follow (patient) (__trace) with | Except.ok __s => Reasoning.Clinic.Review.accept (patient) (__s) | Except.error _ => Option.none)
-@[expose] public def Review.select (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Review.Step) := (match (match (match (if Reasoning.Clinic.Fever.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Fever) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Tachycardia.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Tachycardia) else Option.none)) with | Option.some __found => Option.some (__found) | Option.none => (match (if Reasoning.Clinic.Tachypnea.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Tachypnea) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Leukocytosis.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Leukocytosis) else Option.none))) with | Option.some __found => Option.some (__found) | Option.none => (match (match (if Reasoning.Clinic.Sirs.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Sirs) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Sepsis.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Sepsis) else Option.none)) with | Option.some __found => Option.some (__found) | Option.none => (match (if Reasoning.Clinic.Shock.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Shock) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (if Reasoning.Clinic.Escalate.guard (__s) then Option.some (Reasoning.Clinic.Review.Step.Escalate) else Option.none))))
+@[expose] public def Review.replay (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) (__step : Reasoning.Clinic.Review.Step) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (match __acc with | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) | Except.ok __s => (match Reasoning.Clinic.Review.fire (__s) (__step) with | Option.none => (Except.error (((true, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) | Option.some __t => (Except.ok (__t) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))))
+@[expose] public def Review.follow (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Review.Step)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart) := (LexLeanCollections.listFold ((Reasoning.Clinic.Review.replay)) ((Except.ok (Reasoning.Clinic.Review.observe (patient)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) (__trace) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))
+@[expose] public def Review.extract (chart : Reasoning.Clinic.Chart) : Option (Nat) := (Option.some ((chart).level) : Option (Nat))
+@[expose] public def Review.accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Option (Nat) := (match Reasoning.Clinic.Review.extract (__s) with | Option.none => (Option.none : Option (Nat)) | Option.some __v => (if Reasoning.Clinic.dischargeCheck (patient) (__v) then (Option.some (__v) : Option (Nat)) else (Option.none : Option (Nat))))
+@[expose] public def Review.answer (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Review.Step)) : Option (Nat) := (match Reasoning.Clinic.Review.follow (patient) (__trace) with | Except.ok __s => Reasoning.Clinic.Review.accept (patient) (__s) | Except.error _ => (Option.none : Option (Nat)))
+@[expose] public def Review.select (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Review.Step) := (match (match (match (if Reasoning.Clinic.Fever.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Fever) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Review.Step)) | Option.none => (if Reasoning.Clinic.Tachycardia.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Tachycardia) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step)))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Review.Step)) | Option.none => (match (if Reasoning.Clinic.Tachypnea.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Tachypnea) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Review.Step)) | Option.none => (if Reasoning.Clinic.Leukocytosis.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Leukocytosis) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step))))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Review.Step)) | Option.none => (match (match (if Reasoning.Clinic.Sirs.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Sirs) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Review.Step)) | Option.none => (if Reasoning.Clinic.Sepsis.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Sepsis) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step)))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Review.Step)) | Option.none => (match (if Reasoning.Clinic.Shock.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Shock) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step))) with | Option.some __found => (Option.some (__found) : Option (Reasoning.Clinic.Review.Step)) | Option.none => (if Reasoning.Clinic.Escalate.guard (__s) then (Option.some (Reasoning.Clinic.Review.Step.Escalate) : Option (Reasoning.Clinic.Review.Step)) else (Option.none : Option (Reasoning.Clinic.Review.Step))))))
 @[expose] public def Review.attempts (__s : Reasoning.Clinic.Chart) : Nat := ((let __scan6l : (Prod (Bool) (Nat)) := (let __scan2l : (Prod (Bool) (Nat)) := (let __scan0l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Fever.guard (__s), 1); (if (__scan0l).1 then __scan0l else (let __scan0r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Tachycardia.guard (__s), 1); ((__scan0r).1, ((__scan0l).2 + (__scan0r).2))))); (if (__scan2l).1 then __scan2l else (let __scan2r : (Prod (Bool) (Nat)) := (let __scan1l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Tachypnea.guard (__s), 1); (if (__scan1l).1 then __scan1l else (let __scan1r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Leukocytosis.guard (__s), 1); ((__scan1r).1, ((__scan1l).2 + (__scan1r).2))))); ((__scan2r).1, ((__scan2l).2 + (__scan2r).2))))); (if (__scan6l).1 then __scan6l else (let __scan6r : (Prod (Bool) (Nat)) := (let __scan5l : (Prod (Bool) (Nat)) := (let __scan3l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Sirs.guard (__s), 1); (if (__scan3l).1 then __scan3l else (let __scan3r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Sepsis.guard (__s), 1); ((__scan3r).1, ((__scan3l).2 + (__scan3r).2))))); (if (__scan5l).1 then __scan5l else (let __scan5r : (Prod (Bool) (Nat)) := (let __scan4l : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Shock.guard (__s), 1); (if (__scan4l).1 then __scan4l else (let __scan4r : (Prod (Bool) (Nat)) := (Reasoning.Clinic.Escalate.guard (__s), 1); ((__scan4r).1, ((__scan4l).2 + (__scan4r).2))))); ((__scan5r).1, ((__scan5l).2 + (__scan5r).2))))); ((__scan6r).1, ((__scan6l).2 + (__scan6r).2)))))).2
-@[expose] public def Review.next (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (match Reasoning.Clinic.Review.select (__s) with | Option.none => Option.none | Option.some __step => Reasoning.Clinic.Review.fire (__s) (__step))
+@[expose] public def Review.next (__s : Reasoning.Clinic.Chart) : Option (Reasoning.Clinic.Chart) := (match Reasoning.Clinic.Review.select (__s) with | Option.none => (Option.none : Option (Reasoning.Clinic.Chart)) | Option.some __step => Reasoning.Clinic.Review.fire (__s) (__step))
 @[expose] public def Review.saturate (patient : Reasoning.Clinic.Vitals) : (Prod (Reasoning.Clinic.Chart) (Bool)) := (LexLeanCollections.iterateUntil ((Reasoning.Clinic.Review.next)) (6) (Reasoning.Clinic.Review.observe (patient)) : (Prod (Reasoning.Clinic.Chart) (Bool)))
 public structure Review.Run where
   state : Reasoning.Clinic.Chart
   trace : List (Reasoning.Clinic.Review.Step)
   ledger : Reasoning.Clinic.Review.Ledger
 @[expose] public def Review.start (patient : Reasoning.Clinic.Vitals) : Reasoning.Clinic.Review.Run := ({ state := Reasoning.Clinic.Review.observe (patient), trace := ([] : List (Reasoning.Clinic.Review.Step)), ledger := ({ iterations := 0, attempts := 0, firings := 0, expansions := 0, verifications := 0, frontier := 0 } : Reasoning.Clinic.Review.Ledger) } : Reasoning.Clinic.Review.Run)
-@[expose] public def Review.step (__r : Reasoning.Clinic.Review.Run) : Option (Reasoning.Clinic.Review.Run) := (match Reasoning.Clinic.Review.select ((__r).state) with | Option.none => Option.none | Option.some __step => (match Reasoning.Clinic.Review.fire ((__r).state) (__step) with | Option.none => Option.none | Option.some __t => Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (Reasoning.Clinic.Review.Step)))) : List (Reasoning.Clinic.Review.Step)), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + Reasoning.Clinic.Review.attempts ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : Reasoning.Clinic.Review.Ledger) } : Reasoning.Clinic.Review.Run))))
+@[expose] public def Review.step (__r : Reasoning.Clinic.Review.Run) : Option (Reasoning.Clinic.Review.Run) := (match Reasoning.Clinic.Review.select ((__r).state) with | Option.none => (Option.none : Option (Reasoning.Clinic.Review.Run)) | Option.some __step => (match Reasoning.Clinic.Review.fire ((__r).state) (__step) with | Option.none => (Option.none : Option (Reasoning.Clinic.Review.Run)) | Option.some __t => (Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (Reasoning.Clinic.Review.Step)))) : List (Reasoning.Clinic.Review.Step)), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + Reasoning.Clinic.Review.attempts ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : Reasoning.Clinic.Review.Ledger) } : Reasoning.Clinic.Review.Run)) : Option (Reasoning.Clinic.Review.Run))))
 @[expose] public def Review.run (patient : Reasoning.Clinic.Vitals) : (Prod (Reasoning.Clinic.Review.Run) (Bool)) := (LexLeanCollections.iterateUntil ((Reasoning.Clinic.Review.step)) (6) (Reasoning.Clinic.Review.start (patient)) : (Prod (Reasoning.Clinic.Review.Run) (Bool)))
 @[expose] public def Review.account (patient : Reasoning.Clinic.Vitals) : Reasoning.Clinic.Review.Ledger := (let __final : (Prod (Reasoning.Clinic.Review.Run) (Bool)) := Reasoning.Clinic.Review.run (patient); (match (__final).2 with | Bool.true => ({ iterations := (((__final).1).ledger).iterations, attempts := ((((__final).1).ledger).attempts + Reasoning.Clinic.Review.attempts (((__final).1).state)), firings := (((__final).1).ledger).firings, expansions := (((__final).1).ledger).expansions, verifications := ((((__final).1).ledger).verifications + 1), frontier := (((__final).1).ledger).frontier } : Reasoning.Clinic.Review.Ledger) | Bool.false => ((__final).1).ledger))
-@[expose] public def Review.conclude (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Except ((Prod Bool Bool)) (Nat) := (match Reasoning.Clinic.Review.accept (patient) (__s) with | Option.some __v => Except.ok (__v) | Option.none => (match Reasoning.Clinic.Review.extract (__s) with | Option.some _ => Except.error (((true, false) : Prod Bool Bool)) | Option.none => Except.error (((false, true) : Prod Bool Bool))))
-@[expose] public def Review.verdict (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod (Reasoning.Clinic.Chart) (Bool)) := Reasoning.Clinic.Review.saturate (patient); (match (__final).2 with | Bool.true => Reasoning.Clinic.Review.conclude (patient) ((__final).1) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-@[expose] public def Review (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Review.Step)))) := (let __final : (Prod (Reasoning.Clinic.Review.Run) (Bool)) := Reasoning.Clinic.Review.run (patient); (match (__final).2 with | Bool.true => (match Reasoning.Clinic.Review.conclude (patient) (((__final).1).state) with | Except.ok __v => Except.ok ((__v, ((__final).1).trace)) | Except.error __e => Except.error (__e)) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-public theorem Review.fire_sound (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Review.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.fire (__s) (__step) = Option.some (__t)) -> Reasoning.Clinic.Justified (__s) (__t)) :=
+@[expose] public def Review.conclude (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) : Except ((Prod Bool Bool)) (Nat) := (match Reasoning.Clinic.Review.accept (patient) (__s) with | Option.some __v => (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (match Reasoning.Clinic.Review.extract (__s) with | Option.some _ => (Except.error (((true, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (Except.error (((false, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Review.verdict (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod (Reasoning.Clinic.Chart) (Bool)) := Reasoning.Clinic.Review.saturate (patient); (match (__final).2 with | Bool.true => Reasoning.Clinic.Review.conclude (patient) ((__final).1) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Review (patient : Reasoning.Clinic.Vitals) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Review.Step)))) := (let __final : (Prod (Reasoning.Clinic.Review.Run) (Bool)) := Reasoning.Clinic.Review.run (patient); (match (__final).2 with | Bool.true => (match Reasoning.Clinic.Review.conclude (patient) (((__final).1).state) with | Except.ok __v => (Except.ok ((__v, ((__final).1).trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Review.Step))))) | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Review.Step)))))) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Review.Step)))))))
+public theorem Review.fire_sound (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Review.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.fire (__s) (__step) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (__s) (__t)) :=
 by
   cases __step with
   | Fever =>
@@ -757,7 +757,7 @@ by
     exact Reasoning.Clinic.Shock.apply_sound __s __t
   | Escalate =>
     exact Reasoning.Clinic.Escalate.apply_sound __s __t
-public theorem Review.replay_fire (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Review.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.fire (__s) (__step) = Option.some (__t)) -> (Reasoning.Clinic.Review.replay (Except.ok (__s)) (__step) = Except.ok (__t))) :=
+public theorem Review.replay_fire (__s : Reasoning.Clinic.Chart) (__step : Reasoning.Clinic.Review.Step) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.fire (__s) (__step) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Review.replay ((Except.ok (__s) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) (__step) = (Except.ok (__t) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.replay]
@@ -774,10 +774,10 @@ by
     · cases llE
       exact LexLeanReasoning.Star.tail _ llS _ (llH llS rfl) (Reasoning.Clinic.Review.fire_sound llS __step _ ‹_›)
 public theorem Review.derivation (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Review.Step)) : (LexLeanReasoning.Reaches ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Review.observe (patient)) (Reasoning.Clinic.Review.follow (patient) (__trace))) :=
-  (LexLeanReasoning.foldInvariant ((Reasoning.Clinic.Review.replay)) (fun (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) => (LexLeanReasoning.Reaches ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Review.observe (patient)) (__acc))) (Reasoning.Clinic.Review.replay_sound (patient)) (__trace) (Except.ok (Reasoning.Clinic.Review.observe (patient))) (LexLeanReasoning.reachesStart ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Review.observe (patient))))
-public theorem Review.follow_invariant (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Review.Step)) (__s : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (Reasoning.Clinic.Review.observe (patient)) -> ((Reasoning.Clinic.Review.follow (patient) (__trace) = Except.ok (__s)) -> Reasoning.Clinic.Consistent (__s))) :=
+  (LexLeanReasoning.foldInvariant ((Reasoning.Clinic.Review.replay)) (fun (__acc : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)) => (LexLeanReasoning.Reaches ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Review.observe (patient)) (__acc))) (Reasoning.Clinic.Review.replay_sound (patient)) (__trace) ((Except.ok (Reasoning.Clinic.Review.observe (patient)) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) (LexLeanReasoning.reachesStart ((Reasoning.Clinic.Justified)) (Reasoning.Clinic.Review.observe (patient))))
+public theorem Review.follow_invariant (patient : Reasoning.Clinic.Vitals) (__trace : List (Reasoning.Clinic.Review.Step)) (__s : Reasoning.Clinic.Chart) : (Reasoning.Clinic.Consistent (Reasoning.Clinic.Review.observe (patient)) -> ((Reasoning.Clinic.Review.follow (patient) (__trace) = (Except.ok (__s) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Consistent (__s))) :=
   (fun llI llE => (LexLeanReasoning.starPreserves ((Reasoning.Clinic.Justified)) ((Reasoning.Clinic.Consistent)) Reasoning.Clinic.Findings.preserves (Reasoning.Clinic.Review.observe (patient)) (__s) (Reasoning.Clinic.Review.derivation (patient) (__trace) (__s) llE) llI))
-public theorem Review.accept_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Review.accept (patient) (__s) = Option.some (__v)) -> Reasoning.Clinic.Discharged (patient) (__v)) :=
+public theorem Review.accept_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Review.accept (patient) (__s) = (Option.some (__v) : Option (Nat))) -> Reasoning.Clinic.Discharged (patient) (__v)) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.accept] at llE
@@ -785,16 +785,16 @@ by
   · cases llE
   · have llC := LexLeanReasoning.checked _ _ _ llE
     exact llC.right ▸ Reasoning.Clinic.discharge_sound _ _ llC.left
-public theorem Review.next_sound (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.next (__s) = Option.some (__t)) -> Reasoning.Clinic.Justified (__s) (__t)) :=
+public theorem Review.next_sound (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.next (__s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> Reasoning.Clinic.Justified (__s) (__t)) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.next] at llE
   split at llE
   · cases llE
   · exact Reasoning.Clinic.Review.fire_sound __s _ __t llE
-public theorem Review.next_preserves (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.next (__s) = Option.some (__t)) -> (Reasoning.Clinic.Consistent (__s) -> Reasoning.Clinic.Consistent (__t))) :=
+public theorem Review.next_preserves (__s : Reasoning.Clinic.Chart) (__t : Reasoning.Clinic.Chart) : ((Reasoning.Clinic.Review.next (__s) = (Option.some (__t) : Option (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Consistent (__s) -> Reasoning.Clinic.Consistent (__t))) :=
   (fun llE llH => (Reasoning.Clinic.consistent_preserved (__s) (__t) llH (Reasoning.Clinic.Review.next_sound (__s) (__t) llE)))
-public theorem Review.step_none (__r : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = Option.none) -> (Reasoning.Clinic.Review.next ((__r).state) = Option.none)) :=
+public theorem Review.step_none (__r : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = (Option.none : Option (Reasoning.Clinic.Review.Run))) -> (Reasoning.Clinic.Review.next ((__r).state) = (Option.none : Option (Reasoning.Clinic.Chart)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.step] at llE
@@ -808,7 +808,7 @@ by
       rw [llH]
       assumption
     · cases llE
-public theorem Review.step_some (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = Option.some (__q)) -> (Reasoning.Clinic.Review.next ((__r).state) = Option.some ((__q).state))) :=
+public theorem Review.step_some (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Review.Run))) -> (Reasoning.Clinic.Review.next ((__r).state) = (Option.some ((__q).state) : Option (Reasoning.Clinic.Chart)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.step] at llE
@@ -821,7 +821,7 @@ by
       dsimp only [Reasoning.Clinic.Review.next]
       rw [llH]
       assumption
-public theorem Review.step_trace (patient : Reasoning.Clinic.Vitals) (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = Option.some (__q)) -> ((Reasoning.Clinic.Review.follow (patient) ((__r).trace) = Except.ok ((__r).state)) -> (Reasoning.Clinic.Review.follow (patient) ((__q).trace) = Except.ok ((__q).state)))) :=
+public theorem Review.step_trace (patient : Reasoning.Clinic.Vitals) (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Review.Run))) -> ((Reasoning.Clinic.Review.follow (patient) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) -> (Reasoning.Clinic.Review.follow (patient) ((__q).trace) = (Except.ok ((__q).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))))) :=
 by
   intro llE llH
   dsimp only [Reasoning.Clinic.Review.step] at llE
@@ -836,7 +836,7 @@ by
       rw [llH]
       apply Reasoning.Clinic.Review.replay_fire
       assumption
-public theorem Review.step_count (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = Option.some (__q)) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
+public theorem Review.step_count (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Review.Run))) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.step] at llE
@@ -846,7 +846,7 @@ by
     · cases llE
     · cases llE
       rfl
-public theorem Review.step_fired (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = Option.some (__q)) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
+public theorem Review.step_fired (__r : Reasoning.Clinic.Review.Run) (__q : Reasoning.Clinic.Review.Run) : ((Reasoning.Clinic.Review.step (__r) = (Option.some (__q) : Option (Reasoning.Clinic.Review.Run))) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.step] at llE
@@ -864,10 +864,10 @@ public theorem Review.run_state (patient : Reasoning.Clinic.Vitals) : ((((Reason
 by
   dsimp only [Reasoning.Clinic.Review.run, Reasoning.Clinic.Review.saturate]
   exact (LexLeanReasoning.iterateUntilSimulate ((Reasoning.Clinic.Review.step)) ((Reasoning.Clinic.Review.next)) ((fun (__r : Reasoning.Clinic.Review.Run) => (__r).state)) Reasoning.Clinic.Review.step_none Reasoning.Clinic.Review.step_some (6) (Reasoning.Clinic.Review.start (patient)))
-public theorem Review.run_trace (patient : Reasoning.Clinic.Vitals) : (Reasoning.Clinic.Review.follow (patient) (((Reasoning.Clinic.Review.run (patient)).1).trace) = Except.ok (((Reasoning.Clinic.Review.run (patient)).1).state)) :=
+public theorem Review.run_trace (patient : Reasoning.Clinic.Vitals) : (Reasoning.Clinic.Review.follow (patient) (((Reasoning.Clinic.Review.run (patient)).1).trace) = (Except.ok (((Reasoning.Clinic.Review.run (patient)).1).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart))) :=
 by
   dsimp only [Reasoning.Clinic.Review.run]
-  exact (LexLeanReasoning.iterateUntilInvariant ((Reasoning.Clinic.Review.step)) (fun (__r : Reasoning.Clinic.Review.Run) => (Reasoning.Clinic.Review.follow (patient) ((__r).trace) = Except.ok ((__r).state))) (Reasoning.Clinic.Review.step_trace (patient)) (6) (Reasoning.Clinic.Review.start (patient)) rfl)
+  exact (LexLeanReasoning.iterateUntilInvariant ((Reasoning.Clinic.Review.step)) (fun (__r : Reasoning.Clinic.Review.Run) => (Reasoning.Clinic.Review.follow (patient) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) (Reasoning.Clinic.Chart)))) (Reasoning.Clinic.Review.step_trace (patient)) (6) (Reasoning.Clinic.Review.start (patient)) rfl)
 public theorem Review.iterations_bounded (patient : Reasoning.Clinic.Vitals) : ((((Reasoning.Clinic.Review.run (patient)).1).ledger).iterations <= 6) :=
 by
   dsimp only [Reasoning.Clinic.Review.run]
@@ -880,7 +880,7 @@ public theorem Review.saturate_invariant (patient : Reasoning.Clinic.Vitals) : (
 by
   dsimp only [Reasoning.Clinic.Review.saturate]
   exact (fun llI => (LexLeanReasoning.iterateUntilInvariant ((Reasoning.Clinic.Review.next)) ((Reasoning.Clinic.Consistent)) Reasoning.Clinic.Review.next_preserves (6) (Reasoning.Clinic.Review.observe (patient)) llI))
-public theorem Review.conclude_accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Review.conclude (patient) (__s) = Except.ok (__v)) -> (Reasoning.Clinic.Review.accept (patient) (__s) = Option.some (__v))) :=
+public theorem Review.conclude_accept (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Review.conclude (patient) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> (Reasoning.Clinic.Review.accept (patient) (__s) = (Option.some (__v) : Option (Nat)))) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.conclude] at llE
@@ -890,7 +890,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Review.conclude_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Review.conclude (patient) (__s) = Except.ok (__v)) -> Reasoning.Clinic.Discharged (patient) (__v)) :=
+public theorem Review.conclude_sound (patient : Reasoning.Clinic.Vitals) (__s : Reasoning.Clinic.Chart) (__v : Nat) : ((Reasoning.Clinic.Review.conclude (patient) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> Reasoning.Clinic.Discharged (patient) (__v)) :=
 by
   intro llE
   dsimp only [Reasoning.Clinic.Review.conclude] at llE
@@ -900,7 +900,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Review.verdict_sound (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), ((Reasoning.Clinic.Review.verdict (patient) = Except.ok (__v)) -> Reasoning.Clinic.Discharged (patient) (__v))) :=
+public theorem Review.verdict_sound (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), ((Reasoning.Clinic.Review.verdict (patient) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> Reasoning.Clinic.Discharged (patient) (__v))) :=
 by
   intro llV llE
   dsimp only [Reasoning.Clinic.Review.verdict] at llE
@@ -908,7 +908,7 @@ by
   split at llE
   · exact Reasoning.Clinic.Review.conclude_sound _ _ _ llE
   · cases llE
-public theorem Review.explained (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), (forall (__trace : List (Reasoning.Clinic.Review.Step)), ((Reasoning.Clinic.Review (patient) = Except.ok ((__v, __trace))) -> ((Reasoning.Clinic.Review.answer (patient) (__trace) = Option.some (__v)) /\ Reasoning.Clinic.Discharged (patient) (__v))))) :=
+public theorem Review.explained (patient : Reasoning.Clinic.Vitals) : (forall (__v : Nat), (forall (__trace : List (Reasoning.Clinic.Review.Step)), ((Reasoning.Clinic.Review (patient) = (Except.ok ((__v, __trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (Reasoning.Clinic.Review.Step)))))) -> ((Reasoning.Clinic.Review.answer (patient) (__trace) = (Option.some (__v) : Option (Nat))) /\ Reasoning.Clinic.Discharged (patient) (__v))))) :=
 by
   intro llV llT llE
   have llTrace := Reasoning.Clinic.Review.run_trace patient

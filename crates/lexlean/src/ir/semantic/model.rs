@@ -467,6 +467,19 @@ impl ArtifactStore {
             .set(self.source_bytes.get().max(source_bytes));
     }
 
+    /// What the store has charged: the IR nodes and the source bytes.
+    #[must_use]
+    pub fn charged(&self) -> (u64, u64) {
+        (self.ir_nodes.get(), self.source_bytes.get())
+    }
+
+    /// Set what the store has charged, as [`Self::charged`] gave it after
+    /// the same modules were linked before (§23.4).
+    pub fn resume(&self, ir_nodes: u64, source_bytes: u64) {
+        self.ir_nodes.set(ir_nodes);
+        self.source_bytes.set(source_bytes);
+    }
+
     /// Charge a declaration that elaborates to at most `nodes` IR nodes,
     /// before anything is elaborated (§17.12 reasoning rule 12): linking
     /// builds an elaboration proportional to the declaration it reads, so a
@@ -1208,7 +1221,11 @@ pub(super) fn register_import(module: &str, elaboration: &Elaboration, models: &
 // Failures.
 
 pub(super) fn fail(code: DiagnosticCode, reason: String) -> SemanticFailure {
-    SemanticFailure { code, reason }
+    SemanticFailure {
+        code,
+        reason,
+        declaration: None,
+    }
 }
 
 fn interface(reason: String) -> SemanticFailure {

@@ -45,10 +45,10 @@ public theorem tick_progress (T : Type) (s : (Prod (T) (Nat))) : (((Nat.blt (2) 
 
 @[expose] public def Tick.guard (T : Type) (s : (Prod (T) (Nat))) : Bool := (Nat.blt (2) ((s).2))
 @[expose] public def Tick.conclusion (T : Type) (s : (Prod (T) (Nat))) : (Prod (T) (Nat)) := ((s).1, (LexLeanRuntime.subtract ((s).2) (1) : Nat))
-@[expose] public def Tick.apply (T : Type) (s : (Prod (T) (Nat))) : Option ((Prod (T) (Nat))) := (if LexLeanTarget.BudgetOracle.Tick.guard (T) (s) then Option.some (LexLeanTarget.BudgetOracle.Tick.conclusion (T) (s)) else Option.none)
-public theorem Tick.apply_sound (T : Type) (s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Tick.apply (T) (s) = Option.some (__t)) -> LexLeanTarget.BudgetOracle.Spent (T) (s) (__t)) :=
+@[expose] public def Tick.apply (T : Type) (s : (Prod (T) (Nat))) : Option ((Prod (T) (Nat))) := (if LexLeanTarget.BudgetOracle.Tick.guard (T) (s) then (Option.some (LexLeanTarget.BudgetOracle.Tick.conclusion (T) (s)) : Option ((Prod (T) (Nat)))) else (Option.none : Option ((Prod (T) (Nat)))))
+public theorem Tick.apply_sound (T : Type) (s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Tick.apply (T) (s) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> LexLeanTarget.BudgetOracle.Spent (T) (s) (__t)) :=
   (LexLeanReasoning.guarded ((LexLeanTarget.BudgetOracle.Spent (T))) (s) (LexLeanTarget.BudgetOracle.Tick.guard (T) (s)) (LexLeanTarget.BudgetOracle.Tick.conclusion (T) (s)) ((LexLeanTarget.BudgetOracle.tick_sound (T)) (s)) (__t))
-public theorem Tick.apply_progress (T : Type) (s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Tick.apply (T) (s) = Option.some (__t)) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (s))) :=
+public theorem Tick.apply_progress (T : Type) (s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Tick.apply (T) (s) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (s))) :=
   (LexLeanReasoning.guardedRank ((LexLeanTarget.BudgetOracle.Remaining (T))) (s) (LexLeanTarget.BudgetOracle.Tick.guard (T) (s)) (LexLeanTarget.BudgetOracle.Tick.conclusion (T) (s)) ((LexLeanTarget.BudgetOracle.tick_progress (T)) (s)) (__t))
 
 public theorem burn_sound (T : Type) (s : (Prod (T) (Nat))) (k : Nat) : ((((Nat.ble (k) ((s).2)) && (Nat.blt (0) (k))) = true) -> Spent (T) (s) (((s).1, (LexLeanRuntime.subtract ((s).2) (k) : Nat)))) := by
@@ -82,10 +82,10 @@ public theorem burn_progress (T : Type) (s : (Prod (T) (Nat))) (k : Nat) : ((((N
 @[expose] public def Burn.guard (T : Type) (s : (Prod (T) (Nat))) (k : Nat) : Bool := ((Nat.ble (k) ((s).2)) && (Nat.blt (0) (k)))
 @[expose] public def Burn.conclusion (T : Type) (s : (Prod (T) (Nat))) (k : Nat) : (Prod (T) (Nat)) := ((s).1, (LexLeanRuntime.subtract ((s).2) (k) : Nat))
 @[expose] public def Burn.candidates (T : Type) (_s : (Prod (T) (Nat))) : List (Nat) := (2 :: (1 :: ([] : List (Nat))))
-@[expose] public def Burn.apply (T : Type) (s : (Prod (T) (Nat))) (k : Nat) : Option ((Prod (T) (Nat))) := (if LexLeanTarget.BudgetOracle.Burn.guard (T) (s) (k) then Option.some (LexLeanTarget.BudgetOracle.Burn.conclusion (T) (s) (k)) else Option.none)
-public theorem Burn.apply_sound (T : Type) (s : (Prod (T) (Nat))) (k : Nat) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Burn.apply (T) (s) (k) = Option.some (__t)) -> LexLeanTarget.BudgetOracle.Spent (T) (s) (__t)) :=
+@[expose] public def Burn.apply (T : Type) (s : (Prod (T) (Nat))) (k : Nat) : Option ((Prod (T) (Nat))) := (if LexLeanTarget.BudgetOracle.Burn.guard (T) (s) (k) then (Option.some (LexLeanTarget.BudgetOracle.Burn.conclusion (T) (s) (k)) : Option ((Prod (T) (Nat)))) else (Option.none : Option ((Prod (T) (Nat)))))
+public theorem Burn.apply_sound (T : Type) (s : (Prod (T) (Nat))) (k : Nat) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Burn.apply (T) (s) (k) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> LexLeanTarget.BudgetOracle.Spent (T) (s) (__t)) :=
   (LexLeanReasoning.guarded ((LexLeanTarget.BudgetOracle.Spent (T))) (s) (LexLeanTarget.BudgetOracle.Burn.guard (T) (s) (k)) (LexLeanTarget.BudgetOracle.Burn.conclusion (T) (s) (k)) ((LexLeanTarget.BudgetOracle.burn_sound (T)) (s) (k)) (__t))
-public theorem Burn.apply_progress (T : Type) (s : (Prod (T) (Nat))) (k : Nat) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Burn.apply (T) (s) (k) = Option.some (__t)) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (s))) :=
+public theorem Burn.apply_progress (T : Type) (s : (Prod (T) (Nat))) (k : Nat) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Burn.apply (T) (s) (k) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (s))) :=
   (LexLeanReasoning.guardedRank ((LexLeanTarget.BudgetOracle.Remaining (T))) (s) (LexLeanTarget.BudgetOracle.Burn.guard (T) (s) (k)) (LexLeanTarget.BudgetOracle.Burn.conclusion (T) (s) (k)) ((LexLeanTarget.BudgetOracle.burn_progress (T)) (s) (k)) (__t))
 
 @[expose, reducible] public def Empty (T : Type) (_x : T) (r : Nat) : Prop := (r = 0)
@@ -135,41 +135,41 @@ public structure Spend.Ledger (T : Type) where
   frontier : Nat
 @[expose] public def Spend.observe (T : Type) (x : (Prod (T) (Nat))) : (Prod (T) (Nat)) := ((x).1, ((x).2 + 3))
 @[expose] public def Spend.fire (T : Type) (__s : (Prod (T) (Nat))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) : Option ((Prod (T) (Nat))) := (match __step with | LexLeanTarget.BudgetOracle.Spend.Step.Tick => LexLeanTarget.BudgetOracle.Tick.apply (T) (__s) | LexLeanTarget.BudgetOracle.Spend.Step.Burn __b => LexLeanTarget.BudgetOracle.Burn.apply (T) (__s) (__b))
-@[expose] public def Spend.replay (T : Type) (__acc : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))) := (match __acc with | Except.error __e => Except.error (__e) | Except.ok __s => (match LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) with | Option.none => Except.error (((true, true) : Prod Bool Bool)) | Option.some __t => Except.ok (__t)))
-@[expose] public def Spend.follow (T : Type) (x : (Prod (T) (Nat))) (__trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))) := (LexLeanCollections.listFold ((LexLeanTarget.BudgetOracle.Spend.replay (T))) (Except.ok (LexLeanTarget.BudgetOracle.Spend.observe (T) (x))) (__trace) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))
-@[expose] public def Spend.extract (T : Type) (account : (Prod (T) (Nat))) : Option (Nat) := Option.some ((account).2)
-@[expose] public def Spend.accept (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Spend.extract (T) (__s) with | Option.none => Option.none | Option.some __v => (if LexLeanTarget.BudgetOracle.emptyCheck ((Prod (T) (Nat))) (x) (__v) then Option.some (__v) else Option.none))
-@[expose] public def Spend.answer (T : Type) (x : (Prod (T) (Nat))) (__trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Spend.follow (T) (x) (__trace) with | Except.ok __s => LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) | Except.error _ => Option.none)
-@[expose] public def Spend.select (T : Type) (__s : (Prod (T) (Nat))) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T)) := (match (if LexLeanTarget.BudgetOracle.Tick.guard (T) (__s) then Option.some (LexLeanTarget.BudgetOracle.Spend.Step.Tick) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (LexLeanCollections.listFold ((fun (__acc : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))) (__b : Nat) => (match __acc with | Option.some __found => Option.some (__found) | Option.none => (if LexLeanTarget.BudgetOracle.Burn.guard (T) (__s) (__b) then Option.some (LexLeanTarget.BudgetOracle.Spend.Step.Burn (__b)) else Option.none)))) (Option.none) (LexLeanTarget.BudgetOracle.Burn.candidates (T) (__s)) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))))
+@[expose] public def Spend.replay (T : Type) (__acc : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))) := (match __acc with | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))) | Except.ok __s => (match LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) with | Option.none => (Except.error (((true, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))) | Option.some __t => (Except.ok (__t) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))))
+@[expose] public def Spend.follow (T : Type) (x : (Prod (T) (Nat))) (__trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))) := (LexLeanCollections.listFold ((LexLeanTarget.BudgetOracle.Spend.replay (T))) ((Except.ok (LexLeanTarget.BudgetOracle.Spend.observe (T) (x)) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))) (__trace) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))
+@[expose] public def Spend.extract (T : Type) (account : (Prod (T) (Nat))) : Option (Nat) := (Option.some ((account).2) : Option (Nat))
+@[expose] public def Spend.accept (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Spend.extract (T) (__s) with | Option.none => (Option.none : Option (Nat)) | Option.some __v => (if LexLeanTarget.BudgetOracle.emptyCheck ((Prod (T) (Nat))) (x) (__v) then (Option.some (__v) : Option (Nat)) else (Option.none : Option (Nat))))
+@[expose] public def Spend.answer (T : Type) (x : (Prod (T) (Nat))) (__trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Spend.follow (T) (x) (__trace) with | Except.ok __s => LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) | Except.error _ => (Option.none : Option (Nat)))
+@[expose] public def Spend.select (T : Type) (__s : (Prod (T) (Nat))) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T)) := (match (if LexLeanTarget.BudgetOracle.Tick.guard (T) (__s) then (Option.some ((LexLeanTarget.BudgetOracle.Spend.Step.Tick : LexLeanTarget.BudgetOracle.Spend.Step (T))) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))) else (Option.none : Option (LexLeanTarget.BudgetOracle.Spend.Step (T)))) with | Option.some __found => (Option.some (__found) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))) | Option.none => (LexLeanCollections.listFold ((fun (__acc : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))) (__b : Nat) => (match __acc with | Option.some __found => (Option.some (__found) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))) | Option.none => (if LexLeanTarget.BudgetOracle.Burn.guard (T) (__s) (__b) then (Option.some ((LexLeanTarget.BudgetOracle.Spend.Step.Burn (__b) : LexLeanTarget.BudgetOracle.Spend.Step (T))) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))) else (Option.none : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))))))) ((Option.none : Option (LexLeanTarget.BudgetOracle.Spend.Step (T)))) (LexLeanTarget.BudgetOracle.Burn.candidates (T) (__s)) : Option (LexLeanTarget.BudgetOracle.Spend.Step (T))))
 @[expose] public def Spend.attempts (T : Type) (__s : (Prod (T) (Nat))) : Nat := ((let __scan0l : (Prod (Bool) (Nat)) := (LexLeanTarget.BudgetOracle.Tick.guard (T) (__s), 1); (if (__scan0l).1 then __scan0l else (let __scan0r : (Prod (Bool) (Nat)) := (LexLeanCollections.listFold ((fun (__acc : (Prod (Bool) (Nat))) (__b : Nat) => (if (__acc).1 then __acc else (LexLeanTarget.BudgetOracle.Burn.guard (T) (__s) (__b), ((__acc).2 + 1))))) ((false, 0)) (LexLeanTarget.BudgetOracle.Burn.candidates (T) (__s)) : (Prod (Bool) (Nat))); ((__scan0r).1, ((__scan0l).2 + (__scan0r).2)))))).2
-@[expose] public def Spend.next (T : Type) (__s : (Prod (T) (Nat))) : Option ((Prod (T) (Nat))) := (match LexLeanTarget.BudgetOracle.Spend.select (T) (__s) with | Option.none => Option.none | Option.some __step => LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step))
+@[expose] public def Spend.next (T : Type) (__s : (Prod (T) (Nat))) : Option ((Prod (T) (Nat))) := (match LexLeanTarget.BudgetOracle.Spend.select (T) (__s) with | Option.none => (Option.none : Option ((Prod (T) (Nat)))) | Option.some __step => LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step))
 @[expose] public def Spend.saturate (T : Type) (x : (Prod (T) (Nat))) : (Prod ((Prod (T) (Nat))) (Bool)) := (LexLeanCollections.iterateUntil ((LexLeanTarget.BudgetOracle.Spend.next (T))) (((x).2 + 4)) (LexLeanTarget.BudgetOracle.Spend.observe (T) (x)) : (Prod ((Prod (T) (Nat))) (Bool)))
 public structure Spend.Run (T : Type) where
   state : (Prod (T) (Nat))
   trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))
   ledger : LexLeanTarget.BudgetOracle.Spend.Ledger (T)
 @[expose] public def Spend.start (T : Type) (x : (Prod (T) (Nat))) : LexLeanTarget.BudgetOracle.Spend.Run (T) := ({ state := LexLeanTarget.BudgetOracle.Spend.observe (T) (x), trace := ([] : List (LexLeanTarget.BudgetOracle.Spend.Step (T))), ledger := ({ iterations := 0, attempts := 0, firings := 0, expansions := 0, verifications := 0, frontier := 0 } : LexLeanTarget.BudgetOracle.Spend.Ledger (T)) } : LexLeanTarget.BudgetOracle.Spend.Run (T))
-@[expose] public def Spend.step (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)) := (match LexLeanTarget.BudgetOracle.Spend.select (T) ((__r).state) with | Option.none => Option.none | Option.some __step => (match LexLeanTarget.BudgetOracle.Spend.fire (T) ((__r).state) (__step) with | Option.none => Option.none | Option.some __t => Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (LexLeanTarget.BudgetOracle.Spend.Step (T))))) : List (LexLeanTarget.BudgetOracle.Spend.Step (T))), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + LexLeanTarget.BudgetOracle.Spend.attempts (T) ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : LexLeanTarget.BudgetOracle.Spend.Ledger (T)) } : LexLeanTarget.BudgetOracle.Spend.Run (T)))))
+@[expose] public def Spend.step (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)) := (match LexLeanTarget.BudgetOracle.Spend.select (T) ((__r).state) with | Option.none => (Option.none : Option (LexLeanTarget.BudgetOracle.Spend.Run (T))) | Option.some __step => (match LexLeanTarget.BudgetOracle.Spend.fire (T) ((__r).state) (__step) with | Option.none => (Option.none : Option (LexLeanTarget.BudgetOracle.Spend.Run (T))) | Option.some __t => (Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (LexLeanTarget.BudgetOracle.Spend.Step (T))))) : List (LexLeanTarget.BudgetOracle.Spend.Step (T))), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + LexLeanTarget.BudgetOracle.Spend.attempts (T) ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : LexLeanTarget.BudgetOracle.Spend.Ledger (T)) } : LexLeanTarget.BudgetOracle.Spend.Run (T))) : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)))))
 @[expose] public def Spend.run (T : Type) (x : (Prod (T) (Nat))) : (Prod (LexLeanTarget.BudgetOracle.Spend.Run (T)) (Bool)) := (LexLeanCollections.iterateUntil ((LexLeanTarget.BudgetOracle.Spend.step (T))) (((x).2 + 4)) (LexLeanTarget.BudgetOracle.Spend.start (T) (x)) : (Prod (LexLeanTarget.BudgetOracle.Spend.Run (T)) (Bool)))
 @[expose] public def Spend.account (T : Type) (x : (Prod (T) (Nat))) : LexLeanTarget.BudgetOracle.Spend.Ledger (T) := (let __final : (Prod (LexLeanTarget.BudgetOracle.Spend.Run (T)) (Bool)) := LexLeanTarget.BudgetOracle.Spend.run (T) (x); (match (__final).2 with | Bool.true => ({ iterations := (((__final).1).ledger).iterations, attempts := ((((__final).1).ledger).attempts + LexLeanTarget.BudgetOracle.Spend.attempts (T) (((__final).1).state)), firings := (((__final).1).ledger).firings, expansions := (((__final).1).ledger).expansions, verifications := ((((__final).1).ledger).verifications + 1), frontier := (((__final).1).ledger).frontier } : LexLeanTarget.BudgetOracle.Spend.Ledger (T)) | Bool.false => ((__final).1).ledger))
-@[expose] public def Spend.conclude (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) : Except ((Prod Bool Bool)) (Nat) := (match LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) with | Option.some __v => Except.ok (__v) | Option.none => (match LexLeanTarget.BudgetOracle.Spend.extract (T) (__s) with | Option.some _ => Except.error (((true, false) : Prod Bool Bool)) | Option.none => Except.error (((false, true) : Prod Bool Bool))))
-@[expose] public def Spend.verdict (T : Type) (x : (Prod (T) (Nat))) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod ((Prod (T) (Nat))) (Bool)) := LexLeanTarget.BudgetOracle.Spend.saturate (T) (x); (match (__final).2 with | Bool.true => LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) ((__final).1) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-@[expose] public def Spend (T : Type) (x : (Prod (T) (Nat))) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Spend.Step (T))))) := (let __final : (Prod (LexLeanTarget.BudgetOracle.Spend.Run (T)) (Bool)) := LexLeanTarget.BudgetOracle.Spend.run (T) (x); (match (__final).2 with | Bool.true => (match LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) (((__final).1).state) with | Except.ok __v => Except.ok ((__v, ((__final).1).trace)) | Except.error __e => Except.error (__e)) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-public theorem Spend.fire_sound (T : Type) (__s : (Prod (T) (Nat))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) = Option.some (__t)) -> LexLeanTarget.BudgetOracle.Spent (T) (__s) (__t)) :=
+@[expose] public def Spend.conclude (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) : Except ((Prod Bool Bool)) (Nat) := (match LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) with | Option.some __v => (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (match LexLeanTarget.BudgetOracle.Spend.extract (T) (__s) with | Option.some _ => (Except.error (((true, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (Except.error (((false, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Spend.verdict (T : Type) (x : (Prod (T) (Nat))) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod ((Prod (T) (Nat))) (Bool)) := LexLeanTarget.BudgetOracle.Spend.saturate (T) (x); (match (__final).2 with | Bool.true => LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) ((__final).1) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Spend (T : Type) (x : (Prod (T) (Nat))) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Spend.Step (T))))) := (let __final : (Prod (LexLeanTarget.BudgetOracle.Spend.Run (T)) (Bool)) := LexLeanTarget.BudgetOracle.Spend.run (T) (x); (match (__final).2 with | Bool.true => (match LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) (((__final).1).state) with | Except.ok __v => (Except.ok ((__v, ((__final).1).trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Spend.Step (T)))))) | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Spend.Step (T))))))) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Spend.Step (T))))))))
+public theorem Spend.fire_sound (T : Type) (__s : (Prod (T) (Nat))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> LexLeanTarget.BudgetOracle.Spent (T) (__s) (__t)) :=
 by
   cases __step with
   | Tick =>
     exact LexLeanTarget.BudgetOracle.Tick.apply_sound (T) __s __t
   | Burn __b =>
     exact LexLeanTarget.BudgetOracle.Burn.apply_sound (T) __s __b __t
-public theorem Spend.fire_progress (T : Type) (__s : (Prod (T) (Nat))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) = Option.some (__t)) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (__s))) :=
+public theorem Spend.fire_progress (T : Type) (__s : (Prod (T) (Nat))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (__s))) :=
 by
   cases __step with
   | Tick =>
     exact LexLeanTarget.BudgetOracle.Tick.apply_progress (T) __s __t
   | Burn __b =>
     exact LexLeanTarget.BudgetOracle.Burn.apply_progress (T) __s __b __t
-public theorem Spend.replay_fire (T : Type) (__s : (Prod (T) (Nat))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) = Option.some (__t)) -> (LexLeanTarget.BudgetOracle.Spend.replay (T) (Except.ok (__s)) (__step) = Except.ok (__t))) :=
+public theorem Spend.replay_fire (T : Type) (__s : (Prod (T) (Nat))) (__step : LexLeanTarget.BudgetOracle.Spend.Step (T)) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.fire (T) (__s) (__step) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> (LexLeanTarget.BudgetOracle.Spend.replay (T) ((Except.ok (__s) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))) (__step) = (Except.ok (__t) : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.replay]
@@ -186,8 +186,8 @@ by
     · cases llE
       exact LexLeanReasoning.Star.tail _ llS _ (llH llS rfl) ((LexLeanTarget.BudgetOracle.Spend.fire_sound (T)) llS __step _ ‹_›)
 public theorem Spend.derivation (T : Type) (x : (Prod (T) (Nat))) (__trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))) : (LexLeanReasoning.Reaches ((LexLeanTarget.BudgetOracle.Spent (T))) (LexLeanTarget.BudgetOracle.Spend.observe (T) (x)) (LexLeanTarget.BudgetOracle.Spend.follow (T) (x) (__trace))) :=
-  (LexLeanReasoning.foldInvariant ((LexLeanTarget.BudgetOracle.Spend.replay (T))) (fun (__acc : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))) => (LexLeanReasoning.Reaches ((LexLeanTarget.BudgetOracle.Spent (T))) (LexLeanTarget.BudgetOracle.Spend.observe (T) (x)) (__acc))) ((LexLeanTarget.BudgetOracle.Spend.replay_sound (T)) (x)) (__trace) (Except.ok (LexLeanTarget.BudgetOracle.Spend.observe (T) (x))) (LexLeanReasoning.reachesStart ((LexLeanTarget.BudgetOracle.Spent (T))) (LexLeanTarget.BudgetOracle.Spend.observe (T) (x))))
-public theorem Spend.accept_sound (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) = Option.some (__v)) -> LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v)) :=
+  (LexLeanReasoning.foldInvariant ((LexLeanTarget.BudgetOracle.Spend.replay (T))) (fun (__acc : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))) => (LexLeanReasoning.Reaches ((LexLeanTarget.BudgetOracle.Spent (T))) (LexLeanTarget.BudgetOracle.Spend.observe (T) (x)) (__acc))) ((LexLeanTarget.BudgetOracle.Spend.replay_sound (T)) (x)) (__trace) ((Except.ok (LexLeanTarget.BudgetOracle.Spend.observe (T) (x)) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))) (LexLeanReasoning.reachesStart ((LexLeanTarget.BudgetOracle.Spent (T))) (LexLeanTarget.BudgetOracle.Spend.observe (T) (x))))
+public theorem Spend.accept_sound (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) = (Option.some (__v) : Option (Nat))) -> LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v)) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.accept] at llE
@@ -195,21 +195,21 @@ by
   · cases llE
   · have llC := LexLeanReasoning.checked _ _ _ llE
     exact llC.right ▸ LexLeanTarget.BudgetOracle.empty_sound ((Prod (T) (Nat))) _ _ llC.left
-public theorem Spend.next_sound (T : Type) (__s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.next (T) (__s) = Option.some (__t)) -> LexLeanTarget.BudgetOracle.Spent (T) (__s) (__t)) :=
+public theorem Spend.next_sound (T : Type) (__s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.next (T) (__s) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> LexLeanTarget.BudgetOracle.Spent (T) (__s) (__t)) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.next] at llE
   split at llE
   · cases llE
   · exact (LexLeanTarget.BudgetOracle.Spend.fire_sound (T)) __s _ __t llE
-public theorem Spend.next_progress (T : Type) (__s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.next (T) (__s) = Option.some (__t)) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (__s))) :=
+public theorem Spend.next_progress (T : Type) (__s : (Prod (T) (Nat))) (__t : (Prod (T) (Nat))) : ((LexLeanTarget.BudgetOracle.Spend.next (T) (__s) = (Option.some (__t) : Option ((Prod (T) (Nat))))) -> (LexLeanTarget.BudgetOracle.Remaining (T) (__t) < LexLeanTarget.BudgetOracle.Remaining (T) (__s))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.next] at llE
   split at llE
   · cases llE
   · exact (LexLeanTarget.BudgetOracle.Spend.fire_progress (T)) __s _ __t llE
-public theorem Spend.step_none (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = Option.none) -> (LexLeanTarget.BudgetOracle.Spend.next (T) ((__r).state) = Option.none)) :=
+public theorem Spend.step_none (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = (Option.none : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)))) -> (LexLeanTarget.BudgetOracle.Spend.next (T) ((__r).state) = (Option.none : Option ((Prod (T) (Nat)))))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.step] at llE
@@ -223,7 +223,7 @@ by
       rw [llH]
       assumption
     · cases llE
-public theorem Spend.step_some (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = Option.some (__q)) -> (LexLeanTarget.BudgetOracle.Spend.next (T) ((__r).state) = Option.some ((__q).state))) :=
+public theorem Spend.step_some (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)))) -> (LexLeanTarget.BudgetOracle.Spend.next (T) ((__r).state) = (Option.some ((__q).state) : Option ((Prod (T) (Nat)))))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.step] at llE
@@ -236,7 +236,7 @@ by
       dsimp only [LexLeanTarget.BudgetOracle.Spend.next]
       rw [llH]
       assumption
-public theorem Spend.step_trace (T : Type) (x : (Prod (T) (Nat))) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = Option.some (__q)) -> ((LexLeanTarget.BudgetOracle.Spend.follow (T) (x) ((__r).trace) = Except.ok ((__r).state)) -> (LexLeanTarget.BudgetOracle.Spend.follow (T) (x) ((__q).trace) = Except.ok ((__q).state)))) :=
+public theorem Spend.step_trace (T : Type) (x : (Prod (T) (Nat))) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)))) -> ((LexLeanTarget.BudgetOracle.Spend.follow (T) (x) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))) -> (LexLeanTarget.BudgetOracle.Spend.follow (T) (x) ((__q).trace) = (Except.ok ((__q).state) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))))) :=
 by
   intro llE llH
   dsimp only [LexLeanTarget.BudgetOracle.Spend.step] at llE
@@ -251,7 +251,7 @@ by
       rw [llH]
       apply (LexLeanTarget.BudgetOracle.Spend.replay_fire (T))
       assumption
-public theorem Spend.step_count (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = Option.some (__q)) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
+public theorem Spend.step_count (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)))) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.step] at llE
@@ -261,7 +261,7 @@ by
     · cases llE
     · cases llE
       rfl
-public theorem Spend.step_fired (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = Option.some (__q)) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
+public theorem Spend.step_fired (T : Type) (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) (__q : LexLeanTarget.BudgetOracle.Spend.Run (T)) : ((LexLeanTarget.BudgetOracle.Spend.step (T) (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Spend.Run (T)))) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.step] at llE
@@ -279,10 +279,10 @@ public theorem Spend.run_state (T : Type) (x : (Prod (T) (Nat))) : ((((LexLeanTa
 by
   dsimp only [LexLeanTarget.BudgetOracle.Spend.run, LexLeanTarget.BudgetOracle.Spend.saturate]
   exact (LexLeanReasoning.iterateUntilSimulate ((LexLeanTarget.BudgetOracle.Spend.step (T))) ((LexLeanTarget.BudgetOracle.Spend.next (T))) ((fun (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) => (__r).state)) (LexLeanTarget.BudgetOracle.Spend.step_none (T)) (LexLeanTarget.BudgetOracle.Spend.step_some (T)) (((x).2 + 4)) (LexLeanTarget.BudgetOracle.Spend.start (T) (x)))
-public theorem Spend.run_trace (T : Type) (x : (Prod (T) (Nat))) : (LexLeanTarget.BudgetOracle.Spend.follow (T) (x) (((LexLeanTarget.BudgetOracle.Spend.run (T) (x)).1).trace) = Except.ok (((LexLeanTarget.BudgetOracle.Spend.run (T) (x)).1).state)) :=
+public theorem Spend.run_trace (T : Type) (x : (Prod (T) (Nat))) : (LexLeanTarget.BudgetOracle.Spend.follow (T) (x) (((LexLeanTarget.BudgetOracle.Spend.run (T) (x)).1).trace) = (Except.ok (((LexLeanTarget.BudgetOracle.Spend.run (T) (x)).1).state) : Except ((Prod Bool Bool)) ((Prod (T) (Nat))))) :=
 by
   dsimp only [LexLeanTarget.BudgetOracle.Spend.run]
-  exact (LexLeanReasoning.iterateUntilInvariant ((LexLeanTarget.BudgetOracle.Spend.step (T))) (fun (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) => (LexLeanTarget.BudgetOracle.Spend.follow (T) (x) ((__r).trace) = Except.ok ((__r).state))) ((LexLeanTarget.BudgetOracle.Spend.step_trace (T)) (x)) (((x).2 + 4)) (LexLeanTarget.BudgetOracle.Spend.start (T) (x)) rfl)
+  exact (LexLeanReasoning.iterateUntilInvariant ((LexLeanTarget.BudgetOracle.Spend.step (T))) (fun (__r : LexLeanTarget.BudgetOracle.Spend.Run (T)) => (LexLeanTarget.BudgetOracle.Spend.follow (T) (x) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) ((Prod (T) (Nat)))))) ((LexLeanTarget.BudgetOracle.Spend.step_trace (T)) (x)) (((x).2 + 4)) (LexLeanTarget.BudgetOracle.Spend.start (T) (x)) rfl)
 public theorem Spend.iterations_bounded (T : Type) (x : (Prod (T) (Nat))) : ((((LexLeanTarget.BudgetOracle.Spend.run (T) (x)).1).ledger).iterations <= ((x).2 + 4)) :=
 by
   dsimp only [LexLeanTarget.BudgetOracle.Spend.run]
@@ -295,7 +295,7 @@ public theorem Spend.saturates (T : Type) (x : (Prod (T) (Nat))) : ((LexLeanTarg
 by
   dsimp only [LexLeanTarget.BudgetOracle.Spend.saturate]
   exact (LexLeanReasoning.iterateUntilStops ((LexLeanTarget.BudgetOracle.Spend.next (T))) (fun (_ : (Prod (T) (Nat))) => True) ((LexLeanTarget.BudgetOracle.Remaining (T))) (fun llA llB llE _llH => (And.intro True.intro ((LexLeanTarget.BudgetOracle.Spend.next_progress (T)) llA llB llE))) (((x).2 + 4)) (LexLeanTarget.BudgetOracle.Spend.observe (T) (x)) True.intro ((LexLeanTarget.BudgetOracle.allowance_bound (T)) (x)))
-public theorem Spend.conclude_accept (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) (__s) = Except.ok (__v)) -> (LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) = Option.some (__v))) :=
+public theorem Spend.conclude_accept (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> (LexLeanTarget.BudgetOracle.Spend.accept (T) (x) (__s) = (Option.some (__v) : Option (Nat)))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.conclude] at llE
@@ -305,7 +305,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Spend.conclude_sound (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) (__s) = Except.ok (__v)) -> LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v)) :=
+public theorem Spend.conclude_sound (T : Type) (x : (Prod (T) (Nat))) (__s : (Prod (T) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Spend.conclude (T) (x) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v)) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.conclude] at llE
@@ -315,7 +315,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Spend.verdict_sound (T : Type) (x : (Prod (T) (Nat))) : (forall (__v : Nat), ((LexLeanTarget.BudgetOracle.Spend.verdict (T) (x) = Except.ok (__v)) -> LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v))) :=
+public theorem Spend.verdict_sound (T : Type) (x : (Prod (T) (Nat))) : (forall (__v : Nat), ((LexLeanTarget.BudgetOracle.Spend.verdict (T) (x) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v))) :=
 by
   intro llV llE
   dsimp only [LexLeanTarget.BudgetOracle.Spend.verdict] at llE
@@ -323,7 +323,7 @@ by
   split at llE
   · exact (LexLeanTarget.BudgetOracle.Spend.conclude_sound (T)) _ _ _ llE
   · cases llE
-public theorem Spend.explained (T : Type) (x : (Prod (T) (Nat))) : (forall (__v : Nat), (forall (__trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))), ((LexLeanTarget.BudgetOracle.Spend (T) (x) = Except.ok ((__v, __trace))) -> ((LexLeanTarget.BudgetOracle.Spend.answer (T) (x) (__trace) = Option.some (__v)) /\ LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v))))) :=
+public theorem Spend.explained (T : Type) (x : (Prod (T) (Nat))) : (forall (__v : Nat), (forall (__trace : List (LexLeanTarget.BudgetOracle.Spend.Step (T))), ((LexLeanTarget.BudgetOracle.Spend (T) (x) = (Except.ok ((__v, __trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Spend.Step (T))))))) -> ((LexLeanTarget.BudgetOracle.Spend.answer (T) (x) (__trace) = (Option.some (__v) : Option (Nat))) /\ LexLeanTarget.BudgetOracle.Empty ((Prod (T) (Nat))) (x) (__v))))) :=
 by
   intro llV llT llE
   have llTrace := (LexLeanTarget.BudgetOracle.Spend.run_trace (T)) x
@@ -349,34 +349,34 @@ public structure Refund.Ledger where
   frontier : Nat
 @[expose] public def Refund.observe (x : Nat) : (Prod (Nat) (Nat)) := (x, (x + 3))
 @[expose] public def Refund.fire (__s : (Prod (Nat) (Nat))) (__step : LexLeanTarget.BudgetOracle.Refund.Step) : Option ((Prod (Nat) (Nat))) := (match __step with | LexLeanTarget.BudgetOracle.Refund.Step.Tick => LexLeanTarget.BudgetOracle.Tick.apply (Nat) (__s) | LexLeanTarget.BudgetOracle.Refund.Step.Burn __b => LexLeanTarget.BudgetOracle.Burn.apply (Nat) (__s) (__b))
-@[expose] public def Refund.replay (__acc : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))) (__step : LexLeanTarget.BudgetOracle.Refund.Step) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))) := (match __acc with | Except.error __e => Except.error (__e) | Except.ok __s => (match LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step) with | Option.none => Except.error (((true, true) : Prod Bool Bool)) | Option.some __t => Except.ok (__t)))
-@[expose] public def Refund.follow (x : Nat) (__trace : List (LexLeanTarget.BudgetOracle.Refund.Step)) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))) := (LexLeanCollections.listFold ((LexLeanTarget.BudgetOracle.Refund.replay)) (Except.ok (LexLeanTarget.BudgetOracle.Refund.observe (x))) (__trace) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))
-@[expose] public def Refund.extract (account : (Prod (Nat) (Nat))) : Option (Nat) := (if (Nat.blt ((account).1) (5)) then Option.some ((account).2) else Option.none)
-@[expose] public def Refund.accept (x : Nat) (__s : (Prod (Nat) (Nat))) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Refund.extract (__s) with | Option.none => Option.none | Option.some __v => (if LexLeanTarget.BudgetOracle.emptyCheck (Nat) (x) (__v) then Option.some (__v) else Option.none))
-@[expose] public def Refund.answer (x : Nat) (__trace : List (LexLeanTarget.BudgetOracle.Refund.Step)) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Refund.follow (x) (__trace) with | Except.ok __s => LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) | Except.error _ => Option.none)
-@[expose] public def Refund.select (__s : (Prod (Nat) (Nat))) : Option (LexLeanTarget.BudgetOracle.Refund.Step) := (match (if LexLeanTarget.BudgetOracle.Tick.guard (Nat) (__s) then Option.some (LexLeanTarget.BudgetOracle.Refund.Step.Tick) else Option.none) with | Option.some __found => Option.some (__found) | Option.none => (LexLeanCollections.listFold ((fun (__acc : Option (LexLeanTarget.BudgetOracle.Refund.Step)) (__b : Nat) => (match __acc with | Option.some __found => Option.some (__found) | Option.none => (if LexLeanTarget.BudgetOracle.Burn.guard (Nat) (__s) (__b) then Option.some (LexLeanTarget.BudgetOracle.Refund.Step.Burn (__b)) else Option.none)))) (Option.none) (LexLeanTarget.BudgetOracle.Burn.candidates (Nat) (__s)) : Option (LexLeanTarget.BudgetOracle.Refund.Step)))
+@[expose] public def Refund.replay (__acc : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))) (__step : LexLeanTarget.BudgetOracle.Refund.Step) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))) := (match __acc with | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))) | Except.ok __s => (match LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step) with | Option.none => (Except.error (((true, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))) | Option.some __t => (Except.ok (__t) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))))
+@[expose] public def Refund.follow (x : Nat) (__trace : List (LexLeanTarget.BudgetOracle.Refund.Step)) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))) := (LexLeanCollections.listFold ((LexLeanTarget.BudgetOracle.Refund.replay)) ((Except.ok (LexLeanTarget.BudgetOracle.Refund.observe (x)) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))) (__trace) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))
+@[expose] public def Refund.extract (account : (Prod (Nat) (Nat))) : Option (Nat) := (if (Nat.blt ((account).1) (5)) then (Option.some ((account).2) : Option (Nat)) else (Option.none : Option (Nat)))
+@[expose] public def Refund.accept (x : Nat) (__s : (Prod (Nat) (Nat))) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Refund.extract (__s) with | Option.none => (Option.none : Option (Nat)) | Option.some __v => (if LexLeanTarget.BudgetOracle.emptyCheck (Nat) (x) (__v) then (Option.some (__v) : Option (Nat)) else (Option.none : Option (Nat))))
+@[expose] public def Refund.answer (x : Nat) (__trace : List (LexLeanTarget.BudgetOracle.Refund.Step)) : Option (Nat) := (match LexLeanTarget.BudgetOracle.Refund.follow (x) (__trace) with | Except.ok __s => LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) | Except.error _ => (Option.none : Option (Nat)))
+@[expose] public def Refund.select (__s : (Prod (Nat) (Nat))) : Option (LexLeanTarget.BudgetOracle.Refund.Step) := (match (if LexLeanTarget.BudgetOracle.Tick.guard (Nat) (__s) then (Option.some (LexLeanTarget.BudgetOracle.Refund.Step.Tick) : Option (LexLeanTarget.BudgetOracle.Refund.Step)) else (Option.none : Option (LexLeanTarget.BudgetOracle.Refund.Step))) with | Option.some __found => (Option.some (__found) : Option (LexLeanTarget.BudgetOracle.Refund.Step)) | Option.none => (LexLeanCollections.listFold ((fun (__acc : Option (LexLeanTarget.BudgetOracle.Refund.Step)) (__b : Nat) => (match __acc with | Option.some __found => (Option.some (__found) : Option (LexLeanTarget.BudgetOracle.Refund.Step)) | Option.none => (if LexLeanTarget.BudgetOracle.Burn.guard (Nat) (__s) (__b) then (Option.some (LexLeanTarget.BudgetOracle.Refund.Step.Burn (__b)) : Option (LexLeanTarget.BudgetOracle.Refund.Step)) else (Option.none : Option (LexLeanTarget.BudgetOracle.Refund.Step)))))) ((Option.none : Option (LexLeanTarget.BudgetOracle.Refund.Step))) (LexLeanTarget.BudgetOracle.Burn.candidates (Nat) (__s)) : Option (LexLeanTarget.BudgetOracle.Refund.Step)))
 @[expose] public def Refund.attempts (__s : (Prod (Nat) (Nat))) : Nat := ((let __scan0l : (Prod (Bool) (Nat)) := (LexLeanTarget.BudgetOracle.Tick.guard (Nat) (__s), 1); (if (__scan0l).1 then __scan0l else (let __scan0r : (Prod (Bool) (Nat)) := (LexLeanCollections.listFold ((fun (__acc : (Prod (Bool) (Nat))) (__b : Nat) => (if (__acc).1 then __acc else (LexLeanTarget.BudgetOracle.Burn.guard (Nat) (__s) (__b), ((__acc).2 + 1))))) ((false, 0)) (LexLeanTarget.BudgetOracle.Burn.candidates (Nat) (__s)) : (Prod (Bool) (Nat))); ((__scan0r).1, ((__scan0l).2 + (__scan0r).2)))))).2
-@[expose] public def Refund.next (__s : (Prod (Nat) (Nat))) : Option ((Prod (Nat) (Nat))) := (match LexLeanTarget.BudgetOracle.Refund.select (__s) with | Option.none => Option.none | Option.some __step => LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step))
+@[expose] public def Refund.next (__s : (Prod (Nat) (Nat))) : Option ((Prod (Nat) (Nat))) := (match LexLeanTarget.BudgetOracle.Refund.select (__s) with | Option.none => (Option.none : Option ((Prod (Nat) (Nat)))) | Option.some __step => LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step))
 @[expose] public def Refund.saturate (x : Nat) : (Prod ((Prod (Nat) (Nat))) (Bool)) := (LexLeanCollections.iterateUntil ((LexLeanTarget.BudgetOracle.Refund.next)) ((x + 4)) (LexLeanTarget.BudgetOracle.Refund.observe (x)) : (Prod ((Prod (Nat) (Nat))) (Bool)))
 public structure Refund.Run where
   state : (Prod (Nat) (Nat))
   trace : List (LexLeanTarget.BudgetOracle.Refund.Step)
   ledger : LexLeanTarget.BudgetOracle.Refund.Ledger
 @[expose] public def Refund.start (x : Nat) : LexLeanTarget.BudgetOracle.Refund.Run := ({ state := LexLeanTarget.BudgetOracle.Refund.observe (x), trace := ([] : List (LexLeanTarget.BudgetOracle.Refund.Step)), ledger := ({ iterations := 0, attempts := 0, firings := 0, expansions := 0, verifications := 0, frontier := 0 } : LexLeanTarget.BudgetOracle.Refund.Ledger) } : LexLeanTarget.BudgetOracle.Refund.Run)
-@[expose] public def Refund.step (__r : LexLeanTarget.BudgetOracle.Refund.Run) : Option (LexLeanTarget.BudgetOracle.Refund.Run) := (match LexLeanTarget.BudgetOracle.Refund.select ((__r).state) with | Option.none => Option.none | Option.some __step => (match LexLeanTarget.BudgetOracle.Refund.fire ((__r).state) (__step) with | Option.none => Option.none | Option.some __t => Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (LexLeanTarget.BudgetOracle.Refund.Step)))) : List (LexLeanTarget.BudgetOracle.Refund.Step)), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + LexLeanTarget.BudgetOracle.Refund.attempts ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : LexLeanTarget.BudgetOracle.Refund.Ledger) } : LexLeanTarget.BudgetOracle.Refund.Run))))
+@[expose] public def Refund.step (__r : LexLeanTarget.BudgetOracle.Refund.Run) : Option (LexLeanTarget.BudgetOracle.Refund.Run) := (match LexLeanTarget.BudgetOracle.Refund.select ((__r).state) with | Option.none => (Option.none : Option (LexLeanTarget.BudgetOracle.Refund.Run)) | Option.some __step => (match LexLeanTarget.BudgetOracle.Refund.fire ((__r).state) (__step) with | Option.none => (Option.none : Option (LexLeanTarget.BudgetOracle.Refund.Run)) | Option.some __t => (Option.some (({ state := __t, trace := (LexLeanRuntime.append ((__r).trace) ((__step :: ([] : List (LexLeanTarget.BudgetOracle.Refund.Step)))) : List (LexLeanTarget.BudgetOracle.Refund.Step)), ledger := ({ iterations := (((__r).ledger).iterations + 1), attempts := (((__r).ledger).attempts + LexLeanTarget.BudgetOracle.Refund.attempts ((__r).state)), firings := (((__r).ledger).firings + 1), expansions := ((__r).ledger).expansions, verifications := ((__r).ledger).verifications, frontier := ((__r).ledger).frontier } : LexLeanTarget.BudgetOracle.Refund.Ledger) } : LexLeanTarget.BudgetOracle.Refund.Run)) : Option (LexLeanTarget.BudgetOracle.Refund.Run))))
 @[expose] public def Refund.run (x : Nat) : (Prod (LexLeanTarget.BudgetOracle.Refund.Run) (Bool)) := (LexLeanCollections.iterateUntil ((LexLeanTarget.BudgetOracle.Refund.step)) ((x + 4)) (LexLeanTarget.BudgetOracle.Refund.start (x)) : (Prod (LexLeanTarget.BudgetOracle.Refund.Run) (Bool)))
 @[expose] public def Refund.account (x : Nat) : LexLeanTarget.BudgetOracle.Refund.Ledger := (let __final : (Prod (LexLeanTarget.BudgetOracle.Refund.Run) (Bool)) := LexLeanTarget.BudgetOracle.Refund.run (x); (match (__final).2 with | Bool.true => ({ iterations := (((__final).1).ledger).iterations, attempts := ((((__final).1).ledger).attempts + LexLeanTarget.BudgetOracle.Refund.attempts (((__final).1).state)), firings := (((__final).1).ledger).firings, expansions := (((__final).1).ledger).expansions, verifications := ((((__final).1).ledger).verifications + 1), frontier := (((__final).1).ledger).frontier } : LexLeanTarget.BudgetOracle.Refund.Ledger) | Bool.false => ((__final).1).ledger))
-@[expose] public def Refund.conclude (x : Nat) (__s : (Prod (Nat) (Nat))) : Except ((Prod Bool Bool)) (Nat) := (match LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) with | Option.some __v => Except.ok (__v) | Option.none => (match LexLeanTarget.BudgetOracle.Refund.extract (__s) with | Option.some _ => Except.error (((true, false) : Prod Bool Bool)) | Option.none => Except.error (((false, true) : Prod Bool Bool))))
-@[expose] public def Refund.verdict (x : Nat) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod ((Prod (Nat) (Nat))) (Bool)) := LexLeanTarget.BudgetOracle.Refund.saturate (x); (match (__final).2 with | Bool.true => LexLeanTarget.BudgetOracle.Refund.conclude (x) ((__final).1) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-@[expose] public def Refund (x : Nat) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Refund.Step)))) := (let __final : (Prod (LexLeanTarget.BudgetOracle.Refund.Run) (Bool)) := LexLeanTarget.BudgetOracle.Refund.run (x); (match (__final).2 with | Bool.true => (match LexLeanTarget.BudgetOracle.Refund.conclude (x) (((__final).1).state) with | Except.ok __v => Except.ok ((__v, ((__final).1).trace)) | Except.error __e => Except.error (__e)) | Bool.false => Except.error (((false, false) : Prod Bool Bool))))
-public theorem Refund.fire_sound (__s : (Prod (Nat) (Nat))) (__step : LexLeanTarget.BudgetOracle.Refund.Step) (__t : (Prod (Nat) (Nat))) : ((LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step) = Option.some (__t)) -> LexLeanTarget.BudgetOracle.Spent (Nat) (__s) (__t)) :=
+@[expose] public def Refund.conclude (x : Nat) (__s : (Prod (Nat) (Nat))) : Except ((Prod Bool Bool)) (Nat) := (match LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) with | Option.some __v => (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (match LexLeanTarget.BudgetOracle.Refund.extract (__s) with | Option.some _ => (Except.error (((true, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat)) | Option.none => (Except.error (((false, true) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Refund.verdict (x : Nat) : Except ((Prod Bool Bool)) (Nat) := (let __final : (Prod ((Prod (Nat) (Nat))) (Bool)) := LexLeanTarget.BudgetOracle.Refund.saturate (x); (match (__final).2 with | Bool.true => LexLeanTarget.BudgetOracle.Refund.conclude (x) ((__final).1) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) (Nat))))
+@[expose] public def Refund (x : Nat) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Refund.Step)))) := (let __final : (Prod (LexLeanTarget.BudgetOracle.Refund.Run) (Bool)) := LexLeanTarget.BudgetOracle.Refund.run (x); (match (__final).2 with | Bool.true => (match LexLeanTarget.BudgetOracle.Refund.conclude (x) (((__final).1).state) with | Except.ok __v => (Except.ok ((__v, ((__final).1).trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Refund.Step))))) | Except.error __e => (Except.error (__e) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Refund.Step)))))) | Bool.false => (Except.error (((false, false) : Prod Bool Bool)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Refund.Step)))))))
+public theorem Refund.fire_sound (__s : (Prod (Nat) (Nat))) (__step : LexLeanTarget.BudgetOracle.Refund.Step) (__t : (Prod (Nat) (Nat))) : ((LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step) = (Option.some (__t) : Option ((Prod (Nat) (Nat))))) -> LexLeanTarget.BudgetOracle.Spent (Nat) (__s) (__t)) :=
 by
   cases __step with
   | Tick =>
     exact LexLeanTarget.BudgetOracle.Tick.apply_sound (Nat) __s __t
   | Burn __b =>
     exact LexLeanTarget.BudgetOracle.Burn.apply_sound (Nat) __s __b __t
-public theorem Refund.replay_fire (__s : (Prod (Nat) (Nat))) (__step : LexLeanTarget.BudgetOracle.Refund.Step) (__t : (Prod (Nat) (Nat))) : ((LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step) = Option.some (__t)) -> (LexLeanTarget.BudgetOracle.Refund.replay (Except.ok (__s)) (__step) = Except.ok (__t))) :=
+public theorem Refund.replay_fire (__s : (Prod (Nat) (Nat))) (__step : LexLeanTarget.BudgetOracle.Refund.Step) (__t : (Prod (Nat) (Nat))) : ((LexLeanTarget.BudgetOracle.Refund.fire (__s) (__step) = (Option.some (__t) : Option ((Prod (Nat) (Nat))))) -> (LexLeanTarget.BudgetOracle.Refund.replay ((Except.ok (__s) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))) (__step) = (Except.ok (__t) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.replay]
@@ -393,8 +393,8 @@ by
     · cases llE
       exact LexLeanReasoning.Star.tail _ llS _ (llH llS rfl) (LexLeanTarget.BudgetOracle.Refund.fire_sound llS __step _ ‹_›)
 public theorem Refund.derivation (x : Nat) (__trace : List (LexLeanTarget.BudgetOracle.Refund.Step)) : (LexLeanReasoning.Reaches ((LexLeanTarget.BudgetOracle.Spent (Nat))) (LexLeanTarget.BudgetOracle.Refund.observe (x)) (LexLeanTarget.BudgetOracle.Refund.follow (x) (__trace))) :=
-  (LexLeanReasoning.foldInvariant ((LexLeanTarget.BudgetOracle.Refund.replay)) (fun (__acc : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))) => (LexLeanReasoning.Reaches ((LexLeanTarget.BudgetOracle.Spent (Nat))) (LexLeanTarget.BudgetOracle.Refund.observe (x)) (__acc))) (LexLeanTarget.BudgetOracle.Refund.replay_sound (x)) (__trace) (Except.ok (LexLeanTarget.BudgetOracle.Refund.observe (x))) (LexLeanReasoning.reachesStart ((LexLeanTarget.BudgetOracle.Spent (Nat))) (LexLeanTarget.BudgetOracle.Refund.observe (x))))
-public theorem Refund.accept_sound (x : Nat) (__s : (Prod (Nat) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) = Option.some (__v)) -> LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v)) :=
+  (LexLeanReasoning.foldInvariant ((LexLeanTarget.BudgetOracle.Refund.replay)) (fun (__acc : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))) => (LexLeanReasoning.Reaches ((LexLeanTarget.BudgetOracle.Spent (Nat))) (LexLeanTarget.BudgetOracle.Refund.observe (x)) (__acc))) (LexLeanTarget.BudgetOracle.Refund.replay_sound (x)) (__trace) ((Except.ok (LexLeanTarget.BudgetOracle.Refund.observe (x)) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))) (LexLeanReasoning.reachesStart ((LexLeanTarget.BudgetOracle.Spent (Nat))) (LexLeanTarget.BudgetOracle.Refund.observe (x))))
+public theorem Refund.accept_sound (x : Nat) (__s : (Prod (Nat) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) = (Option.some (__v) : Option (Nat))) -> LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v)) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.accept] at llE
@@ -402,14 +402,14 @@ by
   · cases llE
   · have llC := LexLeanReasoning.checked _ _ _ llE
     exact llC.right ▸ LexLeanTarget.BudgetOracle.empty_sound (Nat) _ _ llC.left
-public theorem Refund.next_sound (__s : (Prod (Nat) (Nat))) (__t : (Prod (Nat) (Nat))) : ((LexLeanTarget.BudgetOracle.Refund.next (__s) = Option.some (__t)) -> LexLeanTarget.BudgetOracle.Spent (Nat) (__s) (__t)) :=
+public theorem Refund.next_sound (__s : (Prod (Nat) (Nat))) (__t : (Prod (Nat) (Nat))) : ((LexLeanTarget.BudgetOracle.Refund.next (__s) = (Option.some (__t) : Option ((Prod (Nat) (Nat))))) -> LexLeanTarget.BudgetOracle.Spent (Nat) (__s) (__t)) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.next] at llE
   split at llE
   · cases llE
   · exact LexLeanTarget.BudgetOracle.Refund.fire_sound __s _ __t llE
-public theorem Refund.step_none (__r : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = Option.none) -> (LexLeanTarget.BudgetOracle.Refund.next ((__r).state) = Option.none)) :=
+public theorem Refund.step_none (__r : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = (Option.none : Option (LexLeanTarget.BudgetOracle.Refund.Run))) -> (LexLeanTarget.BudgetOracle.Refund.next ((__r).state) = (Option.none : Option ((Prod (Nat) (Nat)))))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.step] at llE
@@ -423,7 +423,7 @@ by
       rw [llH]
       assumption
     · cases llE
-public theorem Refund.step_some (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = Option.some (__q)) -> (LexLeanTarget.BudgetOracle.Refund.next ((__r).state) = Option.some ((__q).state))) :=
+public theorem Refund.step_some (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Refund.Run))) -> (LexLeanTarget.BudgetOracle.Refund.next ((__r).state) = (Option.some ((__q).state) : Option ((Prod (Nat) (Nat)))))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.step] at llE
@@ -436,7 +436,7 @@ by
       dsimp only [LexLeanTarget.BudgetOracle.Refund.next]
       rw [llH]
       assumption
-public theorem Refund.step_trace (x : Nat) (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = Option.some (__q)) -> ((LexLeanTarget.BudgetOracle.Refund.follow (x) ((__r).trace) = Except.ok ((__r).state)) -> (LexLeanTarget.BudgetOracle.Refund.follow (x) ((__q).trace) = Except.ok ((__q).state)))) :=
+public theorem Refund.step_trace (x : Nat) (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Refund.Run))) -> ((LexLeanTarget.BudgetOracle.Refund.follow (x) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))) -> (LexLeanTarget.BudgetOracle.Refund.follow (x) ((__q).trace) = (Except.ok ((__q).state) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))))) :=
 by
   intro llE llH
   dsimp only [LexLeanTarget.BudgetOracle.Refund.step] at llE
@@ -451,7 +451,7 @@ by
       rw [llH]
       apply LexLeanTarget.BudgetOracle.Refund.replay_fire
       assumption
-public theorem Refund.step_count (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = Option.some (__q)) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
+public theorem Refund.step_count (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Refund.Run))) -> (((__q).ledger).iterations = (((__r).ledger).iterations + 1))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.step] at llE
@@ -461,7 +461,7 @@ by
     · cases llE
     · cases llE
       rfl
-public theorem Refund.step_fired (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = Option.some (__q)) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
+public theorem Refund.step_fired (__r : LexLeanTarget.BudgetOracle.Refund.Run) (__q : LexLeanTarget.BudgetOracle.Refund.Run) : ((LexLeanTarget.BudgetOracle.Refund.step (__r) = (Option.some (__q) : Option (LexLeanTarget.BudgetOracle.Refund.Run))) -> (((__q).ledger).firings = (((__r).ledger).firings + 1))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.step] at llE
@@ -479,10 +479,10 @@ public theorem Refund.run_state (x : Nat) : ((((LexLeanTarget.BudgetOracle.Refun
 by
   dsimp only [LexLeanTarget.BudgetOracle.Refund.run, LexLeanTarget.BudgetOracle.Refund.saturate]
   exact (LexLeanReasoning.iterateUntilSimulate ((LexLeanTarget.BudgetOracle.Refund.step)) ((LexLeanTarget.BudgetOracle.Refund.next)) ((fun (__r : LexLeanTarget.BudgetOracle.Refund.Run) => (__r).state)) LexLeanTarget.BudgetOracle.Refund.step_none LexLeanTarget.BudgetOracle.Refund.step_some ((x + 4)) (LexLeanTarget.BudgetOracle.Refund.start (x)))
-public theorem Refund.run_trace (x : Nat) : (LexLeanTarget.BudgetOracle.Refund.follow (x) (((LexLeanTarget.BudgetOracle.Refund.run (x)).1).trace) = Except.ok (((LexLeanTarget.BudgetOracle.Refund.run (x)).1).state)) :=
+public theorem Refund.run_trace (x : Nat) : (LexLeanTarget.BudgetOracle.Refund.follow (x) (((LexLeanTarget.BudgetOracle.Refund.run (x)).1).trace) = (Except.ok (((LexLeanTarget.BudgetOracle.Refund.run (x)).1).state) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat))))) :=
 by
   dsimp only [LexLeanTarget.BudgetOracle.Refund.run]
-  exact (LexLeanReasoning.iterateUntilInvariant ((LexLeanTarget.BudgetOracle.Refund.step)) (fun (__r : LexLeanTarget.BudgetOracle.Refund.Run) => (LexLeanTarget.BudgetOracle.Refund.follow (x) ((__r).trace) = Except.ok ((__r).state))) (LexLeanTarget.BudgetOracle.Refund.step_trace (x)) ((x + 4)) (LexLeanTarget.BudgetOracle.Refund.start (x)) rfl)
+  exact (LexLeanReasoning.iterateUntilInvariant ((LexLeanTarget.BudgetOracle.Refund.step)) (fun (__r : LexLeanTarget.BudgetOracle.Refund.Run) => (LexLeanTarget.BudgetOracle.Refund.follow (x) ((__r).trace) = (Except.ok ((__r).state) : Except ((Prod Bool Bool)) ((Prod (Nat) (Nat)))))) (LexLeanTarget.BudgetOracle.Refund.step_trace (x)) ((x + 4)) (LexLeanTarget.BudgetOracle.Refund.start (x)) rfl)
 public theorem Refund.iterations_bounded (x : Nat) : ((((LexLeanTarget.BudgetOracle.Refund.run (x)).1).ledger).iterations <= (x + 4)) :=
 by
   dsimp only [LexLeanTarget.BudgetOracle.Refund.run]
@@ -491,7 +491,7 @@ public theorem Refund.firings_bounded (x : Nat) : ((((LexLeanTarget.BudgetOracle
 by
   dsimp only [LexLeanTarget.BudgetOracle.Refund.run]
   exact (LexLeanReasoning.iterateUntilCount ((LexLeanTarget.BudgetOracle.Refund.step)) ((fun (__r : LexLeanTarget.BudgetOracle.Refund.Run) => ((__r).ledger).firings)) LexLeanTarget.BudgetOracle.Refund.step_fired ((x + 4)) (LexLeanTarget.BudgetOracle.Refund.start (x)) rfl)
-public theorem Refund.conclude_accept (x : Nat) (__s : (Prod (Nat) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Refund.conclude (x) (__s) = Except.ok (__v)) -> (LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) = Option.some (__v))) :=
+public theorem Refund.conclude_accept (x : Nat) (__s : (Prod (Nat) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Refund.conclude (x) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> (LexLeanTarget.BudgetOracle.Refund.accept (x) (__s) = (Option.some (__v) : Option (Nat)))) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.conclude] at llE
@@ -501,7 +501,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Refund.conclude_sound (x : Nat) (__s : (Prod (Nat) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Refund.conclude (x) (__s) = Except.ok (__v)) -> LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v)) :=
+public theorem Refund.conclude_sound (x : Nat) (__s : (Prod (Nat) (Nat))) (__v : Nat) : ((LexLeanTarget.BudgetOracle.Refund.conclude (x) (__s) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v)) :=
 by
   intro llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.conclude] at llE
@@ -511,7 +511,7 @@ by
   · split at llE
     · cases llE
     · cases llE
-public theorem Refund.verdict_sound (x : Nat) : (forall (__v : Nat), ((LexLeanTarget.BudgetOracle.Refund.verdict (x) = Except.ok (__v)) -> LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v))) :=
+public theorem Refund.verdict_sound (x : Nat) : (forall (__v : Nat), ((LexLeanTarget.BudgetOracle.Refund.verdict (x) = (Except.ok (__v) : Except ((Prod Bool Bool)) (Nat))) -> LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v))) :=
 by
   intro llV llE
   dsimp only [LexLeanTarget.BudgetOracle.Refund.verdict] at llE
@@ -519,7 +519,7 @@ by
   split at llE
   · exact LexLeanTarget.BudgetOracle.Refund.conclude_sound _ _ _ llE
   · cases llE
-public theorem Refund.explained (x : Nat) : (forall (__v : Nat), (forall (__trace : List (LexLeanTarget.BudgetOracle.Refund.Step)), ((LexLeanTarget.BudgetOracle.Refund (x) = Except.ok ((__v, __trace))) -> ((LexLeanTarget.BudgetOracle.Refund.answer (x) (__trace) = Option.some (__v)) /\ LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v))))) :=
+public theorem Refund.explained (x : Nat) : (forall (__v : Nat), (forall (__trace : List (LexLeanTarget.BudgetOracle.Refund.Step)), ((LexLeanTarget.BudgetOracle.Refund (x) = (Except.ok ((__v, __trace)) : Except ((Prod Bool Bool)) ((Prod (Nat) (List (LexLeanTarget.BudgetOracle.Refund.Step)))))) -> ((LexLeanTarget.BudgetOracle.Refund.answer (x) (__trace) = (Option.some (__v) : Option (Nat))) /\ LexLeanTarget.BudgetOracle.Empty (Nat) (x) (__v))))) :=
 by
   intro llV llT llE
   have llTrace := LexLeanTarget.BudgetOracle.Refund.run_trace x

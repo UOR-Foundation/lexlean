@@ -224,6 +224,29 @@ pub fn reject_forbidden_atoms(
     Ok(())
 }
 
+/// Which bytes of the scanned text lie inside a quoted string of a module
+/// payload (a string of the authoring notation, §17.21.2, or of a data-form
+/// argument, §17.11), by the same tracking that exempts their digits from the
+/// numeral rule: `true` at each byte of every atom read while a string is
+/// open, the quotation marks that open and close it excluded. `fmt` reads it
+/// to refuse a normalization that would change a string's value (§12.1,
+/// §23.5).
+#[must_use]
+pub fn payload_string_bytes(atoms: &[Atom], length: usize) -> Vec<bool> {
+    let mut marks = vec![false; length];
+    let mut semantic = SemanticDataContext::default();
+    for atom in atoms {
+        let before = semantic.quoted;
+        semantic.consume(atom);
+        if before && semantic.quoted {
+            for mark in marks.iter_mut().take(atom.byte_end).skip(atom.byte_start) {
+                *mark = true;
+            }
+        }
+    }
+    marks
+}
+
 /// Track payload strings in one pass over the primitive atoms. Recognizing
 /// actual controls prevents a control-shaped string or escaped backslash from
 /// reopening a payload; processing each byte once keeps large digests linear.

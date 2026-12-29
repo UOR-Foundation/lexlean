@@ -161,6 +161,25 @@ impl FramedHasher {
         self.message.extend_from_slice(bytes);
     }
 
+    /// Append one `frame(label, bytes)` whose bytes are `parts` joined, without
+    /// joining them first (§21.1).
+    pub fn frame_parts(&mut self, label: &str, parts: &[&str]) {
+        let label_bytes = label.as_bytes();
+        self.message.extend_from_slice(
+            &u32::try_from(label_bytes.len())
+                .expect("label fits u32")
+                .to_be_bytes(),
+        );
+        self.message.extend_from_slice(label_bytes);
+        let length: usize = parts.iter().map(|part| part.len()).sum();
+        self.message
+            .extend_from_slice(&(length as u64).to_be_bytes());
+        self.message.reserve(length);
+        for part in parts {
+            self.message.extend_from_slice(part.as_bytes());
+        }
+    }
+
     /// Append a κ as its 71 label bytes, so that the outer κ covers its axis.
     pub fn frame_kappa(&mut self, label: &str, kappa: Kappa) {
         self.frame(label, kappa.as_bytes());
@@ -231,11 +250,29 @@ pub fn semantic_id_for(
     linked_ir_json: &str,
     lexicon_closure_json: &str,
 ) -> Kappa {
+    semantic_id_for_parts(
+        compiler_semantics,
+        language,
+        &[linked_ir_json],
+        lexicon_closure_json,
+    )
+}
+
+/// [`semantic_id_for`] with the linked-IR JSON given as the parts it is the
+/// join of, so that it is hashed without being joined first: the same
+/// recipe and the same ID.
+#[must_use]
+pub fn semantic_id_for_parts(
+    compiler_semantics: Kappa,
+    language: &str,
+    linked_ir_json: &[&str],
+    lexicon_closure_json: &str,
+) -> Kappa {
     let mut hasher = FramedHasher::new("lexlean-semantic-v2");
     hasher.frame_kappa("compiler-semantics", compiler_semantics);
     hasher.frame("language", language.as_bytes());
     hasher.frame("toolchain", crate::LEAN_TOOLCHAIN.as_bytes());
-    hasher.frame("linked-ir", linked_ir_json.as_bytes());
+    hasher.frame_parts("linked-ir", linked_ir_json);
     hasher.frame("lexicon-closure", lexicon_closure_json.as_bytes());
     hasher.finish()
 }

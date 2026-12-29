@@ -2570,7 +2570,7 @@ fn weakened_library() -> (String, String) {
                 .lean_text
                 .clone()
         });
-        let plant = "(if (Nat.blt (bound) (cost)) then Option.none else Option.some (Obligation.memberUnproven (position)))";
+        let plant = "(if strict then (if (Nat.blt (bound) (cost)) then (Option.none : Option (Obligation)) else (Option.some (Obligation.memberUnproven (position)) : Option (Obligation)))";
         assert_eq!(
             text.matches(plant).count(),
             1,
@@ -2578,7 +2578,7 @@ fn weakened_library() -> (String, String) {
         );
         text = text.replace(
             plant,
-            "(if (Nat.ble (bound) (cost)) then Option.none else Option.some (Obligation.memberUnproven (position)))",
+            "(if strict then (if (Nat.ble (bound) (cost)) then (Option.none : Option (Obligation)) else (Option.some (Obligation.memberUnproven (position)) : Option (Obligation)))",
         );
         text
     };

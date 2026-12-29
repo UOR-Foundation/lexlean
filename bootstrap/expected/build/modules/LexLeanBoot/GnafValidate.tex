@@ -183,7 +183,7 @@
 \noindent Closure 1: binds \texttt{(found, action)}, captures \texttt{(wanted)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Charge)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Charge)) (action : Action) => (match found with | Option.some held => Option.some (held) | Option.none => (if kindEq ((action).kind) (wanted) then Option.some ((action).charge) else Option.none)))) (Option.none) (actions) : Option (Charge))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Charge)) (action : Action) => (match found with | Option.some held => (Option.some (held) : Option (Charge)) | Option.none => (if kindEq ((action).kind) (wanted) then (Option.some ((action).charge) : Option (Charge)) else (Option.none : Option (Charge)))))) ((Option.none : Option (Charge))) (actions) : Option (Charge))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{countKind}}
 \noindent Kind: \texttt{definition}.\par
@@ -207,28 +207,28 @@
 \noindent Closure 1: binds \texttt{(found, action)}, captures \texttt{(actions)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Rejection)) (action : Action) => (match found with | Option.some held => Option.some (held) | Option.none => (if (Nat.blt (1) (countKind (actions) ((action).kind))) then Option.some (Rejection.RjDuplicateAction ((action).kind)) else Option.none)))) (Option.none) (actions) : Option (Rejection))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Rejection)) (action : Action) => (match found with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => (if (Nat.blt (1) (countKind (actions) ((action).kind))) then (Option.some (Rejection.RjDuplicateAction ((action).kind)) : Option (Rejection)) else (Option.none : Option (Rejection)))))) ((Option.none : Option (Rejection))) (actions) : Option (Rejection))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkPerformedOne}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(machine : Machine) (wanted : ActionKind)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match findCharge ((machine).actions) (wanted) with | Option.none => Option.some (Rejection.RjUnaccountedAction (wanted)) | Option.some charge => (match charge with | Charge.ChSteps => Option.none | Charge.ChConstant \_ => Option.some (Rejection.RjHiddenCost (wanted)) | Charge.ChFree => Option.some (Rejection.RjHiddenCost (wanted)) | Charge.ChUndeclared => Option.some (Rejection.RjHiddenCost (wanted))))}.\par
+\noindent Definition: \texttt{(match findCharge ((machine).actions) (wanted) with | Option.none => (Option.some (Rejection.RjUnaccountedAction (wanted)) : Option (Rejection)) | Option.some charge => (match charge with | Charge.ChSteps => (Option.none : Option (Rejection)) | Charge.ChConstant \_ => (Option.some (Rejection.RjHiddenCost (wanted)) : Option (Rejection)) | Charge.ChFree => (Option.some (Rejection.RjHiddenCost (wanted)) : Option (Rejection)) | Charge.ChUndeclared => (Option.some (Rejection.RjHiddenCost (wanted)) : Option (Rejection))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkPerformed}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(machine : Machine)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkPerformedOne (machine) (ActionKind.Observation) with | Option.some held => Option.some (held) | Option.none => (match checkPerformedOne (machine) (ActionKind.Dispatch) with | Option.some held => Option.some (held) | Option.none => (match checkPerformedOne (machine) (ActionKind.Fallback) with | Option.some held => Option.some (held) | Option.none => checkPerformedOne (machine) (ActionKind.Execution))))}.\par
+\noindent Definition: \texttt{(match checkPerformedOne (machine) (ActionKind.Observation) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => (match checkPerformedOne (machine) (ActionKind.Dispatch) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => (match checkPerformedOne (machine) (ActionKind.Fallback) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => checkPerformedOne (machine) (ActionKind.Execution))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkDeclared}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(machine : Machine) (action : Action)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(let kind : ActionKind := (action).kind; (if performed (kind) then Option.none else (if preparation (kind) then (match (action).charge with | Charge.ChConstant cost => (if (Nat.blt (0) (cost)) then Option.none else Option.some (Rejection.RjHiddenCost (kind))) | Charge.ChFree => (match (machine).boundary with | Boundary.BdComplete => Option.some (Rejection.RjUnboundPreparation (kind)) | Boundary.BdPreparedState => (if hasKind ((machine).prepared) (kind) then Option.none else Option.some (Rejection.RjUnboundPreparation (kind))) | Boundary.BdPreparedPlan => (if hasKind ((machine).prepared) (kind) then Option.none else Option.some (Rejection.RjUnboundPreparation (kind)))) | Charge.ChSteps => Option.some (Rejection.RjHiddenCost (kind)) | Charge.ChUndeclared => Option.some (Rejection.RjHiddenCost (kind))) else Option.some (Rejection.RjUnrealizableAction (kind)))))}.\par
+\noindent Definition: \texttt{(let kind : ActionKind := (action).kind; (if performed (kind) then (Option.none : Option (Rejection)) else (if preparation (kind) then (match (action).charge with | Charge.ChConstant cost => (if (Nat.blt (0) (cost)) then (Option.none : Option (Rejection)) else (Option.some (Rejection.RjHiddenCost (kind)) : Option (Rejection))) | Charge.ChFree => (match (machine).boundary with | Boundary.BdComplete => (Option.some (Rejection.RjUnboundPreparation (kind)) : Option (Rejection)) | Boundary.BdPreparedState => (if hasKind ((machine).prepared) (kind) then (Option.none : Option (Rejection)) else (Option.some (Rejection.RjUnboundPreparation (kind)) : Option (Rejection))) | Boundary.BdPreparedPlan => (if hasKind ((machine).prepared) (kind) then (Option.none : Option (Rejection)) else (Option.some (Rejection.RjUnboundPreparation (kind)) : Option (Rejection)))) | Charge.ChSteps => (Option.some (Rejection.RjHiddenCost (kind)) : Option (Rejection)) | Charge.ChUndeclared => (Option.some (Rejection.RjHiddenCost (kind)) : Option (Rejection))) else (Option.some (Rejection.RjUnrealizableAction (kind)) : Option (Rejection)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkDeclaredAll}}
 \noindent Kind: \texttt{definition}.\par
@@ -236,7 +236,7 @@
 \noindent Closure 1: binds \texttt{(found, action)}, captures \texttt{(machine)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Rejection)) (action : Action) => (match found with | Option.some held => Option.some (held) | Option.none => checkDeclared (machine) (action)))) (Option.none) ((machine).actions) : Option (Rejection))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Rejection)) (action : Action) => (match found with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => checkDeclared (machine) (action)))) ((Option.none : Option (Rejection))) ((machine).actions) : Option (Rejection))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkPrepared}}
 \noindent Kind: \texttt{definition}.\par
@@ -244,7 +244,7 @@
 \noindent Closure 1: binds \texttt{(found, kind)}, captures \texttt{(machine)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Rejection)) (kind : ActionKind) => (match found with | Option.some held => Option.some (held) | Option.none => (match findCharge ((machine).actions) (kind) with | Option.none => Option.some (Rejection.RjStrayPreparedArtifact (kind)) | Option.some charge => (match charge with | Charge.ChFree => Option.none | Charge.ChSteps => Option.some (Rejection.RjStrayPreparedArtifact (kind)) | Charge.ChConstant \_ => Option.some (Rejection.RjStrayPreparedArtifact (kind)) | Charge.ChUndeclared => Option.some (Rejection.RjStrayPreparedArtifact (kind))))))) (Option.none) ((machine).prepared) : Option (Rejection))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (Rejection)) (kind : ActionKind) => (match found with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => (match findCharge ((machine).actions) (kind) with | Option.none => (Option.some (Rejection.RjStrayPreparedArtifact (kind)) : Option (Rejection)) | Option.some charge => (match charge with | Charge.ChFree => (Option.none : Option (Rejection)) | Charge.ChSteps => (Option.some (Rejection.RjStrayPreparedArtifact (kind)) : Option (Rejection)) | Charge.ChConstant \_ => (Option.some (Rejection.RjStrayPreparedArtifact (kind)) : Option (Rejection)) | Charge.ChUndeclared => (Option.some (Rejection.RjStrayPreparedArtifact (kind)) : Option (Rejection))))))) ((Option.none : Option (Rejection))) ((machine).prepared) : Option (Rejection))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkPlanPreparation}}
 \noindent Kind: \texttt{definition}.\par
@@ -252,7 +252,7 @@
 \noindent Closure 1: binds \texttt{(found, kind)}, captures \texttt{(request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match (request).carrier with | Carrier.CaGrammar \_ preparations \_ => (LexLeanCollections.listFold ((fun (found : Option (Rejection)) (kind : ActionKind) => (match found with | Option.some held => Option.some (held) | Option.none => (match findCharge (((request).machine).actions) (kind) with | Option.some \_ => Option.none | Option.none => Option.some (Rejection.RjUnaccountedAction (kind)))))) (Option.none) (preparations) : Option (Rejection)) | Carrier.CaInternalPlans => Option.none | Carrier.CaOptimizerOutput => Option.none | Carrier.CaDiscovered => Option.none | Carrier.CaCached => Option.none)}.\par
+\noindent Definition: \texttt{(match (request).carrier with | Carrier.CaGrammar \_ preparations \_ => (LexLeanCollections.listFold ((fun (found : Option (Rejection)) (kind : ActionKind) => (match found with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => (match findCharge (((request).machine).actions) (kind) with | Option.some \_ => (Option.none : Option (Rejection)) | Option.none => (Option.some (Rejection.RjUnaccountedAction (kind)) : Option (Rejection)))))) ((Option.none : Option (Rejection))) (preparations) : Option (Rejection)) | Carrier.CaInternalPlans => (Option.none : Option (Rejection)) | Carrier.CaOptimizerOutput => (Option.none : Option (Rejection)) | Carrier.CaDiscovered => (Option.none : Option (Rejection)) | Carrier.CaCached => (Option.none : Option (Rejection)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{universeSize}}
 \noindent Kind: \texttt{definition}.\par
@@ -274,98 +274,98 @@
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(let machine : Machine := (request).machine; (let capacity : Capacity := (machine).capacity; (let systems : Bool := (match (request).carrier with | Carrier.CaGrammar plans \_ thresholds => (Nat.blt ((capacity).systems) (universeSize (plans) (thresholds))) | Carrier.CaInternalPlans => false | Carrier.CaOptimizerOutput => false | Carrier.CaDiscovered => false | Carrier.CaCached => false); (if (if (Nat.blt ((capacity).fuel) ((machine).fuel)) then true else (if (Nat.blt ((capacity).domain) ((request).domainLength)) then true else (if systems then true else chargeBeyond (machine)))) then Option.some (Rejection.RjBeyondCapacity) else Option.none))))}.\par
+\noindent Definition: \texttt{(let machine : Machine := (request).machine; (let capacity : Capacity := (machine).capacity; (let systems : Bool := (match (request).carrier with | Carrier.CaGrammar plans \_ thresholds => (Nat.blt ((capacity).systems) (universeSize (plans) (thresholds))) | Carrier.CaInternalPlans => false | Carrier.CaOptimizerOutput => false | Carrier.CaDiscovered => false | Carrier.CaCached => false); (if (if (Nat.blt ((capacity).fuel) ((machine).fuel)) then true else (if (Nat.blt ((capacity).domain) ((request).domainLength)) then true else (if systems then true else chargeBeyond (machine)))) then (Option.some (Rejection.RjBeyondCapacity) : Option (Rejection)) else (Option.none : Option (Rejection))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkClaim}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match (request).claim with | ClaimClass.ClRestrictedUniverseOptimal => Option.some (Rejection.RjClaimAlias) | ClaimClass.ClGlobalOptimal => (match (request).objective with | Objective.ObVector => Option.some (Rejection.RjScalarClaimOverPartialOrder) | Objective.ObScalar => Option.none) | ClaimClass.ClArgminComplete => (match (request).objective with | Objective.ObVector => Option.some (Rejection.RjScalarClaimOverPartialOrder) | Objective.ObScalar => Option.none) | ClaimClass.ClParetoOptimal => (match (request).objective with | Objective.ObScalar => Option.some (Rejection.RjVectorClaimOverTotalOrder) | Objective.ObVector => Option.none) | ClaimClass.ClFrontierComplete => (match (request).objective with | Objective.ObScalar => Option.some (Rejection.RjVectorClaimOverTotalOrder) | Objective.ObVector => Option.none) | ClaimClass.ClExact => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClNormalForm => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClCanonical => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClRepresentationMinimal => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClComparisonTheorem => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClProfileDefinedComparison => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClInputTotal => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClPointwiseEnvelopeComplete => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClQueryFamilyAnswerComplete => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClUseCaseGlobalOptimal => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClWorkloadArgminComplete => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClWorkloadParetoOptimal => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClWorkloadFrontierComplete => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClFamilyOptimal => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClCompetitiveBound => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClCompetitiveOptimal => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClAsymptoticBound => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClAsymptoticOptimal => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClUseCaseClassComplete => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClUseCaseClassAnswerComplete => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClMaintainedUseCaseClass => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClRevisionPreserved => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClBestKnown => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClMeasuredBestAmongTested => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClHeuristicSelected => Option.some (Rejection.RjUnsupportedClaim) | ClaimClass.ClInstanceOptimal => Option.some (Rejection.RjUnsupportedClaim))}.\par
+\noindent Definition: \texttt{(match (request).claim with | ClaimClass.ClRestrictedUniverseOptimal => (Option.some (Rejection.RjClaimAlias) : Option (Rejection)) | ClaimClass.ClGlobalOptimal => (match (request).objective with | Objective.ObVector => (Option.some (Rejection.RjScalarClaimOverPartialOrder) : Option (Rejection)) | Objective.ObScalar => (Option.none : Option (Rejection))) | ClaimClass.ClArgminComplete => (match (request).objective with | Objective.ObVector => (Option.some (Rejection.RjScalarClaimOverPartialOrder) : Option (Rejection)) | Objective.ObScalar => (Option.none : Option (Rejection))) | ClaimClass.ClParetoOptimal => (match (request).objective with | Objective.ObScalar => (Option.some (Rejection.RjVectorClaimOverTotalOrder) : Option (Rejection)) | Objective.ObVector => (Option.none : Option (Rejection))) | ClaimClass.ClFrontierComplete => (match (request).objective with | Objective.ObScalar => (Option.some (Rejection.RjVectorClaimOverTotalOrder) : Option (Rejection)) | Objective.ObVector => (Option.none : Option (Rejection))) | ClaimClass.ClExact => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClNormalForm => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClCanonical => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClRepresentationMinimal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClComparisonTheorem => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClProfileDefinedComparison => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClInputTotal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClPointwiseEnvelopeComplete => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClQueryFamilyAnswerComplete => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClUseCaseGlobalOptimal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClWorkloadArgminComplete => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClWorkloadParetoOptimal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClWorkloadFrontierComplete => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClFamilyOptimal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClCompetitiveBound => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClCompetitiveOptimal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClAsymptoticBound => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClAsymptoticOptimal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClUseCaseClassComplete => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClUseCaseClassAnswerComplete => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClMaintainedUseCaseClass => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClRevisionPreserved => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClBestKnown => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClMeasuredBestAmongTested => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClHeuristicSelected => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)) | ClaimClass.ClInstanceOptimal => (Option.some (Rejection.RjUnsupportedClaim) : Option (Rejection)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{checkScope}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match (request).scope with | Scope.ScGrammarUniverse => Option.none | Scope.ScCalculusPrograms => Option.some (Rejection.RjUncoveredScope) | Scope.ScRustPrograms => Option.some (Rejection.RjUncoveredScope))}.\par
+\noindent Definition: \texttt{(match (request).scope with | Scope.ScGrammarUniverse => (Option.none : Option (Rejection)) | Scope.ScCalculusPrograms => (Option.some (Rejection.RjUncoveredScope) : Option (Rejection)) | Scope.ScRustPrograms => (Option.some (Rejection.RjUncoveredScope) : Option (Rejection)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterClaim}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkClaim (request) with | Option.some held => Option.some (held) | Option.none => checkScope (request))}.\par
+\noindent Definition: \texttt{(match checkClaim (request) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => checkScope (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterPlans}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkPlanPreparation (request) with | Option.some held => Option.some (held) | Option.none => afterClaim (request))}.\par
+\noindent Definition: \texttt{(match checkPlanPreparation (request) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => afterClaim (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterPrepared}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkPrepared ((request).machine) with | Option.some held => Option.some (held) | Option.none => afterPlans (request))}.\par
+\noindent Definition: \texttt{(match checkPrepared ((request).machine) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => afterPlans (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterDeclared}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkDeclaredAll ((request).machine) with | Option.some held => Option.some (held) | Option.none => afterPrepared (request))}.\par
+\noindent Definition: \texttt{(match checkDeclaredAll ((request).machine) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => afterPrepared (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterPerformed}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkPerformed ((request).machine) with | Option.some held => Option.some (held) | Option.none => afterDeclared (request))}.\par
+\noindent Definition: \texttt{(match checkPerformed ((request).machine) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => afterDeclared (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterDistinct}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkDistinct (((request).machine).actions) with | Option.some held => Option.some (held) | Option.none => afterPerformed (request))}.\par
+\noindent Definition: \texttt{(match checkDistinct (((request).machine).actions) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => afterPerformed (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterOperands}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match ((request).machine).operandSize with | OperandSize.OsUnit => Option.some (Rejection.RjUnitCostOperands) | OperandSize.OsWeighted => afterDistinct (request))}.\par
+\noindent Definition: \texttt{(match ((request).machine).operandSize with | OperandSize.OsUnit => (Option.some (Rejection.RjUnitCostOperands) : Option (Rejection)) | OperandSize.OsWeighted => afterDistinct (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterCapacity}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match checkCapacity (request) with | Option.some held => Option.some (held) | Option.none => afterOperands (request))}.\par
+\noindent Definition: \texttt{(match checkCapacity (request) with | Option.some held => (Option.some (held) : Option (Rejection)) | Option.none => afterOperands (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterCompleteness}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match (request).completeness with | Completeness.CoGrammarEquality => afterCapacity (request) | Completeness.CoMissing => Option.some (Rejection.RjMissingCompleteness) | Completeness.CoCitesUniverseId => Option.some (Rejection.RjSelfReferentialCompleteness) | Completeness.CoCitesOptimizer => Option.some (Rejection.RjOptimizerCompleteness))}.\par
+\noindent Definition: \texttt{(match (request).completeness with | Completeness.CoGrammarEquality => afterCapacity (request) | Completeness.CoMissing => (Option.some (Rejection.RjMissingCompleteness) : Option (Rejection)) | Completeness.CoCitesUniverseId => (Option.some (Rejection.RjSelfReferentialCompleteness) : Option (Rejection)) | Completeness.CoCitesOptimizer => (Option.some (Rejection.RjOptimizerCompleteness) : Option (Rejection)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterDomain}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(match (request).carrier with | Carrier.CaGrammar \_ \_ \_ => afterCompleteness (request) | Carrier.CaInternalPlans => Option.some (Rejection.RjInternalPlanUniverse) | Carrier.CaOptimizerOutput => Option.some (Rejection.RjOptimizerDefinedUniverse) | Carrier.CaDiscovered => Option.some (Rejection.RjDiscoveredUniverse) | Carrier.CaCached => Option.some (Rejection.RjCachedUniverse))}.\par
+\noindent Definition: \texttt{(match (request).carrier with | Carrier.CaGrammar \_ \_ \_ => afterCompleteness (request) | Carrier.CaInternalPlans => (Option.some (Rejection.RjInternalPlanUniverse) : Option (Rejection)) | Carrier.CaOptimizerOutput => (Option.some (Rejection.RjOptimizerDefinedUniverse) : Option (Rejection)) | Carrier.CaDiscovered => (Option.some (Rejection.RjDiscoveredUniverse) : Option (Rejection)) | Carrier.CaCached => (Option.some (Rejection.RjCachedUniverse) : Option (Rejection)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{firstViolation}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(request : Request)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rejection)}.\par
-\noindent Definition: \texttt{(if (Nat.beq ((request).domainLength) (0)) then Option.some (Rejection.RjEmptyDomain) else afterDomain (request))}.\par
+\noindent Definition: \texttt{(if (Nat.beq ((request).domainLength) (0)) then (Option.some (Rejection.RjEmptyDomain) : Option (Rejection)) else afterDomain (request))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{validateRequest}}
 \noindent Kind: \texttt{definition}.\par
@@ -373,6 +373,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Except (ByteArray) (Option (ByteArray))}.\par
-\noindent Definition: \texttt{(match firstViolation (request) with | Option.none => Except.ok (Option.none) | Option.some rejection => (match render (rejection) with | Except.ok text => Except.ok (Option.some (text)) | Except.error problem => Except.error (problem)))}.\par
+\noindent Definition: \texttt{(match firstViolation (request) with | Option.none => (Except.ok ((Option.none : Option (ByteArray))) : Except (ByteArray) (Option (ByteArray))) | Option.some rejection => (match render (rejection) with | Except.ok text => (Except.ok ((Option.some (text) : Option (ByteArray))) : Except (ByteArray) (Option (ByteArray))) | Except.error problem => (Except.error (problem) : Except (ByteArray) (Option (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \end{document}

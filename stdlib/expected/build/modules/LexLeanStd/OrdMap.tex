@@ -13,7 +13,7 @@
 \noindent Type parameters: \texttt{(Value)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{OrdMap (Value)}.\par
-\noindent Definition: \texttt{OrdMap.leaf}.\par
+\noindent Definition: \texttt{(OrdMap.leaf : OrdMap (Value))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{heightOf}}
 \noindent Kind: \texttt{definition}.\par
@@ -36,7 +36,7 @@
 \noindent Parameters: \texttt{(left : OrdMap (Value)) (key : ByteArray) (value : Value) (right : OrdMap (Value))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{OrdMap (Value)}.\par
-\noindent Definition: \texttt{OrdMap.node (left) (key) (value) ((larger (heightOf (Value) (left)) (heightOf (Value) (right)) + 1)) (right)}.\par
+\noindent Definition: \texttt{(OrdMap.node (left) (key) (value) ((larger (heightOf (Value) (left)) (heightOf (Value) (right)) + 1)) (right) : OrdMap (Value))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{rotateFromLeft}}
 \noindent Kind: \texttt{definition}.\par
@@ -68,7 +68,7 @@
 \noindent Parameters: \texttt{(map : OrdMap (Value)) (key : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Value)}.\par
-\noindent Definition: \texttt{(match map with | OrdMap.leaf => Option.none | OrdMap.node left here value \_ right => (if (LexLeanRuntime.equal (key) (here) : Bool) then Option.some (value) else (if LexLeanStd.Order.lessBytes (key) (here) then mapGet (Value) (left) (key) else mapGet (Value) (right) (key))))}.\par
+\noindent Definition: \texttt{(match map with | OrdMap.leaf => (Option.none : Option (Value)) | OrdMap.node left here value \_ right => (if (LexLeanRuntime.equal (key) (here) : Bool) then (Option.some (value) : Option (Value)) else (if LexLeanStd.Order.lessBytes (key) (here) then mapGet (Value) (left) (key) else mapGet (Value) (right) (key))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{mapInsert}}
 \noindent Kind: \texttt{definition}.\par
@@ -76,7 +76,7 @@
 \noindent Parameters: \texttt{(map : OrdMap (Value)) (key : ByteArray) (value : Value)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{OrdMap (Value)}.\par
-\noindent Definition: \texttt{(match map with | OrdMap.leaf => OrdMap.node (OrdMap.leaf) (key) (value) (1) (OrdMap.leaf) | OrdMap.node left here held height right => (if (LexLeanRuntime.equal (key) (here) : Bool) then OrdMap.node (left) (key) (value) (height) (right) else (if LexLeanStd.Order.lessBytes (key) (here) then balanced (Value) (mapInsert (Value) (left) (key) (value)) (here) (held) (right) else balanced (Value) (left) (here) (held) (mapInsert (Value) (right) (key) (value)))))}.\par
+\noindent Definition: \texttt{(match map with | OrdMap.leaf => (OrdMap.node ((OrdMap.leaf : OrdMap (Value))) (key) (value) (1) ((OrdMap.leaf : OrdMap (Value))) : OrdMap (Value)) | OrdMap.node left here held height right => (if (LexLeanRuntime.equal (key) (here) : Bool) then (OrdMap.node (left) (key) (value) (height) (right) : OrdMap (Value)) else (if LexLeanStd.Order.lessBytes (key) (here) then balanced (Value) (mapInsert (Value) (left) (key) (value)) (here) (held) (right) else balanced (Value) (left) (here) (held) (mapInsert (Value) (right) (key) (value)))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{takeLeast}}
 \noindent Kind: \texttt{definition}.\par
@@ -84,7 +84,7 @@
 \noindent Parameters: \texttt{(map : OrdMap (Value))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (Option ((Prod (ByteArray) (Value)))) (OrdMap (Value)))}.\par
-\noindent Definition: \texttt{(match map with | OrdMap.leaf => (Option.none, OrdMap.leaf) | OrdMap.node left key value \_ right => (match left with | OrdMap.leaf => (Option.some ((key, value)), right) | OrdMap.node \_ \_ \_ \_ \_ => (let taken : (Prod (Option ((Prod (ByteArray) (Value)))) (OrdMap (Value))) := takeLeast (Value) (left); ((taken).1, balanced (Value) ((taken).2) (key) (value) (right)))))}.\par
+\noindent Definition: \texttt{(match map with | OrdMap.leaf => ((Option.none : Option ((Prod (ByteArray) (Value)))), (OrdMap.leaf : OrdMap (Value))) | OrdMap.node left key value \_ right => (match left with | OrdMap.leaf => ((Option.some ((key, value)) : Option ((Prod (ByteArray) (Value)))), right) | OrdMap.node \_ \_ \_ \_ \_ => (let taken : (Prod (Option ((Prod (ByteArray) (Value)))) (OrdMap (Value))) := takeLeast (Value) (left); ((taken).1, balanced (Value) ((taken).2) (key) (value) (right)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{joinSides}}
 \noindent Kind: \texttt{definition}.\par
@@ -100,7 +100,7 @@
 \noindent Parameters: \texttt{(map : OrdMap (Value)) (key : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{OrdMap (Value)}.\par
-\noindent Definition: \texttt{(match map with | OrdMap.leaf => OrdMap.leaf | OrdMap.node left here value \_ right => (if (LexLeanRuntime.equal (key) (here) : Bool) then joinSides (Value) (left) (right) else (if LexLeanStd.Order.lessBytes (key) (here) then balanced (Value) (mapRemove (Value) (left) (key)) (here) (value) (right) else balanced (Value) (left) (here) (value) (mapRemove (Value) (right) (key)))))}.\par
+\noindent Definition: \texttt{(match map with | OrdMap.leaf => (OrdMap.leaf : OrdMap (Value)) | OrdMap.node left here value \_ right => (if (LexLeanRuntime.equal (key) (here) : Bool) then joinSides (Value) (left) (right) else (if LexLeanStd.Order.lessBytes (key) (here) then balanced (Value) (mapRemove (Value) (left) (key)) (here) (value) (right) else balanced (Value) (left) (here) (value) (mapRemove (Value) (right) (key)))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{entriesInto}}
 \noindent Kind: \texttt{definition}.\par
@@ -150,7 +150,7 @@
 \noindent Closure 1: binds \texttt{(state, entry)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Bool}.\par
-\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Bool) (Option (ByteArray)))) (entry : (Prod (ByteArray) (Value))) => (match (state).2 with | Option.none => ((state).1, Option.some ((entry).1)) | Option.some last => ((if (state).1 then LexLeanStd.Order.lessBytes (last) ((entry).1) else false), Option.some ((entry).1))))) ((true, Option.none)) (entries) : (Prod (Bool) (Option (ByteArray))))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Bool) (Option (ByteArray)))) (entry : (Prod (ByteArray) (Value))) => (match (state).2 with | Option.none => ((state).1, (Option.some ((entry).1) : Option (ByteArray))) | Option.some last => ((if (state).1 then LexLeanStd.Order.lessBytes (last) ((entry).1) else false), (Option.some ((entry).1) : Option (ByteArray)))))) ((true, (Option.none : Option (ByteArray)))) (entries) : (Prod (Bool) (Option (ByteArray))))).1}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{isOrdMap}}
 \noindent Kind: \texttt{definition}.\par

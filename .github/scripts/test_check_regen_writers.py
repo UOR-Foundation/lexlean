@@ -485,8 +485,8 @@ class WriterCollisionTests(unittest.TestCase):
         self.assertLess(source.index("- name: Refresh the project locks"),
                         source.index("- name: Run the write recipes"))
         self.assertIn("cargo build -q -p lexlean", source)
-        self.assertIn("for p in bootstrap stdlib compiler", source)
-        self.assertIn("git reset -q -- bootstrap/lexlean.lock stdlib/lexlean.lock compiler/lexlean.lock", source)
+        self.assertIn("for p in bootstrap stdlib compiler spec", source)
+        self.assertIn("git reset -q -- bootstrap/lexlean.lock stdlib/lexlean.lock compiler/lexlean.lock spec/lexlean.lock", source)
         self.assertLess(source.index("- name: Reject overlapping or unaccounted writer paths"),
                         source.index("- name: Apply every part"))
 

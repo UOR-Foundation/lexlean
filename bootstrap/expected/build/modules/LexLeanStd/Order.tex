@@ -25,7 +25,7 @@
 \noindent Parameters: \texttt{(state : (Prod (List ((Prod (ByteArray) (Value)))) ((Prod (List ((Prod (ByteArray) (Value)))) (List ((Prod (ByteArray) (Value))))))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (List ((Prod (ByteArray) (Value)))) ((Prod (List ((Prod (ByteArray) (Value)))) (List ((Prod (ByteArray) (Value))))))))}.\par
-\noindent Definition: \texttt{(let left : List ((Prod (ByteArray) (Value))) := (state).1; (let right : List ((Prod (ByteArray) (Value))) := ((state).2).1; (let merged : List ((Prod (ByteArray) (Value))) := ((state).2).2; (match left with | List.nil => (match right with | List.nil => Option.none | List.cons rightHead rightTail => Option.some ((([] : List ((Prod (ByteArray) (Value)))), (rightTail, (rightHead :: merged))))) | List.cons leftHead leftTail => (match right with | List.nil => Option.some ((leftTail, (([] : List ((Prod (ByteArray) (Value)))), (leftHead :: merged)))) | List.cons rightHead rightTail => (if lessBytes ((rightHead).1) ((leftHead).1) then Option.some ((left, (rightTail, (rightHead :: merged)))) else Option.some ((leftTail, (right, (leftHead :: merged))))))))))}.\par
+\noindent Definition: \texttt{(let left : List ((Prod (ByteArray) (Value))) := (state).1; (let right : List ((Prod (ByteArray) (Value))) := ((state).2).1; (let merged : List ((Prod (ByteArray) (Value))) := ((state).2).2; (match left with | List.nil => (match right with | List.nil => (Option.none : Option ((Prod (List ((Prod (ByteArray) (Value)))) ((Prod (List ((Prod (ByteArray) (Value)))) (List ((Prod (ByteArray) (Value))))))))) | List.cons rightHead rightTail => (Option.some ((([] : List ((Prod (ByteArray) (Value)))), (rightTail, (rightHead :: merged)))) : Option ((Prod (List ((Prod (ByteArray) (Value)))) ((Prod (List ((Prod (ByteArray) (Value)))) (List ((Prod (ByteArray) (Value)))))))))) | List.cons leftHead leftTail => (match right with | List.nil => (Option.some ((leftTail, (([] : List ((Prod (ByteArray) (Value)))), (leftHead :: merged)))) : Option ((Prod (List ((Prod (ByteArray) (Value)))) ((Prod (List ((Prod (ByteArray) (Value)))) (List ((Prod (ByteArray) (Value))))))))) | List.cons rightHead rightTail => (if lessBytes ((rightHead).1) ((leftHead).1) then (Option.some ((left, (rightTail, (rightHead :: merged)))) : Option ((Prod (List ((Prod (ByteArray) (Value)))) ((Prod (List ((Prod (ByteArray) (Value)))) (List ((Prod (ByteArray) (Value))))))))) else (Option.some ((leftTail, (right, (leftHead :: merged)))) : Option ((Prod (List ((Prod (ByteArray) (Value)))) ((Prod (List ((Prod (ByteArray) (Value)))) (List ((Prod (ByteArray) (Value)))))))))))))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{mergeEntries}}
 \noindent Kind: \texttt{definition}.\par
@@ -42,7 +42,7 @@
 \noindent Parameters: \texttt{(state : (Prod (List (List ((Prod (ByteArray) (Value))))) (List (List ((Prod (ByteArray) (Value)))))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (List (List ((Prod (ByteArray) (Value))))) (List (List ((Prod (ByteArray) (Value)))))))}.\par
-\noindent Definition: \texttt{(let runs : List (List ((Prod (ByteArray) (Value)))) := (state).1; (let merged : List (List ((Prod (ByteArray) (Value)))) := (state).2; (match runs with | List.nil => Option.none | List.cons run rest => (match rest with | List.nil => Option.some ((([] : List (List ((Prod (ByteArray) (Value))))), (run :: merged))) | List.cons next others => Option.some ((others, (mergeEntries (Value) (run) (next) :: merged)))))))}.\par
+\noindent Definition: \texttt{(let runs : List (List ((Prod (ByteArray) (Value)))) := (state).1; (let merged : List (List ((Prod (ByteArray) (Value)))) := (state).2; (match runs with | List.nil => (Option.none : Option ((Prod (List (List ((Prod (ByteArray) (Value))))) (List (List ((Prod (ByteArray) (Value)))))))) | List.cons run rest => (match rest with | List.nil => (Option.some ((([] : List (List ((Prod (ByteArray) (Value))))), (run :: merged))) : Option ((Prod (List (List ((Prod (ByteArray) (Value))))) (List (List ((Prod (ByteArray) (Value)))))))) | List.cons next others => (Option.some ((others, (mergeEntries (Value) (run) (next) :: merged))) : Option ((Prod (List (List ((Prod (ByteArray) (Value))))) (List (List ((Prod (ByteArray) (Value))))))))))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{mergePass}}
 \noindent Kind: \texttt{definition}.\par
@@ -59,7 +59,7 @@
 \noindent Parameters: \texttt{(runs : List (List ((Prod (ByteArray) (Value)))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (List (List ((Prod (ByteArray) (Value)))))}.\par
-\noindent Definition: \texttt{(if (Nat.ble ((LexLeanRuntime.length (runs) : Nat)) (1)) then Option.none else Option.some (mergePass (Value) (runs)))}.\par
+\noindent Definition: \texttt{(if (Nat.ble ((LexLeanRuntime.length (runs) : Nat)) (1)) then (Option.none : Option (List (List ((Prod (ByteArray) (Value)))))) else (Option.some (mergePass (Value) (runs)) : Option (List (List ((Prod (ByteArray) (Value)))))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{sortByKey}}
 \noindent Kind: \texttt{definition}.\par
@@ -141,7 +141,7 @@
 \noindent Parameters: \texttt{(state : (Prod (Bool) (Option (ByteArray)))) (item : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (Bool) (Option (ByteArray)))}.\par
-\noindent Definition: \texttt{(match (state).2 with | Option.none => ((state).1, Option.some (item)) | Option.some previous => (((state).1 \&\& lessBytes (previous) (item)), Option.some (item)))}.\par
+\noindent Definition: \texttt{(match (state).2 with | Option.none => ((state).1, (Option.some (item) : Option (ByteArray))) | Option.some previous => (((state).1 \&\& lessBytes (previous) (item)), (Option.some (item) : Option (ByteArray))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{isAscending}}
 \noindent Kind: \texttt{definition}.\par
@@ -150,6 +150,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation}.\par
 \noindent Type: \texttt{Bool}.\par
-\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Bool) (Option (ByteArray)))) (item : ByteArray) => ascendStep (state) (item))) ((true, Option.none)) (items) : (Prod (Bool) (Option (ByteArray))))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Bool) (Option (ByteArray)))) (item : ByteArray) => ascendStep (state) (item))) ((true, (Option.none : Option (ByteArray)))) (items) : (Prod (Bool) (Option (ByteArray))))).1}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \end{document}

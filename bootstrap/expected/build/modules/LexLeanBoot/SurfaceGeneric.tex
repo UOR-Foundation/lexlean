@@ -48,7 +48,7 @@
 \noindent Parameters: \texttt{(text : ByteArray) (pos : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(let value : Nat := byteNo (text) (pos); (if (Nat.blt (47) (value)) then (if (Nat.blt (value) (58)) then Option.some ((pos + 1)) else Option.none) else Option.none))}.\par
+\noindent Definition: \texttt{(let value : Nat := byteNo (text) (pos); (if (Nat.blt (47) (value)) then (if (Nat.blt (value) (58)) then (Option.some ((pos + 1)) : Option (Nat)) else (Option.none : Option (Nat))) else (Option.none : Option (Nat))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{digitsEnd}}
 \noindent Kind: \texttt{definition}.\par
@@ -63,7 +63,7 @@
 \noindent Parameters: \texttt{(text : ByteArray) (pos : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(if (Nat.beq (byteNo (text) (pos)) (48)) then Option.some ((pos + 1)) else Option.none)}.\par
+\noindent Definition: \texttt{(if (Nat.beq (byteNo (text) (pos)) (48)) then (Option.some ((pos + 1)) : Option (Nat)) else (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{zerosEnd}}
 \noindent Kind: \texttt{definition}.\par
@@ -92,7 +92,7 @@
 \noindent Parameters: \texttt{(text : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (LexLeanStd.Json.Json)}.\par
-\noindent Definition: \texttt{(let negative : Bool := (Nat.beq (byteNo (text) (0)) (45)); (let start : Nat := (if negative then 1 else 0); (let first\_digit : Nat := zerosEnd (text) (start); (let digits : ByteArray := LexLeanStd.Text.sliceOr (text) (first\_digit) ((LexLeanRuntime.subtract ((LexLeanRuntime.length (text) : Nat)) (first\_digit) : Nat)); (if (Nat.beq ((LexLeanRuntime.length (digits) : Nat)) (0)) then Option.some (LexLeanStd.Json.Json.JInt (false) (0)) else (if (Nat.blt (19) ((LexLeanRuntime.length (digits) : Nat))) then Option.none else (match LexLeanStd.Numeral.parseDecimal (digits) with | Option.some magnitude => (if inI64 (negative) (magnitude) then Option.some (LexLeanStd.Json.Json.JInt (negative) (magnitude)) else Option.none) | Option.none => Option.none)))))))}.\par
+\noindent Definition: \texttt{(let negative : Bool := (Nat.beq (byteNo (text) (0)) (45)); (let start : Nat := (if negative then 1 else 0); (let first\_digit : Nat := zerosEnd (text) (start); (let digits : ByteArray := LexLeanStd.Text.sliceOr (text) (first\_digit) ((LexLeanRuntime.subtract ((LexLeanRuntime.length (text) : Nat)) (first\_digit) : Nat)); (if (Nat.beq ((LexLeanRuntime.length (digits) : Nat)) (0)) then (Option.some (LexLeanStd.Json.Json.JInt (false) (0)) : Option (LexLeanStd.Json.Json)) else (if (Nat.blt (19) ((LexLeanRuntime.length (digits) : Nat))) then (Option.none : Option (LexLeanStd.Json.Json)) else (match LexLeanStd.Numeral.parseDecimal (digits) with | Option.some magnitude => (if inI64 (negative) (magnitude) then (Option.some (LexLeanStd.Json.Json.JInt (negative) (magnitude)) : Option (LexLeanStd.Json.Json)) else (Option.none : Option (LexLeanStd.Json.Json))) | Option.none => (Option.none : Option (LexLeanStd.Json.Json)))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{bareStart}}
 \noindent Kind: \texttt{definition}.\par
@@ -113,7 +113,7 @@
 \noindent Parameters: \texttt{(text : ByteArray) (pos : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(if bareByte (byteNo (text) (pos)) then Option.some ((pos + 1)) else Option.none)}.\par
+\noindent Definition: \texttt{(if bareByte (byteNo (text) (pos)) then (Option.some ((pos + 1)) : Option (Nat)) else (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{bareEnd}}
 \noindent Kind: \texttt{definition}.\par
@@ -222,42 +222,42 @@
 \noindent Parameters: \texttt{(st : Rd) (offset : Nat) (message : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(\{ pos := (st).pos, depth := (st).depth, mode := 9, stack := (st).stack, value := (st).value, error := Option.some (failed (offset) (message)) \} : Rd)}.\par
+\noindent Definition: \texttt{(\{ pos := (st).pos, depth := (st).depth, mode := 9, stack := (st).stack, value := (st).value, error := (Option.some (failed (offset) (message)) : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{closeTop}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(st : Rd)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(match (st).stack with | List.nil => refuse (st) (0) (lit ("nothing to close")) | List.cons top rest => (match top with | Frame.FrameArr items => (\{ pos := ((st).pos + 1), depth := (LexLeanRuntime.subtract ((st).depth) (1) : Nat), mode := 3, stack := rest, value := LexLeanStd.Json.Json.JArr (itemChain (items)), error := Option.none \} : Rd) | Frame.FrameObj \_ \_ members => (\{ pos := ((st).pos + 1), depth := (LexLeanRuntime.subtract ((st).depth) (1) : Nat), mode := 3, stack := rest, value := LexLeanStd.Json.Json.JObj (memberChain (LexLeanStd.Order.sortByKey (LexLeanStd.Json.Json) (members))), error := Option.none \} : Rd)))}.\par
+\noindent Definition: \texttt{(match (st).stack with | List.nil => refuse (st) (0) (lit ("nothing to close")) | List.cons top rest => (match top with | Frame.FrameArr items => (\{ pos := ((st).pos + 1), depth := (LexLeanRuntime.subtract ((st).depth) (1) : Nat), mode := 3, stack := rest, value := LexLeanStd.Json.Json.JArr (itemChain (items)), error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd) | Frame.FrameObj \_ \_ members => (\{ pos := ((st).pos + 1), depth := (LexLeanRuntime.subtract ((st).depth) (1) : Nat), mode := 3, stack := rest, value := LexLeanStd.Json.Json.JObj (memberChain (LexLeanStd.Order.sortByKey (LexLeanStd.Json.Json) (members))), error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd)))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{atComma}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(toks : List (LexLeanBoot.SurfaceLex.Spanned)) (st : Rd) (stack : List (Frame)) (head : Nat) (tail : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(if (Nat.beq (codeAt (toks) ((st).pos)) (6)) then (\{ pos := ((st).pos + 1), depth := (st).depth, mode := head, stack := stack, value := LexLeanStd.Json.Json.JNil, error := Option.none \} : Rd) else (\{ pos := (st).pos, depth := (st).depth, mode := tail, stack := stack, value := LexLeanStd.Json.Json.JNil, error := Option.none \} : Rd))}.\par
+\noindent Definition: \texttt{(if (Nat.beq (codeAt (toks) ((st).pos)) (6)) then (\{ pos := ((st).pos + 1), depth := (st).depth, mode := head, stack := stack, value := LexLeanStd.Json.Json.JNil, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd) else (\{ pos := (st).pos, depth := (st).depth, mode := tail, stack := stack, value := LexLeanStd.Json.Json.JNil, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{completeValue}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(toks : List (LexLeanBoot.SurfaceLex.Spanned)) (st : Rd)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(match (st).stack with | List.nil => (\{ pos := (st).pos, depth := (st).depth, mode := 9, stack := ([] : List (Frame)), value := (st).value, error := Option.none \} : Rd) | List.cons top rest => (match top with | Frame.FrameArr items => atComma (toks) (st) ((Frame.FrameArr (((st).value :: items)) :: rest)) (1) (4) | Frame.FrameObj key offset members => (if hasKey (members) (key) then refuse (st) (offset) (cat (cat (lit ("the member `")) (key)) (lit ("` is written twice"))) else atComma (toks) (st) ((Frame.FrameObj (ByteArray.mk \#[]) (0) (((key, (st).value) :: members)) :: rest)) (2) (5))))}.\par
+\noindent Definition: \texttt{(match (st).stack with | List.nil => (\{ pos := (st).pos, depth := (st).depth, mode := 9, stack := ([] : List (Frame)), value := (st).value, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd) | List.cons top rest => (match top with | Frame.FrameArr items => atComma (toks) (st) ((Frame.FrameArr (((st).value :: items)) :: rest)) (1) (4) | Frame.FrameObj key offset members => (if hasKey (members) (key) then refuse (st) (offset) (cat (cat (lit ("the member `")) (key)) (lit ("` is written twice"))) else atComma (toks) (st) ((Frame.FrameObj (ByteArray.mk \#[]) (0) (((key, (st).value) :: members)) :: rest)) (2) (5))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{valueDone}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(st : Rd) (pos : Nat) (value : LexLeanStd.Json.Json)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(\{ pos := pos, depth := (st).depth, mode := 3, stack := (st).stack, value := value, error := Option.none \} : Rd)}.\par
+\noindent Definition: \texttt{(\{ pos := pos, depth := (st).depth, mode := 3, stack := (st).stack, value := value, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{valuePush}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(st : Rd) (pos : Nat) (frame : Frame) (mode : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(\{ pos := pos, depth := ((st).depth + 1), mode := mode, stack := (frame :: (st).stack), value := LexLeanStd.Json.Json.JNil, error := Option.none \} : Rd)}.\par
+\noindent Definition: \texttt{(\{ pos := pos, depth := ((st).depth + 1), mode := mode, stack := (frame :: (st).stack), value := LexLeanStd.Json.Json.JNil, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{wordValue}}
 \noindent Kind: \texttt{definition}.\par
@@ -278,7 +278,7 @@
 \noindent Parameters: \texttt{(toks : List (LexLeanBoot.SurfaceLex.Spanned)) (size : Nat) (st : Rd) (members : List ((Prod (ByteArray) (LexLeanStd.Json.Json)))) (stack : List (Frame))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(let pos : Nat := (st).pos; (let code : Nat := codeAt (toks) (pos); (let word : ByteArray := textAt (toks) (pos); (if (if (Nat.beq (code) (11)) then true else (if (Nat.beq (code) (12)) then isBare (word) else false)) then (if (Nat.beq (codeAt (toks) ((pos + 1))) (7)) then (\{ pos := (pos + 2), depth := (st).depth, mode := 0, stack := (Frame.FrameObj (word) (offsetAt (toks) (size) (pos)) (members) :: stack), value := LexLeanStd.Json.Json.JNil, error := Option.none \} : Rd) else refuse (st) (offsetAt (toks) (size) ((pos + 1))) (lit ("expected `:` after a member name"))) else refuse (st) (offsetAt (toks) (size) (pos)) (lit ("expected a member name"))))))}.\par
+\noindent Definition: \texttt{(let pos : Nat := (st).pos; (let code : Nat := codeAt (toks) (pos); (let word : ByteArray := textAt (toks) (pos); (if (if (Nat.beq (code) (11)) then true else (if (Nat.beq (code) (12)) then isBare (word) else false)) then (if (Nat.beq (codeAt (toks) ((pos + 1))) (7)) then (\{ pos := (pos + 2), depth := (st).depth, mode := 0, stack := (Frame.FrameObj (word) (offsetAt (toks) (size) (pos)) (members) :: stack), value := LexLeanStd.Json.Json.JNil, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd) else refuse (st) (offsetAt (toks) (size) ((pos + 1))) (lit ("expected `:` after a member name"))) else refuse (st) (offsetAt (toks) (size) (pos)) (lit ("expected a member name"))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{objectHead}}
 \noindent Kind: \texttt{definition}.\par
@@ -292,7 +292,7 @@
 \noindent Parameters: \texttt{(toks : List (LexLeanBoot.SurfaceLex.Spanned)) (st : Rd)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{(if (Nat.beq (codeAt (toks) ((st).pos)) (3)) then closeTop (st) else (\{ pos := (st).pos, depth := (st).depth, mode := 0, stack := (st).stack, value := LexLeanStd.Json.Json.JNil, error := Option.none \} : Rd))}.\par
+\noindent Definition: \texttt{(if (Nat.beq (codeAt (toks) ((st).pos)) (3)) then closeTop (st) else (\{ pos := (st).pos, depth := (st).depth, mode := 0, stack := (st).stack, value := LexLeanStd.Json.Json.JNil, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{closing}}
 \noindent Kind: \texttt{definition}.\par
@@ -313,7 +313,7 @@
 \noindent Parameters: \texttt{(toks : List (LexLeanBoot.SurfaceLex.Spanned)) (size : Nat) (st : Rd)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Rd)}.\par
-\noindent Definition: \texttt{(match (st).error with | Option.some \_ => Option.none | Option.none => (if (Nat.beq ((st).mode) (9)) then Option.none else Option.some (rdMode (toks) (size) (st))))}.\par
+\noindent Definition: \texttt{(match (st).error with | Option.some \_ => (Option.none : Option (Rd)) | Option.none => (if (Nat.beq ((st).mode) (9)) then (Option.none : Option (Rd)) else (Option.some (rdMode (toks) (size) (st)) : Option (Rd))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{readFrom}}
 \noindent Kind: \texttt{definition}.\par
@@ -321,14 +321,14 @@
 \noindent Closure 1: binds \texttt{(st)}, captures \texttt{(size, toks)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Rd}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (st : Rd) => rdStep (toks) (size) (st))) (((LexLeanRuntime.multiply ((LexLeanRuntime.length (toks) : Nat)) (4) : Nat) + 8)) ((\{ pos := pos, depth := depth, mode := 0, stack := ([] : List (Frame)), value := LexLeanStd.Json.Json.JNil, error := Option.none \} : Rd)) : (Prod (Rd) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (st : Rd) => rdStep (toks) (size) (st))) (((LexLeanRuntime.multiply ((LexLeanRuntime.length (toks) : Nat)) (4) : Nat) + 8)) ((\{ pos := pos, depth := depth, mode := 0, stack := ([] : List (Frame)), value := LexLeanStd.Json.Json.JNil, error := (Option.none : Option (LexLeanBoot.SurfaceLex.Failure)) \} : Rd)) : (Prod (Rd) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{parseTokens}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(toks : List (LexLeanBoot.SurfaceLex.Spanned)) (size : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (LexLeanBoot.SurfaceLex.Failure) (LexLeanStd.Json.Json)}.\par
-\noindent Definition: \texttt{(let final : Rd := readFrom (toks) (size) (0) (0); (match (final).error with | Option.some failure => Except.error (failure) | Option.none => (if (Nat.beq ((final).mode) (9)) then (if (Nat.blt ((final).pos) ((LexLeanRuntime.length (toks) : Nat))) then Except.error (failed (offsetAt (toks) (size) ((final).pos)) (lit ("unexpected text after the value"))) else Except.ok ((final).value)) else Except.error (failed (size) (lit ("the reader ran out of steps"))))))}.\par
+\noindent Definition: \texttt{(let final : Rd := readFrom (toks) (size) (0) (0); (match (final).error with | Option.some failure => (Except.error (failure) : Except (LexLeanBoot.SurfaceLex.Failure) (LexLeanStd.Json.Json)) | Option.none => (if (Nat.beq ((final).mode) (9)) then (if (Nat.blt ((final).pos) ((LexLeanRuntime.length (toks) : Nat))) then (Except.error (failed (offsetAt (toks) (size) ((final).pos)) (lit ("unexpected text after the value"))) : Except (LexLeanBoot.SurfaceLex.Failure) (LexLeanStd.Json.Json)) else (Except.ok ((final).value) : Except (LexLeanBoot.SurfaceLex.Failure) (LexLeanStd.Json.Json))) else (Except.error (failed (size) (lit ("the reader ran out of steps"))) : Except (LexLeanBoot.SurfaceLex.Failure) (LexLeanStd.Json.Json)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{parseGeneric}}
 \noindent Kind: \texttt{definition}.\par
@@ -336,7 +336,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Except (LexLeanBoot.SurfaceLex.Failure) (LexLeanStd.Json.Json)}.\par
-\noindent Definition: \texttt{(match LexLeanBoot.SurfaceLex.lexText (text) with | Except.ok toks => parseTokens (toks) ((LexLeanRuntime.length (text) : Nat)) | Except.error failure => Except.error (failure))}.\par
+\noindent Definition: \texttt{(match LexLeanBoot.SurfaceLex.lexText (text) with | Except.ok toks => parseTokens (toks) ((LexLeanRuntime.length (text) : Nat)) | Except.error failure => (Except.error (failure) : Except (LexLeanBoot.SurfaceLex.Failure) (LexLeanStd.Json.Json)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{spell}}
 \noindent Kind: \texttt{definition}.\par
@@ -386,7 +386,7 @@
 \noindent Parameters: \texttt{(members : LexLeanStd.Json.Json)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match members with | LexLeanStd.Json.Json.JBool \_ => Option.none | LexLeanStd.Json.Json.JInt \_ \_ => Option.none | LexLeanStd.Json.Json.JStr \_ => Option.none | LexLeanStd.Json.Json.JArr \_ => Option.none | LexLeanStd.Json.Json.JObj \_ => Option.none | LexLeanStd.Json.Json.JNil => Option.none | LexLeanStd.Json.Json.JItem \_ \_ => Option.none | LexLeanStd.Json.Json.JMember key inner rest => (if (LexLeanRuntime.equal (key) (ByteArray.mk \#[107, 105, 110, 100]) : Bool) then (match inner with | LexLeanStd.Json.Json.JStr tag => (if isBare (tag) then Option.some (tag) else Option.none) | LexLeanStd.Json.Json.JBool \_ => Option.none | LexLeanStd.Json.Json.JInt \_ \_ => Option.none | LexLeanStd.Json.Json.JArr \_ => Option.none | LexLeanStd.Json.Json.JObj \_ => Option.none | LexLeanStd.Json.Json.JNil => Option.none | LexLeanStd.Json.Json.JItem \_ \_ => Option.none | LexLeanStd.Json.Json.JMember \_ \_ \_ => Option.none) else kindTag (rest)))}.\par
+\noindent Definition: \texttt{(match members with | LexLeanStd.Json.Json.JBool \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JInt \_ \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JStr \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JArr \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JObj \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JNil => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JItem \_ \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JMember key inner rest => (if (LexLeanRuntime.equal (key) (ByteArray.mk \#[107, 105, 110, 100]) : Bool) then (match inner with | LexLeanStd.Json.Json.JStr tag => (if isBare (tag) then (Option.some (tag) : Option (ByteArray)) else (Option.none : Option (ByteArray))) | LexLeanStd.Json.Json.JBool \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JInt \_ \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JArr \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JObj \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JNil => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JItem \_ \_ => (Option.none : Option (ByteArray)) | LexLeanStd.Json.Json.JMember \_ \_ \_ => (Option.none : Option (ByteArray))) else kindTag (rest)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{objectDoc}}
 \noindent Kind: \texttt{definition}.\par

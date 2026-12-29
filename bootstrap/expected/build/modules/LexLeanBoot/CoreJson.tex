@@ -66,7 +66,7 @@
 \noindent Parameters: \texttt{(text : ByteArray) (state : (Prod (Nat) (ByteArray)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (ByteArray)))}.\par
-\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (text) ((state).1) with | Option.some byte => Option.some ((((state).1 + 1), cat ((state).2) ((if (Nat.beq ((toNat (byte) : Nat)) (39)) then ByteArray.mk \#[34] else LexLeanStd.Text.sliceOr (text) ((state).1) (1))))) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (text) ((state).1) with | Option.some byte => (Option.some ((((state).1 + 1), cat ((state).2) ((if (Nat.beq ((toNat (byte) : Nat)) (39)) then ByteArray.mk \#[34] else LexLeanStd.Text.sliceOr (text) ((state).1) (1))))) : Option ((Prod (Nat) (ByteArray)))) | Option.none => (Option.none : Option ((Prod (Nat) (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{j}}
 \noindent Kind: \texttt{definition}.\par

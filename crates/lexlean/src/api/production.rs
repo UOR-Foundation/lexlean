@@ -376,12 +376,21 @@ pub fn targets() -> Result<Vec<TargetDescriptor>, LexLeanError> {
     let renderer = record("rust_renderer")?;
     let mut out = Vec::new();
     for target in registry.targets.values() {
-        let profile = Profile::named(&target.id)
-            .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
-        let runtime = record(match profile {
-            Profile::Core => "rust_runtime_core",
-            Profile::Std => "rust_runtime_std",
-        })?;
+        // `ts-std` (uncertified slice): its runtime and renderer are the
+        // TypeScript renderer's own, computed rather than recorded.
+        let (runtime, renderer) = if let Some(language) =
+            crate::calculus::language::language_target(&target.id)
+        {
+            (language.descriptor_kappas)().map_err(internal)?
+        } else {
+            let profile = Profile::named(&target.id)
+                .ok_or_else(|| internal(format!("target `{}` has no Rust profile", target.id)))?;
+            let runtime = record(match profile {
+                Profile::Core => "rust_runtime_core",
+                Profile::Std => "rust_runtime_std",
+            })?;
+            (runtime, renderer)
+        };
         let mut descriptor = TargetDescriptor {
             spec: TARGET_SPEC.to_owned(),
             id: target.id.clone(),
@@ -1062,15 +1071,29 @@ pub fn build(
     engine.bound("production", build_inner(engine, request))
 }
 
+/// What a request asks for, resolved against the checked project: each root
+/// lowered and each of its packages rendered. No Lean runs here, and nothing
+/// of `language/preservation-1.2/library/` is read, so every byte of a
+/// package is fixed at this point.
+struct Plan {
+    planned: Vec<Planned>,
+    lock_kappa: Kappa,
+    source_id: Kappa,
+    semantic_id: Kappa,
+}
+
+/// Resolve `request` against the checked project. `with_evidence` reads and
+/// checks the request's GNAF evidence; a projection, which certifies
+/// nothing, leaves it unread.
 #[allow(clippy::too_many_lines)]
-fn build_inner(
+fn plan(
     engine: &Engine,
     request: &ProductionRequest,
-) -> Result<ProductionOutput, LexLeanError> {
-    request.validate()?;
-    crate::production::preserve::require_library().map_err(LexLeanError::from_diagnostic)?;
+    with_evidence: bool,
+) -> Result<Plan, LexLeanError> {
     let project = &engine.project;
-    let (checked, _lock) = engine.checked(&Selection::Entrypoints)?;
+    let shared = engine.checked_shared(&Selection::Entrypoints)?;
+    let (checked, _lock) = &*shared;
     let lock_bytes =
         crate::lock::read_lock_bytes(project).map_err(LexLeanError::from_diagnostic)?;
     let lock_kappa = Kappa::of(&lock_bytes);
@@ -1095,9 +1118,9 @@ fn build_inner(
         .into_iter()
         .map(|descriptor| (descriptor.id.clone(), descriptor))
         .collect();
-    let linked = crate::production::lower::linked_modules(&checked);
+    let linked = crate::production::lower::linked_modules(checked);
     let all_roots =
-        crate::production::lower::roots(&checked).map_err(LexLeanError::from_diagnostic)?;
+        crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
     let limits = project.config.limits;
     let mut planned = Vec::new();
     for wanted in &request.roots {
@@ -1148,6 +1171,11 @@ fn build_inner(
         .map_err(LexLeanError::from_diagnostic)?;
         let entry = lowered.entry();
         let program = lowered.program;
+        // The program's canonical bytes and κ-label, computed once per root:
+        // a large program (MNIST's is 4.7 MB of literals) costs as much to
+        // serialize as to print, so no later step serializes it again.
+        let program_bytes = program.to_file_bytes();
+        let program_kappa = Kappa::of(&program_bytes);
         let mut packages = Vec::new();
         for target in &wanted.targets {
             let effects: Vec<String> = root
@@ -1164,7 +1192,7 @@ fn build_inner(
                     ids.into_iter().collect()
                 })
                 .unwrap_or_default();
-            let manifest = manifest_for(
+            let mut manifest = manifest_for(
                 &wanted.package,
                 &target.id,
                 &program,
@@ -1173,7 +1201,7 @@ fn build_inner(
                 effects.clone(),
             )
             .map_err(|reason| internal(format!("root `{}`: {reason}", wanted.root)))?;
-            let rendered = package::package(&manifest).map_err(|reason| {
+            let refuse = |reason: String| {
                 LexLeanError::from_diagnostic(Diagnostic::new(
                     code!("LLB6005"),
                     format!(
@@ -1181,7 +1209,35 @@ fn build_inner(
                         wanted.root, wanted.package.name, target.id
                     ),
                 ))
-            })?;
+            };
+            let rendered = if let Some(language) =
+                crate::calculus::language::language_target(&target.id)
+            {
+                // A language target has no certificate B yet: `project`
+                // answers it, `build` refuses it before any Lean runs.
+                if with_evidence {
+                    return Err(target_error(format!(
+                        "root `{}`: `{}` is projected uncertified only; `production build` cannot certify it",
+                        wanted.root, target.id
+                    )));
+                }
+                // Each language's manifest states its own spec.
+                manifest.spec = language.manifest_spec.to_owned();
+                let files = (language.package)(&crate::calculus::language::PackageRequest {
+                    program: &program,
+                    program_kappa: &program_kappa.label(),
+                    entry,
+                    export: EXPORT_NAME,
+                    name: &wanted.package.name,
+                    version: &wanted.package.version,
+                })
+                .map_err(refuse)?;
+                package::Package {
+                    files: files.into_iter().collect(),
+                }
+            } else {
+                package::package(&manifest).map_err(refuse)?
+            };
             packages.push((target.clone(), manifest, rendered, effects));
         }
         let evidence = match request
@@ -1189,7 +1245,7 @@ fn build_inner(
             .iter()
             .find(|evidence| evidence.root == wanted.root)
         {
-            Some(evidence) => {
+            Some(evidence) if with_evidence => {
                 // Confinement refuses an absolute path, `..`, and any
                 // symlinked component (§25.1), as `LLS8001`.
                 let read = |relative: &str| -> Result<Vec<u8>, LexLeanError> {
@@ -1211,17 +1267,204 @@ fn build_inner(
                     evidence.certificate_id,
                 )?)
             }
-            None => None,
+            _ => None,
         };
         planned.push(Planned {
             request: wanted.clone(),
-            program_bytes: program.to_file_bytes(),
+            program_bytes,
             entry,
             packages,
             evidence,
         });
     }
-    drop(checked);
+    Ok(Plan {
+        planned,
+        lock_kappa,
+        source_id: checked.source_id,
+        semantic_id: checked.semantic_id,
+    })
+}
+
+/// The files of one package, by their bundle-relative paths: its
+/// `package.json` and each file the renderer wrote.
+/// The same bytes as [`Manifest::to_file_bytes`](package::Manifest::to_file_bytes), given the program's
+/// canonical file bytes (`Program::to_file_bytes`) already computed: the
+/// rest of the manifest is written canonically around a unique hole and
+/// the program's canonical payload is spliced into it. The canonical
+/// writer is one recursive function with keys in byte order, so a nested
+/// program is written exactly as the program alone; the splice changes no
+/// byte (`a_spliced_manifest_is_the_canonical_manifest`). It lives here, outside
+/// the Rust renderer's sources, so the renderer's recorded digest (§17.16)
+/// does not move.
+///
+/// # Errors
+///
+/// As [`Manifest::to_file_bytes`](package::Manifest::to_file_bytes), and when `program_bytes` is not a
+/// canonical file (no final LF) or the hole is not unique.
+fn manifest_file_bytes(manifest: &Manifest, program_bytes: &[u8]) -> Result<Vec<u8>, String> {
+    use crate::artifact::canonical_json::Json;
+    const HOLE: &str = "lexlean-manifest-program-hole-5c1e0b7d93a24f68";
+    let shell = Manifest {
+        spec: manifest.spec.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        profile: manifest.profile.clone(),
+        program: crate::calculus::Program {
+            spec: manifest.program.spec.clone(),
+            adts: Vec::new(),
+            functions: Vec::new(),
+        },
+        exports: manifest.exports.clone(),
+        sources: manifest.sources.clone(),
+        effects: manifest.effects.clone(),
+        entry: manifest.entry.clone(),
+    };
+    let text = serde_json::to_string(&shell)
+        .map_err(|error| format!("package manifest does not serialize: {error}"))?;
+    let mut json = Json::parse_unbounded(text.as_bytes())
+        .map_err(|error| format!("package manifest is not canonical JSON: {error}"))?;
+    let Json::Obj(members) = &mut json else {
+        return Err("package manifest is not an object".to_owned());
+    };
+    members.insert("program".to_owned(), Json::Str(HOLE.to_owned()));
+    let canonical = json.to_canonical_string();
+    let quoted = format!("\"{HOLE}\"");
+    if canonical.matches(&quoted).count() != 1 {
+        return Err("package manifest: the program's hole is not unique".to_owned());
+    }
+    let payload = program_bytes
+        .strip_suffix(b"\n")
+        .ok_or_else(|| "package manifest: the program bytes lack their final LF".to_owned())?;
+    let payload = std::str::from_utf8(payload)
+        .map_err(|_| "package manifest: the program bytes are not UTF-8".to_owned())?;
+    let mut out = canonical.replacen(&quoted, payload, 1);
+    out.push('\n');
+    Ok(out.into_bytes())
+}
+
+fn package_entries(
+    directory: &str,
+    manifest: &Manifest,
+    program_bytes: &[u8],
+    rendered: package::Package,
+) -> Result<Vec<(String, Vec<u8>)>, LexLeanError> {
+    // The program's canonical bytes were computed once per root (`plan`);
+    // the manifest splices them rather than writing the program again.
+    let manifest_bytes = manifest_file_bytes(manifest, program_bytes)
+        .map_err(|reason| internal(format!("package manifest: {reason}")))?;
+    // Decision 11 (2026-12-04): Rust keeps `package.json`; every other
+    // language names LexLean's manifest `lexlean-package.json`, leaving its
+    // native manifest's name to its own tools.
+    let manifest_name = if crate::calculus::rust::Profile::named(&manifest.profile).is_some() {
+        "package.json"
+    } else {
+        "lexlean-package.json"
+    };
+    let mut entries = vec![(format!("{directory}/{manifest_name}"), manifest_bytes)];
+    for (relative, bytes) in rendered.files {
+        entries.push((format!("{directory}/{relative}"), bytes));
+    }
+    entries.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(entries)
+}
+
+/// The packages a request names, rendered and not certified.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Projection {
+    /// The project's source identity.
+    pub source_id: Kappa,
+    /// The project's semantic identity.
+    pub semantic_id: Kappa,
+    /// Each package file by its bundle-relative path, in path order.
+    pub files: Vec<(String, Vec<u8>)>,
+}
+
+impl Projection {
+    /// The canonical `lexlean/production-projection/1` document: the two
+    /// identities, `certified` false, and each file with its length, its
+    /// label and its text.
+    ///
+    /// # Errors
+    ///
+    /// A package file that is not UTF-8, which no renderer writes.
+    pub fn document(&self) -> Result<Vec<u8>, LexLeanError> {
+        let mut files = Vec::new();
+        for (path, bytes) in &self.files {
+            let text = String::from_utf8(bytes.clone())
+                .map_err(|_| internal(format!("projected file {path} is not UTF-8")))?;
+            files.push(Json::object(vec![
+                ("byte_length", Json::from_usize(bytes.len())),
+                ("kappa", Json::Str(Kappa::of(bytes).label())),
+                ("path", Json::Str(path.clone())),
+                ("text", Json::Str(text)),
+            ]));
+        }
+        Ok(Json::object(vec![
+            ("certified", Json::Bool(false)),
+            ("files", Json::Arr(files)),
+            ("semantic_id", Json::Str(self.semantic_id.label())),
+            ("source_id", Json::Str(self.source_id.label())),
+            (
+                "spec",
+                Json::Str("lexlean/production-projection/1".to_owned()),
+            ),
+        ])
+        .to_file_bytes())
+    }
+}
+
+/// Render the packages `request` names, as `build` would publish them, and
+/// certify nothing: no Lean runs, no certificate is generated or checked,
+/// the request's evidence is not read, and nothing is written. The bytes are
+/// those of `build`'s packages, which are fixed before its verification
+/// begins; that they are certified is `build`'s to establish.
+///
+/// It needs no `production-data` (§8.4), so a check-only build answers it.
+///
+/// # Errors
+///
+/// Those of `check`, and `LLC0201` to `LLC0204` and `LLB6005` as `build`
+/// reports them.
+pub fn project(engine: &Engine, request: &ProductionRequest) -> Result<Projection, LexLeanError> {
+    engine.bound("production", project_inner(engine, request))
+}
+
+fn project_inner(engine: &Engine, request: &ProductionRequest) -> Result<Projection, LexLeanError> {
+    request.validate()?;
+    let plan = plan(engine, request, false)?;
+    let mut files = Vec::new();
+    for planned in plan.planned {
+        for (target, manifest, rendered, _) in planned.packages {
+            let directory = format!("packages/{}/{}", target.id, planned.request.package.name);
+            files.extend(package_entries(
+                &directory,
+                &manifest,
+                &planned.program_bytes,
+                rendered,
+            )?);
+        }
+    }
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+    Ok(Projection {
+        source_id: plan.source_id,
+        semantic_id: plan.semantic_id,
+        files,
+    })
+}
+
+#[allow(clippy::too_many_lines)]
+fn build_inner(
+    engine: &Engine,
+    request: &ProductionRequest,
+) -> Result<ProductionOutput, LexLeanError> {
+    request.validate()?;
+    crate::production::preserve::require_library().map_err(LexLeanError::from_diagnostic)?;
+    let project = &engine.project;
+    let Plan {
+        planned,
+        lock_kappa,
+        ..
+    } = plan(engine, request, true)?;
     // The bundle's area is confined before verification spends its time: a
     // symlinked area is refused here, not after Lean has run (§25.1).
     project
@@ -1361,14 +1604,12 @@ fn build_inner(
                 });
             }
             let directory = format!("packages/{}/{}", target.id, plan.request.package.name);
-            let manifest_bytes = manifest
-                .to_file_bytes()
-                .map_err(|reason| internal(format!("package manifest: {reason}")))?;
-            let mut package_files = vec![add(format!("{directory}/package.json"), manifest_bytes)];
-            for (relative, bytes) in rendered.files {
-                package_files.push(add(format!("{directory}/{relative}"), bytes));
+            let mut package_files = Vec::new();
+            for (path, bytes) in
+                package_entries(&directory, &manifest, &plan.program_bytes, rendered)?
+            {
+                package_files.push(add(path, bytes));
             }
-            package_files.sort_by(|left, right| left.path.cmp(&right.path));
             outputs.push(TargetOutput {
                 target,
                 package: PackageOutput {
@@ -2298,5 +2539,190 @@ mod tests {
         assert!(error.diagnostics[0]
             .message
             .contains("evidence/attestation.json"));
+    }
+}
+
+/// The fuel a run of a production root is given: steps of the reference
+/// interpreter (§17.14).
+pub const RUN_FUEL: u64 = 1 << 34;
+
+/// What a run of a production root on byte arguments computed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Run {
+    /// The project's source identity.
+    pub source_id: Kappa,
+    /// The project's semantic identity.
+    pub semantic_id: Kappa,
+    /// The bytes the root returned.
+    pub bytes: Vec<u8>,
+    /// The interpreter steps the run charged.
+    pub steps: u64,
+}
+
+/// Run the production root `root` (its full name, as an eligibility report
+/// states it) on `arguments`, each a `Bytes` value, with the reference
+/// interpreter: the evaluator the fixture theorems confirm against
+/// `TargetSemantics.eval` (§17.14). The root must be eligible, as for
+/// `production build`, and must return `Bytes`.
+///
+/// Nothing is certified and nothing is written: this is the meaning of the
+/// projection computed directly, for a host that wants a generator's bytes
+/// now and the certified package later.
+///
+/// # Errors
+///
+/// `LLC0202` when `root` is not a production root of the entrypoint
+/// closure, and `LLC0001` when the run is stuck, exhausts its fuel,
+/// overflows, or returns something that is not `Bytes`.
+pub fn run(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, LexLeanError> {
+    engine.bound("production", run_inner(engine, root, arguments))
+}
+
+fn run_inner(engine: &Engine, root: &str, arguments: &[Vec<u8>]) -> Result<Run, LexLeanError> {
+    use crate::calculus::{Outcome, Value};
+    let project = &engine.project;
+    let shared = engine.checked_shared(&Selection::Entrypoints)?;
+    let (checked, _lock) = &*shared;
+    let linked = crate::production::lower::linked_modules(checked);
+    let all_roots =
+        crate::production::lower::roots(checked).map_err(LexLeanError::from_diagnostic)?;
+    let Some(found) = all_roots.iter().find(|row| row.report.root == root) else {
+        return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+            code!("LLC0202"),
+            format!("`{root}` is not a production root of the project's entrypoint closure"),
+        )));
+    };
+    let lowered = crate::production::lower::lower_root(
+        &linked,
+        &found.module,
+        &found.name,
+        found.report,
+        &project.config.limits,
+    )
+    .map_err(LexLeanError::from_diagnostic)?;
+    let values: Vec<Value> = arguments
+        .iter()
+        .map(|bytes| Value::Bytes { hex: hex_of(bytes) })
+        .collect();
+    let refused = |what: String| {
+        LexLeanError::from_diagnostic(Diagnostic::new(
+            code!("LLC0001"),
+            format!("root `{root}`: {what}"),
+        ))
+    };
+    match run_deep(&lowered.program, lowered.entry(), &values) {
+        Outcome::Value {
+            value: Value::Bytes { hex },
+            steps,
+        } => Ok(Run {
+            source_id: checked.source_id,
+            semantic_id: checked.semantic_id,
+            bytes: bytes_of(&hex).ok_or_else(|| refused("the result is not hex".to_owned()))?,
+            steps,
+        }),
+        Outcome::Value { .. } => Err(refused("the result is not `Bytes`".to_owned())),
+        Outcome::Overflow { steps } => Err(refused(format!("overflow after {steps} steps"))),
+        Outcome::Stuck => Err(refused(
+            "the run is stuck: the arguments do not fit the root's parameters".to_owned(),
+        )),
+        Outcome::Exhausted => Err(refused(format!("the run spent its {RUN_FUEL} steps"))),
+    }
+}
+
+/// The stack a run is given where the host has threads. The reference
+/// interpreter recurses on the host stack once per nested evaluation, so a
+/// generator that recurses over its seed needs stack in proportion to the
+/// seed: Verdant's SVG generator overflows the 8 MiB main stack at a seed of
+/// 4 KiB. The size is reserved address space, committed only as it is used.
+pub const RUN_STACK_BYTES: usize = 4 << 30;
+
+fn run_deep(
+    program: &Program,
+    entry: u64,
+    values: &[crate::calculus::Value],
+) -> crate::calculus::Outcome {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let ran = std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .name("lexlean-run".to_owned())
+                .stack_size(RUN_STACK_BYTES)
+                .spawn_scoped(scope, || {
+                    crate::calculus::interp::run(program, RUN_FUEL, entry, values)
+                })
+                .map(|handle| handle.join())
+        });
+        match ran {
+            Ok(Ok(outcome)) => return outcome,
+            // No thread could be made: run on this one.
+            Err(_) => {}
+            Ok(Err(panic)) => std::panic::resume_unwind(panic),
+        }
+    }
+    crate::calculus::interp::run(program, RUN_FUEL, entry, values)
+}
+
+fn hex_of(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// Bytes from hex, or `None`.
+#[must_use]
+pub fn bytes_of(hex: &str) -> Option<Vec<u8>> {
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..hex.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
+        .collect()
+}
+
+#[cfg(test)]
+mod splice_tests {
+    use super::manifest_file_bytes;
+    use crate::calculus::rust::package::{Errors, Export, Manifest, Passing, MANIFEST_SPEC};
+
+    /// Splicing the program's canonical bytes into a manifest gives exactly
+    /// the bytes the canonical writer gives the whole manifest, on every
+    /// fixture program and with and without an entry.
+    #[test]
+    fn a_spliced_manifest_is_the_canonical_manifest() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/fixtures");
+        let mut compared = 0;
+        for (name, fixture) in crate::calculus::fixtures(&dir).expect("fixtures") {
+            for entry in [None, Some("run".to_owned())] {
+                let manifest = Manifest {
+                    spec: MANIFEST_SPEC.to_owned(),
+                    name: "fixture".to_owned(),
+                    version: "0.1.0".to_owned(),
+                    profile: "rust-std".to_owned(),
+                    program: fixture.program.clone(),
+                    exports: vec![Export {
+                        function: fixture.entry,
+                        name: "run".to_owned(),
+                        parameters: vec![Passing::Own; 1],
+                        errors: Errors::None,
+                    }],
+                    sources: vec![
+                        "blake3:0000000000000000000000000000000000000000000000000000000000000000"
+                            .to_owned(),
+                    ],
+                    effects: vec!["overflow".to_owned()],
+                    entry: entry.clone(),
+                };
+                let whole = manifest.to_file_bytes().expect("serializes");
+                let spliced = manifest_file_bytes(&manifest, &fixture.program.to_file_bytes())
+                    .expect("splices");
+                assert_eq!(whole, spliced, "{name}: a spliced manifest differs");
+                compared += 1;
+            }
+        }
+        assert!(compared > 200, "too few manifests compared: {compared}");
     }
 }

@@ -293,7 +293,7 @@ impl<'a> Lean<'a> {
                 body,
             } => format!(
                 "(let {} : {} := {}; {})",
-                name(binder),
+                crate::backend::semantic::let_bound(name(binder)),
                 self.ty(ty),
                 self.term(value),
                 self.term(body)
@@ -775,4 +775,52 @@ pub fn latex_text(module: &ToolingModule) -> Result<LatexText, Diagnostic> {
     let end = text.len();
     text.push_str("\\end{document}\n");
     Ok(LatexText { text, starts, end })
+}
+
+#[cfg(test)]
+mod elaboration_tests {
+    use super::{Lean, ToolTerm, ToolType, ToolingModule};
+    use crate::ir::tooling::ToolAuthority;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn a_tooling_let_bound_rec_is_the_name_not_let_rec() {
+        // The renderer needs no authority calls or registered types to print
+        // this already-checked term; exercise its actual Let branch.
+        let module = ToolingModule {
+            spec: "lexlean/tooling-module/2".to_owned(),
+            authority: ToolAuthority {
+                id: "LEAN-LCNF-4-32-2".to_owned(),
+                lean_version: "4.32.2".to_owned(),
+                lean_githash: String::new(),
+            },
+            imports: Vec::new(),
+            declarations: Vec::new(),
+        };
+        let lean = Lean {
+            module: &module,
+            typings: BTreeMap::new(),
+            parameters: BTreeMap::new(),
+            calls: BTreeSet::new(),
+        };
+        for (binder, expected) in [
+            ("rec", "(let «rec» : Nat := 1; rec)"),
+            ("value", "(let value : Nat := 1; value)"),
+        ] {
+            let term = ToolTerm::Let {
+                binder: binder.to_owned(),
+                ty: ToolType::Const {
+                    name: "Nat".to_owned(),
+                    arguments: Vec::new(),
+                },
+                value: Box::new(ToolTerm::Nat {
+                    value: "1".to_owned(),
+                }),
+                body: Box::new(ToolTerm::Var {
+                    name: binder.to_owned(),
+                }),
+            };
+            assert_eq!(lean.term(&term), expected);
+        }
+    }
 }

@@ -82,7 +82,7 @@
 \noindent Parameters: \texttt{(state : (Prod (Bool) (Option (ByteArray)))) (argument : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (Bool) (Option (ByteArray)))}.\par
-\noindent Definition: \texttt{(if (state).1 then state else (if (LexLeanRuntime.equal (argument) (lit ("--diagnostic-format=json")) : Bool) then (true, Option.some (argument)) else (match (state).2 with | Option.some previous => (if (if (LexLeanRuntime.equal (previous) (lit ("--diagnostic-format")) : Bool) then (LexLeanRuntime.equal (argument) (lit ("json")) : Bool) else false) then (true, Option.some (argument)) else (false, Option.some (argument))) | Option.none => (false, Option.some (argument)))))}.\par
+\noindent Definition: \texttt{(if (state).1 then state else (if (LexLeanRuntime.equal (argument) (lit ("--diagnostic-format=json")) : Bool) then (true, (Option.some (argument) : Option (ByteArray))) else (match (state).2 with | Option.some previous => (if (if (LexLeanRuntime.equal (previous) (lit ("--diagnostic-format")) : Bool) then (LexLeanRuntime.equal (argument) (lit ("json")) : Bool) else false) then (true, (Option.some (argument) : Option (ByteArray))) else (false, (Option.some (argument) : Option (ByteArray)))) | Option.none => (false, (Option.some (argument) : Option (ByteArray))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{afterFirst}}
 \noindent Kind: \texttt{definition}.\par
@@ -98,7 +98,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation}.\par
 \noindent Type: \texttt{Bool}.\par
-\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Bool) (Option (ByteArray)))) (argument : ByteArray) => jsonStep (state) (argument))) ((false, Option.none)) (afterFirst (arguments)) : (Prod (Bool) (Option (ByteArray))))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.listFold ((fun (state : (Prod (Bool) (Option (ByteArray)))) (argument : ByteArray) => jsonStep (state) (argument))) ((false, (Option.none : Option (ByteArray)))) (afterFirst (arguments)) : (Prod (Bool) (Option (ByteArray))))).1}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{commandNames}}
 \noindent Kind: \texttt{definition}.\par
@@ -121,6 +121,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation}.\par
 \noindent Type: \texttt{ByteArray}.\par
-\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (argument : ByteArray) => (match found with | Option.some \_ => found | Option.none => (if isCommand (argument) then Option.some (argument) else Option.none)))) (Option.none) (afterFirst (arguments)) : Option (ByteArray)) with | Option.some known => known | Option.none => ByteArray.mk \#[])}.\par
+\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (argument : ByteArray) => (match found with | Option.some \_ => found | Option.none => (if isCommand (argument) then (Option.some (argument) : Option (ByteArray)) else (Option.none : Option (ByteArray)))))) ((Option.none : Option (ByteArray))) (afterFirst (arguments)) : Option (ByteArray)) with | Option.some known => known | Option.none => ByteArray.mk \#[])}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \end{document}

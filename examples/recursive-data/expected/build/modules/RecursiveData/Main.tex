@@ -13,12 +13,12 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(tree : RecursiveData.Types.Tree (Nat))}.\par
 \noindent Type: \texttt{RecursiveData.Types.Tree (Nat)}.\par
-\noindent Definition: \texttt{(match tree with | RecursiveData.Types.Tree.leaf => RecursiveData.Types.Tree.leaf | RecursiveData.Types.Tree.node left value right => RecursiveData.Types.Tree.node (mirror (right)) (value) (mirror (left)))}.\par
+\noindent Definition: \texttt{(match tree with | RecursiveData.Types.Tree.leaf => (RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat)) | RecursiveData.Types.Tree.node left value right => (RecursiveData.Types.Tree.node (mirror (right)) (value) (mirror (left)) : RecursiveData.Types.Tree (Nat)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{sampleTree}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Type: \texttt{RecursiveData.Types.Tree (Nat)}.\par
-\noindent Definition: \texttt{RecursiveData.Types.Tree.node (RecursiveData.Types.Tree.node (RecursiveData.Types.Tree.leaf) (1) (RecursiveData.Types.Tree.leaf)) (2) (RecursiveData.Types.Tree.leaf)}.\par
+\noindent Definition: \texttt{(RecursiveData.Types.Tree.node ((RecursiveData.Types.Tree.node ((RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat))) (1) ((RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat))) : RecursiveData.Types.Tree (Nat))) (2) ((RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat))) : RecursiveData.Types.Tree (Nat))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{sample\_tree\_size}}
 \noindent Kind: \texttt{theorem}.\par
@@ -37,7 +37,7 @@
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{rose\_label}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(roseLabel (RecursiveData.Types.Rose.node (7) (([] : List (RecursiveData.Types.Rose (Nat))))) = 7)}.\par
+\noindent Statement: \texttt{(roseLabel ((RecursiveData.Types.Rose.node (7) (([] : List (RecursiveData.Types.Rose (Nat)))) : RecursiveData.Types.Rose (Nat))) = 7)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{isLiteral}}
 \noindent Kind: \texttt{definition}.\par
@@ -57,7 +57,7 @@
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{success\_value}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(outcomeOrZero (RecursiveData.Types.Outcome.success (5)) = 5)}.\par
+\noindent Statement: \texttt{(outcomeOrZero ((RecursiveData.Types.Outcome.success (5) : RecursiveData.Types.Outcome (String) (Nat))) = 5)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{swap}}
 \noindent Kind: \texttt{definition}.\par

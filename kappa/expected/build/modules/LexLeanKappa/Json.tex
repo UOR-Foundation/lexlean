@@ -46,7 +46,7 @@
 \noindent Closure 1: binds \texttt{(position)}, captures \texttt{(subject)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Nat}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (if isSpaceNat (LexLeanKappa.Label.byteNat (subject) (position)) then Option.some ((position + 1)) else Option.none))) ((LexLeanRuntime.length (subject) : Nat)) (<U+00AB>from<U+00BB>) : (Prod (Nat) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (if isSpaceNat (LexLeanKappa.Label.byteNat (subject) (position)) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) ((LexLeanRuntime.length (subject) : Nat)) (<U+00AB>from<U+00BB>) : (Prod (Nat) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{hexValue}}
 \noindent Kind: \texttt{definition}.\par
@@ -68,7 +68,7 @@
 \noindent Closure 1: binds \texttt{(entry)}, captures \texttt{(base, mark)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Nat}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (entry : Nat) => (let table : ByteArray := ByteArray.mk \#[0, 65, 192, 0, 69, 200, 0, 73, 204, 0, 79, 210, 0, 85, 217, 0, 97, 224, 0, 101, 232, 0, 105, 236, 0, 111, 242, 0, 117, 249, 1, 65, 193, 1, 69, 201, 1, 73, 205, 1, 79, 211, 1, 85, 218, 1, 89, 221, 1, 97, 225, 1, 101, 233, 1, 105, 237, 1, 111, 243, 1, 117, 250, 1, 121, 253, 2, 65, 194, 2, 69, 202, 2, 73, 206, 2, 79, 212, 2, 85, 219, 2, 97, 226, 2, 101, 234, 2, 105, 238, 2, 111, 244, 2, 117, 251, 3, 65, 195, 3, 78, 209, 3, 79, 213, 3, 97, 227, 3, 110, 241, 3, 111, 245, 8, 65, 196, 8, 69, 203, 8, 73, 207, 8, 79, 214, 8, 85, 220, 8, 97, 228, 8, 101, 235, 8, 105, 239, 8, 111, 246, 8, 117, 252, 8, 121, 255, 10, 65, 197, 10, 97, 229, 39, 67, 199, 39, 99, 231]; (if (Nat.blt (entry) (53)) then (if (Nat.beq (LexLeanKappa.Label.byteNat (table) ((LexLeanRuntime.multiply (entry) (3) : Nat))) (mark)) then (if (Nat.beq (LexLeanKappa.Label.byteNat (table) (((LexLeanRuntime.multiply (entry) (3) : Nat) + 1))) (base)) then Option.none else Option.some ((entry + 1))) else Option.some ((entry + 1))) else Option.none)))) (54) (0) : (Prod (Nat) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (entry : Nat) => (let table : ByteArray := ByteArray.mk \#[0, 65, 192, 0, 69, 200, 0, 73, 204, 0, 79, 210, 0, 85, 217, 0, 97, 224, 0, 101, 232, 0, 105, 236, 0, 111, 242, 0, 117, 249, 1, 65, 193, 1, 69, 201, 1, 73, 205, 1, 79, 211, 1, 85, 218, 1, 89, 221, 1, 97, 225, 1, 101, 233, 1, 105, 237, 1, 111, 243, 1, 117, 250, 1, 121, 253, 2, 65, 194, 2, 69, 202, 2, 73, 206, 2, 79, 212, 2, 85, 219, 2, 97, 226, 2, 101, 234, 2, 105, 238, 2, 111, 244, 2, 117, 251, 3, 65, 195, 3, 78, 209, 3, 79, 213, 3, 97, 227, 3, 110, 241, 3, 111, 245, 8, 65, 196, 8, 69, 203, 8, 73, 207, 8, 79, 214, 8, 85, 220, 8, 97, 228, 8, 101, 235, 8, 105, 239, 8, 111, 246, 8, 117, 252, 8, 121, 255, 10, 65, 197, 10, 97, 229, 39, 67, 199, 39, 99, 231]; (if (Nat.blt (entry) (53)) then (if (Nat.beq (LexLeanKappa.Label.byteNat (table) ((LexLeanRuntime.multiply (entry) (3) : Nat))) (mark)) then (if (Nat.beq (LexLeanKappa.Label.byteNat (table) (((LexLeanRuntime.multiply (entry) (3) : Nat) + 1))) (base)) then (Option.none : Option (Nat)) else (Option.some ((entry + 1)) : Option (Nat))) else (Option.some ((entry + 1)) : Option (Nat))) else (Option.none : Option (Nat)))))) (54) (0) : (Prod (Nat) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{composed}}
 \noindent Kind: \texttt{definition}.\par
@@ -89,21 +89,21 @@
 \noindent Parameters: \texttt{(text : ByteArray) (scalar : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(if (Nat.blt (scalar) (128)) then Option.some ((LexLeanRuntime.append (text) (byteOf (scalar)) : ByteArray)) else (if (Nat.blt (scalar) (256)) then Option.some ((LexLeanRuntime.append (text) (encodeHigh (scalar)) : ByteArray)) else (if (Nat.blt (767) (scalar)) then (if (Nat.blt (scalar) (808)) then (let size : Nat := (LexLeanRuntime.length (text) : Nat); (let base : Nat := (if (Nat.blt (0) (size)) then LexLeanKappa.Label.byteNat (text) ((LexLeanRuntime.subtract (size) (1) : Nat)) else 256); (let replacement : Nat := (if (Nat.blt (base) (128)) then composed ((LexLeanRuntime.subtract (scalar) (768) : Nat)) (base) else 0); (if (Nat.blt (0) (replacement)) then Option.some ((LexLeanRuntime.append (LexLeanStd.Text.sliceOr (text) (0) ((LexLeanRuntime.subtract (size) (1) : Nat))) (encodeHigh (replacement)) : ByteArray)) else Option.none)))) else Option.none) else Option.none)))}.\par
+\noindent Definition: \texttt{(if (Nat.blt (scalar) (128)) then (Option.some ((LexLeanRuntime.append (text) (byteOf (scalar)) : ByteArray)) : Option (ByteArray)) else (if (Nat.blt (scalar) (256)) then (Option.some ((LexLeanRuntime.append (text) (encodeHigh (scalar)) : ByteArray)) : Option (ByteArray)) else (if (Nat.blt (767) (scalar)) then (if (Nat.blt (scalar) (808)) then (let size : Nat := (LexLeanRuntime.length (text) : Nat); (let base : Nat := (if (Nat.blt (0) (size)) then LexLeanKappa.Label.byteNat (text) ((LexLeanRuntime.subtract (size) (1) : Nat)) else 256); (let replacement : Nat := (if (Nat.blt (base) (128)) then composed ((LexLeanRuntime.subtract (scalar) (768) : Nat)) (base) else 0); (if (Nat.blt (0) (replacement)) then (Option.some ((LexLeanRuntime.append (LexLeanStd.Text.sliceOr (text) (0) ((LexLeanRuntime.subtract (size) (1) : Nat))) (encodeHigh (replacement)) : ByteArray)) : Option (ByteArray)) else (Option.none : Option (ByteArray)))))) else (Option.none : Option (ByteArray))) else (Option.none : Option (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{failScan}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(scan : Scan) (message : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Scan)}.\par
-\noindent Definition: \texttt{Option.some ((\{ position := (scan).position, text := (scan).text, failure := message, finished := false \} : Scan))}.\par
+\noindent Definition: \texttt{(Option.some ((\{ position := (scan).position, text := (scan).text, failure := message, finished := false \} : Scan)) : Option (Scan))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{takeScalar}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(scan : Scan) (scalar : Nat) (width : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Scan)}.\par
-\noindent Definition: \texttt{(match pushScalar ((scan).text) (scalar) with | Option.some text => Option.some ((\{ position := ((scan).position + width), text := text, failure := ByteArray.mk \#[], finished := false \} : Scan)) | Option.none => failScan (scan) (LexLeanKappa.Label.text ("string outside the NFC subset")))}.\par
+\noindent Definition: \texttt{(match pushScalar ((scan).text) (scalar) with | Option.some text => (Option.some ((\{ position := ((scan).position + width), text := text, failure := ByteArray.mk \#[], finished := false \} : Scan)) : Option (Scan)) | Option.none => failScan (scan) (LexLeanKappa.Label.text ("string outside the NFC subset")))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{simpleEscape}}
 \noindent Kind: \texttt{definition}.\par
@@ -131,7 +131,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (scan : Scan)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Scan)}.\par
-\noindent Definition: \texttt{(if (scan).finished then Option.none else (if (Nat.blt (0) ((LexLeanRuntime.length ((scan).failure) : Nat))) then Option.none else (let b : Nat := LexLeanKappa.Label.byteNat (subject) ((scan).position); (if (Nat.beq (b) (256)) then failScan (scan) (LexLeanKappa.Label.text ("unterminated string")) else (if (Nat.beq (b) (34)) then Option.some ((\{ position := ((scan).position + 1), text := (scan).text, failure := ByteArray.mk \#[], finished := true \} : Scan)) else (if (Nat.beq (b) (92)) then escapeScalar (subject) (scan) else (if (Nat.blt (b) (32)) then failScan (scan) (LexLeanKappa.Label.text ("control character in string")) else (if (Nat.blt (b) (128)) then takeScalar (scan) (b) (1) else utf8Scalar (subject) (scan) (b)))))))))}.\par
+\noindent Definition: \texttt{(if (scan).finished then (Option.none : Option (Scan)) else (if (Nat.blt (0) ((LexLeanRuntime.length ((scan).failure) : Nat))) then (Option.none : Option (Scan)) else (let b : Nat := LexLeanKappa.Label.byteNat (subject) ((scan).position); (if (Nat.beq (b) (256)) then failScan (scan) (LexLeanKappa.Label.text ("unterminated string")) else (if (Nat.beq (b) (34)) then (Option.some ((\{ position := ((scan).position + 1), text := (scan).text, failure := ByteArray.mk \#[], finished := true \} : Scan)) : Option (Scan)) else (if (Nat.beq (b) (92)) then escapeScalar (subject) (scan) else (if (Nat.blt (b) (32)) then failScan (scan) (LexLeanKappa.Label.text ("control character in string")) else (if (Nat.blt (b) (128)) then takeScalar (scan) (b) (1) else utf8Scalar (subject) (scan) (b)))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{readString}}
 \noindent Kind: \texttt{definition}.\par
@@ -146,7 +146,7 @@
 \noindent Parameters: \texttt{(raw : ByteArray) (state : (Prod (Nat) (ByteArray)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (ByteArray)))}.\par
-\noindent Definition: \texttt{(let position : Nat := (state).1; (let b : Nat := LexLeanKappa.Label.byteNat (raw) (position); (if (Nat.beq (b) (256)) then Option.none else Option.some (((position + 1), (LexLeanRuntime.append ((state).2) ((if (Nat.beq (b) (34)) then ByteArray.mk \#[92, 34] else (if (Nat.beq (b) (92)) then ByteArray.mk \#[92, 92] else (if (Nat.beq (b) (8)) then ByteArray.mk \#[92, 98] else (if (Nat.beq (b) (9)) then ByteArray.mk \#[92, 116] else (if (Nat.beq (b) (10)) then ByteArray.mk \#[92, 110] else (if (Nat.beq (b) (12)) then ByteArray.mk \#[92, 102] else (if (Nat.beq (b) (13)) then ByteArray.mk \#[92, 114] else (if (Nat.blt (b) (32)) then (LexLeanRuntime.append (ByteArray.mk \#[92, 117, 48, 48]) ((LexLeanRuntime.append (LexLeanStd.Text.sliceOr (ByteArray.mk \#[48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102]) ((LexLeanRuntime.quotient (b) (16) (0) : Nat)) (1)) (LexLeanStd.Text.sliceOr (ByteArray.mk \#[48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102]) ((LexLeanRuntime.remainder (b) (16) (0) : Nat)) (1)) : ByteArray)) : ByteArray) else byteOf (b)))))))))) : ByteArray))))))}.\par
+\noindent Definition: \texttt{(let position : Nat := (state).1; (let b : Nat := LexLeanKappa.Label.byteNat (raw) (position); (if (Nat.beq (b) (256)) then (Option.none : Option ((Prod (Nat) (ByteArray)))) else (Option.some (((position + 1), (LexLeanRuntime.append ((state).2) ((if (Nat.beq (b) (34)) then ByteArray.mk \#[92, 34] else (if (Nat.beq (b) (92)) then ByteArray.mk \#[92, 92] else (if (Nat.beq (b) (8)) then ByteArray.mk \#[92, 98] else (if (Nat.beq (b) (9)) then ByteArray.mk \#[92, 116] else (if (Nat.beq (b) (10)) then ByteArray.mk \#[92, 110] else (if (Nat.beq (b) (12)) then ByteArray.mk \#[92, 102] else (if (Nat.beq (b) (13)) then ByteArray.mk \#[92, 114] else (if (Nat.blt (b) (32)) then (LexLeanRuntime.append (ByteArray.mk \#[92, 117, 48, 48]) ((LexLeanRuntime.append (LexLeanStd.Text.sliceOr (ByteArray.mk \#[48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102]) ((LexLeanRuntime.quotient (b) (16) (0) : Nat)) (1)) (LexLeanStd.Text.sliceOr (ByteArray.mk \#[48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102]) ((LexLeanRuntime.remainder (b) (16) (0) : Nat)) (1)) : ByteArray)) : ByteArray) else byteOf (b)))))))))) : ByteArray))) : Option ((Prod (Nat) (ByteArray)))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{quoted}}
 \noindent Kind: \texttt{definition}.\par
@@ -177,7 +177,7 @@
 \noindent Closure 1: binds \texttt{(state, item)}, captures \texttt{(key, value)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (List ((Prod (ByteArray) (ByteArray))))}.\par
-\noindent Definition: \texttt{(let state : Insertion := (LexLeanCollections.listFold ((fun (state : Insertion) (item : (Prod (ByteArray) (ByteArray))) => (if (state).done then (\{ done := true, duplicate := (state).duplicate, acc := (item :: (state).acc) \} : Insertion) else (if (LexLeanRuntime.equal (key) ((item).1) : Bool) then (\{ done := true, duplicate := true, acc := (item :: (state).acc) \} : Insertion) else (if lessKey (key) ((item).1) then (\{ done := true, duplicate := false, acc := (item :: ((key, value) :: (state).acc)) \} : Insertion) else (\{ done := false, duplicate := false, acc := (item :: (state).acc) \} : Insertion)))))) ((\{ done := false, duplicate := false, acc := ([] : List ((Prod (ByteArray) (ByteArray)))) \} : Insertion)) (items) : Insertion); (if (state).duplicate then Option.none else (if (state).done then Option.some (reverseItems ((state).acc)) else Option.some (reverseItems (((key, value) :: (state).acc))))))}.\par
+\noindent Definition: \texttt{(let state : Insertion := (LexLeanCollections.listFold ((fun (state : Insertion) (item : (Prod (ByteArray) (ByteArray))) => (if (state).done then (\{ done := true, duplicate := (state).duplicate, acc := (item :: (state).acc) \} : Insertion) else (if (LexLeanRuntime.equal (key) ((item).1) : Bool) then (\{ done := true, duplicate := true, acc := (item :: (state).acc) \} : Insertion) else (if lessKey (key) ((item).1) then (\{ done := true, duplicate := false, acc := (item :: ((key, value) :: (state).acc)) \} : Insertion) else (\{ done := false, duplicate := false, acc := (item :: (state).acc) \} : Insertion)))))) ((\{ done := false, duplicate := false, acc := ([] : List ((Prod (ByteArray) (ByteArray)))) \} : Insertion)) (items) : Insertion); (if (state).duplicate then (Option.none : Option (List ((Prod (ByteArray) (ByteArray))))) else (if (state).done then (Option.some (reverseItems ((state).acc)) : Option (List ((Prod (ByteArray) (ByteArray))))) else (Option.some (reverseItems (((key, value) :: (state).acc))) : Option (List ((Prod (ByteArray) (ByteArray))))))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{arrayText}}
 \noindent Kind: \texttt{definition}.\par
@@ -185,7 +185,7 @@
 \noindent Closure 1: binds \texttt{(joined, item)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{ByteArray}.\par
-\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (joined : Option (ByteArray)) (item : (Prod (ByteArray) (ByteArray))) => (match joined with | Option.none => Option.some ((item).2) | Option.some rest => Option.some ((LexLeanRuntime.append ((item).2) ((LexLeanRuntime.append (ByteArray.mk \#[44]) (rest) : ByteArray)) : ByteArray))))) (Option.none) (items) : Option (ByteArray)) with | Option.some joined => joined | Option.none => ByteArray.mk \#[])}.\par
+\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (joined : Option (ByteArray)) (item : (Prod (ByteArray) (ByteArray))) => (match joined with | Option.none => (Option.some ((item).2) : Option (ByteArray)) | Option.some rest => (Option.some ((LexLeanRuntime.append ((item).2) ((LexLeanRuntime.append (ByteArray.mk \#[44]) (rest) : ByteArray)) : ByteArray)) : Option (ByteArray))))) ((Option.none : Option (ByteArray))) (items) : Option (ByteArray)) with | Option.some joined => joined | Option.none => ByteArray.mk \#[])}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{objectText}}
 \noindent Kind: \texttt{definition}.\par
@@ -193,21 +193,21 @@
 \noindent Closure 1: binds \texttt{(joined, item)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{ByteArray}.\par
-\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (joined : Option (ByteArray)) (item : (Prod (ByteArray) (ByteArray))) => (let member : ByteArray := (LexLeanRuntime.append (quoted ((item).1)) ((LexLeanRuntime.append (ByteArray.mk \#[58]) ((item).2) : ByteArray)) : ByteArray); (match joined with | Option.none => Option.some (member) | Option.some sofar => Option.some ((LexLeanRuntime.append (sofar) ((LexLeanRuntime.append (ByteArray.mk \#[44]) (member) : ByteArray)) : ByteArray)))))) (Option.none) (items) : Option (ByteArray)) with | Option.some joined => joined | Option.none => ByteArray.mk \#[])}.\par
+\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (joined : Option (ByteArray)) (item : (Prod (ByteArray) (ByteArray))) => (let member : ByteArray := (LexLeanRuntime.append (quoted ((item).1)) ((LexLeanRuntime.append (ByteArray.mk \#[58]) ((item).2) : ByteArray)) : ByteArray); (match joined with | Option.none => (Option.some (member) : Option (ByteArray)) | Option.some sofar => (Option.some ((LexLeanRuntime.append (sofar) ((LexLeanRuntime.append (ByteArray.mk \#[44]) (member) : ByteArray)) : ByteArray)) : Option (ByteArray)))))) ((Option.none : Option (ByteArray))) (items) : Option (ByteArray)) with | Option.some joined => joined | Option.none => ByteArray.mk \#[])}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{failed}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(machine : Machine) (message : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Machine}.\par
-\noindent Definition: \texttt{(\{ position := (machine).position, stack := (machine).stack, result := Option.none, failure := message \} : Machine)}.\par
+\noindent Definition: \texttt{(\{ position := (machine).position, stack := (machine).stack, result := (Option.none : Option (ByteArray)), failure := message \} : Machine)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{deliver}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(machine : Machine) (stack : List (Frame)) (text : ByteArray) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Machine}.\par
-\noindent Definition: \texttt{(match stack with | List.nil => (\{ position := position, stack := ([] : List (Frame)), result := Option.some (text), failure := ByteArray.mk \#[] \} : Machine) | List.cons top rest => (if (top).object then (match insertSorted ((top).key) (text) ((top).items) with | Option.some items => (\{ position := position, stack := ((\{ object := true, phase := 3, items := items, key := ByteArray.mk \#[] \} : Frame) :: rest), result := Option.none, failure := ByteArray.mk \#[] \} : Machine) | Option.none => failed (machine) (LexLeanKappa.Label.text ("duplicate member name"))) else (\{ position := position, stack := ((\{ object := false, phase := 1, items := ((ByteArray.mk \#[], text) :: (top).items), key := ByteArray.mk \#[] \} : Frame) :: rest), result := Option.none, failure := ByteArray.mk \#[] \} : Machine)))}.\par
+\noindent Definition: \texttt{(match stack with | List.nil => (\{ position := position, stack := ([] : List (Frame)), result := (Option.some (text) : Option (ByteArray)), failure := ByteArray.mk \#[] \} : Machine) | List.cons top rest => (if (top).object then (match insertSorted ((top).key) (text) ((top).items) with | Option.some items => (\{ position := position, stack := ((\{ object := true, phase := 3, items := items, key := ByteArray.mk \#[] \} : Frame) :: rest), result := (Option.none : Option (ByteArray)), failure := ByteArray.mk \#[] \} : Machine) | Option.none => failed (machine) (LexLeanKappa.Label.text ("duplicate member name"))) else (\{ position := position, stack := ((\{ object := false, phase := 1, items := ((ByteArray.mk \#[], text) :: (top).items), key := ByteArray.mk \#[] \} : Frame) :: rest), result := (Option.none : Option (ByteArray)), failure := ByteArray.mk \#[] \} : Machine)))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{closeFrame}}
 \noindent Kind: \texttt{definition}.\par
@@ -221,7 +221,7 @@
 \noindent Parameters: \texttt{(machine : Machine) (object : Bool) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Machine}.\par
-\noindent Definition: \texttt{(\{ position := position, stack := ((\{ object := object, phase := 0, items := ([] : List ((Prod (ByteArray) (ByteArray)))), key := ByteArray.mk \#[] \} : Frame) :: (machine).stack), result := Option.none, failure := ByteArray.mk \#[] \} : Machine)}.\par
+\noindent Definition: \texttt{(\{ position := position, stack := ((\{ object := object, phase := 0, items := ([] : List ((Prod (ByteArray) (ByteArray)))), key := ByteArray.mk \#[] \} : Frame) :: (machine).stack), result := (Option.none : Option (ByteArray)), failure := ByteArray.mk \#[] \} : Machine)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{digitEnd}}
 \noindent Kind: \texttt{definition}.\par
@@ -229,7 +229,7 @@
 \noindent Closure 1: binds \texttt{(position)}, captures \texttt{(subject)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Nat}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (let n : Nat := LexLeanKappa.Label.byteNat (subject) (position); (if (Nat.blt (47) (n)) then (if (Nat.blt (n) (58)) then Option.some ((position + 1)) else Option.none) else Option.none)))) ((LexLeanRuntime.length (subject) : Nat)) (<U+00AB>from<U+00BB>) : (Prod (Nat) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (let n : Nat := LexLeanKappa.Label.byteNat (subject) (position); (if (Nat.blt (47) (n)) then (if (Nat.blt (n) (58)) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))) else (Option.none : Option (Nat)))))) ((LexLeanRuntime.length (subject) : Nat)) (<U+00AB>from<U+00BB>) : (Prod (Nat) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{finishNumber}}
 \noindent Kind: \texttt{definition}.\par
@@ -264,7 +264,7 @@
 \noindent Parameters: \texttt{(machine : Machine) (top : Frame) (rest : List (Frame)) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Machine}.\par
-\noindent Definition: \texttt{(\{ position := position, stack := (top :: rest), result := Option.none, failure := ByteArray.mk \#[] \} : Machine)}.\par
+\noindent Definition: \texttt{(\{ position := position, stack := (top :: rest), result := (Option.none : Option (ByteArray)), failure := ByteArray.mk \#[] \} : Machine)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{retag}}
 \noindent Kind: \texttt{definition}.\par
@@ -292,7 +292,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (machine : Machine)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Machine)}.\par
-\noindent Definition: \texttt{(if (Nat.blt (0) ((LexLeanRuntime.length ((machine).failure) : Nat))) then Option.none else (match (machine).result with | Option.some \_ => Option.none | Option.none => (let p : Nat := skipSpace (subject) ((machine).position); (let b : Nat := LexLeanKappa.Label.byteNat (subject) (p); (match (machine).stack with | List.nil => Option.some (valueAt (machine) (subject) (p) (b)) | List.cons top rest => (let phase : Nat := (top).phase; (let wants : Bool := (if (top).object then (Nat.beq (phase) (2)) else (if (Nat.beq (phase) (2)) then true else (if (Nat.beq (phase) (0)) then (!(Nat.beq (b) (93))) else false))); (if wants then Option.some (valueAt (machine) (subject) (p) (b)) else Option.some (structural (machine) (subject) (top) (rest) (p) (b))))))))))}.\par
+\noindent Definition: \texttt{(if (Nat.blt (0) ((LexLeanRuntime.length ((machine).failure) : Nat))) then (Option.none : Option (Machine)) else (match (machine).result with | Option.some \_ => (Option.none : Option (Machine)) | Option.none => (let p : Nat := skipSpace (subject) ((machine).position); (let b : Nat := LexLeanKappa.Label.byteNat (subject) (p); (match (machine).stack with | List.nil => (Option.some (valueAt (machine) (subject) (p) (b)) : Option (Machine)) | List.cons top rest => (let phase : Nat := (top).phase; (let wants : Bool := (if (top).object then (Nat.beq (phase) (2)) else (if (Nat.beq (phase) (2)) then true else (if (Nat.beq (phase) (0)) then (!(Nat.beq (b) (93))) else false))); (if wants then (Option.some (valueAt (machine) (subject) (p) (b)) : Option (Machine)) else (Option.some (structural (machine) (subject) (top) (rest) (p) (b)) : Option (Machine))))))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{canonicalResult}}
 \noindent Kind: \texttt{definition}.\par
@@ -300,7 +300,7 @@
 \noindent Closure 1: binds \texttt{(machine)}, captures \texttt{(subject)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (ByteArray) (ByteArray)}.\par
-\noindent Definition: \texttt{(let final : Machine := ((LexLeanCollections.iterateUntil ((fun (machine : Machine) => step (subject) (machine))) (((LexLeanRuntime.length (subject) : Nat) + 2)) ((\{ position := 0, stack := ([] : List (Frame)), result := Option.none, failure := ByteArray.mk \#[] \} : Machine)) : (Prod (Machine) (Bool)))).1; (if (Nat.blt (0) ((LexLeanRuntime.length ((final).failure) : Nat))) then Except.error ((final).failure) else (match (final).result with | Option.some canonical => (if (Nat.beq (skipSpace (subject) ((final).position)) ((LexLeanRuntime.length (subject) : Nat))) then Except.ok (canonical) else Except.error (LexLeanKappa.Label.text ("trailing input"))) | Option.none => Except.error (LexLeanKappa.Label.text ("unexpected end of input")))))}.\par
+\noindent Definition: \texttt{(let final : Machine := ((LexLeanCollections.iterateUntil ((fun (machine : Machine) => step (subject) (machine))) (((LexLeanRuntime.length (subject) : Nat) + 2)) ((\{ position := 0, stack := ([] : List (Frame)), result := (Option.none : Option (ByteArray)), failure := ByteArray.mk \#[] \} : Machine)) : (Prod (Machine) (Bool)))).1; (if (Nat.blt (0) ((LexLeanRuntime.length ((final).failure) : Nat))) then (Except.error ((final).failure) : Except (ByteArray) (ByteArray)) else (match (final).result with | Option.some canonical => (if (Nat.beq (skipSpace (subject) ((final).position)) ((LexLeanRuntime.length (subject) : Nat))) then (Except.ok (canonical) : Except (ByteArray) (ByteArray)) else (Except.error (LexLeanKappa.Label.text ("trailing input")) : Except (ByteArray) (ByteArray))) | Option.none => (Except.error (LexLeanKappa.Label.text ("unexpected end of input")) : Except (ByteArray) (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{canonicalJson}}
 \noindent Kind: \texttt{definition}.\par
@@ -308,7 +308,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match canonicalResult (input) with | Except.ok canonical => Option.some (canonical) | Except.error \_ => Option.none)}.\par
+\noindent Definition: \texttt{(match canonicalResult (input) with | Except.ok canonical => (Option.some (canonical) : Option (ByteArray)) | Except.error \_ => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{jsonLabel}}
 \noindent Kind: \texttt{definition}.\par
@@ -316,6 +316,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match canonicalResult (input) with | Except.ok canonical => Option.some (LexLeanKappa.Label.kappaLabel (canonical)) | Except.error \_ => Option.none)}.\par
+\noindent Definition: \texttt{(match canonicalResult (input) with | Except.ok canonical => (Option.some (LexLeanKappa.Label.kappaLabel (canonical)) : Option (ByteArray)) | Except.error \_ => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}

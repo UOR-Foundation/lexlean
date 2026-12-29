@@ -30,11 +30,10 @@ const MODULE: &str = "LexLeanBoot.CoreRead";
 const SOURCE: &str = "src/CoreRead.lex.tex";
 const ROOTS: [(&str, &[&str]); 1] = [("readCoreModule", &["allocation", "overflow"])];
 
-/// The most a part of a certificate of a root may be, as the row states:
-/// `readCoreModule`'s certificate B measured 7,632,366 bytes with its lookup
-/// rows (SPEC.md §17.17, *Lookups*), past the default; the row's bound
-/// is that size rounded up to a 64 KiB multiple.
-const CERTIFICATE_BUDGET: u64 = 7_667_712;
+/// The most a part of a certificate of a root may be, as the row states.
+/// `readCoreModule` measured 8,056,207 bytes on the reconciled tree;
+/// the bound is the maximum rounded up to a 64 KiB multiple.
+const CERTIFICATE_BUDGET: u64 = 8_060_928;
 /// Committed core modules of at most this many bytes of notation are read under
 /// the evaluator (one in `EVALUATOR_EVERY`), and under rustc those at most the
 /// second bound.

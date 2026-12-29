@@ -35,4 +35,5 @@ stdlib/.lexlean/
 std-models/.lexlean/
 std-reasoning/.lexlean/
 kappa/.lexlean/
+kernel/.lexlean/
 bootstrap/.lexlean/

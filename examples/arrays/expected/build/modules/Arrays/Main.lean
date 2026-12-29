@@ -44,10 +44,10 @@ public theorem loop_reads_list (left : _root_.Array (Int8)) (right : _root_.Arra
 public theorem index_shift (x : Int8) (xs : List (Int8)) (position : Nat) : ((LexLeanRuntime.index ((x :: xs)) ((position + 1)) : Option (Int8)) = (LexLeanRuntime.index (xs) (position) : Option (Int8))) := by
   rfl
 
-public theorem index_head (x : Int8) (xs : List (Int8)) : ((LexLeanRuntime.index ((x :: xs)) (0) : Option (Int8)) = Option.some (x)) := by
+public theorem index_head (x : Int8) (xs : List (Int8)) : ((LexLeanRuntime.index ((x :: xs)) (0) : Option (Int8)) = (Option.some (x) : Option (Int8))) := by
   rfl
 
-public theorem index_empty (position : Nat) : ((LexLeanRuntime.index (([] : List (Int8))) (position) : Option (Int8)) = Option.none) := by
+public theorem index_empty (position : Nat) : ((LexLeanRuntime.index (([] : List (Int8))) (position) : Option (Int8)) = (Option.none : Option (Int8))) := by
   rfl
 
 public theorem length_empty : ((LexLeanRuntime.length (([] : List (Int8))) : Nat) = 0) := by

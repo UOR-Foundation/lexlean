@@ -150,6 +150,34 @@ documentation_baseline() {
   return 1
 }
 
+# A governance route rests on a fully qualified tree and the scope checker
+# that tree commits, never on a candidate's copy or its PR declarations.
+governance_baseline() {
+  local baseline candidate verdict trusted file
+  impact_baseline=''
+  baseline=$(first_qualified_ancestor qualified_tree docs_lineage) || return 1
+  candidate=$(git rev-parse --verify 'HEAD^{commit}') || return 1
+  trusted=$(mktemp -d) || return 1
+  verdict=$(
+    for file in architecture_impact architecture_governance_scope; do
+      git cat-file blob "$baseline:.github/scripts/$file.py" > "$trusted/$file.py" || exit 1
+    done
+    # The existing scope classifier is deliberately broader than CI routing.
+    # Only regular Markdown records and guides may take this narrower route.
+    python3 -I - "$trusted" "$baseline" "$candidate" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from architecture_governance_scope import verify
+if not verify(*sys.argv[2:]):
+    sys.exit(1)
+print('GOVERNANCE_SCOPE_VERIFIED')
+PY
+  ) || verdict=''
+  rm -rf -- "$trusted"
+  [ "$verdict" = GOVERNANCE_SCOPE_VERIFIED ] || return 1
+  impact_baseline=$baseline
+}
+
 # The documentation route, with its summary.
 documentation_route() {
   emit false "$(jq -c '[.[] | select(.part == "honesty")]' "$rows_file")" false docs "$1"
@@ -177,6 +205,9 @@ pull_request_plan() {
       main | release/* | '')
         if routable "$base" && documentation_baseline; then
           documentation_route "$impact_baseline"
+        elif routable "$base" && governance_baseline; then
+          emit false '[]' false governance "$impact_baseline"
+          printf '%s\n' 'Governance scope admitted; focused qualification required.' >> "$summary"
         elif intel_pull_request; then
           whole_gate 'Pull request ready for review: the whole gate.'
         else

@@ -11,7 +11,7 @@
 \noindent Closure 3: binds \texttt{(inner, right)}, captures \texttt{(left)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (Set ((Prod (Nat) (Nat)))) (Bool))}.\par
-\noindent Definition: \texttt{(LexLeanCollections.iterateUntil ((fun (state : Set ((Prod (Nat) (Nat)))) => (let derived : Set ((Prod (Nat) (Nat))) := (LexLeanCollections.setFold ((fun (outer : Set ((Prod (Nat) (Nat)))) (left : (Prod (Nat) (Nat))) => (LexLeanCollections.setFold ((fun (inner : Set ((Prod (Nat) (Nat)))) (right : (Prod (Nat) (Nat))) => (if (Nat.beq ((left).2) ((right).1)) then (LexLeanCollections.setInsert (inner) (((left).1, (right).2)) : Set ((Prod (Nat) (Nat)))) else inner))) (outer) (state) : Set ((Prod (Nat) (Nat)))))) (state) (state) : Set ((Prod (Nat) (Nat)))); (if (Nat.beq ((LexLeanCollections.setSize (derived) : Nat)) ((LexLeanCollections.setSize (state) : Nat))) then Option.none else Option.some (derived))))) (8) (parents) : (Prod (Set ((Prod (Nat) (Nat)))) (Bool)))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.iterateUntil ((fun (state : Set ((Prod (Nat) (Nat)))) => (let derived : Set ((Prod (Nat) (Nat))) := (LexLeanCollections.setFold ((fun (outer : Set ((Prod (Nat) (Nat)))) (left : (Prod (Nat) (Nat))) => (LexLeanCollections.setFold ((fun (inner : Set ((Prod (Nat) (Nat)))) (right : (Prod (Nat) (Nat))) => (if (Nat.beq ((left).2) ((right).1)) then (LexLeanCollections.setInsert (inner) (((left).1, (right).2)) : Set ((Prod (Nat) (Nat)))) else inner))) (outer) (state) : Set ((Prod (Nat) (Nat)))))) (state) (state) : Set ((Prod (Nat) (Nat)))); (if (Nat.beq ((LexLeanCollections.setSize (derived) : Nat)) ((LexLeanCollections.setSize (state) : Nat))) then (Option.none : Option (Set ((Prod (Nat) (Nat))))) else (Option.some (derived) : Option (Set ((Prod (Nat) (Nat))))))))) (8) (parents) : (Prod (Set ((Prod (Nat) (Nat)))) (Bool)))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{family}}
 \noindent Kind: \texttt{definition}.\par
@@ -24,11 +24,11 @@
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{table\_lookup}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{((LexLeanCollections.mapLookup (Collections.Tables.buildTable (("a" :: ("b" :: ([] : List (String)))))) ("b") : Option (Nat)) = Option.some (1))}.\par
+\noindent Statement: \texttt{((LexLeanCollections.mapLookup (Collections.Tables.buildTable (("a" :: ("b" :: ([] : List (String)))))) ("b") : Option (Nat)) = (Option.some (1) : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{call\_order}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(Collections.Tables.callOrder = Option.some (("main" :: ("emit" :: ("parse" :: ("report" :: ("lex" :: ([] : List (String)))))))))}.\par
+\noindent Statement: \texttt{(Collections.Tables.callOrder = (Option.some (("main" :: ("emit" :: ("parse" :: ("report" :: ("lex" :: ([] : List (String)))))))) : Option (List (String))))}.\par
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{parse\_reaches\_lex}}
 \noindent Kind: \texttt{theorem}.\par
@@ -36,7 +36,7 @@
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{cycle\_has\_no\_order}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{((LexLeanCollections.graphTopological (([(1, [2]), (2, [1])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = Option.none)}.\par
+\noindent Statement: \texttt{((LexLeanCollections.graphTopological (([(1, [2]), (2, [1])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = (Option.none : Option (List (Nat))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{ancestor\_closure}}
 \noindent Kind: \texttt{theorem}.\par
@@ -68,11 +68,11 @@
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{op\_map\_lookup}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("b") : Option (Nat)) = Option.some (2))}.\par
+\noindent Statement: \texttt{((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("b") : Option (Nat)) = (Option.some (2) : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{op\_map\_lookup\_absent}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("z") : Option (Nat)) = Option.none)}.\par
+\noindent Statement: \texttt{((LexLeanCollections.mapLookup (([("a", 1), ("b", 2)] : List (Prod (String) (Nat)))) ("z") : Option (Nat)) = (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{op\_map\_contains}}
 \noindent Kind: \texttt{theorem}.\par
@@ -144,11 +144,11 @@
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{op\_iterate\_until\_fixed\_point}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (10) (0) : (Prod (Nat) (Bool))) = (3, true))}.\par
+\noindent Statement: \texttt{((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (10) (0) : (Prod (Nat) (Bool))) = (3, true))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{op\_iterate\_until\_exhausted}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (2) (0) : (Prod (Nat) (Bool))) = (2, false))}.\par
+\noindent Statement: \texttt{((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (2) (0) : (Prod (Nat) (Bool))) = (2, false))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{op\_graph\_successors}}
 \noindent Kind: \texttt{theorem}.\par
@@ -164,7 +164,7 @@
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{op\_graph\_topological}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{((LexLeanCollections.graphTopological (([(1, [2, 3]), (2, [4]), (3, [4]), (4, [])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = Option.some ((1 :: (2 :: (3 :: (4 :: ([] : List (Nat))))))))}.\par
+\noindent Statement: \texttt{((LexLeanCollections.graphTopological (([(1, [2, 3]), (2, [4]), (3, [4]), (4, [])] : List (Prod (Nat) (List (Nat))))) : Option (List (Nat))) = (Option.some ((1 :: (2 :: (3 :: (4 :: ([] : List (Nat))))))) : Option (List (Nat))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{key\_order\_nat}}
 \noindent Kind: \texttt{theorem}.\par

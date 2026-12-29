@@ -56,7 +56,7 @@
 \noindent Parameters: \texttt{(subject : ByteArray) (state : (Prod (Nat) (Nat)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (Nat)))}.\par
-\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (subject) ((state).1) with | Option.some byte => (let value : Nat := (toNat (byte) : Nat); (if (Nat.blt (value) (128)) then Option.some ((((state).1 + 1), ((state).2 + 1))) else (if (Nat.blt (value) (192)) then Option.some ((((state).1 + 1), (state).2)) else Option.some ((((state).1 + 1), ((state).2 + 1)))))) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (subject) ((state).1) with | Option.some byte => (let value : Nat := (toNat (byte) : Nat); (if (Nat.blt (value) (128)) then (Option.some ((((state).1 + 1), ((state).2 + 1))) : Option ((Prod (Nat) (Nat)))) else (if (Nat.blt (value) (192)) then (Option.some ((((state).1 + 1), (state).2)) : Option ((Prod (Nat) (Nat)))) else (Option.some ((((state).1 + 1), ((state).2 + 1))) : Option ((Prod (Nat) (Nat))))))) | Option.none => (Option.none : Option ((Prod (Nat) (Nat)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{scalars}}
 \noindent Kind: \texttt{definition}.\par
@@ -71,7 +71,7 @@
 \noindent Parameters: \texttt{(count : Nat) (state : (Prod (Nat) (List (ByteArray))))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (List (ByteArray))))}.\par
-\noindent Definition: \texttt{(if (Nat.blt ((state).1) (count)) then Option.some ((((state).1 + 1), (ByteArray.mk \#[32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32] :: (state).2))) else Option.none)}.\par
+\noindent Definition: \texttt{(if (Nat.blt ((state).1) (count)) then (Option.some ((((state).1 + 1), (ByteArray.mk \#[32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32] :: (state).2))) : Option ((Prod (Nat) (List (ByteArray))))) else (Option.none : Option ((Prod (Nat) (List (ByteArray))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{withIndent}}
 \noindent Kind: \texttt{definition}.\par
@@ -93,14 +93,14 @@
 \noindent Parameters: \texttt{(f : Fit) (item : Item) (work : List (Item)) (lower : List (Item))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Fit}.\par
-\noindent Definition: \texttt{(let indent : Nat := (item).indent; (let flat : Bool := (item).flat; (let spent : Nat := (f).spent; (match (item).node with | Doc.DNil => fitWith (f) (spent) (work) (lower) (Option.none) | Doc.DText piece => fitWith (f) ((spent + scalars (piece))) (work) (lower) (Option.none) | Doc.DSeq head tail => fitWith (f) (spent) (((\{ indent := indent, flat := flat, node := head \} : Item) :: ((\{ indent := indent, flat := flat, node := tail \} : Item) :: work))) (lower) (Option.none) | Doc.DNest amount inner => fitWith (f) (spent) (((\{ indent := (indent + amount), flat := flat, node := inner \} : Item) :: work)) (lower) (Option.none) | Doc.DLine => (if flat then fitWith (f) ((spent + 1)) (work) (lower) (Option.none) else fitWith (f) (spent) (work) (lower) (Option.some (true))) | Doc.DSoft => (if flat then fitWith (f) (spent) (work) (lower) (Option.none) else fitWith (f) (spent) (work) (lower) (Option.some (true))) | Doc.DGroup inner => fitWith (f) (spent) (((\{ indent := indent, flat := true, node := inner \} : Item) :: work)) (lower) (Option.none)))))}.\par
+\noindent Definition: \texttt{(let indent : Nat := (item).indent; (let flat : Bool := (item).flat; (let spent : Nat := (f).spent; (match (item).node with | Doc.DNil => fitWith (f) (spent) (work) (lower) ((Option.none : Option (Bool))) | Doc.DText piece => fitWith (f) ((spent + scalars (piece))) (work) (lower) ((Option.none : Option (Bool))) | Doc.DSeq head tail => fitWith (f) (spent) (((\{ indent := indent, flat := flat, node := head \} : Item) :: ((\{ indent := indent, flat := flat, node := tail \} : Item) :: work))) (lower) ((Option.none : Option (Bool))) | Doc.DNest amount inner => fitWith (f) (spent) (((\{ indent := (indent + amount), flat := flat, node := inner \} : Item) :: work)) (lower) ((Option.none : Option (Bool))) | Doc.DLine => (if flat then fitWith (f) ((spent + 1)) (work) (lower) ((Option.none : Option (Bool))) else fitWith (f) (spent) (work) (lower) ((Option.some (true) : Option (Bool)))) | Doc.DSoft => (if flat then fitWith (f) (spent) (work) (lower) ((Option.none : Option (Bool))) else fitWith (f) (spent) (work) (lower) ((Option.some (true) : Option (Bool)))) | Doc.DGroup inner => fitWith (f) (spent) (((\{ indent := indent, flat := true, node := inner \} : Item) :: work)) (lower) ((Option.none : Option (Bool)))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{fitStep}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(f : Fit)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Fit)}.\par
-\noindent Definition: \texttt{(match (f).verdict with | Option.some \_ => Option.none | Option.none => (if (if (f).impossible then true else (Nat.blt ((f).limit) ((f).spent))) then Option.some (fitWith (f) ((f).spent) ((f).work) ((f).lower) (Option.some (false))) else (match (f).work with | List.cons item rest => Option.some (fitItem (f) (item) (rest) ((f).lower)) | List.nil => (match (f).lower with | List.cons item rest => Option.some (fitItem (f) (item) (([] : List (Item))) (rest)) | List.nil => Option.some (fitWith (f) ((f).spent) (([] : List (Item))) (([] : List (Item))) (Option.some (true)))))))}.\par
+\noindent Definition: \texttt{(match (f).verdict with | Option.some \_ => (Option.none : Option (Fit)) | Option.none => (if (if (f).impossible then true else (Nat.blt ((f).limit) ((f).spent))) then (Option.some (fitWith (f) ((f).spent) ((f).work) ((f).lower) ((Option.some (false) : Option (Bool)))) : Option (Fit)) else (match (f).work with | List.cons item rest => (Option.some (fitItem (f) (item) (rest) ((f).lower)) : Option (Fit)) | List.nil => (match (f).lower with | List.cons item rest => (Option.some (fitItem (f) (item) (([] : List (Item))) (rest)) : Option (Fit)) | List.nil => (Option.some (fitWith (f) ((f).spent) (([] : List (Item))) (([] : List (Item))) ((Option.some (true) : Option (Bool)))) : Option (Fit))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{fits}}
 \noindent Kind: \texttt{definition}.\par
@@ -108,7 +108,7 @@
 \noindent Closure 1: binds \texttt{(f)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Bool}.\par
-\noindent Definition: \texttt{(let final : Fit := ((LexLeanCollections.iterateUntil ((fun (f : Fit) => fitStep (f))) ((nodes + 1)) ((\{ spent := 0, limit := (LexLeanRuntime.subtract (width) (column) : Nat), impossible := (Nat.blt (width) (column)), work := (first\_item :: ([] : List (Item))), lower := rest, verdict := Option.none \} : Fit)) : (Prod (Fit) (Bool)))).1; (match (final).verdict with | Option.some answer => answer | Option.none => false))}.\par
+\noindent Definition: \texttt{(let final : Fit := ((LexLeanCollections.iterateUntil ((fun (f : Fit) => fitStep (f))) ((nodes + 1)) ((\{ spent := 0, limit := (LexLeanRuntime.subtract (width) (column) : Nat), impossible := (Nat.blt (width) (column)), work := (first\_item :: ([] : List (Item))), lower := rest, verdict := (Option.none : Option (Bool)) \} : Fit)) : (Prod (Fit) (Bool)))).1; (match (final).verdict with | Option.some answer => answer | Option.none => false))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{broken}}
 \noindent Kind: \texttt{definition}.\par
@@ -129,7 +129,7 @@
 \noindent Parameters: \texttt{(width : Nat) (nodes : Nat) (l : Layout)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Layout)}.\par
-\noindent Definition: \texttt{(match (l).stack with | List.nil => Option.none | List.cons item rest => Option.some (layoutItem (width) (nodes) (l) (item) (rest)))}.\par
+\noindent Definition: \texttt{(match (l).stack with | List.nil => (Option.none : Option (Layout)) | List.cons item rest => (Option.some (layoutItem (width) (nodes) (l) (item) (rest)) : Option (Layout)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{renderDoc}}
 \noindent Kind: \texttt{definition}.\par

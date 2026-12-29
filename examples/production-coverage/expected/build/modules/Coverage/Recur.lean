@@ -63,9 +63,9 @@ public theorem countdown_decreases (number : Nat) (_steps : Nat) : (((Nat.blt (n
        all_goals (repeat' split)
        all_goals omega)
 
-@[expose, semireducible] public def countdown (number : Nat) (steps : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (number) (2)) with | true => steps | false => countdown ((LexLeanRuntime.subtract (number) (2) : Nat)) ((steps + 1)))
+@[expose, semireducible] public def countdown (number : Nat) (steps : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (number) (2)) with | true => steps | false => (have __decreaseEvidence0 := countdown_decreases (number) (steps) (__decrease0); countdown ((LexLeanRuntime.subtract (number) (2) : Nat)) ((steps + 1))))
 termination_by number
-decreasing_by all_goals first | (have __evidence := countdown_decreases (number) (steps) (__decrease0); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)
 
 public theorem reduce_decreases (value : Nat) (bound : Nat) : (((Nat.beq (bound) (0)) = false) -> (((Nat.blt (value) (bound)) = false) -> ((LexLeanRuntime.subtract (value) (bound) : Nat) < value))) := by
   intros
@@ -80,9 +80,9 @@ public theorem reduce_decreases (value : Nat) (bound : Nat) : (((Nat.beq (bound)
        all_goals (repeat' split)
        all_goals omega)
 
-@[expose, semireducible] public def reduce (value : Nat) (bound : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (bound) (0)) with | true => value | false => (match (generalizing := false) __decrease1 : (Nat.blt (value) (bound)) with | true => value | false => reduce ((LexLeanRuntime.subtract (value) (bound) : Nat)) (bound)))
+@[expose, semireducible] public def reduce (value : Nat) (bound : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (bound) (0)) with | true => value | false => (match (generalizing := false) __decrease1 : (Nat.blt (value) (bound)) with | true => value | false => (have __decreaseEvidence0 := reduce_decreases (value) (bound) (__decrease0) (__decrease1); reduce ((LexLeanRuntime.subtract (value) (bound) : Nat)) (bound))))
 termination_by value
-decreasing_by all_goals first | (have __evidence := reduce_decreases (value) (bound) (__decrease0) (__decrease1); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)
 
 public theorem search_decreases (target : Nat) (low : Nat) (high : Nat) : (((Nat.blt (low) (high)) = true) -> (((Nat.ble (target) ((low + low))) = false) -> ((LexLeanRuntime.subtract (high) ((low + 1)) : Nat) < (LexLeanRuntime.subtract (high) (low) : Nat)))) := by
   intros
@@ -97,9 +97,9 @@ public theorem search_decreases (target : Nat) (low : Nat) (high : Nat) : (((Nat
        all_goals (repeat' split)
        all_goals omega)
 
-@[expose, semireducible] public def search (target : Nat) (low : Nat) (high : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (low) (high)) with | true => (match (generalizing := false) __decrease1 : (Nat.ble (target) ((low + low))) with | true => low | false => search (target) ((low + 1)) (high)) | false => high)
+@[expose, semireducible] public def search (target : Nat) (low : Nat) (high : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.blt (low) (high)) with | true => (match (generalizing := false) __decrease1 : (Nat.ble (target) ((low + low))) with | true => low | false => (have __decreaseEvidence0 := search_decreases (target) (low) (high) (__decrease0) (__decrease1); search (target) ((low + 1)) (high))) | false => high)
 termination_by (LexLeanRuntime.subtract (high) (low) : Nat)
-decreasing_by all_goals first | (have __evidence := search_decreases (target) (low) (high) (__decrease0) (__decrease1); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)
 
 @[expose] public def weight : (term : Coverage.Syntax.Term) -> Nat
   | Coverage.Syntax.Term.literal _ => 1
@@ -133,9 +133,9 @@ public theorem reassociate_plus (term : Coverage.Syntax.Term) (left : Coverage.S
        all_goals (repeat' split)
        all_goals omega)
 
-@[expose, semireducible] public def reassociate (term : Coverage.Syntax.Term) : Coverage.Syntax.Term := (match (generalizing := false) __decrease0 : term with | Coverage.Syntax.Term.literal value => Coverage.Syntax.Term.literal (value) | Coverage.Syntax.Term.plus left right => (match (generalizing := false) __decrease1 : left with | Coverage.Syntax.Term.literal value => Coverage.Syntax.Term.plus (Coverage.Syntax.Term.literal (value)) (reassociate (right)) | Coverage.Syntax.Term.plus inner rest => reassociate (Coverage.Syntax.Term.plus (inner) (Coverage.Syntax.Term.plus (rest) (right)))))
+@[expose, semireducible] public def reassociate (term : Coverage.Syntax.Term) : Coverage.Syntax.Term := (match (generalizing := false) __decrease0 : term with | Coverage.Syntax.Term.literal value => Coverage.Syntax.Term.literal (value) | Coverage.Syntax.Term.plus left right => (match (generalizing := false) __decrease1 : left with | Coverage.Syntax.Term.literal value => Coverage.Syntax.Term.plus (Coverage.Syntax.Term.literal (value)) ((have __decreaseEvidence0 := reassociate_literal (term) _ _ _ (__decrease0) (__decrease1); reassociate (right))) | Coverage.Syntax.Term.plus inner rest => (have __decreaseEvidence1 := reassociate_plus (term) _ _ _ _ (__decrease0) (__decrease1); reassociate (Coverage.Syntax.Term.plus (inner) (Coverage.Syntax.Term.plus (rest) (right))))))
 termination_by weight (term)
-decreasing_by all_goals first | (have __evidence := reassociate_literal (term) _ _ _ (__decrease0) (__decrease1); subst_vars; exact __evidence) | (have __evidence := reassociate_plus (term) _ _ _ _ (__decrease0) (__decrease1); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0) | (subst_vars; exact __decreaseEvidence1)
 
 public theorem prune_plus (term : Coverage.Syntax.Term) (left : Coverage.Syntax.Term) (right : Coverage.Syntax.Term) (inner : Coverage.Syntax.Term) (rest : Coverage.Syntax.Term) : ((term = Coverage.Syntax.Term.plus (left) (right)) -> ((left = Coverage.Syntax.Term.plus (inner) (rest)) -> (weight (Coverage.Syntax.Term.plus (inner) (right)) < weight (term)))) := by
   intros
@@ -151,9 +151,9 @@ public theorem prune_plus (term : Coverage.Syntax.Term) (left : Coverage.Syntax.
        all_goals (repeat' split)
        all_goals omega)
 
-@[expose, semireducible] public def prune (term : Coverage.Syntax.Term) : Coverage.Syntax.Term := (match (generalizing := false) __decrease0 : term with | Coverage.Syntax.Term.literal value => Coverage.Syntax.Term.literal (value) | Coverage.Syntax.Term.plus left right => (match (generalizing := false) __decrease1 : left with | Coverage.Syntax.Term.literal _ => prune (right) | Coverage.Syntax.Term.plus inner _ => prune (Coverage.Syntax.Term.plus (inner) (right))))
+@[expose, semireducible] public def prune (term : Coverage.Syntax.Term) : Coverage.Syntax.Term := (match (generalizing := false) __decrease0 : term with | Coverage.Syntax.Term.literal value => Coverage.Syntax.Term.literal (value) | Coverage.Syntax.Term.plus left right => (match (generalizing := false) __decrease1 : left with | Coverage.Syntax.Term.literal _ => (have __decreaseEvidence0 := reassociate_literal (term) _ _ _ (__decrease0) (__decrease1); prune (right)) | Coverage.Syntax.Term.plus inner _ => (have __decreaseEvidence1 := prune_plus (term) _ _ _ _ (__decrease0) (__decrease1); prune (Coverage.Syntax.Term.plus (inner) (right)))))
 termination_by weight (term)
-decreasing_by all_goals first | (have __evidence := reassociate_literal (term) _ _ _ (__decrease0) (__decrease1); subst_vars; exact __evidence) | (have __evidence := prune_plus (term) _ _ _ _ (__decrease0) (__decrease1); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0) | (subst_vars; exact __decreaseEvidence1)
 
 mutual
 @[expose] public def foldExpr : (expression : Coverage.Syntax.Expr) -> Coverage.Syntax.Expr
@@ -200,13 +200,13 @@ public theorem pong_to_ping (number : Nat) : (((Nat.beq (number) (0)) = false) -
        all_goals omega)
 
 mutual
-@[expose, semireducible] public def ping (number : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (number) (0)) with | true => 0 | false => (pong (number) + 1))
+@[expose, semireducible] public def ping (number : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (number) (0)) with | true => 0 | false => ((have __decreaseEvidence0 := ping_to_pong (number) (__decrease0); pong (number)) + 1))
 termination_by ((number + number) + 1)
-decreasing_by all_goals first | (have __evidence := ping_to_pong (number) (__decrease0); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)
 
-@[expose, semireducible] public def pong (number : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (number) (0)) with | true => 0 | false => (ping ((LexLeanRuntime.subtract (number) (1) : Nat)) + 1))
+@[expose, semireducible] public def pong (number : Nat) : Nat := (match (generalizing := false) __decrease0 : (Nat.beq (number) (0)) with | true => 0 | false => ((have __decreaseEvidence0 := pong_to_ping (number) (__decrease0); ping ((LexLeanRuntime.subtract (number) (1) : Nat))) + 1))
 termination_by (number + number)
-decreasing_by all_goals first | (have __evidence := pong_to_ping (number) (__decrease0); subst_vars; exact __evidence)
+decreasing_by all_goals first | (subst_vars; exact __decreaseEvidence0)
 end
 
 public theorem ping_seven : (ping (7) = 14) := by

@@ -331,5 +331,13 @@ definition{
   body: (record Rows::IdRow {id := "SM-44", level := "build", suite := "semantic-ir", statement := "A language-1.2 theorem may be proved by `evaluation`, an equality checked by the kernel alone: the proof carries no argument, the backend lowers it to `MVarId.refl` with `check := false` run as a finishing tactic, so the elaborator's unifier never compares the two sides, and the module imports as `meta` exactly the two Lean modules that tactic needs; a true equation verifies with exactly the axioms its policy states, a false one and a policy that states more axioms are refused at verification by the pinned Lean, the schema, the linker, the notation, the Lean backend, and the formatter accept it, and a use in language 1.1 is refused.", sections := "§17.10"}),
   executable: true
 }
+
+definition{
+  name: sm45,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "SM-45", level := "build", suite := "semantic-ir", statement := "In language 1.2, to_int also takes a Nat operand to the Int it denotes, and checked_convert also takes a Nat operand to Option of any fixed-width integer type, some of the value exactly when it lies within the target type's range and none otherwise, a range check on the mathematical value and never a reinterpretation of bits; generated Lean states the first as Int.ofNat and the second as the runtime's checked conversion of that Int, with no new runtime declaration, so the kernel decides each at zero, at every width's greatest value and the value after it, and at a Nat far beyond 64 bits, under an exact axiom policy; every conversion from another source is unchanged, a checked_convert of a Nat whose result is not Option of a fixed-width type, a wrong argument count, and a use of either Nat form in language 1.1 are refused as LLT4001, and a production root that applies either Nat form is refused as LLT4005.", sections := "§17.11, §17.12"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}

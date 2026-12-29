@@ -354,7 +354,7 @@ public structure Reach where
   | _all, Edges.EdgeNil, edges => edges
   | all, Edges.EdgeCons «from» middle rest, edges => compose (all) (rest) (composeFrom (all) (middle) («from») (edges))
 
-@[expose] public def closeStep (edges : Edges) : Option (Edges) := (let wider : Edges := compose (edges) (edges) (edges); (if (Nat.beq (edgeCount (wider)) (edgeCount (edges))) then Option.none else Option.some (wider)))
+@[expose] public def closeStep (edges : Edges) : Option (Edges) := (let wider : Edges := compose (edges) (edges) (edges); (if (Nat.beq (edgeCount (wider)) (edgeCount (edges))) then (Option.none : Option (Edges)) else (Option.some (wider) : Option (Edges))))
 
 @[expose] public def closeEdges (edges : Edges) (bound : Nat) : Edges := ((LexLeanCollections.iterateUntil ((fun (current : Edges) => closeStep (current))) (bound) (edges) : (Prod (Edges) (Bool)))).1
 
@@ -488,7 +488,7 @@ public structure Reach where
   | _program, _known, _closures, _edges, LexLeanBoot.CalculusCheck.Ty.TNil, inhabited => inhabited
   | program, known, closures, edges, LexLeanBoot.CalculusCheck.Ty.TCons head tail, inhabited => inhabitRound (program) (known) (closures) (edges) (tail) ((if tyMember (inhabited) (head) then inhabited else (if someVariantOk (known) (edges) (inhabited) (head) (variantsOf (program) (closures) (head)) then tyAddNew (inhabited) (head) else inhabited)))
 
-@[expose] public def inhabitStep (program : LexLeanBoot.CalculusCheck.Program) (known : LexLeanBoot.CalculusCheck.Ty) (closures : Clos) (edges : Edges) (owners : LexLeanBoot.CalculusCheck.Ty) (inhabited : LexLeanBoot.CalculusCheck.Ty) : Option (LexLeanBoot.CalculusCheck.Ty) := (let next : LexLeanBoot.CalculusCheck.Ty := inhabitRound (program) (known) (closures) (edges) (owners) (inhabited); (if (Nat.beq (LexLeanBoot.CalculusCheck.tyChainLength (next)) (LexLeanBoot.CalculusCheck.tyChainLength (inhabited))) then Option.none else Option.some (next)))
+@[expose] public def inhabitStep (program : LexLeanBoot.CalculusCheck.Program) (known : LexLeanBoot.CalculusCheck.Ty) (closures : Clos) (edges : Edges) (owners : LexLeanBoot.CalculusCheck.Ty) (inhabited : LexLeanBoot.CalculusCheck.Ty) : Option (LexLeanBoot.CalculusCheck.Ty) := (let next : LexLeanBoot.CalculusCheck.Ty := inhabitRound (program) (known) (closures) (edges) (owners) (inhabited); (if (Nat.beq (LexLeanBoot.CalculusCheck.tyChainLength (next)) (LexLeanBoot.CalculusCheck.tyChainLength (inhabited))) then (Option.none : Option (LexLeanBoot.CalculusCheck.Ty)) else (Option.some (next) : Option (LexLeanBoot.CalculusCheck.Ty))))
 
 @[expose] public def inhabitation (program : LexLeanBoot.CalculusCheck.Program) (known : LexLeanBoot.CalculusCheck.Ty) (closures : Clos) (edges : Edges) (owners : LexLeanBoot.CalculusCheck.Ty) : LexLeanBoot.CalculusCheck.Ty := ((LexLeanCollections.iterateUntil ((fun (inhabited : LexLeanBoot.CalculusCheck.Ty) => inhabitStep (program) (known) (closures) (edges) (owners) (inhabited))) ((1 + LexLeanBoot.CalculusCheck.tyChainLength (owners))) (LexLeanBoot.CalculusCheck.Ty.TNil) : (Prod (LexLeanBoot.CalculusCheck.Ty) (Bool)))).1
 
@@ -536,7 +536,7 @@ public structure Liveness where
   dead : List (Bool)
   closures : Clos
 
-@[expose] public def livenessStep (program : LexLeanBoot.CalculusCheck.Program) (bodies : LexLeanBoot.CalculusCheck.Expr) (known : LexLeanBoot.CalculusCheck.Ty) (edges : Edges) (owners : LexLeanBoot.CalculusCheck.Ty) (sites : LexLeanBoot.CalculusCheck.Ty) (state : Liveness) : Option (Liveness) := (let inhabited : LexLeanBoot.CalculusCheck.Ty := inhabitation (program) (known) ((state).closures) (edges) (owners); (let dead : List (Bool) := deadFlags ((program).types) (inhabited); (if boolsEq (dead) ((state).dead) then Option.none else Option.some (({ dead := dead, closures := (collectFunctions (program) (({ known := known, closures := Clos.ClNil } : Collect)) (bodies) (0) (dead) (sites)).closures } : Liveness)))))
+@[expose] public def livenessStep (program : LexLeanBoot.CalculusCheck.Program) (bodies : LexLeanBoot.CalculusCheck.Expr) (known : LexLeanBoot.CalculusCheck.Ty) (edges : Edges) (owners : LexLeanBoot.CalculusCheck.Ty) (sites : LexLeanBoot.CalculusCheck.Ty) (state : Liveness) : Option (Liveness) := (let inhabited : LexLeanBoot.CalculusCheck.Ty := inhabitation (program) (known) ((state).closures) (edges) (owners); (let dead : List (Bool) := deadFlags ((program).types) (inhabited); (if boolsEq (dead) ((state).dead) then (Option.none : Option (Liveness)) else (Option.some (({ dead := dead, closures := (collectFunctions (program) (({ known := known, closures := Clos.ClNil } : Collect)) (bodies) (0) (dead) (sites)).closures } : Liveness)) : Option (Liveness)))))
 
 @[expose] public def falses : (count : Nat) -> List (Bool)
   | Nat.zero => ([] : List (Bool))
@@ -574,7 +574,7 @@ public structure Liveness where
   | Facts.FactsNil, _closures, _flags, _index => ([] : List (Bool))
   | Facts.FactsCons own calls applies rest, closures, flags, index => ((if (if own then true else (if flagAt (flags) (index) then true else callsFail (calls) (flags))) then true else appliesFail (applies) (closures) (flags)) :: failStep (rest) (closures) (flags) ((index + 1)))
 
-@[expose] public def failNext (facts : Facts) (closures : Clos) (flags : List (Bool)) : Option (List (Bool)) := (let next : List (Bool) := failStep (facts) (closures) (flags) (0); (if boolsEq (next) (flags) then Option.none else Option.some (next)))
+@[expose] public def failNext (facts : Facts) (closures : Clos) (flags : List (Bool)) : Option (List (Bool)) := (let next : List (Bool) := failStep (facts) (closures) (flags) (0); (if boolsEq (next) (flags) then (Option.none : Option (List (Bool))) else (Option.some (next) : Option (List (Bool)))))
 
 @[expose] public def deadFunctions (spec : ByteArray) (adts : LexLeanBoot.CalculusCheck.Ty) (parameters : List (List (Nat))) (types : LexLeanBoot.CalculusCheck.Ty) (results : LexLeanBoot.CalculusCheck.Ty) (bodies : LexLeanBoot.CalculusCheck.Expr) (sites : LexLeanBoot.CalculusCheck.Ty) : List (Bool) := (let program : LexLeanBoot.CalculusCheck.Program := ({ spec := spec, adts := adts, parameters := parameters, types := types, results := results, bodies := bodies } : LexLeanBoot.CalculusCheck.Program); (let count : Nat := LexLeanBoot.CalculusCheck.exprChainLength (bodies); (let registered : LexLeanBoot.CalculusCheck.Ty := register (register (register (LexLeanBoot.CalculusCheck.Ty.TNil) (types)) (results)) (adts); (let initial : Collect := collectFunctions (program) (({ known := registered, closures := Clos.ClNil } : Collect)) (bodies) (0) (([] : List (Bool))) (sites); (let known : LexLeanBoot.CalculusCheck.Ty := (initial).known; (let owners : LexLeanBoot.CalculusCheck.Ty := tyAppend (adtOwners (LexLeanBoot.CalculusCheck.tyChainLength (adts))) (known); (let direct : Edges := allEdges (program) (known) ((initial).closures) (owners) (Edges.EdgeNil); (let edges : Edges := markShared (program) (owners) (closeEdges (direct) ((1 + (LexLeanRuntime.multiply (LexLeanBoot.CalculusCheck.tyChainLength (owners)) (LexLeanBoot.CalculusCheck.tyChainLength (owners)) : Nat)))); (let live : Liveness := ((LexLeanCollections.iterateUntil ((fun (state : Liveness) => livenessStep (program) (bodies) (known) (edges) (owners) (sites) (state))) ((1 + count)) (({ dead := falses (count), closures := (initial).closures } : Liveness)) : (Prod (Liveness) (Bool)))).1; (live).dead)))))))))
 
@@ -696,7 +696,7 @@ public structure Liveness where
   | _target, Clos.ClNil => false
   | target, Clos.ClCons fnTy _ _ rest => (if LexLeanBoot.CalculusCheck.tyEq (fnTy) (target) then true else closureOf (target) (rest))
 
-@[expose] public def fnOrigin (closed : Bool) : LexLeanBoot.RustValidate.Origin := (if closed then ({ element := (LexLeanRuntime.utf8Encode ("expr:closure") : ByteArray), width := Option.none } : LexLeanBoot.RustValidate.Origin) else ({ element := (LexLeanRuntime.utf8Encode ("type:fn") : ByteArray), width := Option.none } : LexLeanBoot.RustValidate.Origin))
+@[expose] public def fnOrigin (closed : Bool) : LexLeanBoot.RustValidate.Origin := (if closed then ({ element := (LexLeanRuntime.utf8Encode ("expr:closure") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) } : LexLeanBoot.RustValidate.Origin) else ({ element := (LexLeanRuntime.utf8Encode ("type:fn") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) } : LexLeanBoot.RustValidate.Origin))
 
 @[expose] public def adtRows : (known : LexLeanBoot.CalculusCheck.Ty) -> (edges : Edges) -> (owner : LexLeanBoot.CalculusCheck.Ty) -> (constructors : LexLeanBoot.CalculusCheck.Ty) -> (number : Nat) -> LexLeanBoot.RustValidate.Row
   | _known, _edges, _owner, LexLeanBoot.CalculusCheck.Ty.TUnit, _number => LexLeanBoot.RustValidate.Row.RowNil
@@ -732,7 +732,7 @@ public structure Liveness where
   | _known, _edges, LexLeanBoot.CalculusCheck.Ty.TAdt _, _position, tail => tail
   | _known, _edges, LexLeanBoot.CalculusCheck.Ty.TFn _ _, _position, tail => tail
   | _known, _edges, LexLeanBoot.CalculusCheck.Ty.TNil, _position, tail => tail
-  | known, edges, LexLeanBoot.CalculusCheck.Ty.TCons constructors rest, position, tail => LexLeanBoot.RustAst.Def.DCons (LexLeanBoot.RustAst.Def.DEnum (LexLeanBoot.RustValidate.Ty.TyNamed (LexLeanBoot.RustValidate.NameKind.NkAdt) (position)) (adtRows (known) (edges) (LexLeanBoot.CalculusCheck.Ty.TAdt (position)) (constructors) (0)) (({ element := (LexLeanRuntime.utf8Encode ("type:adt") : ByteArray), width := Option.none } : LexLeanBoot.RustValidate.Origin))) (adtDefs (known) (edges) (rest) ((position + 1)) (tail))
+  | known, edges, LexLeanBoot.CalculusCheck.Ty.TCons constructors rest, position, tail => LexLeanBoot.RustAst.Def.DCons (LexLeanBoot.RustAst.Def.DEnum (LexLeanBoot.RustValidate.Ty.TyNamed (LexLeanBoot.RustValidate.NameKind.NkAdt) (position)) (adtRows (known) (edges) (LexLeanBoot.CalculusCheck.Ty.TAdt (position)) (constructors) (0)) (({ element := (LexLeanRuntime.utf8Encode ("type:adt") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) } : LexLeanBoot.RustValidate.Origin))) (adtDefs (known) (edges) (rest) ((position + 1)) (tail))
 
 @[expose] public def fnDefs : (known : LexLeanBoot.CalculusCheck.Ty) -> (edges : Edges) -> (ordered : Clos) -> (every : Clos) -> (fallible : List (Bool)) -> (types : LexLeanBoot.CalculusCheck.Ty) -> (position : Nat) -> (tail : LexLeanBoot.RustAst.Def) -> LexLeanBoot.RustAst.Def
   | _known, _edges, _ordered, _every, _fallible, LexLeanBoot.CalculusCheck.Ty.TUnit, _position, tail => tail

@@ -222,6 +222,20 @@ definition{
   parameters: [],
   result: DocRows::Item,
   body: constructor{
+    arguments: [
+      (cons "Every published release asset MUST carry release-assembly provenance, verified before publication (`RP-21`). In the `publish` job of `release.yml`, after the release criterion has been read, `checksums.txt` written, and the crate identity checked, and before the crates.io credential, the crate upload, and the GitHub Release, a release tag attests, with GitHub's OIDC-backed SLSA build provenance (`actions/attest`, pinned by commit), every file the GitHub Release attaches and each host binary inside `lexlean-<version>-binaries.tar.gz`, as the list that `.github/scripts/release_provenance.py subjects` checks, and the container image index by its digest. Each attestation is signed with a short-lived certificate issued to that run's OIDC identity, and binds the SHA-256 of its subject to the repository, the workflow `.github/workflows/release.yml`, the tag ref, and the source commit of the run, on a GitHub-hosted runner. The job then verifies every subject as a consumer would: `gh attestation verify` against the attestation bundle with `--repo`, `--signer-workflow`, `--source-ref`, `--source-digest`, and `--deny-self-hosted-runners` set to those four values, followed by `release_provenance.py check` against the same values, and it requires exactly as many verified subjects as the list names. A subject that is missing, empty, a symbolic link, or not a regular file, a file of `release/` that is not a subject, an attestation that fails, and an attestation that does not verify each refuse publication: no crates.io upload and no GitHub Release follow. The job holds `contents: write`, `id-token: write`, and `attestations: write`, and no other job of `release.yml` holds `attestations`. The crate on crates.io is covered as the attested `lexlean.crate`, whose bytes `RP-18` holds equal to the upload, and the per-architecture image manifests are covered through the index digest that lists them; the `image` and `manifest` jobs push the image to the registry before the attestation, so a refused attestation leaves an image tag that no release names. The release notes and the README print the consumer's verification commands, with the source commit taken from the repository's tag, not from the assets. This provenance is distinct from the §22.9 attestation of a verification. It is provenance of the release assembly only: it is not provenance from each native builder, it is not operating-system code signing (no Authenticode signature, Apple Developer ID signature, or notarization), and it does not establish the validity of any Lean proof, which only `verify` and its kernel replay decide (§22). `RP-21` reads the workflow and runs the script and the workflow's verification steps with signing and the attestation service stubbed; that the provider issues an attestation these steps accept is not established by `RP-21`." (nil String))
+    ],
+    constructor: DocRows::Item.para,
+    type_arguments: []
+  },
+  executable: true
+}
+
+definition{
+  name: i0018,
+  parameters: [],
+  result: DocRows::Item,
+  body: constructor{
     arguments: [3, 1, "30.4 Completion criterion"],
     constructor: DocRows::Item.heading,
     type_arguments: []
@@ -230,7 +244,7 @@ definition{
 }
 
 definition{
-  name: i0018,
+  name: i0019,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -244,7 +258,7 @@ definition{
 }
 
 definition{
-  name: i0019,
+  name: i0020,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -258,7 +272,7 @@ definition{
 }
 
 definition{
-  name: i0020,
+  name: i0021,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -270,7 +284,7 @@ definition{
 }
 
 definition{
-  name: i0021,
+  name: i0022,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -284,7 +298,7 @@ definition{
 }
 
 definition{
-  name: i0022,
+  name: i0023,
   parameters: [],
   result: DocRows::Item,
   body: constructor{
@@ -298,7 +312,7 @@ definition{
 }
 
 definition{
-  name: i0023,
+  name: i0024,
   parameters: [],
   result: DocRows::Item,
   body: constructor{

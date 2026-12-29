@@ -64,7 +64,7 @@
 \noindent Parameters: \texttt{(state : (Prod (Option (ByteArray)) (List (ByteArray)))) (piece : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (Option (ByteArray)) (List (ByteArray)))}.\par
-\noindent Definition: \texttt{(match (state).1 with | Option.none => (Option.some (piece), (state).2) | Option.some held => (Option.none, ((LexLeanRuntime.append (held) (piece) : ByteArray) :: (state).2)))}.\par
+\noindent Definition: \texttt{(match (state).1 with | Option.none => ((Option.some (piece) : Option (ByteArray)), (state).2) | Option.some held => ((Option.none : Option (ByteArray)), ((LexLeanRuntime.append (held) (piece) : ByteArray) :: (state).2)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{pairUp}}
 \noindent Kind: \texttt{definition}.\par
@@ -72,7 +72,7 @@
 \noindent Closure 1: binds \texttt{(state, piece)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (List (ByteArray))}.\par
-\noindent Definition: \texttt{(match pieces with | List.nil => Option.none | List.cons \_ rest => (match rest with | List.nil => Option.none | List.cons \_ \_ => (let folded : (Prod (Option (ByteArray)) (List (ByteArray))) := (LexLeanCollections.listFold ((fun (state : (Prod (Option (ByteArray)) (List (ByteArray)))) (piece : ByteArray) => pairStep (state) (piece))) ((Option.none, ([] : List (ByteArray)))) (pieces) : (Prod (Option (ByteArray)) (List (ByteArray)))); (match (folded).1 with | Option.some held => Option.some (LexLeanStd.Text.reverse ((held :: (folded).2))) | Option.none => Option.some (LexLeanStd.Text.reverse ((folded).2))))))}.\par
+\noindent Definition: \texttt{(match pieces with | List.nil => (Option.none : Option (List (ByteArray))) | List.cons \_ rest => (match rest with | List.nil => (Option.none : Option (List (ByteArray))) | List.cons \_ \_ => (let folded : (Prod (Option (ByteArray)) (List (ByteArray))) := (LexLeanCollections.listFold ((fun (state : (Prod (Option (ByteArray)) (List (ByteArray)))) (piece : ByteArray) => pairStep (state) (piece))) (((Option.none : Option (ByteArray)), ([] : List (ByteArray)))) (pieces) : (Prod (Option (ByteArray)) (List (ByteArray)))); (match (folded).1 with | Option.some held => (Option.some (LexLeanStd.Text.reverse ((held :: (folded).2))) : Option (List (ByteArray))) | Option.none => (Option.some (LexLeanStd.Text.reverse ((folded).2)) : Option (List (ByteArray)))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{joinAll}}
 \noindent Kind: \texttt{definition}.\par
@@ -87,7 +87,7 @@
 \noindent Parameters: \texttt{(buffer : Buffer)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (ByteArray) (ByteArray)}.\par
-\noindent Definition: \texttt{(if (buffer).refused then Except.error ((LexLeanRuntime.utf8Encode ("output exceeds the capacity of the buffer") : ByteArray)) else Except.ok (joinAll (LexLeanStd.Text.reverse (((buffer).pending :: (buffer).sealed)))))}.\par
+\noindent Definition: \texttt{(if (buffer).refused then (Except.error ((LexLeanRuntime.utf8Encode ("output exceeds the capacity of the buffer") : ByteArray)) : Except (ByteArray) (ByteArray)) else (Except.ok (joinAll (LexLeanStd.Text.reverse (((buffer).pending :: (buffer).sealed)))) : Except (ByteArray) (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{digit}}
 \noindent Kind: \texttt{definition}.\par
@@ -101,7 +101,7 @@
 \noindent Parameters: \texttt{(digits : ByteArray) (position : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (digits) (position) with | Option.some byte => (if (LexLeanRuntime.equal (byte) ((48 : UInt8)) : Bool) then Option.some ((position + 1)) else Option.none) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (digits) (position) with | Option.some byte => (if (LexLeanRuntime.equal (byte) ((48 : UInt8)) : Bool) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))) | Option.none => (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{decimal}}
 \noindent Kind: \texttt{definition}.\par
@@ -132,7 +132,7 @@
 \noindent Parameters: \texttt{(data : ByteArray) (state : (Prod (Nat) (Buffer)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (Buffer)))}.\par
-\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (data) ((state).1) with | Option.some byte => Option.some ((((state).1 + 1), writeByte ((state).2) (byte))) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match LexLeanStd.Text.byteAt (data) ((state).1) with | Option.some byte => (Option.some ((((state).1 + 1), writeByte ((state).2) (byte))) : Option ((Prod (Nat) (Buffer)))) | Option.none => (Option.none : Option ((Prod (Nat) (Buffer)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{writeEach}}
 \noindent Kind: \texttt{definition}.\par

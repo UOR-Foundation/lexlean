@@ -766,6 +766,7 @@ fn pk_05() {
             "bootstrap",
             "examples/helpdesk",
             "kappa",
+            "kernel",
             "spec",
             "std-models",
             "std-reasoning",

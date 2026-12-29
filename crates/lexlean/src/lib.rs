@@ -50,6 +50,8 @@ pub mod lexicon;
 pub mod link;
 #[doc(hidden)]
 pub mod lock;
+/// The record of what the compiler read for one answer of `serve` (§23.4).
+pub(crate) mod observe;
 #[doc(hidden)]
 pub mod production;
 #[doc(hidden)]
@@ -190,6 +192,7 @@ fn is_v1_2_file(path: &str) -> bool {
         || path.starts_with("language/std/bool-1.2/")
         || path == "language/bootstrap-1.2.toml"
         || path == "language/semantics-1.2.toml"
+        || path == "language/notation-1.2.toml"
         || path == "schemas/attestation-v2.schema.json"
         || path == "schemas/core-module-v2.schema.json"
         || path == "schemas/build-manifest-v2.schema.json"
@@ -207,6 +210,8 @@ fn is_v1_2_file(path: &str) -> bool {
         || path.starts_with("language/preservation-1.2/")
         || path.starts_with("language/runtime-1.2/")
         || path.starts_with("language/text-1.2/")
+        || path.starts_with("language/js-1.2/")
+        || path.starts_with("language/ts-1.2/")
         || path == "schemas/compiler-input.schema.json"
         || path == "schemas/gnaf-certificate-fixture.schema.json"
         || path == "schemas/gnaf-certificate.schema.json"
@@ -342,7 +347,7 @@ fn embedded_digest(keep: impl Fn(&str) -> bool) -> Kappa {
 /// consistently with itself, so agreement on verdicts could not reveal it.
 /// The 1.0 and 1.1 IDs need no constant: no file they cover is left out.
 pub const LANGUAGE_1_2_SEMANTICS_ID: &str =
-    "blake3:8b37b7e7bbe32b69f79c750b1585df40bee422950edb61b3ad3df4af9a94a2d5";
+    "blake3:236eff02c4f356787edb51c0f82461497ce1b7b03624ac35645bdb5b4cc09bf0";
 
 /// The compiler-semantics ID for one selected language. Language 1.0 excludes
 /// all files introduced solely for 1.1 and 1.2, and Language 1.1 excludes

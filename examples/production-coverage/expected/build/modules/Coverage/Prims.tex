@@ -97,6 +97,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (Int)}.\par
-\noindent Definition: \texttt{(match (LexLeanRuntime.index (raw) (i) : Option (UInt8)) with | Option.none => Option.none | Option.some b => Option.some ((toInt (b) : Int)))}.\par
+\noindent Definition: \texttt{(match (LexLeanRuntime.index (raw) (i) : Option (UInt8)) with | Option.none => (Option.none : Option (Int)) | Option.some b => (Option.some ((toInt (b) : Int)) : Option (Int)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}

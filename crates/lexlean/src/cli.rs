@@ -54,6 +54,9 @@ struct Cli {
     /// The color mode; ignored for json.
     #[arg(long, global = true, value_enum, default_value = "auto")]
     color: ColorMode,
+    /// With json: add the registered entry of every diagnostic code reported.
+    #[arg(long, global = true)]
+    explain_diagnostics: bool,
     /// Report the compiler, language, semantics ID, and Lean toolchain.
     #[arg(long)]
     version: bool,
@@ -114,6 +117,12 @@ enum CommandKind {
     },
     /// Build a selection to the fixed content-addressed layout.
     Build {
+        /// Write the output files to stdout as one document; publish nothing.
+        #[arg(long)]
+        stdout: bool,
+        /// With --stdout: only the output files of this manifest kind.
+        #[arg(long, value_name = "KIND", requires = "stdout")]
+        kind: Vec<String>,
         /// Every module beneath every source root.
         #[arg(long)]
         all: bool,
@@ -133,6 +142,9 @@ enum CommandKind {
         /// Exact-byte check instead of rewriting.
         #[arg(long)]
         check: bool,
+        /// Write the canonical source to stdout as one document; rewrite nothing.
+        #[arg(long, conflicts_with = "check")]
+        stdout: bool,
         /// Every module beneath every source root.
         #[arg(long)]
         all: bool,
@@ -155,6 +167,17 @@ enum CommandKind {
         /// The diagnostic code.
         code: String,
     },
+    /// Print entries of the project's lexicon.
+    Lexicon {
+        /// Only the entry with this qualified ID, `<package>::<entry>`.
+        #[arg(long, value_name = "ID")]
+        entry: Vec<String>,
+        /// Only entries whose qualified ID or a form's spelling contains TEXT.
+        #[arg(long, value_name = "TEXT")]
+        search: Option<String>,
+    },
+    /// Answer one command per line of stdin without exiting between them.
+    Serve,
     /// Export production roots to certified Rust packages (§24.7).
     Production {
         #[command(subcommand)]
@@ -173,6 +196,26 @@ enum ProductionAction {
         #[arg(long)]
         request: Utf8PathBuf,
     },
+    /// Render the packages a request names and certify nothing: no Lean, no
+    /// certificate, nothing written. Prints `lexlean/production-projection/1`.
+    Project {
+        /// The `lexlean/production-request/2` file.
+        #[arg(long)]
+        request: Utf8PathBuf,
+    },
+    /// Run a production root on `Bytes` arguments with the reference
+    /// interpreter (§17.14) and write the bytes it returns to stdout, byte
+    /// for byte. No Lean, no certificate, nothing written.
+    Run {
+        /// The root's full name, as its eligibility report states it.
+        #[arg(long)]
+        root: String,
+        /// One `Bytes` argument, in parameter order; repeat it. Hex, or
+        /// `@path` for the raw bytes of a file (one argument of a process is
+        /// at most 128 KiB on Linux, so a large seed comes from a file).
+        #[arg(long = "argument")]
+        arguments: Vec<String>,
+    },
     /// Replay a published bundle without the source, Lean, or the network.
     VerifyArtifact {
         /// The bundle directory.
@@ -181,7 +224,7 @@ enum ProductionAction {
 }
 
 /// The command names, in the order of §23.4.
-const COMMAND_NAMES: [&str; 12] = [
+const COMMAND_NAMES: [&str; 14] = [
     "init",
     "lock",
     "check",
@@ -193,6 +236,8 @@ const COMMAND_NAMES: [&str; 12] = [
     "migrate",
     "clean",
     "explain",
+    "lexicon",
+    "serve",
     "production",
 ];
 
@@ -431,6 +476,27 @@ pub fn wants_json(arguments: &[String]) -> bool {
     false
 }
 
+/// How a finished command is written: the output mode, and whether a JSON
+/// result explains the codes it reports. Both are read from argv before it
+/// is parsed, so a usage error is written the way the caller asked (§20.6).
+#[derive(Clone, Copy)]
+struct Mode {
+    json: bool,
+    explain: bool,
+}
+
+impl Mode {
+    fn of(arguments: &[String]) -> Self {
+        Self {
+            json: wants_json(arguments),
+            explain: arguments
+                .iter()
+                .skip(1)
+                .any(|argument| argument == "--explain-diagnostics"),
+        }
+    }
+}
+
 /// The subcommand named on argv, when any, for the JSON `command` field
 /// of a usage failure.
 #[doc(hidden)]
@@ -454,14 +520,15 @@ struct Outcome {
     explanation: Option<String>,
     /// The bytes human mode writes in place of a summary: the semantic
     /// snapshot's canonical file bytes for `snapshot`, the
-    /// `lexlean/lean-modules/1` document for `lean-modules` (§23.4).
+    /// `lexlean/lean-modules/1` document for `lean-modules`, and the
+    /// documents of `build --stdout` and `fmt --stdout` (§23.4).
     document: Option<Vec<u8>>,
 }
 
 /// Emit a finished command's result in the selected mode and return the
 /// exit code.
 fn emit(
-    json_mode: bool,
+    json_mode: Mode,
     color: ColorMode,
     command_name: &str,
     outcome: &Outcome,
@@ -473,10 +540,10 @@ fn emit(
         Ok(()) => (0, None),
         Err(error) => (error.class.exit_code(), Some(error)),
     };
-    if json_mode {
+    if json_mode.json {
         let empty = Vec::new();
         let diagnostics = error.as_ref().map_or(&empty, |e| &e.diagnostics);
-        let json = command_result_json(
+        let mut json = command_result_json(
             command_name,
             exit_code,
             &outcome.modules,
@@ -485,6 +552,24 @@ fn emit(
             &outcome.ids,
             outcome.explanation.as_deref(),
         );
+        if json_mode.explain {
+            // One entry for each distinct code reported, the text `explain`
+            // prints for it: a caller repairs from one result (§20.6).
+            use crate::artifact::canonical_json::Json;
+            let codes: BTreeSet<&str> = diagnostics
+                .iter()
+                .map(|diagnostic| diagnostic.code.as_str())
+                .collect();
+            let entries = codes
+                .into_iter()
+                .filter_map(|code| {
+                    explain_text(code).map(|text| (code.to_owned(), Json::Str(text)))
+                })
+                .collect();
+            if let Json::Obj(members) = &mut json {
+                members.insert("explanations".to_owned(), Json::Obj(entries));
+            }
+        }
         let _ = stdout.write_all(&json.to_file_bytes());
     } else {
         if exit_code == 0 {
@@ -505,14 +590,1068 @@ fn emit(
 
 /// Run the CLI against explicit argument and output streams; returns the
 /// exact documented exit code (§23.6).
-#[allow(clippy::too_many_lines)]
 pub fn run(
     arguments: &[String],
     working_directory: &Utf8Path,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
-    let json_mode = wants_json(arguments);
+    run_request(arguments, working_directory, stdout, stderr, false)
+}
+
+/// The `spec` of a request line of `serve` (§23.4).
+const SERVE_REQUEST_SPEC: &str = "lexlean/serve-request/1";
+/// The `spec` of an answer line of `serve`.
+const SERVE_ANSWER_SPEC: &str = "lexlean/serve-answer/1";
+/// The `spec` of the object a question's label is the κ-label of.
+const SERVE_QUESTION_SPEC: &str = "lexlean/serve-question/1";
+/// The `spec` of the list of facets, and its media type.
+const SERVE_FACETS_SPEC: &str = "lexlean/serve-facets/1";
+const SERVE_FACETS_MEDIA_TYPE: &str = "application/vnd.lexlean.serve-facets+json";
+
+/// A facet `serve` offers: a media type, the `spec` strings its body may
+/// state, the command whose stdout the body is, byte for byte, and the
+/// `params` that command reads.
+struct Facet {
+    media_type: &'static str,
+    specs: &'static [&'static str],
+    command: &'static [&'static str],
+    params: &'static [&'static str],
+}
+
+/// The parameters of a facet that checks a selection.
+const SELECTION_PARAMS: &[&str] = &["project", "selection"];
+
+/// The `spec` of a generated facet: its body is the bytes the generator
+/// returned for the media type, as `production run` writes them.
+const GENERATED_SPEC: &str = "lexlean/generated/1";
+/// The generator's own list of media types, one per line: the router given
+/// the empty media type.
+const GENERATOR_FACETS_MEDIA_TYPE: &str = "text/vnd.lexlean.generator-facets";
+const GENERATOR_FACETS_SPEC: &str = "lexlean/generator-facets/1";
+
+/// The media type of the projection facet, the one facet that reads
+/// `params.request` instead of a selection.
+const PROJECTION_MEDIA_TYPE: &str = "application/vnd.lexlean.production-projection+json";
+
+/// The facets, the diagnostics first: it is the one a refusal is stated in.
+const FACETS: [Facet; 4] = [
+    Facet {
+        media_type: "application/vnd.lexlean.command-result+json",
+        specs: &["lexlean/command-result/1"],
+        command: &["--diagnostic-format", "json", "check"],
+        params: SELECTION_PARAMS,
+    },
+    Facet {
+        media_type: "application/vnd.lexlean.semantic-snapshot+json",
+        specs: &["lexlean/semantic-snapshot/3", "lexlean/semantic-snapshot/4"],
+        command: &["--color", "never", "snapshot"],
+        params: SELECTION_PARAMS,
+    },
+    Facet {
+        media_type: "application/vnd.lexlean.lean-modules+json",
+        specs: &["lexlean/lean-modules/1"],
+        command: &["--color", "never", "lean-modules"],
+        params: SELECTION_PARAMS,
+    },
+    Facet {
+        media_type: PROJECTION_MEDIA_TYPE,
+        specs: &["lexlean/production-projection/1"],
+        command: &["--color", "never", "production", "project"],
+        params: &["project", "request"],
+    },
+];
+
+/// The projection as a command result: what a refused projection states,
+/// since the project may check while the request names what it cannot
+/// project (an unknown root, a target the root does not allow).
+const PROJECTION_RESULT: Facet = Facet {
+    media_type: PROJECTION_MEDIA_TYPE,
+    specs: &["lexlean/command-result/1"],
+    command: &["--diagnostic-format", "json", "production", "project"],
+    params: &["project", "request"],
+};
+
+/// One request of `serve`, read and held to its form.
+struct ServeRequest {
+    /// Path to κ-label, relative to the working directory: what the host
+    /// says each file holds.
+    files: std::collections::BTreeMap<String, String>,
+    /// The facets asked for, by their place in [`FACETS`], in order.
+    facets: Vec<usize>,
+    /// The media types asked of the generator, in order: every media type
+    /// that is not one of [`FACETS`] when `params.generator` is given.
+    generated: Vec<String>,
+    /// The generator: a production root `(mediaType : Bytes) (seed : Bytes)
+    /// -> Bytes`, and the seed as bytes.
+    generator: Option<(String, Vec<u8>)>,
+    /// `params` as given, for the question's label.
+    params: crate::artifact::canonical_json::Json,
+    /// The selection as command-line arguments.
+    selection: Vec<String>,
+    /// The project configuration, when it is named.
+    project: Option<String>,
+    /// The production request the projection facet reads, inline: the
+    /// canonical bytes of the `lexlean/production-request/2` object at
+    /// `params.request`.
+    production_request: Option<Vec<u8>>,
+    /// Whether the caller asked for the time each facet took.
+    timing: bool,
+    /// The caller's name for the request, echoed.
+    id: Option<String>,
+}
+
+/// Read one request line, or say what about it is not a request.
+fn parse_serve_request(line: &[u8]) -> Result<ServeRequest, String> {
+    use crate::artifact::canonical_json::Json;
+    let value = Json::parse(line).map_err(|error| format!("the line is not JSON ({error})"))?;
+    let Json::Obj(mut members) = value else {
+        return Err("the line is not a JSON object".to_owned());
+    };
+    match members.remove("spec") {
+        Some(Json::Str(spec)) if spec == SERVE_REQUEST_SPEC => {}
+        _ => return Err(format!("`spec` is not `{SERVE_REQUEST_SPEC}`")),
+    }
+    let mut files = std::collections::BTreeMap::new();
+    match members.remove("files") {
+        Some(Json::Obj(rows)) => {
+            for (path, label) in rows {
+                let Json::Str(label) = label else {
+                    return Err(format!("the label of `{path}` is not a string"));
+                };
+                if crate::artifact::content_id::Kappa::parse(&label).is_err() {
+                    return Err(format!("the label of `{path}` is not a κ-label"));
+                }
+                files.insert(path, label);
+            }
+        }
+        _ => return Err("`files` is not an object of path to κ-label".to_owned()),
+    }
+    let mut facets: Vec<usize> = Vec::new();
+    let mut generated: Vec<String> = Vec::new();
+    match members.remove("media_types") {
+        Some(Json::Arr(items)) => {
+            for item in items {
+                let Json::Str(media_type) = item else {
+                    return Err("`media_types` holds a value that is not a string".to_owned());
+                };
+                let Some(at) = FACETS
+                    .iter()
+                    .position(|facet| facet.media_type == media_type)
+                else {
+                    if generated.contains(&media_type) {
+                        return Err(format!("`media_types` names `{media_type}` twice"));
+                    }
+                    generated.push(media_type);
+                    continue;
+                };
+                if facets.contains(&at) {
+                    return Err(format!("`media_types` names `{media_type}` twice"));
+                }
+                facets.push(at);
+            }
+        }
+        _ => return Err("`media_types` is not an array of media types".to_owned()),
+    }
+    let Some(Json::Obj(given)) = members.remove("params") else {
+        return Err("`params` is not an object".to_owned());
+    };
+    let params = Json::Obj(given.clone());
+    let mut given = given;
+    let selection = match given.remove("selection") {
+        None => Vec::new(),
+        Some(Json::Str(mode)) if mode == "entrypoints" => Vec::new(),
+        Some(Json::Str(mode)) if mode == "all" => vec!["--all".to_owned()],
+        Some(Json::Arr(paths)) if !paths.is_empty() => {
+            let mut inputs = Vec::new();
+            for path in paths {
+                let Json::Str(path) = path else {
+                    return Err("`params.selection` holds a value that is not a path".to_owned());
+                };
+                inputs.push(path);
+            }
+            inputs
+        }
+        Some(_) => {
+            return Err(
+                "`params.selection` is not `entrypoints`, `all`, or a list of module paths"
+                    .to_owned(),
+            )
+        }
+    };
+    let generator = match (given.remove("generator"), given.remove("seed")) {
+        (None, None) => None,
+        (Some(Json::Str(root)), Some(Json::Str(seed))) => {
+            let Some(seed) = crate::api::production::bytes_of(&seed) else {
+                return Err("`params.seed` is not hex".to_owned());
+            };
+            Some((root, seed))
+        }
+        _ => {
+            return Err(
+                "`params.generator` (a production root) and `params.seed` (hex) come together"
+                    .to_owned(),
+            )
+        }
+    };
+    if generator.is_none() {
+        if let Some(media_type) = generated.first() {
+            return Err(format!(
+                "`{media_type}` is not a media type `serve` offers; an empty `media_types` lists them, and a generator's media types need `params.generator`"
+            ));
+        }
+    }
+    let project = match given.remove("project") {
+        None => None,
+        Some(Json::Str(path)) => Some(path),
+        Some(_) => return Err("`params.project` is not a path".to_owned()),
+    };
+    let production_request = match given.remove("request") {
+        None => None,
+        Some(object @ Json::Obj(_)) => Some(object.to_file_bytes()),
+        Some(_) => {
+            return Err(
+                "`params.request` is not a `lexlean/production-request/2` object".to_owned(),
+            )
+        }
+    };
+    let projects = facets
+        .iter()
+        .any(|at| FACETS[*at].media_type == PROJECTION_MEDIA_TYPE);
+    if projects && production_request.is_none() {
+        return Err(format!(
+            "`{PROJECTION_MEDIA_TYPE}` needs `params.request`, a production request"
+        ));
+    }
+    if !projects && production_request.is_some() {
+        return Err(format!(
+            "`params.request` is read only by `{PROJECTION_MEDIA_TYPE}`"
+        ));
+    }
+    if let Some(name) = given.keys().next() {
+        return Err(format!("`params` has the unknown member `{name}`"));
+    }
+    let id = match members.remove("id") {
+        None => None,
+        Some(Json::Str(id)) => Some(id),
+        Some(_) => return Err("`id` is not a string".to_owned()),
+    };
+    let timing = match members.remove("timing") {
+        None | Some(Json::Bool(false)) => false,
+        Some(Json::Bool(true)) => true,
+        Some(_) => return Err("`timing` is not a boolean".to_owned()),
+    };
+    if members.contains_key("supply") {
+        return Err("`supply` is reserved and is not read by this version".to_owned());
+    }
+    if let Some(name) = members.keys().next() {
+        return Err(format!("the request has the unknown member `{name}`"));
+    }
+    Ok(ServeRequest {
+        files,
+        facets,
+        generated,
+        generator,
+        params,
+        selection,
+        project,
+        production_request,
+        timing,
+        id,
+    })
+}
+
+/// The compiler as an answer names it: the name, version, and variant that
+/// `--version` states (§30.3). A host adds the label of the module it loaded.
+fn serve_compiler() -> String {
+    let mut name = format!("lexlean {}", crate::COMPILER_VERSION);
+    if !crate::embedded::PRODUCTION_DATA {
+        name.push_str(" check-only");
+    }
+    name
+}
+
+/// A body with its κ-label.
+fn serve_labelled(body: &str) -> Vec<(&'static str, crate::artifact::canonical_json::Json)> {
+    use crate::artifact::canonical_json::Json;
+    vec![
+        ("body", Json::Str(body.to_owned())),
+        (
+            "kappa",
+            Json::Str(crate::artifact::content_id::Kappa::of(body.as_bytes()).label()),
+        ),
+    ]
+}
+
+/// The answer to a line that is no request, or to requests that cannot be
+/// read: a refusal is an answer (§23.4), stated as the command result of
+/// `serve` itself.
+fn serve_refused(result: Result<(), LexLeanError>) -> Vec<u8> {
+    use crate::artifact::canonical_json::Json;
+    let mut body: Vec<u8> = Vec::new();
+    let mut unused: Vec<u8> = Vec::new();
+    emit(
+        Mode {
+            json: true,
+            explain: false,
+        },
+        ColorMode::Never,
+        "serve",
+        &Outcome::default(),
+        result,
+        &mut body,
+        &mut unused,
+    );
+    Json::object(vec![
+        ("spec", Json::Str(SERVE_ANSWER_SPEC.to_owned())),
+        ("compiler", Json::Str(serve_compiler())),
+        ("elaborations", Json::Int(0)),
+        ("facets", Json::Arr(Vec::new())),
+        ("mismatches", Json::Arr(Vec::new())),
+        ("modules", Json::Arr(Vec::new())),
+        (
+            "refused",
+            Json::object(serve_labelled(&String::from_utf8_lossy(&body))),
+        ),
+    ])
+    .to_file_bytes()
+}
+
+/// Run the command of one facet for a request and return its exit code and
+/// its stdout: the facet's body is exactly what the separate command prints.
+fn serve_command(
+    facet: &Facet,
+    request: &ServeRequest,
+    working_directory: &Utf8Path,
+) -> (i32, String) {
+    let mut arguments = vec!["lexlean".to_owned()];
+    if let Some(project) = &request.project {
+        let path = Utf8Path::new(project);
+        arguments.push("--project".to_owned());
+        arguments.push(if path.is_relative() {
+            working_directory.join(path).into_string()
+        } else {
+            project.clone()
+        });
+    }
+    arguments.extend(facet.command.iter().map(|argument| (*argument).to_owned()));
+    let inline = facet.params.contains(&"request");
+    if inline {
+        arguments.push("--request".to_owned());
+        arguments.push(INLINE_REQUEST_NAME.to_owned());
+        INLINE_REQUEST.with(|held| held.borrow_mut().clone_from(&request.production_request));
+    } else {
+        arguments.extend(request.selection.iter().cloned());
+    }
+    let mut stdout: Vec<u8> = Vec::new();
+    let mut stderr: Vec<u8> = Vec::new();
+    let exit_code = run_request(
+        &arguments,
+        working_directory,
+        &mut stdout,
+        &mut stderr,
+        true,
+    );
+    if inline {
+        INLINE_REQUEST.with(|held| *held.borrow_mut() = None);
+    }
+    (exit_code, String::from_utf8_lossy(&stdout).into_owned())
+}
+
+/// Run the generator of a request for one media type: the exit code and
+/// the bytes `lexlean production run --root R --argument <media type>
+/// --argument <seed>` writes to stdout.
+fn serve_generated(
+    request: &ServeRequest,
+    media_type: &str,
+    working_directory: &Utf8Path,
+    json: bool,
+) -> (i32, Vec<u8>) {
+    let Some((root, seed)) = &request.generator else {
+        return (2, Vec::new());
+    };
+    let hex = |bytes: &[u8]| {
+        bytes
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    };
+    let mut arguments = vec!["lexlean".to_owned()];
+    if json {
+        arguments.extend(["--diagnostic-format".to_owned(), "json".to_owned()]);
+    }
+    if let Some(project) = &request.project {
+        let path = Utf8Path::new(project);
+        arguments.push("--project".to_owned());
+        arguments.push(if path.is_relative() {
+            working_directory.join(path).into_string()
+        } else {
+            project.clone()
+        });
+    }
+    arguments.extend([
+        "production".to_owned(),
+        "run".to_owned(),
+        "--root".to_owned(),
+        root.clone(),
+        "--argument".to_owned(),
+        hex(media_type.as_bytes()),
+        "--argument".to_owned(),
+        hex(seed),
+    ]);
+    let mut stdout: Vec<u8> = Vec::new();
+    let mut stderr: Vec<u8> = Vec::new();
+    let exit_code = run_request(
+        &arguments,
+        working_directory,
+        &mut stdout,
+        &mut stderr,
+        true,
+    );
+    (exit_code, stdout)
+}
+
+/// A generated body with its κ-label, the label of its bytes: text as
+/// `body`, other bytes as hex in `body_hex`.
+fn serve_generated_labelled(
+    body: &[u8],
+) -> Vec<(&'static str, crate::artifact::canonical_json::Json)> {
+    use crate::artifact::canonical_json::Json;
+    let kappa = Json::Str(crate::artifact::content_id::Kappa::of(body).label());
+    match std::str::from_utf8(body) {
+        Ok(text) => vec![("body", Json::Str(text.to_owned())), ("kappa", kappa)],
+        Err(_) => vec![
+            (
+                "body_hex",
+                Json::Str(body.iter().map(|byte| format!("{byte:02x}")).collect()),
+            ),
+            ("kappa", kappa),
+        ],
+    }
+}
+
+/// The name `production project` is given for a request `serve` holds
+/// inline; it names no file.
+const INLINE_REQUEST_NAME: &str = "params.request";
+
+std::thread_local! {
+    /// The steps of the last `production run` on this thread, for the
+    /// `timing` of `serve`: outside every label, as the time is.
+    static RUN_STEPS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+std::thread_local! {
+    /// The production request of the projection facet being answered.
+    static INLINE_REQUEST: std::cell::RefCell<Option<Vec<u8>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The body that lists what `serve` offers (§23.4): the answer to an empty
+/// `media_types`.
+fn serve_facets_body() -> String {
+    use crate::artifact::canonical_json::Json;
+    let rows = FACETS
+        .iter()
+        .map(|facet| {
+            Json::object(vec![
+                ("media_type", Json::Str(facet.media_type.to_owned())),
+                (
+                    "specs",
+                    Json::Arr(
+                        facet
+                            .specs
+                            .iter()
+                            .map(|spec| Json::Str((*spec).to_owned()))
+                            .collect(),
+                    ),
+                ),
+                (
+                    "params",
+                    Json::Arr(
+                        facet
+                            .params
+                            .iter()
+                            .map(|param| Json::Str((*param).to_owned()))
+                            .collect(),
+                    ),
+                ),
+            ])
+        })
+        .collect();
+    let bytes = Json::object(vec![
+        ("spec", Json::Str(SERVE_FACETS_SPEC.to_owned())),
+        ("facets", Json::Arr(rows)),
+    ])
+    .to_file_bytes();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// An answer `serve` keeps from one request to the next (§23.4): what it
+/// was computed over, and what it computed. It is used again for the same
+/// question only while every file it read holds the same label, every path
+/// it looked for is still there or still absent, and the source roots list
+/// the same modules, so a kept answer is the one a fresh process gives.
+/// What it read is recorded from the filesystem root, as a kept check's
+/// reads are: an answer also reads beyond the directory `serve` runs in (a
+/// project found above it, a workspace's source packages, §10.5).
+struct KeptAnswer {
+    root: std::path::PathBuf,
+    /// The filesystem root `observed` names its paths beneath.
+    wide: std::path::PathBuf,
+    /// The media types and `params`, canonical: the question but its reads.
+    asked: String,
+    observed: crate::observe::Observed,
+    bodies: std::rc::Rc<Vec<Option<String>>>,
+    refusal: Option<String>,
+    generated_bodies: std::rc::Rc<Vec<Option<Vec<u8>>>>,
+    generator_listing: Option<Vec<u8>>,
+    /// The media type of each generated facet, with the steps it ran.
+    generated_steps: Vec<(String, Option<u64>)>,
+    /// The checks the answer was computed from.
+    elaborations: u64,
+    /// The members `facets` and `refused` as an answer without a mismatch
+    /// writes them, once one has been written: a function of the bodies, so
+    /// a kept answer is written again without labelling its bodies again.
+    written: Option<WrittenFacets>,
+}
+
+/// The canonical JSON of the member `facets` of an answer, and of its
+/// member `refused` when it has one.
+type WrittenFacets = (std::rc::Rc<str>, Option<std::rc::Rc<str>>);
+
+/// How many answers `serve` keeps: the most recent ones.
+const KEPT_ANSWERS: usize = 2;
+
+std::thread_local! {
+    /// The answers kept across requests, the most recent last.
+    static KEPT_ANSWERS_HELD: std::cell::RefCell<Vec<KeptAnswer>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The kept answer to the question `asked` beneath `root`, while what it
+/// was computed over holds; its reads are noted again, and the source
+/// roots walked again, in the record open on `root`.
+fn serve_kept_answer(
+    root: &std::path::Path,
+    asked: &str,
+    request: &ServeRequest,
+    working_directory: &Utf8Path,
+) -> Option<KeptAnswer> {
+    let kept = KEPT_ANSWERS_HELD.with(|held| {
+        let mut held = held.borrow_mut();
+        let at = held
+            .iter()
+            .position(|kept| kept.root == root && kept.asked == asked)?;
+        Some(held.remove(at))
+    })?;
+    if !crate::observe::still_holds(&kept.wide, &kept.observed) {
+        return None;
+    }
+    let config = match &request.project {
+        Some(project) => working_directory.join(project),
+        None => crate::project::discover(working_directory).ok()?,
+    };
+    // The source roots are walked again only for an answer that walked them:
+    // one refused before the project's modules were looked for (a stale
+    // lock) read no listing, and a fresh process reads none either.
+    if kept.observed.walked {
+        let (walked, now) =
+            crate::observe::record(&kept.wide, || crate::api::walk_source_roots(&config));
+        if !walked || now.listed != kept.observed.listed {
+            return None;
+        }
+    }
+    crate::observe::replay(&kept.wide, &kept.observed);
+    crate::api::count_asked(kept.elaborations);
+    Some(kept)
+}
+
+/// Keep `answer`, the most recent beside the others.
+fn serve_keep_answer(answer: KeptAnswer) {
+    KEPT_ANSWERS_HELD.with(|held| {
+        let mut held = held.borrow_mut();
+        held.retain(|kept| !(kept.root == answer.root && kept.asked == answer.asked));
+        held.push(answer);
+        if held.len() > KEPT_ANSWERS {
+            held.remove(0);
+        }
+    });
+}
+
+/// Answer one request line of `serve` (§23.4).
+#[allow(clippy::too_many_lines)]
+fn serve_line(line: &[u8], working_directory: &Utf8Path) -> Vec<u8> {
+    use crate::artifact::canonical_json::Json;
+    use crate::artifact::content_id::Kappa;
+    let request = match parse_serve_request(line) {
+        Ok(request) => request,
+        Err(reason) => {
+            return serve_refused(Err(usage_error(format!(
+                "a request of `serve` is one line holding a `{SERVE_REQUEST_SPEC}` object: {reason}"
+            ))));
+        }
+    };
+    // The facets are answered with every read of a project file recorded:
+    // the answer is a function of what was read, and of nothing else that
+    // the working directory holds.
+    let root = std::fs::canonicalize(working_directory.as_std_path())
+        .unwrap_or_else(|_| working_directory.as_std_path().to_path_buf());
+    let shared_checks = crate::api::share_checks();
+    let mut timings: Vec<(usize, u128, u64, u64)> = Vec::new();
+    let mut generated_timings: Vec<(String, u128, Option<u64>)> = Vec::new();
+    let mut generated_bodies: std::rc::Rc<Vec<Option<Vec<u8>>>> = std::rc::Rc::default();
+    let mut generator_refusal: Option<String> = None;
+    let mut generator_listing: Option<Vec<u8>> = None;
+    // The question but its reads: an answer kept for it is used again
+    // while what it read holds.
+    let asked = Json::object(vec![
+        (
+            "media_types",
+            Json::Arr(
+                request
+                    .facets
+                    .iter()
+                    .map(|at| Json::Str(FACETS[*at].media_type.to_owned()))
+                    .chain(request.generated.iter().cloned().map(Json::Str))
+                    .collect(),
+            ),
+        ),
+        ("params", request.params.clone()),
+    ])
+    .to_canonical_string();
+    let mut answer_kept = false;
+    // What the answer reads anywhere, for keeping it: the record on `root`
+    // is what the answer states, and names nothing above `root`.
+    let wide = root.ancestors().last().unwrap_or(&root).to_path_buf();
+    let everything = crate::observe::open(&wide);
+    let mut written: Option<WrittenFacets> = None;
+    let ((bodies, refusal), observed) = crate::observe::record(&root, || {
+        let started = std::time::Instant::now();
+        if let Some(kept) = serve_kept_answer(&root, &asked, &request, working_directory) {
+            answer_kept = true;
+            written.clone_from(&kept.written);
+            timings.extend(request.facets.iter().map(|at| (*at, 0, 0, 0)));
+            generated_timings.extend(
+                kept.generated_steps
+                    .iter()
+                    .map(|(media_type, steps)| (media_type.clone(), 0, *steps)),
+            );
+            if let Some(first) = timings.first_mut() {
+                first.1 = started.elapsed().as_millis();
+            }
+            generated_bodies = std::rc::Rc::clone(&kept.generated_bodies);
+            generator_listing.clone_from(&kept.generator_listing);
+            let answer = (std::rc::Rc::clone(&kept.bodies), kept.refusal.clone());
+            serve_keep_answer(kept);
+            return answer;
+        }
+        let mut generated: Vec<Option<Vec<u8>>> = Vec::new();
+        let mut bodies: Vec<Option<String>> = Vec::new();
+        let mut result: Option<(i32, String)> = None;
+        let mut projection_refusal: Option<String> = None;
+        for at in &request.facets {
+            let started = std::time::Instant::now();
+            let checks_before = shared_checks.made();
+            let linked_before = shared_checks.linked();
+            let (exit_code, stdout) = serve_command(&FACETS[*at], &request, working_directory);
+            timings.push((
+                *at,
+                started.elapsed().as_millis(),
+                shared_checks.made() - checks_before,
+                shared_checks.linked() - linked_before,
+            ));
+            if *at == 0 {
+                result = Some((exit_code, stdout.clone()));
+                bodies.push(Some(stdout));
+            } else {
+                if exit_code != 0 && FACETS[*at].media_type == PROJECTION_MEDIA_TYPE {
+                    projection_refusal =
+                        Some(serve_command(&PROJECTION_RESULT, &request, working_directory).1);
+                }
+                bodies.push((exit_code == 0).then_some(stdout));
+            }
+        }
+        for media_type in &request.generated {
+            let started = std::time::Instant::now();
+            RUN_STEPS.with(|held| held.set(None));
+            let (exit_code, stdout) =
+                serve_generated(&request, media_type, working_directory, false);
+            generated_timings.push((
+                media_type.clone(),
+                started.elapsed().as_millis(),
+                RUN_STEPS.with(std::cell::Cell::get),
+            ));
+            if exit_code != 0 && generator_refusal.is_none() {
+                generator_refusal = Some(
+                    String::from_utf8_lossy(
+                        &serve_generated(&request, media_type, working_directory, true).1,
+                    )
+                    .into_owned(),
+                );
+            }
+            generated.push((exit_code == 0).then_some(stdout));
+        }
+        generated_bodies = std::rc::Rc::new(generated);
+        // The generator's own list: the router given the empty media type.
+        if request.facets.is_empty() && request.generated.is_empty() && request.generator.is_some()
+        {
+            let (exit_code, stdout) = serve_generated(&request, "", working_directory, false);
+            if exit_code == 0 {
+                generator_listing = Some(stdout);
+            }
+        }
+        // A facet with no body is refused, and the refusal is stated once,
+        // as a command result: the project's, when it does not check, and
+        // otherwise the projection's, when what it refused is the request.
+        let refusal = if generator_refusal.is_some() && !bodies.iter().any(Option::is_none) {
+            generator_refusal.clone()
+        } else if bodies.iter().any(Option::is_none) {
+            Some(match (result, projection_refusal) {
+                (Some((exit_code, result)), _) if exit_code != 0 => result,
+                (_, Some(projection)) => projection,
+                (Some((_, result)), None) => result,
+                (None, None) => serve_command(&FACETS[0], &request, working_directory).1,
+            })
+        } else {
+            None
+        };
+        (std::rc::Rc::new(bodies), refusal)
+    });
+    let everything = everything.finish();
+    if !answer_kept {
+        serve_keep_answer(KeptAnswer {
+            root: root.clone(),
+            wide,
+            asked: asked.clone(),
+            observed: everything,
+            bodies: std::rc::Rc::clone(&bodies),
+            refusal: refusal.clone(),
+            generated_bodies: std::rc::Rc::clone(&generated_bodies),
+            generator_listing: generator_listing.clone(),
+            generated_steps: generated_timings
+                .iter()
+                .map(|(media_type, _, steps)| (media_type.clone(), *steps))
+                .collect(),
+            elaborations: shared_checks.asked(),
+            written: None,
+        });
+    }
+
+    let mut fields = vec![
+        ("spec", Json::Str(SERVE_ANSWER_SPEC.to_owned())),
+        ("compiler", Json::Str(serve_compiler())),
+        (
+            "elaborations",
+            Json::Int(i64::try_from(shared_checks.asked()).unwrap_or(i64::MAX)),
+        ),
+    ];
+    if let Some(id) = &request.id {
+        fields.push(("id", Json::Str(id.clone())));
+    }
+    // Times are asked for apart from the question and stand outside every
+    // label: they differ from run to run, as the answer does not.
+    if request.timing {
+        let rows = timings
+            .iter()
+            .map(|(at, millis, checks, linked)| {
+                Json::object(vec![
+                    ("media_type", Json::Str(FACETS[*at].media_type.to_owned())),
+                    ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
+                    (
+                        "checks",
+                        Json::Int(i64::try_from(*checks).unwrap_or(i64::MAX)),
+                    ),
+                    (
+                        "modules_checked",
+                        Json::Int(i64::try_from(*linked).unwrap_or(i64::MAX)),
+                    ),
+                    ("kept", Json::Bool(answer_kept)),
+                ])
+            })
+            .chain(generated_timings.iter().map(|(media_type, millis, steps)| {
+                let mut row = vec![
+                    ("media_type", Json::Str(media_type.clone())),
+                    ("ms", Json::Int(i64::try_from(*millis).unwrap_or(i64::MAX))),
+                    ("kept", Json::Bool(answer_kept)),
+                ];
+                if let Some(steps) = steps {
+                    row.push((
+                        "steps",
+                        Json::Int(i64::try_from(*steps).unwrap_or(i64::MAX)),
+                    ));
+                }
+                Json::object(row)
+            }))
+            .collect();
+        fields.push(("timing", Json::Arr(rows)));
+    }
+    // Every file read must hold the bytes the request names for it, and a
+    // path that was looked for and is not there must not be named.
+    let mut mismatches: Vec<(&String, Json)> = observed
+        .read
+        .iter()
+        .filter(|(path, found)| request.files.get(*path) != Some(&found.label()))
+        .map(|(path, found)| {
+            let mut row = vec![
+                ("path", Json::Str(path.clone())),
+                ("found", Json::Str(found.label())),
+            ];
+            if let Some(given) = request.files.get(path) {
+                row.push(("given", Json::Str(given.clone())));
+            }
+            (path, Json::object(row))
+        })
+        .collect();
+    for (path, there) in &observed.probed {
+        if let (false, Some(given)) = (*there, request.files.get(path)) {
+            mismatches.push((
+                path,
+                Json::object(vec![
+                    ("path", Json::Str(path.clone())),
+                    ("given", Json::Str(given.clone())),
+                ]),
+            ));
+        }
+    }
+    mismatches.sort_by(|left, right| left.0.cmp(right.0));
+    let mismatches: Vec<Json> = mismatches.into_iter().map(|(_, row)| row).collect();
+    // What the answer was computed over, for the host: what was looked for,
+    // `present` or `absent`, with the label of its bytes for what was read,
+    // and the module paths the walk of the source roots found. A kept
+    // answer holds for as long as these do. They are in the question's
+    // label and are stated beside it, in no body.
+    let read = Json::Obj(
+        observed
+            .probed
+            .iter()
+            .map(|(path, there)| {
+                let state = if *there { "present" } else { "absent" };
+                (path.clone(), Json::Str(state.to_owned()))
+            })
+            .chain(
+                observed
+                    .read
+                    .iter()
+                    .map(|(path, kappa)| (path.clone(), Json::Str(kappa.label()))),
+            )
+            .collect(),
+    );
+    fields.push(("read", read.clone()));
+    fields.push((
+        "listed",
+        Json::Arr(observed.listed.iter().cloned().map(Json::Str).collect()),
+    ));
+    if !mismatches.is_empty() {
+        fields.push(("facets", Json::Arr(Vec::new())));
+        fields.push(("mismatches", Json::Arr(mismatches)));
+        fields.push(("modules", Json::Arr(Vec::new())));
+        return Json::object(fields).to_file_bytes();
+    }
+
+    let media_types: Vec<Json> = request
+        .facets
+        .iter()
+        .map(|at| Json::Str(FACETS[*at].media_type.to_owned()))
+        .chain(request.generated.iter().cloned().map(Json::Str))
+        .collect();
+    let listed: Vec<&str> = observed.listed.iter().map(String::as_str).collect();
+    let question = Json::object(vec![
+        ("spec", Json::Str(SERVE_QUESTION_SPEC.to_owned())),
+        ("compiler", Json::Str(serve_compiler())),
+        ("media_types", Json::Arr(media_types)),
+        ("params", request.params.clone()),
+        ("read", read),
+        (
+            "listed",
+            Json::Str(Kappa::of(listed.join("\n").as_bytes()).label()),
+        ),
+    ]);
+    fields.push((
+        "request",
+        Json::Str(Kappa::of(question.to_canonical_string().as_bytes()).label()),
+    ));
+
+    // The facets and the refusal are written once for an answer and kept
+    // with it: they are a function of its bodies.
+    let (facets, refused) = match written {
+        Some(written) => written,
+        None => {
+            let mut facets: Vec<Json> = Vec::new();
+            if request.facets.is_empty() && request.generated.is_empty() {
+                let mut row = vec![
+                    ("media_type", Json::Str(SERVE_FACETS_MEDIA_TYPE.to_owned())),
+                    ("spec", Json::Str(SERVE_FACETS_SPEC.to_owned())),
+                ];
+                row.extend(serve_labelled(&serve_facets_body()));
+                facets.push(Json::object(row));
+                if let Some(listing) = &generator_listing {
+                    let mut row = vec![
+                        (
+                            "media_type",
+                            Json::Str(GENERATOR_FACETS_MEDIA_TYPE.to_owned()),
+                        ),
+                        ("spec", Json::Str(GENERATOR_FACETS_SPEC.to_owned())),
+                    ];
+                    row.extend(serve_generated_labelled(listing));
+                    facets.push(Json::object(row));
+                }
+            }
+            for (at, body) in request.facets.iter().zip(bodies.iter()) {
+                let mut row = vec![("media_type", Json::Str(FACETS[*at].media_type.to_owned()))];
+                match body {
+                    Some(body) => {
+                        // The body states its own `spec`; the facet repeats it.
+                        let stated = serde_json::from_str::<serde_json::Value>(body)
+                            .ok()
+                            .and_then(|value| value["spec"].as_str().map(str::to_owned))
+                            .unwrap_or_else(|| FACETS[*at].specs[0].to_owned());
+                        row.push(("spec", Json::Str(stated)));
+                        row.extend(serve_labelled(body));
+                    }
+                    None => row.push(("refused", Json::Bool(true))),
+                }
+                facets.push(Json::object(row));
+            }
+            for (media_type, body) in request.generated.iter().zip(generated_bodies.iter()) {
+                let mut row = vec![
+                    ("media_type", Json::Str(media_type.clone())),
+                    ("spec", Json::Str(GENERATED_SPEC.to_owned())),
+                ];
+                match body {
+                    Some(body) => row.extend(serve_generated_labelled(body)),
+                    None => row.push(("refused", Json::Bool(true))),
+                }
+                facets.push(Json::object(row));
+            }
+            let facets: std::rc::Rc<str> = Json::Arr(facets).to_canonical_string().into();
+            let refused: Option<std::rc::Rc<str>> = refusal.as_ref().map(|refusal| {
+                Json::object(serve_labelled(refusal))
+                    .to_canonical_string()
+                    .into()
+            });
+            KEPT_ANSWERS_HELD.with(|held| {
+                if let Some(kept) = held
+                    .borrow_mut()
+                    .iter_mut()
+                    .find(|kept| kept.root == root && kept.asked == asked)
+                {
+                    kept.written = Some((std::rc::Rc::clone(&facets), refused.clone()));
+                }
+            });
+            (facets, refused)
+        }
+    };
+    fields.push(("mismatches", Json::Arr(Vec::new())));
+    let modules: Vec<Json> = {
+        let mut rows: Vec<(&String, &String)> = observed
+            .modules
+            .iter()
+            .map(|(path, module)| (module, path))
+            .collect();
+        rows.sort();
+        rows.into_iter()
+            .filter_map(|(module, path)| {
+                observed.read.get(path).map(|source| {
+                    Json::object(vec![
+                        ("module", Json::Str(module.clone())),
+                        ("path", Json::Str(path.clone())),
+                        ("source", Json::Str(source.label())),
+                        ("reused", Json::Bool(false)),
+                    ])
+                })
+            })
+            .collect()
+    };
+    fields.push(("modules", Json::Arr(modules)));
+    // The answer is the canonical object of its members, in the byte order
+    // of their names, the facets and the refusal as they were written.
+    let mut members: std::collections::BTreeMap<&str, std::borrow::Cow<'_, str>> = fields
+        .iter()
+        .map(|(name, value)| (*name, std::borrow::Cow::Owned(value.to_canonical_string())))
+        .collect();
+    let facets: &str = &facets;
+    members.insert("facets", std::borrow::Cow::Borrowed(facets));
+    if let Some(refused) = &refused {
+        let refused: &str = refused;
+        members.insert("refused", std::borrow::Cow::Borrowed(refused));
+    }
+    let mut line = String::with_capacity(
+        members
+            .values()
+            .map(|value| value.len() + 24)
+            .sum::<usize>()
+            + 3,
+    );
+    line.push('{');
+    for (index, (name, value)) in members.iter().enumerate() {
+        if index > 0 {
+            line.push(',');
+        }
+        line.push('"');
+        line.push_str(name);
+        line.push_str("\":");
+        line.push_str(value);
+    }
+    line.push_str("}\n");
+    line.into_bytes()
+}
+
+/// `lexlean serve` (§23.4): answer the requests of `requests`, one per line,
+/// in this process, and write one answer line for each, flushed before the
+/// next request is read. Nothing of a project is kept from one request to the
+/// next: what the process keeps is what the compiler computes from its own
+/// embedded data, which no request changes. The end of `requests` is the end
+/// of the command, with exit code 0; a host that keeps a WASI instance gives
+/// each call the requests that are waiting and enters it again for the next.
+pub fn serve(
+    working_directory: &Utf8Path,
+    requests: &mut dyn std::io::BufRead,
+    stdout: &mut dyn Write,
+) -> i32 {
+    let mut line: Vec<u8> = Vec::new();
+    loop {
+        line.clear();
+        let answer = match requests.read_until(b'\n', &mut line) {
+            Ok(0) => return 0,
+            Ok(_) => {
+                if line.last() == Some(&b'\n') {
+                    line.pop();
+                }
+                serve_line(&line, working_directory)
+            }
+            Err(io_error) => {
+                let error = LexLeanError::from_diagnostic(Diagnostic::new(
+                    code!("LLV7010"),
+                    format!("the requests of `serve` cannot be read: {io_error}"),
+                ));
+                let exit_code = error.class.exit_code();
+                let _ = stdout.write_all(&serve_refused(Err(error)));
+                let _ = stdout.flush();
+                return exit_code;
+            }
+        };
+        if stdout
+            .write_all(&answer)
+            .and_then(|()| stdout.flush())
+            .is_err()
+        {
+            // Nobody reads the results any more (§23.6 exit 3).
+            return 3;
+        }
+    }
+}
+
+/// [`run`], or one request of `serve` when `kept`: a kept request is answered
+/// into buffers, so `--color auto` never colors it, and it cannot be `serve`.
+#[allow(clippy::too_many_lines)]
+fn run_request(
+    arguments: &[String],
+    working_directory: &Utf8Path,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    kept: bool,
+) -> i32 {
+    let json_mode = Mode::of(arguments);
     let parsed = match Cli::try_parse_from(arguments) {
         Ok(parsed) => parsed,
         Err(clap_error) => {
@@ -558,7 +1697,11 @@ pub fn run(
         let _ = write!(stdout, "{}", version_text());
         return 0;
     }
-    let color = parsed.color;
+    let color = if kept && parsed.color == ColorMode::Auto {
+        ColorMode::Never
+    } else {
+        parsed.color
+    };
     let Some(command) = parsed.command else {
         return emit(
             json_mode,
@@ -570,6 +1713,23 @@ pub fn run(
             stderr,
         );
     };
+    // The kept process reads its requests from the process's stdin and
+    // writes one result line for each; it is not a project command and
+    // emits no command result of its own (§23.4).
+    if matches!(command, CommandKind::Serve) {
+        if kept {
+            return emit(
+                json_mode,
+                color,
+                "serve",
+                &Outcome::default(),
+                Err(usage_error("`serve` is not a request of `serve`")),
+                stdout,
+                stderr,
+            );
+        }
+        return serve(working_directory, &mut std::io::stdin().lock(), stdout);
+    }
     // The target descriptors are the compiler's, not a project's: like
     // `--version`, they print one document in either mode (§24.7).
     if matches!(
@@ -606,6 +1766,8 @@ pub fn run(
         CommandKind::Migrate { .. } => "migrate",
         CommandKind::Clean => "clean",
         CommandKind::Explain { .. } => "explain",
+        CommandKind::Lexicon { .. } => "lexicon",
+        CommandKind::Serve => "serve",
         CommandKind::Production { .. } => "production",
     };
 
@@ -721,7 +1883,38 @@ pub fn run(
                     outcome.document = Some(rendered.canonical_bytes());
                     Ok(())
                 }
-                CommandKind::Build { all, inputs } => {
+                CommandKind::Build {
+                    stdout: true,
+                    kind,
+                    all,
+                    inputs,
+                } => {
+                    // `build`'s rendering without its publication, so it
+                    // takes no lock and writes nothing (§8.3, §23.4).
+                    let mut kinds: BTreeSet<String> = BTreeSet::new();
+                    for given in kind {
+                        if !crate::api::BUILD_OUTPUT_KINDS.contains(&given.as_str()) {
+                            return Err(usage_error(format!(
+                                "`{given}` is not a kind of build output: {}",
+                                crate::api::BUILD_OUTPUT_KINDS.join(", ")
+                            )));
+                        }
+                        kinds.insert(given);
+                    }
+                    let files = engine.build_files(
+                        &BuildRequest {
+                            selection: selection_from(all, inputs)?,
+                        },
+                        &kinds,
+                    )?;
+                    outcome.modules = files.module_names();
+                    outcome.ids.source_id = Some(files.source_id());
+                    outcome.ids.semantic_id = Some(files.semantic_id());
+                    outcome.ids.build_id = Some(files.build_id());
+                    outcome.document = Some(files.canonical_bytes());
+                    Ok(())
+                }
+                CommandKind::Build { all, inputs, .. } => {
                     let result = engine.build(BuildRequest {
                         selection: selection_from(all, inputs)?,
                     })?;
@@ -759,7 +1952,22 @@ pub fn run(
                     );
                     Ok(())
                 }
-                CommandKind::Fmt { check, all, inputs } => {
+                CommandKind::Fmt {
+                    stdout: true,
+                    all,
+                    inputs,
+                    ..
+                } => {
+                    // `fmt`'s canonical text and its proof without the
+                    // rewrite: no lock, no write (§8.3, §23.4).
+                    let formatted = engine.formatted(&selection_from(all, inputs)?)?;
+                    outcome.modules = formatted.module_names();
+                    outcome.document = Some(formatted.canonical_bytes());
+                    Ok(())
+                }
+                CommandKind::Fmt {
+                    check, all, inputs, ..
+                } => {
                     let result = engine.format(FormatRequest {
                         selection: selection_from(all, inputs)?,
                         check_only: check,
@@ -796,6 +2004,13 @@ pub fn run(
                         )
                     };
                     outcome.modules = result.modules.into_iter().collect();
+                    Ok(())
+                }
+                CommandKind::Lexicon { entry, search } => {
+                    // The lexicon the lock pins, as `check` reads it: no
+                    // module, no lock, no write (§23.4).
+                    let ids: BTreeSet<String> = entry.into_iter().collect();
+                    outcome.document = Some(engine.lexicon(&ids, search.as_deref())?);
                     Ok(())
                 }
                 CommandKind::Clean => {
@@ -843,8 +2058,70 @@ pub fn run(
                     );
                     Ok(())
                 }
+                CommandKind::Production {
+                    action: ProductionAction::Run { root, arguments },
+                } => {
+                    let mut values = Vec::new();
+                    for argument in arguments.iter() {
+                        if let Some(file) = argument.strip_prefix('@') {
+                            let path = Utf8Path::new(file);
+                            let path = if path.is_relative() {
+                                working_directory.join(path)
+                            } else {
+                                path.to_owned()
+                            };
+                            values.push(crate::observe::read(path.as_std_path()).map_err(
+                                |io_error| {
+                                    usage_error(format!("`--argument {argument}`: {io_error}"))
+                                },
+                            )?);
+                            continue;
+                        }
+                        values.push(crate::api::production::bytes_of(argument).ok_or_else(
+                            || {
+                                usage_error(format!(
+                                    "`--argument {argument}` is not hex or `@path`"
+                                ))
+                            },
+                        )?);
+                    }
+                    let run = crate::api::production::run(&engine, &root, &values)?;
+                    RUN_STEPS.with(|held| held.set(Some(run.steps)));
+                    outcome.ids.source_id = Some(run.source_id);
+                    outcome.ids.semantic_id = Some(run.semantic_id);
+                    outcome.document = Some(run.bytes);
+                    Ok(())
+                }
+                CommandKind::Production {
+                    action: ProductionAction::Project { request },
+                } => {
+                    let path = if request.is_relative() {
+                        working_directory.join(&request)
+                    } else {
+                        request.clone()
+                    };
+                    // Under `serve` the request is held inline (§23.4);
+                    // otherwise it is read through the recorder.
+                    let held = INLINE_REQUEST.with(|held| held.borrow().clone());
+                    let bytes = match held {
+                        Some(bytes) => bytes,
+                        None => crate::observe::read(path.as_std_path()).map_err(|io_error| {
+                            usage_error(format!("production request {request}: {io_error}"))
+                        })?,
+                    };
+                    let parsed = crate::api::production::ProductionRequest::from_json(&bytes)?;
+                    let projection = crate::api::production::project(&engine, &parsed)?;
+                    outcome.ids.source_id = Some(projection.source_id);
+                    outcome.ids.semantic_id = Some(projection.semantic_id);
+                    for (path, _) in &projection.files {
+                        outcome.artifacts.push(path.clone());
+                    }
+                    outcome.document = Some(projection.document()?);
+                    Ok(())
+                }
                 CommandKind::Init { .. }
                 | CommandKind::Explain { .. }
+                | CommandKind::Serve
                 | CommandKind::Production { .. } => {
                     unreachable!("handled above")
                 }
@@ -1083,7 +2360,7 @@ pub fn main_entry() -> i32 {
             // The mode and command are taken from the arguments that did
             // decode, so a JSON consumer still receives one object.
             emit(
-                wants_json(&arguments),
+                Mode::of(&arguments),
                 ColorMode::Auto,
                 named_command(&arguments),
                 &Outcome::default(),

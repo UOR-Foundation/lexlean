@@ -24,6 +24,12 @@
 # once the owner has configured it (the repository variable
 # CRATES_IO_TRUSTED_PUBLISHING). With neither, the release is created without
 # the upload and says so (RP-18, #260).
+#
+# Before the crate upload and the GitHub Release, the publish job attests the
+# release assembly with GitHub's OIDC-backed SLSA provenance (#583): every
+# attached file, each host binary inside the archive, and the image digest,
+# checked by `.github/scripts/release_provenance.py` and verified as a
+# consumer would.
 name: release
 
 on:
@@ -337,6 +343,36 @@ jobs:
           digest="$(docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}" --format '{{.Manifest.Digest}}')"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "${IMAGE}:${IMAGE_TAG}@${digest}"
+          if [ "$TAGGED" = "true" ]; then
+            # Preserve the exact digest-addressed registry index for the
+            # publish job, which has no package registry credentials.
+            mkdir -p "$RUNNER_TEMP/image-index"
+            docker buildx imagetools inspect --raw "${IMAGE}@${digest}" > "$RUNNER_TEMP/image-index/index.json"
+            python3 - "$RUNNER_TEMP/image-index/index.json" "$digest" <<'PY'
+          import hashlib
+          import sys
+          from pathlib import Path
+          path = Path(sys.argv[1])
+          raw = path.read_bytes()
+          expected = sys.argv[2]
+          # Some CLI versions append a newline to the raw bytes. Accept
+          # only the exact bytes, or removal of that single newline, if
+          # the resulting bytes hash to the registry digest.
+          for candidate in (raw, raw[:-1] if raw.endswith(b"\n") else raw):
+              if candidate and "sha256:" + hashlib.sha256(candidate).hexdigest() == expected:
+                  path.write_bytes(candidate)
+                  break
+          else:
+              sys.exit("::error::registry image index does not match its digest")
+          PY
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: needs.identity.outputs.tagged == 'true'
+        with:
+          name: image-index
+          path: ${{ runner.temp }}/image-index/index.json
+          if-no-files-found: error
+          retention-days: 14
 
   # Assemble the §30.3 artifact set, read the release criterion over it, and
   # publish. This is the only job that writes to the repository.
@@ -353,6 +389,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      attestations: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -464,6 +501,91 @@ jobs:
             exit 1
           fi
           echo "lexlean ${VERSION} sha256 ${sha256}"
+      # Authenticate the final bytes and the qualification evidence after the
+      # release criterion has been read and before any crate upload or GitHub
+      # Release creation (#583). This is release-assembly provenance from this
+      # GitHub-hosted job: not a signature from each native builder, not
+      # Authenticode or notarization, and not the validity of a Lean proof.
+      # A subject the script refuses, an attestation that fails, or one that
+      # does not verify fails the job, and nothing below runs.
+      - name: Require every provenance subject
+        id: subjects
+        env:
+          VERSION: ${{ needs.identity.outputs.version }}
+          IMAGE: ${{ needs.identity.outputs.image }}
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/release_provenance.py image "$IMAGE" "$DIGEST"
+          subjects="$(python3 .github/scripts/release_provenance.py subjects release "$VERSION")"
+          printf '%s\n' "$subjects"
+          {
+            echo 'paths<<RELEASE_PROVENANCE_SUBJECTS'
+            printf '%s\n' "$subjects"
+            echo 'RELEASE_PROVENANCE_SUBJECTS'
+          } >> "$GITHUB_OUTPUT"
+      - name: Attest release assembly and qualification evidence
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.subjects.outputs.paths }}
+      # The multi-architecture index the release notes name; its per-platform
+      # manifests are bound to it by digest, as the binaries inside the archive
+      # are bound to `checksums.txt`.
+      - name: Attest the container image
+        id: attest-image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ needs.identity.outputs.image }}
+          subject-digest: ${{ needs.manifest.outputs.digest }}
+      # The consumer's check, run before publication: a bundle that does not
+      # verify against this repository, workflow, tag and commit stops the
+      # release here instead of being discovered by the first person to try.
+      - name: Verify the attestations as a consumer would
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBJECTS: ${{ steps.subjects.outputs.paths }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          IMAGE_BUNDLE: ${{ steps.attest-image.outputs.bundle-path }}
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          workflow=.github/workflows/release.yml
+          verified=0
+          while IFS= read -r subject; do
+            [ -n "$subject" ] || continue
+            gh attestation verify "$subject" --bundle "$BUNDLE" \
+              --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/$workflow" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners --format json | \
+            python3 .github/scripts/release_provenance.py check-verified --file "$subject" \
+              --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+              --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+            verified=$((verified + 1))
+          done <<< "$SUBJECTS"
+          if [ "$verified" -ne 23 ]; then
+            echo "::error::verified $verified provenance subjects, not the 23 the release attests"
+            exit 1
+          fi
+          # Verify the signature against the exact index bytes, not just
+          # the unsigned statement contents. No package read grant needed.
+          image_index=downloaded/image-index/index.json
+          if [ ! -f "$image_index" ] || [ -L "$image_index" ] || [ ! -s "$image_index" ]; then
+            echo "::error::missing or unsafe image index"
+            exit 1
+          fi
+          actual="sha256:$(sha256sum "$image_index" | cut -d' ' -f1)"
+          if [ "$actual" != "$DIGEST" ]; then
+            echo "::error::downloaded image index does not match its digest"
+            exit 1
+          fi
+          gh attestation verify "$image_index" --bundle "$IMAGE_BUNDLE" \
+            --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/$workflow" \
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners --format json | \
+          python3 .github/scripts/release_provenance.py check-verified --sha256 "${DIGEST#sha256:}" \
+            --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --ref "$GITHUB_REF" --commit "$GITHUB_SHA" \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
       - name: Decide how the upload is authorised
         id: upload
         shell: bash
@@ -513,6 +635,7 @@ jobs:
         run: |
           set -euo pipefail
           semantics="$(paste -sd ',' release/compiler-semantics-id.txt)"
+          attested="$(python3 .github/scripts/release_provenance.py subjects release "$VERSION" | grep -v '^release/bin/' | sed 's|^release/||' | tr '\n' ' ' | sed 's/ $//')"
           {
             echo "## lexlean ${VERSION}"
             echo
@@ -538,6 +661,55 @@ jobs:
             echo "tar -xzf lexlean-${VERSION}-binaries.tar.gz"
             echo "sha256sum -c checksums.txt"
             echo '```'
+            echo
+            echo "### Release-assembly provenance"
+            echo
+            echo "Every attached file, each binary inside the archive, and the container image"
+            echo "index carry a SLSA provenance attestation signed through GitHub's OIDC identity"
+            echo "for this run of \`release.yml\` at \`${GITHUB_REF}\`. It was made after the gate"
+            echo "evidence and the release criterion were read, and before the crate upload and"
+            echo "this release. Pin the source commit from the repository, not from these assets,"
+            echo "then verify with an authenticated GitHub CLI:"
+            echo
+            echo "Assembly invocation: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}"
+            echo
+            echo '```bash'
+            echo 'set -euo pipefail'
+            echo "repo=${GITHUB_REPOSITORY}"
+            echo "tag=${GITHUB_REF_NAME}"
+            cat <<'VERIFY'
+          source_commit="$(git ls-remote "https://github.com/$repo" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)"
+          [ -n "$source_commit" ]
+          verify() {
+            gh attestation verify "$1" --repo "$repo" \
+              --signer-workflow "$repo/.github/workflows/release.yml" \
+              --source-ref "refs/tags/$tag" --source-digest "$source_commit" \
+              --deny-self-hosted-runners
+          }
+          VERIFY
+            echo "for asset in ${attested}; do verify \"\$asset\"; done"
+            echo "tar -xzf lexlean-${VERSION}-binaries.tar.gz"
+            echo "for binary in bin/*/lexlean bin/*/lexlean.exe; do verify \"\$binary\"; done"
+            echo "verify oci://${IMAGE}@${DIGEST}"
+            echo '```'
+            echo
+            echo "The commands above verify source origin. For exact assembly-run verification,"
+            echo "independently confirm the assembly invocation in the repository's Actions"
+            echo "history (workflow, tag, commit, successful publication and attempt), rather"
+            echo "than trusting a run number from downloaded assets. Use the verifier from"
+            echo "the pinned source commit and the exact-invocation commands in its README."
+            echo "They require the certificate and the verified statement to agree with the"
+            echo "expected run and attempt."
+            echo
+            echo "The crate on crates.io is byte-identical to \`lexlean.crate\`, so the same"
+            echo "command verifies a downloaded \`lexlean-${VERSION}.crate\`. The per-architecture"
+            echo "image tags are not attested on their own: the index lists their digests."
+            echo
+            echo "This is provenance of the release assembly on a GitHub-hosted runner. It is not"
+            echo "a signature from each native builder. The binaries carry no Authenticode"
+            echo "signature and no Apple Developer ID signature or notarization: platform code"
+            echo "signing is not supported and not tracked. Nor does it establish that any Lean"
+            echo "proof is valid, which only \`lexlean verify\` and its kernel replay decide."
             echo
             echo "The digests:"
             echo

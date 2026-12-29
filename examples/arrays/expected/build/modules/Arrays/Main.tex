@@ -62,12 +62,12 @@
 \subsection*{\texttt{index\_head}}
 \noindent Kind: \texttt{theorem}.\par
 \noindent Parameters: \texttt{(x : Int8) (xs : List (Int8))}.\par
-\noindent Statement: \texttt{((LexLeanRuntime.index ((x :: xs)) (0) : Option (Int8)) = Option.some (x))}.\par
+\noindent Statement: \texttt{((LexLeanRuntime.index ((x :: xs)) (0) : Option (Int8)) = (Option.some (x) : Option (Int8)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{index\_empty}}
 \noindent Kind: \texttt{theorem}.\par
 \noindent Parameters: \texttt{(position : Nat)}.\par
-\noindent Statement: \texttt{((LexLeanRuntime.index (([] : List (Int8))) (position) : Option (Int8)) = Option.none)}.\par
+\noindent Statement: \texttt{((LexLeanRuntime.index (([] : List (Int8))) (position) : Option (Int8)) = (Option.none : Option (Int8)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{length\_empty}}
 \noindent Kind: \texttt{theorem}.\par

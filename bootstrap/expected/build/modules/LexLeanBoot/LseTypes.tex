@@ -86,7 +86,7 @@
 \noindent Closure 1: binds \texttt{(rest)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Fuel}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (rest : Fuel) => Option.some (Fuel.FS (rest)))) (depth) (Fuel.FZ) : (Prod (Fuel) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (rest : Fuel) => (Option.some (Fuel.FS (rest)) : Option (Fuel)))) (depth) (Fuel.FZ) : (Prod (Fuel) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{isMeta}}
 \noindent Kind: \texttt{definition}.\par
@@ -100,7 +100,7 @@
 \noindent Parameters: \texttt{(expr : LexLeanBoot.LexiconLse.Lse)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match expr with | LexLeanBoot.LexiconLse.Lse.LLocal name => (if isMeta (name) then Option.some (name) else Option.none) | LexLeanBoot.LexiconLse.Lse.LSortProp => Option.none | LexLeanBoot.LexiconLse.Lse.LSortType \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LConst \_ \_ \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LApp \_ \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LPi \_ \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LLam \_ \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LLet \_ \_ \_ \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LNat \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LNil => Option.none | LexLeanBoot.LexiconLse.Lse.LArg \_ \_ => Option.none | LexLeanBoot.LexiconLse.Lse.LBinder \_ \_ \_ \_ => Option.none)}.\par
+\noindent Definition: \texttt{(match expr with | LexLeanBoot.LexiconLse.Lse.LLocal name => (if isMeta (name) then (Option.some (name) : Option (ByteArray)) else (Option.none : Option (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LSortProp => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LSortType \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LConst \_ \_ \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LApp \_ \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LPi \_ \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LLam \_ \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LLet \_ \_ \_ \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LNat \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LNil => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LArg \_ \_ => (Option.none : Option (ByteArray)) | LexLeanBoot.LexiconLse.Lse.LBinder \_ \_ \_ \_ => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{kindOf}}
 \noindent Kind: \texttt{definition}.\par
@@ -164,7 +164,7 @@
 \noindent Closure 1: binds \texttt{(found, row)}, captures \texttt{(name)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (LexLeanBoot.LexiconLse.Lse)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (LexLeanBoot.LexiconLse.Lse)) (row : (Prod (ByteArray) (LexLeanBoot.LexiconLse.Lse))) => (match found with | Option.some \_ => found | Option.none => (if (LexLeanRuntime.equal ((row).1) (name) : Bool) then Option.some ((row).2) else Option.none)))) (Option.none) (metas) : Option (LexLeanBoot.LexiconLse.Lse))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (LexLeanBoot.LexiconLse.Lse)) (row : (Prod (ByteArray) (LexLeanBoot.LexiconLse.Lse))) => (match found with | Option.some \_ => found | Option.none => (if (LexLeanRuntime.equal ((row).1) (name) : Bool) then (Option.some ((row).2) : Option (LexLeanBoot.LexiconLse.Lse)) else (Option.none : Option (LexLeanBoot.LexiconLse.Lse)))))) ((Option.none : Option (LexLeanBoot.LexiconLse.Lse))) (metas) : Option (LexLeanBoot.LexiconLse.Lse))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{lookupRow}}
 \noindent Kind: \texttt{definition}.\par
@@ -172,7 +172,7 @@
 \noindent Closure 1: binds \texttt{(found, row)}, captures \texttt{(entry, package)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (Nat) (Bool))}.\par
-\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (found : Option (CRow)) (row : CRow) => (match found with | Option.some \_ => found | Option.none => (if (if (LexLeanRuntime.equal ((row).package) (package) : Bool) then (LexLeanRuntime.equal ((row).entry) (entry) : Bool) else false) then Option.some (row) else Option.none)))) (Option.none) ((st).rows) : Option (CRow)) with | Option.some row => ((row).kind, (row).defined) | Option.none => ((st).fallback, false))}.\par
+\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (found : Option (CRow)) (row : CRow) => (match found with | Option.some \_ => found | Option.none => (if (if (LexLeanRuntime.equal ((row).package) (package) : Bool) then (LexLeanRuntime.equal ((row).entry) (entry) : Bool) else false) then (Option.some (row) : Option (CRow)) else (Option.none : Option (CRow)))))) ((Option.none : Option (CRow))) ((st).rows) : Option (CRow)) with | Option.some row => ((row).kind, (row).defined) | Option.none => ((st).fallback, false))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{signatureOf}}
 \noindent Kind: \texttt{definition}.\par
@@ -180,7 +180,7 @@
 \noindent Closure 1: binds \texttt{(found, row)}, captures \texttt{(entry, package)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{LexLeanBoot.LexiconLse.Lse}.\par
-\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (found : Option (CRow)) (row : CRow) => (match found with | Option.some \_ => found | Option.none => (if (if (LexLeanRuntime.equal ((row).package) (package) : Bool) then (LexLeanRuntime.equal ((row).entry) (entry) : Bool) else false) then Option.some (row) else Option.none)))) (Option.none) ((st).rows) : Option (CRow)) with | Option.some row => (row).signature | Option.none => LexLeanBoot.LexiconLse.Lse.LSortProp)}.\par
+\noindent Definition: \texttt{(match (LexLeanCollections.listFold ((fun (found : Option (CRow)) (row : CRow) => (match found with | Option.some \_ => found | Option.none => (if (if (LexLeanRuntime.equal ((row).package) (package) : Bool) then (LexLeanRuntime.equal ((row).entry) (entry) : Bool) else false) then (Option.some (row) : Option (CRow)) else (Option.none : Option (CRow)))))) ((Option.none : Option (CRow))) ((st).rows) : Option (CRow)) with | Option.some row => (row).signature | Option.none => LexLeanBoot.LexiconLse.Lse.LSortProp)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{unfoldsConst}}
 \noindent Kind: \texttt{definition}.\par
@@ -201,14 +201,14 @@
 \noindent Parameters: \texttt{(left : Option (LexLeanBoot.LexiconLse.Lse)) (right : Option (LexLeanBoot.LexiconLse.Lse))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (LexLeanBoot.LexiconLse.Lse) (LexLeanBoot.LexiconLse.Lse)))}.\par
-\noindent Definition: \texttt{(match left with | Option.none => Option.none | Option.some l => (match right with | Option.none => Option.none | Option.some r => Option.some ((l, r))))}.\par
+\noindent Definition: \texttt{(match left with | Option.none => (Option.none : Option ((Prod (LexLeanBoot.LexiconLse.Lse) (LexLeanBoot.LexiconLse.Lse)))) | Option.some l => (match right with | Option.none => (Option.none : Option ((Prod (LexLeanBoot.LexiconLse.Lse) (LexLeanBoot.LexiconLse.Lse)))) | Option.some r => (Option.some ((l, r)) : Option ((Prod (LexLeanBoot.LexiconLse.Lse) (LexLeanBoot.LexiconLse.Lse))))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{zonk}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(fuel : Fuel) (metas : List ((Prod (ByteArray) (LexLeanBoot.LexiconLse.Lse)))) (expr : LexLeanBoot.LexiconLse.Lse)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (LexLeanBoot.LexiconLse.Lse)}.\par
-\noindent Definition: \texttt{(match fuel with | Fuel.FZ => Option.none | Fuel.FS f => (match expr with | LexLeanBoot.LexiconLse.Lse.LLocal name => (if isMeta (name) then (match solvedOf (metas) (name) with | Option.some solution => zonk (f) (metas) (solution) | Option.none => Option.some (LexLeanBoot.LexiconLse.Lse.LLocal (name))) else Option.some (LexLeanBoot.LexiconLse.Lse.LLocal (name))) | LexLeanBoot.LexiconLse.Lse.LApp g args => (match both (zonk (f) (metas) (g)) (zonk (f) (metas) (args)) with | Option.some zs => Option.some (LexLeanBoot.LexiconLse.Lse.LApp ((zs).1) ((zs).2)) | Option.none => Option.none) | LexLeanBoot.LexiconLse.Lse.LArg h t => (match both (zonk (f) (metas) (h)) (zonk (f) (metas) (t)) with | Option.some zs => Option.some (LexLeanBoot.LexiconLse.Lse.LArg ((zs).1) ((zs).2)) | Option.none => Option.none) | LexLeanBoot.LexiconLse.Lse.LPi bs body => (match both (zonk (f) (metas) (bs)) (zonk (f) (metas) (body)) with | Option.some zs => Option.some (LexLeanBoot.LexiconLse.Lse.LPi ((zs).1) ((zs).2)) | Option.none => Option.none) | LexLeanBoot.LexiconLse.Lse.LLam bs body => (match both (zonk (f) (metas) (bs)) (zonk (f) (metas) (body)) with | Option.some zs => Option.some (LexLeanBoot.LexiconLse.Lse.LLam ((zs).1) ((zs).2)) | Option.none => Option.none) | LexLeanBoot.LexiconLse.Lse.LBinder m n t r => (match both (zonk (f) (metas) (t)) (zonk (f) (metas) (r)) with | Option.some zs => Option.some (LexLeanBoot.LexiconLse.Lse.LBinder (m) (n) ((zs).1) ((zs).2)) | Option.none => Option.none) | LexLeanBoot.LexiconLse.Lse.LLet n t v body => (match both (zonk (f) (metas) (t)) (zonk (f) (metas) (v)) with | Option.some zs => (match zonk (f) (metas) (body) with | Option.some zbody => Option.some (LexLeanBoot.LexiconLse.Lse.LLet (n) ((zs).1) ((zs).2) (zbody)) | Option.none => Option.none) | Option.none => Option.none) | LexLeanBoot.LexiconLse.Lse.LSortProp => Option.some (LexLeanBoot.LexiconLse.Lse.LSortProp) | LexLeanBoot.LexiconLse.Lse.LSortType u => Option.some (LexLeanBoot.LexiconLse.Lse.LSortType (u)) | LexLeanBoot.LexiconLse.Lse.LConst p e us => Option.some (LexLeanBoot.LexiconLse.Lse.LConst (p) (e) (us)) | LexLeanBoot.LexiconLse.Lse.LNat digits => Option.some (LexLeanBoot.LexiconLse.Lse.LNat (digits)) | LexLeanBoot.LexiconLse.Lse.LNil => Option.some (LexLeanBoot.LexiconLse.Lse.LNil)))}.\par
+\noindent Definition: \texttt{(match fuel with | Fuel.FZ => (Option.none : Option (LexLeanBoot.LexiconLse.Lse)) | Fuel.FS f => (match expr with | LexLeanBoot.LexiconLse.Lse.LLocal name => (if isMeta (name) then (match solvedOf (metas) (name) with | Option.some solution => zonk (f) (metas) (solution) | Option.none => (Option.some (LexLeanBoot.LexiconLse.Lse.LLocal (name)) : Option (LexLeanBoot.LexiconLse.Lse))) else (Option.some (LexLeanBoot.LexiconLse.Lse.LLocal (name)) : Option (LexLeanBoot.LexiconLse.Lse))) | LexLeanBoot.LexiconLse.Lse.LApp g args => (match both (zonk (f) (metas) (g)) (zonk (f) (metas) (args)) with | Option.some zs => (Option.some (LexLeanBoot.LexiconLse.Lse.LApp ((zs).1) ((zs).2)) : Option (LexLeanBoot.LexiconLse.Lse)) | Option.none => (Option.none : Option (LexLeanBoot.LexiconLse.Lse))) | LexLeanBoot.LexiconLse.Lse.LArg h t => (match both (zonk (f) (metas) (h)) (zonk (f) (metas) (t)) with | Option.some zs => (Option.some (LexLeanBoot.LexiconLse.Lse.LArg ((zs).1) ((zs).2)) : Option (LexLeanBoot.LexiconLse.Lse)) | Option.none => (Option.none : Option (LexLeanBoot.LexiconLse.Lse))) | LexLeanBoot.LexiconLse.Lse.LPi bs body => (match both (zonk (f) (metas) (bs)) (zonk (f) (metas) (body)) with | Option.some zs => (Option.some (LexLeanBoot.LexiconLse.Lse.LPi ((zs).1) ((zs).2)) : Option (LexLeanBoot.LexiconLse.Lse)) | Option.none => (Option.none : Option (LexLeanBoot.LexiconLse.Lse))) | LexLeanBoot.LexiconLse.Lse.LLam bs body => (match both (zonk (f) (metas) (bs)) (zonk (f) (metas) (body)) with | Option.some zs => (Option.some (LexLeanBoot.LexiconLse.Lse.LLam ((zs).1) ((zs).2)) : Option (LexLeanBoot.LexiconLse.Lse)) | Option.none => (Option.none : Option (LexLeanBoot.LexiconLse.Lse))) | LexLeanBoot.LexiconLse.Lse.LBinder m n t r => (match both (zonk (f) (metas) (t)) (zonk (f) (metas) (r)) with | Option.some zs => (Option.some (LexLeanBoot.LexiconLse.Lse.LBinder (m) (n) ((zs).1) ((zs).2)) : Option (LexLeanBoot.LexiconLse.Lse)) | Option.none => (Option.none : Option (LexLeanBoot.LexiconLse.Lse))) | LexLeanBoot.LexiconLse.Lse.LLet n t v body => (match both (zonk (f) (metas) (t)) (zonk (f) (metas) (v)) with | Option.some zs => (match zonk (f) (metas) (body) with | Option.some zbody => (Option.some (LexLeanBoot.LexiconLse.Lse.LLet (n) ((zs).1) ((zs).2) (zbody)) : Option (LexLeanBoot.LexiconLse.Lse)) | Option.none => (Option.none : Option (LexLeanBoot.LexiconLse.Lse))) | Option.none => (Option.none : Option (LexLeanBoot.LexiconLse.Lse))) | LexLeanBoot.LexiconLse.Lse.LSortProp => (Option.some (LexLeanBoot.LexiconLse.Lse.LSortProp) : Option (LexLeanBoot.LexiconLse.Lse)) | LexLeanBoot.LexiconLse.Lse.LSortType u => (Option.some (LexLeanBoot.LexiconLse.Lse.LSortType (u)) : Option (LexLeanBoot.LexiconLse.Lse)) | LexLeanBoot.LexiconLse.Lse.LConst p e us => (Option.some (LexLeanBoot.LexiconLse.Lse.LConst (p) (e) (us)) : Option (LexLeanBoot.LexiconLse.Lse)) | LexLeanBoot.LexiconLse.Lse.LNat digits => (Option.some (LexLeanBoot.LexiconLse.Lse.LNat (digits)) : Option (LexLeanBoot.LexiconLse.Lse)) | LexLeanBoot.LexiconLse.Lse.LNil => (Option.some (LexLeanBoot.LexiconLse.Lse.LNil) : Option (LexLeanBoot.LexiconLse.Lse))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{zonkSt}}
 \noindent Kind: \texttt{definition}.\par
@@ -223,7 +223,7 @@
 \noindent Closure 1: binds \texttt{(acc, item)}, captures \texttt{()}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (List (ByteArray))}.\par
-\noindent Definition: \texttt{(match left with | Option.none => Option.none | Option.some l => (match right with | Option.none => Option.none | Option.some r => Option.some ((LexLeanCollections.listFold ((fun (acc : List (ByteArray)) (item : ByteArray) => (item :: acc))) (r) (l) : List (ByteArray)))))}.\par
+\noindent Definition: \texttt{(match left with | Option.none => (Option.none : Option (List (ByteArray))) | Option.some l => (match right with | Option.none => (Option.none : Option (List (ByteArray))) | Option.some r => (Option.some ((LexLeanCollections.listFold ((fun (acc : List (ByteArray)) (item : ByteArray) => (item :: acc))) (r) (l) : List (ByteArray))) : Option (List (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{boundIn}}
 \noindent Kind: \texttt{definition}.\par
@@ -239,7 +239,7 @@
 \noindent Parameters: \texttt{(fuel : Fuel) (expr : LexLeanBoot.LexiconLse.Lse) (bound : List (ByteArray))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (List (ByteArray))}.\par
-\noindent Definition: \texttt{(match fuel with | Fuel.FZ => Option.none | Fuel.FS f => (match expr with | LexLeanBoot.LexiconLse.Lse.LLocal name => (if boundIn (bound) (name) then Option.some (([] : List (ByteArray))) else Option.some ((name :: ([] : List (ByteArray))))) | LexLeanBoot.LexiconLse.Lse.LApp g args => unionOf (freeLocals (f) (g) (bound)) (freeLocals (f) (args) (bound)) | LexLeanBoot.LexiconLse.Lse.LArg h t => unionOf (freeLocals (f) (h) (bound)) (freeLocals (f) (t) (bound)) | LexLeanBoot.LexiconLse.Lse.LPi bs body => freeBinders (f) (bs) (bound) (body) | LexLeanBoot.LexiconLse.Lse.LLam bs body => freeBinders (f) (bs) (bound) (body) | LexLeanBoot.LexiconLse.Lse.LLet n t v body => unionOf (unionOf (freeLocals (f) (t) (bound)) (freeLocals (f) (v) (bound))) (freeLocals (f) (body) ((n :: bound))) | LexLeanBoot.LexiconLse.Lse.LSortProp => Option.some (([] : List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LSortType \_ => Option.some (([] : List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LConst \_ \_ \_ => Option.some (([] : List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LNat \_ => Option.some (([] : List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LNil => Option.some (([] : List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LBinder \_ \_ \_ \_ => Option.some (([] : List (ByteArray)))))}.\par
+\noindent Definition: \texttt{(match fuel with | Fuel.FZ => (Option.none : Option (List (ByteArray))) | Fuel.FS f => (match expr with | LexLeanBoot.LexiconLse.Lse.LLocal name => (if boundIn (bound) (name) then (Option.some (([] : List (ByteArray))) : Option (List (ByteArray))) else (Option.some ((name :: ([] : List (ByteArray)))) : Option (List (ByteArray)))) | LexLeanBoot.LexiconLse.Lse.LApp g args => unionOf (freeLocals (f) (g) (bound)) (freeLocals (f) (args) (bound)) | LexLeanBoot.LexiconLse.Lse.LArg h t => unionOf (freeLocals (f) (h) (bound)) (freeLocals (f) (t) (bound)) | LexLeanBoot.LexiconLse.Lse.LPi bs body => freeBinders (f) (bs) (bound) (body) | LexLeanBoot.LexiconLse.Lse.LLam bs body => freeBinders (f) (bs) (bound) (body) | LexLeanBoot.LexiconLse.Lse.LLet n t v body => unionOf (unionOf (freeLocals (f) (t) (bound)) (freeLocals (f) (v) (bound))) (freeLocals (f) (body) ((n :: bound))) | LexLeanBoot.LexiconLse.Lse.LSortProp => (Option.some (([] : List (ByteArray))) : Option (List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LSortType \_ => (Option.some (([] : List (ByteArray))) : Option (List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LConst \_ \_ \_ => (Option.some (([] : List (ByteArray))) : Option (List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LNat \_ => (Option.some (([] : List (ByteArray))) : Option (List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LNil => (Option.some (([] : List (ByteArray))) : Option (List (ByteArray))) | LexLeanBoot.LexiconLse.Lse.LBinder \_ \_ \_ \_ => (Option.some (([] : List (ByteArray))) : Option (List (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{freeBinders}}
 \noindent Kind: \texttt{definition}.\par
@@ -247,7 +247,7 @@
 \noindent Parameters: \texttt{(fuel : Fuel) (chain : LexLeanBoot.LexiconLse.Lse) (bound : List (ByteArray)) (body : LexLeanBoot.LexiconLse.Lse)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (List (ByteArray))}.\par
-\noindent Definition: \texttt{(match fuel with | Fuel.FZ => Option.none | Fuel.FS f => (match chain with | LexLeanBoot.LexiconLse.Lse.LBinder \_ n t r => unionOf (freeLocals (f) (t) (bound)) (freeBinders (f) (r) ((n :: bound)) (body)) | LexLeanBoot.LexiconLse.Lse.LNil => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LSortProp => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LSortType \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LConst \_ \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LLocal \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LApp \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LPi \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LLam \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LLet \_ \_ \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LNat \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LArg \_ \_ => freeLocals (f) (body) (bound)))}.\par
+\noindent Definition: \texttt{(match fuel with | Fuel.FZ => (Option.none : Option (List (ByteArray))) | Fuel.FS f => (match chain with | LexLeanBoot.LexiconLse.Lse.LBinder \_ n t r => unionOf (freeLocals (f) (t) (bound)) (freeBinders (f) (r) ((n :: bound)) (body)) | LexLeanBoot.LexiconLse.Lse.LNil => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LSortProp => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LSortType \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LConst \_ \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LLocal \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LApp \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LPi \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LLam \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LLet \_ \_ \_ \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LNat \_ => freeLocals (f) (body) (bound) | LexLeanBoot.LexiconLse.Lse.LArg \_ \_ => freeLocals (f) (body) (bound)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{flagOf}}
 \noindent Kind: \texttt{definition}.\par
@@ -367,14 +367,14 @@
 \noindent Parameters: \texttt{(st : Ck)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Ur}.\par
-\noindent Definition: \texttt{(\{ error := Option.none, ck := st \} : Ur)}.\par
+\noindent Definition: \texttt{(\{ error := (Option.none : Option (ByteArray)), ck := st \} : Ur)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{urFail}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(st : Ck) (message : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Ur}.\par
-\noindent Definition: \texttt{(\{ error := Option.some (message), ck := st \} : Ur)}.\par
+\noindent Definition: \texttt{(\{ error := (Option.some (message) : Option (ByteArray)), ck := st \} : Ur)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{unify}}
 \noindent Kind: \texttt{definition}.\par
@@ -421,14 +421,14 @@
 \noindent Parameters: \texttt{(ty : LexLeanBoot.LexiconLse.Lse) (st : Ck)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Ir}.\par
-\noindent Definition: \texttt{(\{ ty := ty, error := Option.none, ck := st \} : Ir)}.\par
+\noindent Definition: \texttt{(\{ ty := ty, error := (Option.none : Option (ByteArray)), ck := st \} : Ir)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{irFail}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(st : Ck) (message : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Ir}.\par
-\noindent Definition: \texttt{(\{ ty := LexLeanBoot.LexiconLse.Lse.LSortProp, error := Option.some (message), ck := st \} : Ir)}.\par
+\noindent Definition: \texttt{(\{ ty := LexLeanBoot.LexiconLse.Lse.LSortProp, error := (Option.some (message) : Option (ByteArray)), ck := st \} : Ir)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{irMeta}}
 \noindent Kind: \texttt{definition}.\par
@@ -443,7 +443,7 @@
 \noindent Closure 1: binds \texttt{(found, row)}, captures \texttt{(name)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (LexLeanBoot.LexiconLse.Lse)}.\par
-\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (LexLeanBoot.LexiconLse.Lse)) (row : (Prod (ByteArray) (LexLeanBoot.LexiconLse.Lse))) => (match found with | Option.some \_ => found | Option.none => (if (LexLeanRuntime.equal ((row).1) (name) : Bool) then Option.some ((row).2) else Option.none)))) (Option.none) (scope) : Option (LexLeanBoot.LexiconLse.Lse))}.\par
+\noindent Definition: \texttt{(LexLeanCollections.listFold ((fun (found : Option (LexLeanBoot.LexiconLse.Lse)) (row : (Prod (ByteArray) (LexLeanBoot.LexiconLse.Lse))) => (match found with | Option.some \_ => found | Option.none => (if (LexLeanRuntime.equal ((row).1) (name) : Bool) then (Option.some ((row).2) : Option (LexLeanBoot.LexiconLse.Lse)) else (Option.none : Option (LexLeanBoot.LexiconLse.Lse)))))) ((Option.none : Option (LexLeanBoot.LexiconLse.Lse))) (scope) : Option (LexLeanBoot.LexiconLse.Lse))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{plural}}
 \noindent Kind: \texttt{definition}.\par
@@ -528,7 +528,7 @@
 \noindent Parameters: \texttt{(fuel : Fuel) (st : Ck) (metas : List (ByteArray))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{(Prod (List (Option (LexLeanBoot.LexiconLse.Lse))) (Ck))}.\par
-\noindent Definition: \texttt{(match fuel with | Fuel.FZ => (([] : List (Option (LexLeanBoot.LexiconLse.Lse))), ckExhaust (st)) | Fuel.FS f => (match metas with | List.nil => (([] : List (Option (LexLeanBoot.LexiconLse.Lse))), st) | List.cons metaName more => (let solved : Sr := zonkSt (f) (st) (LexLeanBoot.LexiconLse.Lse.LLocal (metaName)); (let pending : (Prod (Bool) (Ck)) := hasUnsolved (f) ((solved).ck) ((solved).out); (let others : (Prod (List (Option (LexLeanBoot.LexiconLse.Lse))) (Ck)) := literalTypes (f) ((pending).2) (more); (((if flagOf (pending) then Option.none else Option.some ((solved).out)) :: (others).1), (others).2))))))}.\par
+\noindent Definition: \texttt{(match fuel with | Fuel.FZ => (([] : List (Option (LexLeanBoot.LexiconLse.Lse))), ckExhaust (st)) | Fuel.FS f => (match metas with | List.nil => (([] : List (Option (LexLeanBoot.LexiconLse.Lse))), st) | List.cons metaName more => (let solved : Sr := zonkSt (f) (st) (LexLeanBoot.LexiconLse.Lse.LLocal (metaName)); (let pending : (Prod (Bool) (Ck)) := hasUnsolved (f) ((solved).ck) ((solved).out); (let others : (Prod (List (Option (LexLeanBoot.LexiconLse.Lse))) (Ck)) := literalTypes (f) ((pending).2) (more); (((if flagOf (pending) then (Option.none : Option (LexLeanBoot.LexiconLse.Lse)) else (Option.some ((solved).out) : Option (LexLeanBoot.LexiconLse.Lse))) :: (others).1), (others).2))))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{typedCk}}
 \noindent Kind: \texttt{definition}.\par
@@ -542,7 +542,7 @@
 \noindent Parameters: \texttt{(fuel : Fuel) (st : Ck) (ty : LexLeanBoot.LexiconLse.Lse)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (ByteArray) (Checked)}.\par
-\noindent Definition: \texttt{(let zonked : Sr := zonkSt (fuel) (st) (ty); (let typed : (Prod (List (Option (LexLeanBoot.LexiconLse.Lse))) (Ck)) := literalTypes (fuel) ((zonked).ck) (LexLeanStd.Order.reverseList (ByteArray) ((st).literals)); (if (typedCk (typed)).exhausted then Except.error (lit ("the checker's bound on nesting is exhausted")) else Except.ok ((\{ ty := (zonked).out, literals := (typed).1 \} : Checked)))))}.\par
+\noindent Definition: \texttt{(let zonked : Sr := zonkSt (fuel) (st) (ty); (let typed : (Prod (List (Option (LexLeanBoot.LexiconLse.Lse))) (Ck)) := literalTypes (fuel) ((zonked).ck) (LexLeanStd.Order.reverseList (ByteArray) ((st).literals)); (if (typedCk (typed)).exhausted then (Except.error (lit ("the checker's bound on nesting is exhausted")) : Except (ByteArray) (Checked)) else (Except.ok ((\{ ty := (zonked).out, literals := (typed).1 \} : Checked)) : Except (ByteArray) (Checked)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{start}}
 \noindent Kind: \texttt{definition}.\par
@@ -556,7 +556,7 @@
 \noindent Parameters: \texttt{(fuel : Fuel) (result : Ir)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Except (ByteArray) (Checked)}.\par
-\noindent Definition: \texttt{(if ((result).ck).exhausted then Except.error (lit ("the checker's bound on nesting is exhausted")) else (match (result).error with | Option.some message => Except.error (message) | Option.none => finish (fuel) ((result).ck) ((result).ty)))}.\par
+\noindent Definition: \texttt{(if ((result).ck).exhausted then (Except.error (lit ("the checker's bound on nesting is exhausted")) : Except (ByteArray) (Checked)) else (match (result).error with | Option.some message => (Except.error (message) : Except (ByteArray) (Checked)) | Option.none => finish (fuel) ((result).ck) ((result).ty)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{checkSignature}}
 \noindent Kind: \texttt{definition}.\par

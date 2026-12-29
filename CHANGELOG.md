@@ -18,6 +18,108 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
+  §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
+  with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or
+  Bun loads a projected `src/index.js` with no build step. It is projected uncertified, as `ts-std`
+  is: `production build` refuses it with `LLC0203`. Node.js runs every committed calculus fixture to
+  the interpreter's outcome, the production example's theorems, and the argument refusals.
+- A browser app is a `js-std` root of the type `Option S -> View::Event -> S * List View::Request`
+  over the new standard-library module `LexLeanStd.View` (§17.22, `CL-57`). Its package carries
+  `src/browser.js`, one runner stated line by line in `language/js-1.2/JsBrowser.lex.tex`: it keeps
+  the state, patches the page from each `render`, feeds DOM events back as `handler`, and carries out
+  `post`, `accept`, `listen`, `broadcast` and `log`. It decides nothing; the app is its step.
+- `serve` keeps the bodies of its most recent answers and gives them again for the same question
+  while everything the answer read holds, so a save that changes nothing computes no facet again
+  (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.
+- A release cut lands again (#673). `cut.yml` waits for the gate on, merges and tags the head
+  `regenerate.yml` delivered, read as `needs.regenerate.outputs.head`; but a called workflow
+  passes on only the outputs it declares, and `regenerate.yml` declared none, so `head` was empty
+  and every cut stopped after its regeneration (cut run 47109735950 for `v0.4.6`). The delivery
+  step now has an `id`, the `deliver` job maps its `head`, and `on.workflow_call.outputs`
+  declares it. `test_cut_land.py` traces every output a workflow reads from a called local
+  workflow to the step that writes it and refuses a missing link.
+
+- `serve` resumes a kept check that no longer holds after the longest unchanged prefix of its module
+  order: an edit links again only the modules from the first one changed onward, their shared state
+  restored as the kept check left it (`CL-40`, §23.4). Answers are unchanged byte for byte; `timing`
+  rows add `modules_checked`.
+- `lexlean fmt --stdout` and `lexlean build --stdout [--kind <KIND>]...` print what `fmt` and `build`
+  write and write nothing, for a host whose files are read-only (`CL-31`, `CL-32`, §23.4, #669).
+  `fmt --stdout` prints the canonical `lexlean/formatted-source/1` document: each module's canonical
+  text, its κ-label, and whether the file already holds it, proved to preserve linked IR as `fmt`
+  proves it, by checking the project with the text in place of the file instead of in a scratch copy.
+  `build --stdout` prints the canonical `lexlean/build-files/1` document: the output rows of the
+  build manifest, each with the text `build` publishes at that path, so a module's
+  `declarations/<Module>.json` and `maps/<Module>.map.json` are `--kind declarations --kind map`.
+  Neither takes the lock, so both run in the `wasm32-wasip1` build, where `fmt` and `build` are
+  refused.
+- The global option `--explain-diagnostics` adds `explanations` to a JSON command result: one member
+  for each distinct diagnostic code the result reports, holding the text `lexlean explain` prints
+  for it, so a caller that repairs a model from a `check` result needs no second call per code
+  (`CL-33`, §20.6, #665). Nothing else in the result changes, a result without the option is
+  byte for byte what it was, and human mode ignores the option.
+- `lexlean lexicon [--entry <ID>]... [--search <TEXT>]` reads and searches the project's lexicon
+  (`CL-34`, §23.4, #667). It prints the canonical `lexlean/lexicon-entries/1` document: the packages
+  the lock pins with their κ-labels, and each selected entry with its category, frame, signature,
+  and surface forms. The vocabulary is closed and a guessed form is refused, so a caller can now ask
+  what exists. No module is checked, no lock is taken and nothing is written, so it runs in the
+  `wasm32-wasip1` build.
+- `serve` keeps the check of a project and selection across requests and uses it again only while every
+  file it read holds the same κ-label, every path it looked for is unchanged, the source roots list the
+  same modules and the loaded project is the same (`CL-38`, §23.4). A save that changes nothing then
+  makes no check; answers are unchanged byte for byte, and `elaborations` counts the checks an answer
+  is computed from, kept or made.
+- A model's media from its router: `lexlean production run --root <ROOT> --argument <HEX|@PATH>...`
+  runs a production root on `Bytes` arguments with the reference interpreter (§17.14) and writes
+  the bytes it returns, certifying nothing (`CL-39`, §24.7); `serve` answers every media type it does
+  not offer itself with the generator at `params.generator` run on `params.seed`, the body byte for
+  byte `production run`'s stdout (`body`, or `body_hex` for bytes that are not UTF-8) under the
+  κ-label of the bytes, spec `lexlean/generated/1`, and with no media types adds the router's own
+  list as `text/vnd.lexlean.generator-facets` (§23.4). `timing` reports the interpreter's steps. A
+  run gets a thread with a 4 GiB reserved stack where the host has threads, since the interpreter
+  recurses on the host stack.
+- The reference interpreter (§17.14) keeps its own stack and conses in constant work: a run's depth
+  is bounded by its fuel and memory, not the host's stack, so a generator that recurses once per seed
+  byte runs in a browser worker at any seed its fuel allows, and a list walk is linear in time as it is
+  in steps. Every outcome and step count is unchanged: all `compiler/fixtures` programs, at their
+  stated arguments and on 130,320 seeded random runs, give byte-identical outcomes before and after.
+- `serve` answers the projection: `application/vnd.lexlean.production-projection+json`, whose body is
+  byte for byte what `production project --request` prints for the request object held inline at
+  `params.request` (`CL-37`, §23.4). The facets of one request now share one check of the project, so
+  diagnostics and projection together report `elaborations` 1; `timing: true` adds each facet's time
+  outside every label. A request the project cannot meet is a refused facet stating the projection's
+  own command result.
+- `lexlean production project --request <REQUEST>` and `lexlean::api::production::project` render
+  the packages a request names and certify nothing (`CL-29`, §24.7). The answer is the canonical
+  `lexlean/production-projection/1` document: `certified` false, the project's source and semantic
+  IDs, and each package file with its length, its κ-label and its text, byte for byte the file
+  `production build` publishes for the same request. No Lean runs, no evidence is read, no lock is
+  taken and nothing is written; a build without `production-data` answers it. `build` and `project`
+  share one function for everything up to the rendered packages. The runtime reader's decoder runs
+  on the caller's stack where a thread cannot be had, and a WASI build no longer sets a store
+  entry's time, so the module imports no `fd_filestat_set_times`.
+- `lexlean serve` and `lexlean::cli::serve` answer requests in one process, for a host that keeps
+  the compiler loaded (`CL-30`, `CL-35`, `CL-36`, §23.4). A request is one line, a
+  `lexlean/serve-request/1` object naming files by κ-label, the media types wanted, parameters and
+  an id; the answer is one canonical `lexlean/serve-answer/1` line with a facet for each media type
+  (`body`, its `kappa`, the `spec` it states). The facets are the command result of `check`, the
+  semantic snapshot and the Lean modules, each byte for byte the stdout of its command; an empty
+  list of media types lists them. `request` is the label of the question: the compiler, the media
+  types, the parameters, and the κ-label of every file the compiler read, recorded as it reads
+  (`observe`), so a file it does not read changes nothing, and a file whose bytes are not the label
+  named is reported by path with the label given and the label found. Nothing of a project is kept
+  between requests. It takes no lock and writes nothing, and it runs in the `wasm32-wasip1` build,
+  with or without `production-data`: there `main` returns instead of calling `proc_exit` and the
+  module exports `__main_void`, so a host that cannot wait on stdin enters one instance once for
+  each request.
+- A core module 2 row's `eqn_info` is checked against the row it belongs to, not only for
+  range (#552): its group names the row, its type is the row's type (compared as a term, up to a
+  `let` the constant writes as a `have`), and its universe parameters are the row's, as the pinned
+  Lean's `Structural.registerEqnsInfo` records it. A record left on other in-range nodes was
+  accepted and refused only by Lean's equation generation at certification; it is now refused at
+  link (`LLI9001`). Its value is still checked for range only: a recursive call made only inside a
+  proof leaves the recorded value naming no definition of its group.
 - `production build` releases each certificate once it is staged (`Certificate::released`): the
   program, crate and notation records are written before Lean starts, certificates move into the
   stage instead of being cloned, and each keeps only what the audit reads (its module, theorems,
@@ -36,6 +138,29 @@ and Unreleased holds what has landed since.
   std differential (`RB-20`). The preservation library's `RustCorr`, `RustLemmas`, and `Primitives`
   modules gain the cases of the new constructors; the compiler-semantics ID moves, and the records
   bound to it are regenerated.
+- Conversions of a `Nat` in language 1.2 (#652, `SM-45`):
+  `to_int` takes a `Nat` to the `Int` it denotes, rendered as `Int.ofNat`, and
+  `checked_convert` takes a `Nat` to `Option` of a fixed-width type, rendered as the runtime's
+  existing checked conversion of that `Int`. This is a range check on the mathematical value,
+  never a reinterpretation of bits, and adds no runtime declaration or axiom. Production
+  refuses both (`LLT4005`): production `Nat` is 64-bit unsigned and `Int` 64-bit signed.
+  Language 1.1 refuses both (`LLT4001`). Every other conversion is unchanged. `semantic_ir`
+  moves from 17 to 18 and `lean_backend` from 23 to 24, so the language-1.2
+  compiler-semantics ID moves.
+- Every string has one canonical notation, NFC and free of the scalars §12.1 forbids (`AU-15`,
+  #653): `quote` writes the scalars of the new escape set `language/notation-1.2.toml` (what §12.1
+  forbids, and every scalar whose Unicode 17.0.0 NFC quick check is not Yes or whose canonical
+  combining class is not zero) as `\uhhhh`, or as the new `\Uhhhhhhhh` beyond the Basic
+  Multilingual Plane, and the reader takes `\U` with exactly eight digits, refusing a surrogate or
+  a value beyond U+10FFFF with `LLP2001`. The escape set is a file of the language-1.2
+  compiler-semantics tree, so the language-1.2 ID moves; the certified bootstrap roots `lexText`
+  and `quoteText` (`BS-22`) implement the same contract over the same set. A reader of language
+  1.2 from before this release (v0.4.3) refuses `\U` with `LLP2001`. Canonical JSON is unchanged.
+- `fmt` and `migrate` never change the value of a string (`LX-02`, #653): a source whose NFC
+  normalization would rewrite a scalar inside a quoted string of a module payload (a notation or
+  data-form string) is refused with `LLL1003` at that string, its help naming the `\u` and `\U`
+  escapes; prose still folds. Before, `fmt` normalized before it computed the IR it compared, so
+  it rewrote such a string (raw U+F900 to U+8C48) unseen.
 - `just relock-identity` writes what a moved compiler-semantics ID moves: it writes the Rust
   backend records of `language/semantics-1.2.toml` (`cargo xtask semantics-records --write`,
   new), builds the compiler, keeps each relocked `lexlean.lock` whose only change is its `compiler_semantics`

@@ -126,6 +126,11 @@ setup() {
   # The classifier forward.yml asks, as the next line's head commits it.
   mkdir -p .github docs
   cp "$here/../ci-impact.sh" .github/ci-impact.sh
+  # The classifier names documentation only by the inventory the baseline
+  # commits (#598), and an absent inventory is `full`; so the fixture commits
+  # one that classes its README and guide as the real inventory does.
+  printf 'readme\tREADME.md\tfixture\nguide\tdocs/guide.md\tfixture\n' \
+    >.github/documentation-inventory.tsv
   printf '# Base\n' >README.md
   printf '# Guide\n' >docs/guide.md
   commit_all base
