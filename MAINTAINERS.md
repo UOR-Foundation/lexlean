@@ -8,8 +8,8 @@ It does not create or claim GitHub/Discord permissions.
 
 ## Ownership and appointments
 
-- Current default branch `.github/CODEOWNERS`: **ABSENT** on inspection
-  (checked again on 2026-12-29).
+- [.github/CODEOWNERS](.github/CODEOWNERS), added on 2026-12-29, requests review
+  from @afflom.
 - Repository owners: [GOVERNANCE.md](GOVERNANCE.md) records Alex (@afflom)
   as primary and Kevin (@Knapp-Kevin) as secondary, by the owner direction
   of 2026-12-15. This directory adds no evidence of its own.
