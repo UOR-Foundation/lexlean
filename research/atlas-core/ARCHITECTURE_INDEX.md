@@ -1,6 +1,6 @@
 # Architecture index
 
-The single canonical architecture owner register is [Owner register](docs/README.md).
+The single canonical architecture owner register is [Owner register](../../docs/README.md).
 
 Read accepted ADRs and versioned contracts from that register. Architecture
 changes and supersessions require owner acceptance and revalidation; a

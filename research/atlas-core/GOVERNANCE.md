@@ -1,5 +1,9 @@
 # Repository governance
 
+This folder is part of UOR-Foundation/lexlean, and the root
+[governance](../../GOVERNANCE.md) applies to it. The sections below are the
+record of the imported project as it was before the fold.
+
 ## Roles
 The accountable owner and maintainer decision authority are NOT_ESTABLISHED.
 
