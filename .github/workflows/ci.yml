@@ -324,11 +324,7 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: bash .github/retry.sh rustup toolchain install
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       - name: Reserve bounded overflow memory for the export
         run: |
           set -euo pipefail
@@ -452,11 +448,7 @@ jobs:
         with:
           tool: just,cargo-deny
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       - name: Reserve bounded overflow memory for native Atlas
         run: |
           set -euo pipefail
@@ -635,11 +627,7 @@ jobs:
         with:
           tool: just,cargo-deny
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       - name: Reserve bounded overflow memory for native Atlas
         run: |
           set -euo pipefail
@@ -774,11 +762,7 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: bash .github/retry.sh rustup toolchain install
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # The one build of the gate's executable: every other Atlas job of the
       # run takes it from the artifact rather than building it again, so a
       # shard that waits on another pays the Lean toolchain and not a second
@@ -869,11 +853,7 @@ jobs:
           row: ${{ toJSON(matrix) }}
           job-index: ${{ strategy.job-index }}
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # What the jobs of this run before this one wrote: the gate's executable
       # and every shard's output so far, each under the name it was uploaded
       # with. The verifier reads the shards this one needs and no other.
@@ -973,11 +953,7 @@ jobs:
           row: ${{ toJSON(matrix) }}
           job-index: ${{ strategy.job-index }}
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # What the jobs of this run before this one wrote: the gate's executable
       # and every shard's output so far, each under the name it was uploaded
       # with. The verifier reads the shards this one needs and no other.
@@ -1077,11 +1053,7 @@ jobs:
           row: ${{ toJSON(matrix) }}
           job-index: ${{ strategy.job-index }}
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # What the jobs of this run before this one wrote: the gate's executable
       # and every shard's output so far, each under the name it was uploaded
       # with. The verifier reads the shards this one needs and no other.
@@ -1181,11 +1153,7 @@ jobs:
           row: ${{ toJSON(matrix) }}
           job-index: ${{ strategy.job-index }}
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # What the jobs of this run before this one wrote: the gate's executable
       # and every shard's output so far, each under the name it was uploaded
       # with. The verifier reads the shards this one needs and no other.
@@ -1285,11 +1253,7 @@ jobs:
           row: ${{ toJSON(matrix) }}
           job-index: ${{ strategy.job-index }}
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # What the jobs of this run before this one wrote: the gate's executable
       # and every shard's output so far, each under the name it was uploaded
       # with. The verifier reads the shards this one needs and no other.
@@ -1390,11 +1354,7 @@ jobs:
           row: ${{ toJSON(matrix) }}
           job-index: ${{ strategy.job-index }}
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # What the jobs of this run before this one wrote: the gate's executable
       # and every shard's output so far, each under the name it was uploaded
       # with. The verifier reads the shards this one needs and no other.
@@ -1495,11 +1455,7 @@ jobs:
           row: ${{ toJSON(matrix) }}
           job-index: ${{ strategy.job-index }}
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       # What the jobs of this run before this one wrote: the gate's executable
       # and every shard's output so far, each under the name it was uploaded
       # with. The verifier reads the shards this one needs and no other.
