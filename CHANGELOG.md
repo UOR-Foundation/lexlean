@@ -17,6 +17,9 @@ workspace carried at those versions without a tag.
 
 ## Unreleased
 
+- The conformance harnesses give rustc a 256 MiB stack, up from 64 MiB: on the macOS 15.8.3 Intel
+  runner image rustc stopped with SIGBUS deep in its parser's recursion on the generated harnesses of
+  `BS-38`, `BS-39` and `SL-05`, so the Intel lanes failed. No output changes.
 - Update `serde`, `serde_core` and `serde_derive` to 1.0.230 so the offline
   downstream consumer in `SM-16` can resolve a non-yanked release. Align
   `serde_json` with the 1.0.157 version on the release branches.
