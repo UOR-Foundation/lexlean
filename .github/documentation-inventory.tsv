@@ -13,6 +13,7 @@
 #                                          added or deleted under the controls
 #                                          of SPEC.md §9.4
 #   logo       the two logos               documentation route, in place
+#   banner     canonical README artwork (PNG/WebP); full gate only
 #   generated  written from spec/src                         the full gate
 #   contract   normative or evidence: AGENTS.md, VERIFICATION.md
 #   release    read by the cut and the release
@@ -43,6 +44,8 @@ generated	SPEC.md	written from spec/src by validate-model --write (NS-02, NS-05)
 contract	VERIFICATION.md	the evidence and falsifiability record cases and the release stage read; audit-source-authority, audit-deferral
 logo	assets/lexlean-logo.png	honesty: audit-documentation (README.md's image resolves, DOCUMENTATION_IMAGES holds its type); documentation: RP-03; not packaged
 logo	assets/lexlean-logo.svg	honesty: audit-documentation (README.md's image resolves, DOCUMENTATION_IMAGES holds its type); documentation: RP-03; not packaged
+banner	assets/readme-banner.png	README.md picture fallback; inventory checker validates committed PNG signature; full gate only
+banner	assets/readme-banner.webp	README.md picture source; inventory checker validates committed WebP RIFF header; full gate only
 fixture	bootstrap/PERFORMANCE.md	the bootstrap project's documentation; bootstrap cases read it (packages.rs, perf.rs); audit-errors scans its Markdown
 fixture	bootstrap/README.md	the bootstrap project's documentation; bootstrap cases read it (packages.rs, perf.rs); audit-errors scans its Markdown
 fixture	bootstrap/expected/verify/audit/output.txt	a committed verification oracle (expected/verify) the examples recipe and check-golden compare

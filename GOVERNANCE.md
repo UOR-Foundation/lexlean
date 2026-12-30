@@ -1,7 +1,7 @@
 # Repository governance
 
-Status: proposed local alignment; no new approval authority or policy
-amendment is established by this record.
+Status: repository-local owner designation recorded; protected adoption of
+this candidate and effective provider authority remain to be verified.
 
 ## Governing authority
 
@@ -20,10 +20,16 @@ do not silently override either.
 ## Local decisions and accountability
 
 The [canonical architecture index](ARCHITECTURE_INDEX.md) leads to the single
-owner register and recovered decision evidence. Scoped owner appointments,
-local amendment and exception authority remain NOT_ESTABLISHED. A reviewer
-assignment, GitHub permission, successful check or recovered ADR is not a
-grant of decision authority. Preserve existing accepted decisions and their
+owner register and recovered decision evidence. The [owner direction](https://github.com/UOR-Foundation/lexlean/issues/530#issuecomment-7737006291)
+records Alex (@afflom) as primary repository owner and Kevin (@Knapp-Kevin)
+as secondary repository owner, following the Template ownership pattern.
+Repository-local amendment and review routing follows that designation;
+scoped technical-domain appointments remain unestablished. Neither owner
+may independently approve their own change. Existing independent exact-revision
+admission, qualification and release controls remain mandatory. This record
+neither grants provider privileges nor establishes a specific exception.
+A reviewer assignment, GitHub permission, successful check or recovered ADR
+alone is not a grant of decision authority. Preserve existing accepted decisions and their
 scope; new architectural changes require the authority that governs them.
 
 The [Foundation alignment record](docs/architecture/foundation-governance-alignment.md)
@@ -34,6 +40,7 @@ until independently reviewed and activated by authorized maintainers.
 
 ## Amendment and escalation
 
-The accountable local owner must confirm scoped decision and exception
-authority. Conflicts with Foundation policy require organization-owner
+Route local decisions and amendments through the primary or secondary owner
+within the recorded scope. Specific exceptions require their own authorization;
+no joint-approval threshold is introduced. Conflicts with Foundation policy require organization-owner
 resolution. Report suspected security vulnerabilities through [SECURITY.md](SECURITY.md).

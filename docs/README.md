@@ -5,10 +5,12 @@ revision-bound contracts here, never grant approvals through index prose.
 
 ## Architecture owner register
 
-These are proposed scopes recovered from the current source tree, not accepted
-owner assignments. CODEOWNERS identifies @afflom for review visibility but does
-not establish scoped decision authority. Coverage is NOT_ESTABLISHED pending
-owner confirmation. SPEC.md remains the normative implementation contract.
+Repository-local ownership: primary @afflom; secondary @Knapp-Kevin, per
+[owner direction](https://github.com/UOR-Foundation/lexlean/issues/530#issuecomment-7737006291). See [governance](../GOVERNANCE.md)
+for amendment and independent-review routing. These are proposed technical
+scopes recovered from the current source tree, not separate scoped domain
+appointments. Coverage remains NOT_ESTABLISHED pending domain confirmation.
+SPEC.md remains the normative implementation contract.
 
 | Domain | Owner | Status | Paths | Record |
 | --- | --- | --- | --- | --- |

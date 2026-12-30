@@ -129,6 +129,16 @@ def baseline(repo: Repo) -> None:
     repo.write("xtask/src/audit.rs", AUDIT_RS)
 
 
+def add_banners(repo: Repo) -> None:
+    repo.write("assets/readme-banner.png", b"\x89PNG\r\n\x1a\n")
+    # A synthetic RIFF envelope, not a decoded image fixture.
+    repo.write("assets/readme-banner.webp", b"RIFF\x0e\x00\x00\x00WEBPVP8L\x02\x00\x00\x00xx")
+    repo.write(".github/documentation-inventory.tsv", inventory(ROWS + [
+        ("banner", "assets/readme-banner.png"),
+        ("banner", "assets/readme-banner.webp"),
+    ]))
+
+
 class Classes(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
@@ -161,6 +171,12 @@ class Classes(unittest.TestCase):
     def test_logo_only(self):
         self.assert_docs(lambda r: r.write("assets/lexlean-logo.svg", "<svg>2</svg>\n"), "the SVG logo in place")
         self.assert_docs(lambda r: r.write("assets/lexlean-logo.png", b"\x89PNG\r\n\x1a\n2"), "the PNG logo in place")
+
+    def test_banner_assets_always_take_full_gate(self):
+        self.assert_full(add_banners, "status A", "new canonical artwork")
+        parent = self.candidate(add_banners)
+        edit = self.repo.commit_on(parent, lambda r: r.write("assets/readme-banner.png", b"\x89PNG\r\n\x1a\n2"))
+        self.assertTrue(self.repo.classify(parent, edit).startswith("full\t"))
 
     def test_added_guide_with_its_row(self):
         def change(r: Repo) -> None:
@@ -447,6 +463,36 @@ class Inventory(unittest.TestCase):
                      "crates/x/CHANGELOG", "notes/guide.rst", "docs/data.json"):
             self.refused(lambda r, name=name: r.write(name, "text\n"), "the inventory does not class it", name)
 
+    def test_canonical_banner_pair_and_type(self):
+        complete = self.repo.commit_on(self.base, add_banners)
+        result = self.repo.check(complete)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for path, data, problem in (
+            ("assets/readme-banner.png", b"GIF89a", "PNG signature"),
+            ("assets/readme-banner.webp", b"GIF89a", "WebP RIFF header"),
+            ("assets/readme-banner.webp", b"RIFF\x0e\x00\x00\x00WEBPVP8L\xff\xff\xff\xffxx", "WebP first chunk length"),
+        ):
+            head = self.repo.commit_on(complete, lambda r, path=path, data=data: r.write(path, data))
+            checked = self.repo.check(head)
+            self.assertNotEqual(checked.returncode, 0)
+            self.assertIn(problem, checked.stderr)
+        missing = self.repo.commit_on(complete, lambda r: r.remove("assets/readme-banner.webp"))
+        checked = self.repo.check(missing)
+        self.assertNotEqual(checked.returncode, 0)
+        self.assertIn("canonical banner requires regular mode 100644", checked.stderr)
+
+    def test_canonical_banner_cannot_be_misclassified(self):
+        def change(r: Repo) -> None:
+            add_banners(r)
+            p = ".github/documentation-inventory.tsv"
+            r.write(p, (r.root / p).read_text().replace("banner\tassets/readme-banner.png", "fixture\tassets/readme-banner.png"))
+        self.refused(change, "canonical banner requires full-gate banner class", "misclassified banner")
+
+    def test_banner_class_rejects_other_paths(self):
+        self.refused(lambda r: r.write(".github/documentation-inventory.tsv",
+                     inventory(ROWS + [("banner", "src/lib.rs")])),
+                     "does not fit the full-gate banner class", "code classed as a banner")
+
     def test_rows_name_tracked_paths(self):
         self.refused(lambda r: r.write(".github/documentation-inventory.tsv", inventory(ROWS + [("guide", "docs/gone.md")])),
                      "docs/gone.md: classed `guide`, and the commit does not track it", "a row of no path")
@@ -502,7 +548,7 @@ class Inventory(unittest.TestCase):
     def test_the_two_encodings_of_the_classes_agree(self):
         paths = ["README.md", "docs/README.md", "docs/a.md", "docs/a/b.md", "docs.md", "mydocs/a.md", "docs/a.txt",
                  "assets/lexlean-logo.png", "assets/lexlean-logo.svg", "assets/other.png", "README.md.bak", "src/README.md"]
-        for klass in inventory_check.DOCUMENTATION_CLASSES + ("fixture", "ci"):
+        for klass in inventory_check.DOCUMENTATION_CLASSES + ("fixture", "ci", "banner"):
             for path in paths:
                 shell = subprocess.run(
                     ["bash", "-c", 'source "$1"; documentation_class "$2" "$3"', "-", str(CLASSIFIER), klass, path],
