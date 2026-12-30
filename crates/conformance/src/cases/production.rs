@@ -589,6 +589,8 @@ pub fn run(id: &str) {
         "PD-10" => host_effects(),
         // §17.13, §17.24: the ts-std row and its descriptor.
         "PD-11" => super::imperative_core::ts_std_registry(),
+        // §17.13, §24.7: the js-std target row and descriptor.
+        "PD-16" => super::js_std::registry(),
         "PD-01" => {
             let registry = registry().expect("the embedded production registry parses");
             // Every key the analysis can produce has exactly one row, and
@@ -691,7 +693,12 @@ pub fn run(id: &str) {
                 .collect();
             assert_eq!(
                 targets,
-                [("rust-core", false), ("rust-std", true), ("ts-std", true)]
+                [
+                    ("js-std", true),
+                    ("rust-core", false),
+                    ("rust-std", true),
+                    ("ts-std", true)
+                ]
             );
             assert!(registry
                 .targets
@@ -741,7 +748,7 @@ pub fn run(id: &str) {
                 let production = &support::schema(schema)["$defs"][definition]["properties"];
                 assert_eq!(
                     strings(&production["targets"]["items"]["enum"]),
-                    ["rust-core", "rust-std", "ts-std"]
+                    ["js-std", "rust-core", "rust-std", "ts-std"]
                 );
                 assert_eq!(
                     strings(&production["effects"]["items"]["enum"]),
