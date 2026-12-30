@@ -18,6 +18,10 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `verify` compiles the preservation environment and the certificates as one stage in the frontiers
+  of their imports, up to `LEXLEAN_VERIFY_WIDTH` processes at a time within the memory budget, each
+  certificate's `leanchecker` replay in its compilation's slot (§22.11 item 6, ported from #558).
+  The published directory is the one width 1 publishes, byte for byte.
 - `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
   §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
   with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or
