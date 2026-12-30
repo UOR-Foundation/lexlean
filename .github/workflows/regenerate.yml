@@ -86,11 +86,7 @@ jobs:
           tool: just
       # A lock records the Lean toolchain the project resolves.
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       - name: Relock and repin the moved identity
         run: just relock-identity
       - name: Capture what it wrote
@@ -156,11 +152,7 @@ jobs:
         with:
           tool: just
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       - name: Reserve bounded overflow memory for the proofs
         run: |
           set -euo pipefail
@@ -284,11 +276,7 @@ jobs:
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
       - name: Install elan and the pinned Lean toolchain
-        run: |
-          set -euo pipefail
-          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+        uses: ./.github/actions/setup-lean
       - name: Reserve bounded overflow memory for the proofs
         run: |
           set -euo pipefail

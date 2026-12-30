@@ -1,0 +1,15 @@
+name: Install elan and the pinned Lean toolchain
+description: >-
+  Installs elan without a default toolchain, adds it to GITHUB_PATH, and
+  installs the exact Lean toolchain pinned in lean-toolchain using .github/retry.sh.
+  No caching (SPEC.md §9.4).
+runs:
+  using: composite
+  steps:
+    - name: Install elan and the pinned Lean toolchain
+      shell: bash
+      run: |
+        set -euo pipefail
+        bash .github/retry.sh bash -euo pipefail -c 'curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none'
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+        bash .github/retry.sh "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
