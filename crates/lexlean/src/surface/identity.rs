@@ -41,15 +41,21 @@ pub fn data_form(path: &str, bytes: &[u8]) -> Option<Vec<u8>> {
         .kind
         .data_text(&text[found.body.0..found.body.1], spec)
         .ok()?;
-    Some(
-        format!(
-            "{}\n{}{{{module}}}\n{}",
-            &text[..found.body.0],
-            found.kind.control,
-            &text[found.body.1..]
-        )
-        .into_bytes(),
-    )
+    // Written once at its length: a module of the embedded tree is tens of
+    // megabytes as data.
+    let (before, after) = (&text[..found.body.0], &text[found.body.1..]);
+    let mut data = String::with_capacity(
+        before.len() + found.kind.control.len() + module.len() + after.len() + 4,
+    );
+    data.push_str(before);
+    data.push('\n');
+    data.push_str(found.kind.control);
+    data.push('{');
+    data.push_str(&module);
+    drop(module);
+    data.push_str("}\n");
+    data.push_str(after);
+    Some(data.into_bytes())
 }
 
 #[cfg(test)]
