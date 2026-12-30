@@ -108,6 +108,42 @@ first release satisfying the complete specification, so a `0.1.0` tag does not
 claim the §30 release criterion — `cargo xtask release-check` reads that
 criterion and says exactly which parts of it do not hold.
 
+### Development profiles for Rust consumers
+
+The packaged `lexlean` crate uses the certified BLAKE3 implementation for its
+content identities. As of 0.4.4, hashing is inside the crate and its build
+script, not a separate dependency that can be optimized on its own. Verification
+hashes the executable and its Lean artifacts, so an unoptimized consumer can
+spend much of a verification run hashing.
+
+Copy the relevant settings from LexLean's workspace to the **root**
+`Cargo.toml` of the consuming workspace (not to a dependency manifest):
+
+```toml
+[profile.dev.package.lexlean]
+opt-level = 1
+
+[profile.dev.build-override]
+opt-level = 3
+
+[profile.release.build-override]
+opt-level = 3
+```
+
+The normal test profile inherits dev settings unless overridden. The package
+override optimizes LexLean itself; the build-override tables cover build-time
+code where a more specific package override does not take precedence. See the
+[Cargo profile reference](https://doc.rust-lang.org/cargo/reference/profiles.html#overrides)
+for precedence. These are compilation settings, not changes to verification
+policy or the computed digest.
+
+The [consumer report](https://github.com/UOR-Foundation/lexlean/issues/749)
+measured about 3.7–3.8 MiB/s for unoptimized hashing on one Windows host, and
+28–34 s versus 80 s to compile LexLean at optimization levels 0 and 1.
+These measurements illustrate the tradeoff, not universal timings or a
+measured optimized hashing rate. Measure cold build time and repeated
+verification in your own workspace before choosing a stronger override.
+
 ## The literal example
 
 [examples/nat-add-zero/src/Main.lex.tex](examples/nat-add-zero/src/Main.lex.tex) is the complete SPEC.md §29 document:
