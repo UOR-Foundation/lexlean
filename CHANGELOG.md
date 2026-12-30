@@ -29,6 +29,9 @@ and Unreleased holds what has landed since.
   `src/browser.js`, one runner stated line by line in `language/js-1.2/JsBrowser.lex.tex`: it keeps
   the state, patches the page from each `render`, feeds DOM events back as `handler`, and carries out
   `post`, `accept`, `listen`, `broadcast` and `log`. It decides nothing; the app is its step.
+- `production project` answers `js-std` with the same bytes from the native executable and from
+  the one built for `wasm32-wasip1` (`CL-58`, §8.4, §17.24): a host that believes a projection only
+  on a matching label can project in either place.
 - `serve` keeps the bodies of its most recent answers and gives them again for the same question
   while everything the answer read holds, so a save that changes nothing computes no facet again
   (`CL-48`, §23.4). Answers are unchanged byte for byte; `timing` rows add `kept`.

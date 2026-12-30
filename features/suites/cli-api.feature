@@ -298,6 +298,12 @@ Feature: cli-api
     When production project is asked for js-std twice, the six packages are run on the example's theorems, and every fixture is rendered on js-std and run
     Then each package holds exactly its three files, both runs give the same bytes, every theorem and refusal holds, every observable fixture equals the interpreter, and js.rs holds no JavaScript text
 
+  @CL-58 @build
+  Scenario: lexlean production project answers `js-std` on `wasm32-wasip1` with the bytes the native executable gives: for the production example's six roots, the executable built for the target prints under a WASI host, byte for byte, the document the native executable prints, and neither run writes a file.
+    Given the production example's six roots, a request that names js-std for each, and the executable built for wasm32-wasip1
+    When production project is asked with that request natively and under the WASI host
+    Then the native document holds each root's src/index.js, the WASI host prints the same bytes, and no file is written
+
   @CL-57 @build
   Scenario: lexlean production project answers `js-std` for a root of the type `Option S -> LexLeanStd.View::Event -> S * List LexLeanStd.View::Request` with `src/browser.js` beside `src/index.js`, the runner the module `language/js-1.2/JsBrowser.lex.tex` states, byte for byte, and gives no other target and no other root a runner; on Node.js with a document of its own the runner renders the app's first view, feeds a click and an input back as `handler`, keeps the elements the next view keeps, posts to the parent and broadcasts the bytes the step names, logs its lines, delivers a message only as bytes from an origin the step accepted and a broadcast only from a channel it listens to, stops at an overflow and stays stopped, and stops listening when stopped.
     Given the browser-app fixture, whose step is of a browser app's type, beside the standard library, and Node.js

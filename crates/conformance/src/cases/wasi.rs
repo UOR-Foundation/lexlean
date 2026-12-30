@@ -1,5 +1,5 @@
 //! The `cli-api` suite, `check` on WASI: CL-25 (SPEC.md §8.3), the
-//! commands that print one document on either host: CL-26 to CL-29, and
+//! commands that print one document on either host: CL-26 to CL-29 and CL-58, and
 //! `serve`: CL-30, CL-35, CL-36, CL-37, CL-39.
 //!
 //! The executable is built for `wasm32-wasip1` from this tree and run by
@@ -1204,6 +1204,58 @@ pub(crate) fn production_project() {
         support::file_set(&project.root),
         before,
         "CL-29: the WASI host writes nothing"
+    );
+}
+
+/// CL-58.
+pub(crate) fn js_std_projection() {
+    let (request, packages) = super::js_std::example_request();
+    let project = P::copy_example("production");
+    project.write_raw("request.json", &request);
+    let before = support::file_set(&project.root);
+    let arguments = ["production", "project", "--request", "request.json"];
+
+    // The native document, and that it holds what the comparison is about:
+    // one ECMAScript module for each root.
+    let (exit, document, stderr) = native(&project.root, &arguments);
+    assert_eq!(exit, 0, "CL-58: production project exits 0: {stderr}");
+    let parsed: serde_json::Value = serde_json::from_str(&document).expect("document JSON");
+    let files = parsed["files"].as_array().expect("files");
+    for package in &packages {
+        let module = format!("packages/js-std/{package}/src/index.js");
+        let text = files
+            .iter()
+            .find(|file| file["path"].as_str() == Some(module.as_str()))
+            .and_then(|file| file["text"].as_str())
+            .unwrap_or_else(|| panic!("CL-58: the native document holds `{module}`"));
+        assert!(!text.is_empty(), "CL-58: `{module}` is not empty");
+    }
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-58: the native host writes nothing"
+    );
+
+    // The same request to the executable built for wasm32-wasip1.
+    if !wasi_backed("CL-58") {
+        return;
+    }
+    let module = build();
+    let (_scratch, host) = wasi_host("lexlean-wasi-js-std-");
+    let (exit, hosted, stderr) = wasi(&module, &host, &project.root, &arguments);
+    assert_eq!(exit, 0, "CL-58: the WASI host exits 0: {stderr}");
+    assert!(
+        hosted == document,
+        "CL-58: the WASI host prints, byte for byte, the js-std document the native host prints"
+    );
+    assert_eq!(
+        support::file_set(&project.root),
+        before,
+        "CL-58: the WASI host writes nothing"
+    );
+    eprintln!(
+        "CL-58: {} js-std packages are the same bytes natively and on WASI",
+        packages.len()
     );
 }
 
