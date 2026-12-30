@@ -1713,6 +1713,8 @@ id = "CL-55"
 level = "build"
 suite = "cli-api"
 statement = "The facets of one lexlean serve request share a check refused for its project and selection as they share an accepted one: the answer to a refused request is computed from one check, so its elaborations reads 1 where it read one for each facet that asked, the second facet makes no check and links no module, and every other member of every answer is byte for byte what it was, the same in a kept process, a kept WASI instance and a process of its own."
+
+[[id]]
 id = "CL-56"
 level = "build"
 suite = "cli-api"
