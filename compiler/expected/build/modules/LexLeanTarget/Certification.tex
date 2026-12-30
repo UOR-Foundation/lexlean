@@ -97,31 +97,31 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(selectors : List (LexLeanTarget.Gnaf.Selector)) (selector : LexLeanTarget.Gnaf.Selector) (next : Nat)}.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(match selectors with | List.nil => Option.none | List.cons head rest => (if LexLeanTarget.Gnaf.selectorEq (selector) (head) then Option.some (next) else positionOf (rest) (selector) ((next + 1))))}.\par
+\noindent Definition: \texttt{(match selectors with | List.nil => (Option.none : Option (Nat)) | List.cons head rest => (if LexLeanTarget.Gnaf.selectorEq (selector) (head) then (Option.some (next) : Option (Nat)) else positionOf (rest) (selector) ((next + 1))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{selectorAt}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(items : List (LexLeanTarget.Gnaf.Selector)) (index : Nat)}.\par
 \noindent Type: \texttt{Option (LexLeanTarget.Gnaf.Selector)}.\par
-\noindent Definition: \texttt{(match items with | List.nil => Option.none | List.cons head rest => (match index with | Nat.zero => Option.some (head) | Nat.succ remaining => selectorAt (rest) (remaining)))}.\par
+\noindent Definition: \texttt{(match items with | List.nil => (Option.none : Option (LexLeanTarget.Gnaf.Selector)) | List.cons head rest => (match index with | Nat.zero => (Option.some (head) : Option (LexLeanTarget.Gnaf.Selector)) | Nat.succ remaining => selectorAt (rest) (remaining)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{valueAt}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(items : List (LexLeanTarget.TargetSyntax.Value)) (index : Nat)}.\par
 \noindent Type: \texttt{Option (LexLeanTarget.TargetSyntax.Value)}.\par
-\noindent Definition: \texttt{(match items with | List.nil => Option.none | List.cons head rest => (match index with | Nat.zero => Option.some (head) | Nat.succ remaining => valueAt (rest) (remaining)))}.\par
+\noindent Definition: \texttt{(match items with | List.nil => (Option.none : Option (LexLeanTarget.TargetSyntax.Value)) | List.cons head rest => (match index with | Nat.zero => (Option.some (head) : Option (LexLeanTarget.TargetSyntax.Value)) | Nat.succ remaining => valueAt (rest) (remaining)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{factAt}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(items : List (Fact)) (index : Nat)}.\par
 \noindent Type: \texttt{Option (Fact)}.\par
-\noindent Definition: \texttt{(match items with | List.nil => Option.none | List.cons head rest => (match index with | Nat.zero => Option.some (head) | Nat.succ remaining => factAt (rest) (remaining)))}.\par
+\noindent Definition: \texttt{(match items with | List.nil => (Option.none : Option (Fact)) | List.cons head rest => (match index with | Nat.zero => (Option.some (head) : Option (Fact)) | Nat.succ remaining => factAt (rest) (remaining)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{natAt}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(items : List (Nat)) (index : Nat)}.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(match items with | List.nil => Option.none | List.cons head rest => (match index with | Nat.zero => Option.some (head) | Nat.succ remaining => natAt (rest) (remaining)))}.\par
+\noindent Definition: \texttt{(match items with | List.nil => (Option.none : Option (Nat)) | List.cons head rest => (match index with | Nat.zero => (Option.some (head) : Option (Nat)) | Nat.succ remaining => natAt (rest) (remaining)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{pickFrom}}
 \noindent Kind: \texttt{definition}.\par
@@ -215,7 +215,7 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(schema : Schema) (selector : LexLeanTarget.Gnaf.Selector)}.\par
 \noindent Type: \texttt{Option (LexLeanTarget.Gnaf.Selector)}.\par
-\noindent Definition: \texttt{(match schema with | Schema.collapse => (match selector with | LexLeanTarget.Gnaf.Selector.fixed \_ => Option.none | LexLeanTarget.Gnaf.Selector.dispatch \_ small large => (if (Nat.beq (small) (large)) then Option.some (LexLeanTarget.Gnaf.Selector.fixed (small)) else Option.none)) | Schema.specializeSmall => (match selector with | LexLeanTarget.Gnaf.Selector.fixed \_ => Option.none | LexLeanTarget.Gnaf.Selector.dispatch \_ small \_ => Option.some (LexLeanTarget.Gnaf.Selector.fixed (small))) | Schema.specializeLarge => (match selector with | LexLeanTarget.Gnaf.Selector.fixed \_ => Option.none | LexLeanTarget.Gnaf.Selector.dispatch \_ \_ large => Option.some (LexLeanTarget.Gnaf.Selector.fixed (large))))}.\par
+\noindent Definition: \texttt{(match schema with | Schema.collapse => (match selector with | LexLeanTarget.Gnaf.Selector.fixed \_ => (Option.none : Option (LexLeanTarget.Gnaf.Selector)) | LexLeanTarget.Gnaf.Selector.dispatch \_ small large => (if (Nat.beq (small) (large)) then (Option.some (LexLeanTarget.Gnaf.Selector.fixed (small)) : Option (LexLeanTarget.Gnaf.Selector)) else (Option.none : Option (LexLeanTarget.Gnaf.Selector)))) | Schema.specializeSmall => (match selector with | LexLeanTarget.Gnaf.Selector.fixed \_ => (Option.none : Option (LexLeanTarget.Gnaf.Selector)) | LexLeanTarget.Gnaf.Selector.dispatch \_ small \_ => (Option.some (LexLeanTarget.Gnaf.Selector.fixed (small)) : Option (LexLeanTarget.Gnaf.Selector))) | Schema.specializeLarge => (match selector with | LexLeanTarget.Gnaf.Selector.fixed \_ => (Option.none : Option (LexLeanTarget.Gnaf.Selector)) | LexLeanTarget.Gnaf.Selector.dispatch \_ \_ large => (Option.some (LexLeanTarget.Gnaf.Selector.fixed (large)) : Option (LexLeanTarget.Gnaf.Selector))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{eligible}}
 \noindent Kind: \texttt{definition}.\par
@@ -347,13 +347,13 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(strict : Bool) (bound : Nat) (attainer : Bool) (fact : Fact) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Obligation)}.\par
-\noindent Definition: \texttt{(match fact with | Fact.inadmissible => (if attainer then Option.some (Obligation.attainerInadmissible (position)) else Option.none) | Fact.admitted cost \_ => (if attainer then (if (Nat.beq (cost) (bound)) then Option.none else (if (Nat.blt (cost) (bound)) then Option.some (Obligation.memberBelowBound (position)) else Option.some (Obligation.attainerAboveBound (position)))) else (if (Nat.blt (cost) (bound)) then Option.some (Obligation.memberBelowBound (position)) else (if (strict \&\& (Nat.beq (cost) (bound))) then Option.some (Obligation.attainerOmitted (position)) else Option.none))) | Fact.atLeast cost \_ => (if attainer then Option.some (Obligation.attainerUnmeasured (position)) else (if strict then (if (Nat.blt (bound) (cost)) then Option.none else Option.some (Obligation.memberUnproven (position))) else (if (Nat.ble (bound) (cost)) then Option.none else Option.some (Obligation.memberUnproven (position))))) | Fact.reduces \_ => (if attainer then Option.some (Obligation.attainerUnmeasured (position)) else Option.none) | Fact.unresolved => Option.some (Obligation.unresolvedMember (position)) | Fact.unproven => Option.some (Obligation.memberUnproven (position)))}.\par
+\noindent Definition: \texttt{(match fact with | Fact.inadmissible => (if attainer then (Option.some (Obligation.attainerInadmissible (position)) : Option (Obligation)) else (Option.none : Option (Obligation))) | Fact.admitted cost \_ => (if attainer then (if (Nat.beq (cost) (bound)) then (Option.none : Option (Obligation)) else (if (Nat.blt (cost) (bound)) then (Option.some (Obligation.memberBelowBound (position)) : Option (Obligation)) else (Option.some (Obligation.attainerAboveBound (position)) : Option (Obligation)))) else (if (Nat.blt (cost) (bound)) then (Option.some (Obligation.memberBelowBound (position)) : Option (Obligation)) else (if (strict \&\& (Nat.beq (cost) (bound))) then (Option.some (Obligation.attainerOmitted (position)) : Option (Obligation)) else (Option.none : Option (Obligation))))) | Fact.atLeast cost \_ => (if attainer then (Option.some (Obligation.attainerUnmeasured (position)) : Option (Obligation)) else (if strict then (if (Nat.blt (bound) (cost)) then (Option.none : Option (Obligation)) else (Option.some (Obligation.memberUnproven (position)) : Option (Obligation))) else (if (Nat.ble (bound) (cost)) then (Option.none : Option (Obligation)) else (Option.some (Obligation.memberUnproven (position)) : Option (Obligation))))) | Fact.reduces \_ => (if attainer then (Option.some (Obligation.attainerUnmeasured (position)) : Option (Obligation)) else (Option.none : Option (Obligation))) | Fact.unresolved => (Option.some (Obligation.unresolvedMember (position)) : Option (Obligation)) | Fact.unproven => (Option.some (Obligation.memberUnproven (position)) : Option (Obligation)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{scanLower}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(strict : Bool) (bound : Nat) (attainers : List (Nat)) (facts : List (Fact)) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Obligation)}.\par
-\noindent Definition: \texttt{(match facts with | List.nil => Option.none | List.cons head rest => (match lowerPosition (strict) (bound) (LexLeanTarget.Gnaf.natIn (position) (attainers)) (head) (position) with | Option.none => scanLower (strict) (bound) (attainers) (rest) ((position + 1)) | Option.some obligation => Option.some (obligation)))}.\par
+\noindent Definition: \texttt{(match facts with | List.nil => (Option.none : Option (Obligation)) | List.cons head rest => (match lowerPosition (strict) (bound) (LexLeanTarget.Gnaf.natIn (position) (attainers)) (head) (position) with | Option.none => scanLower (strict) (bound) (attainers) (rest) ((position + 1)) | Option.some obligation => (Option.some (obligation) : Option (Obligation))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{establishedFrom}}
 \noindent Kind: \texttt{definition}.\par
@@ -371,13 +371,13 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(member : Bool) (memberRows : List ((Prod (Nat) (List (Nat))))) (fact : Fact) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Obligation)}.\par
-\noindent Definition: \texttt{(if member then (match fact with | Fact.inadmissible => Option.some (Obligation.frontierMemberUnmeasured (position)) | Fact.admitted cost size => (if LexLeanTarget.Gnaf.dominatedIn (Nat) ((cost :: (size :: ([] : List (Nat))))) (memberRows) then Option.some (Obligation.frontierMemberDominated (position)) else Option.none) | Fact.atLeast \_ \_ => Option.some (Obligation.frontierMemberUnmeasured (position)) | Fact.reduces \_ => Option.some (Obligation.frontierMemberUnmeasured (position)) | Fact.unresolved => Option.some (Obligation.unresolvedMember (position)) | Fact.unproven => Option.some (Obligation.memberUnproven (position))) else (match fact with | Fact.inadmissible => Option.none | Fact.admitted cost size => (if LexLeanTarget.Gnaf.dominatedIn (Nat) ((cost :: (size :: ([] : List (Nat))))) (memberRows) then Option.none else Option.some (Obligation.frontierMemberOmitted (position))) | Fact.atLeast cost size => (if LexLeanTarget.Gnaf.dominatedIn (Nat) ((cost :: (size :: ([] : List (Nat))))) (memberRows) then Option.none else Option.some (Obligation.memberUnproven (position))) | Fact.reduces \_ => Option.none | Fact.unresolved => Option.some (Obligation.unresolvedMember (position)) | Fact.unproven => Option.some (Obligation.memberUnproven (position))))}.\par
+\noindent Definition: \texttt{(if member then (match fact with | Fact.inadmissible => (Option.some (Obligation.frontierMemberUnmeasured (position)) : Option (Obligation)) | Fact.admitted cost size => (if LexLeanTarget.Gnaf.dominatedIn (Nat) ((cost :: (size :: ([] : List (Nat))))) (memberRows) then (Option.some (Obligation.frontierMemberDominated (position)) : Option (Obligation)) else (Option.none : Option (Obligation))) | Fact.atLeast \_ \_ => (Option.some (Obligation.frontierMemberUnmeasured (position)) : Option (Obligation)) | Fact.reduces \_ => (Option.some (Obligation.frontierMemberUnmeasured (position)) : Option (Obligation)) | Fact.unresolved => (Option.some (Obligation.unresolvedMember (position)) : Option (Obligation)) | Fact.unproven => (Option.some (Obligation.memberUnproven (position)) : Option (Obligation))) else (match fact with | Fact.inadmissible => (Option.none : Option (Obligation)) | Fact.admitted cost size => (if LexLeanTarget.Gnaf.dominatedIn (Nat) ((cost :: (size :: ([] : List (Nat))))) (memberRows) then (Option.none : Option (Obligation)) else (Option.some (Obligation.frontierMemberOmitted (position)) : Option (Obligation))) | Fact.atLeast cost size => (if LexLeanTarget.Gnaf.dominatedIn (Nat) ((cost :: (size :: ([] : List (Nat))))) (memberRows) then (Option.none : Option (Obligation)) else (Option.some (Obligation.memberUnproven (position)) : Option (Obligation))) | Fact.reduces \_ => (Option.none : Option (Obligation)) | Fact.unresolved => (Option.some (Obligation.unresolvedMember (position)) : Option (Obligation)) | Fact.unproven => (Option.some (Obligation.memberUnproven (position)) : Option (Obligation))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{scanFrontier}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(members : List (Nat)) (memberRows : List ((Prod (Nat) (List (Nat))))) (facts : List (Fact)) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Obligation)}.\par
-\noindent Definition: \texttt{(match facts with | List.nil => Option.none | List.cons head rest => (match frontierPosition (LexLeanTarget.Gnaf.natIn (position) (members)) (memberRows) (head) (position) with | Option.none => scanFrontier (members) (memberRows) (rest) ((position + 1)) | Option.some obligation => Option.some (obligation)))}.\par
+\noindent Definition: \texttt{(match facts with | List.nil => (Option.none : Option (Obligation)) | List.cons head rest => (match frontierPosition (LexLeanTarget.Gnaf.natIn (position) (members)) (memberRows) (head) (position) with | Option.none => scanFrontier (members) (memberRows) (rest) ((position + 1)) | Option.some obligation => (Option.some (obligation) : Option (Obligation))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{frontierVerdict}}
 \noindent Kind: \texttt{definition}.\par
@@ -389,7 +389,7 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(facts : List (Fact)) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Obligation)}.\par
-\noindent Definition: \texttt{(match facts with | List.nil => Option.none | List.cons head rest => (match (match head with | Fact.inadmissible => Option.none | Fact.admitted \_ \_ => Option.none | Fact.atLeast \_ \_ => Option.some (Obligation.reductionIncomplete (position)) | Fact.reduces \_ => Option.none | Fact.unresolved => Option.some (Obligation.unresolvedMember (position)) | Fact.unproven => Option.some (Obligation.reductionIncomplete (position))) with | Option.none => scanReduction (rest) ((position + 1)) | Option.some obligation => Option.some (obligation)))}.\par
+\noindent Definition: \texttt{(match facts with | List.nil => (Option.none : Option (Obligation)) | List.cons head rest => (match (match head with | Fact.inadmissible => (Option.none : Option (Obligation)) | Fact.admitted \_ \_ => (Option.none : Option (Obligation)) | Fact.atLeast \_ \_ => (Option.some (Obligation.reductionIncomplete (position)) : Option (Obligation)) | Fact.reduces \_ => (Option.none : Option (Obligation)) | Fact.unresolved => (Option.some (Obligation.unresolvedMember (position)) : Option (Obligation)) | Fact.unproven => (Option.some (Obligation.reductionIncomplete (position)) : Option (Obligation))) with | Option.none => scanReduction (rest) ((position + 1)) | Option.some obligation => (Option.some (obligation) : Option (Obligation))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{reductionVerdict}}
 \noindent Kind: \texttt{definition}.\par
@@ -401,19 +401,19 @@
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(bridge : Bridge) (fact : Fact) (measuredSize : Nat) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Obligation)}.\par
-\noindent Definition: \texttt{(match fact with | Fact.inadmissible => Option.none | Fact.admitted cost \_ => (if (Nat.ble (((LexLeanRuntime.multiply ((bridge).slope) (measuredSize) : Nat) + (bridge).offset)) (cost)) then Option.none else Option.some (Obligation.bridgeViolated (position))) | Fact.atLeast cost \_ => (if (Nat.ble (((LexLeanRuntime.multiply ((bridge).slope) (measuredSize) : Nat) + (bridge).offset)) (cost)) then Option.none else Option.some (Obligation.bridgeUnproved (position))) | Fact.reduces \_ => Option.some (Obligation.bridgeUnproved (position)) | Fact.unresolved => Option.some (Obligation.unresolvedMember (position)) | Fact.unproven => Option.some (Obligation.bridgeUnproved (position)))}.\par
+\noindent Definition: \texttt{(match fact with | Fact.inadmissible => (Option.none : Option (Obligation)) | Fact.admitted cost \_ => (if (Nat.ble (((LexLeanRuntime.multiply ((bridge).slope) (measuredSize) : Nat) + (bridge).offset)) (cost)) then (Option.none : Option (Obligation)) else (Option.some (Obligation.bridgeViolated (position)) : Option (Obligation))) | Fact.atLeast cost \_ => (if (Nat.ble (((LexLeanRuntime.multiply ((bridge).slope) (measuredSize) : Nat) + (bridge).offset)) (cost)) then (Option.none : Option (Obligation)) else (Option.some (Obligation.bridgeUnproved (position)) : Option (Obligation))) | Fact.reduces \_ => (Option.some (Obligation.bridgeUnproved (position)) : Option (Obligation)) | Fact.unresolved => (Option.some (Obligation.unresolvedMember (position)) : Option (Obligation)) | Fact.unproven => (Option.some (Obligation.bridgeUnproved (position)) : Option (Obligation)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{firstSmaller}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(sizes : List (Nat)) (limit : Nat) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(match sizes with | List.nil => Option.none | List.cons head rest => (if (Nat.blt (head) (limit)) then Option.some (position) else firstSmaller (rest) (limit) ((position + 1))))}.\par
+\noindent Definition: \texttt{(match sizes with | List.nil => (Option.none : Option (Nat)) | List.cons head rest => (if (Nat.blt (head) (limit)) then (Option.some (position) : Option (Nat)) else firstSmaller (rest) (limit) ((position + 1))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{scanBridge}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(bridge : Bridge) (facts : List (Fact)) (sizes : List (Nat)) (position : Nat)}.\par
 \noindent Type: \texttt{Option (Obligation)}.\par
-\noindent Definition: \texttt{(match facts with | List.nil => Option.none | List.cons head rest => (match sizes with | List.nil => Option.some (Obligation.bridgeUnproved (position)) | List.cons measuredSize laterSizes => (match bridgePosition (bridge) (head) (measuredSize) (position) with | Option.none => scanBridge (bridge) (rest) (laterSizes) ((position + 1)) | Option.some obligation => Option.some (obligation))))}.\par
+\noindent Definition: \texttt{(match facts with | List.nil => (Option.none : Option (Obligation)) | List.cons head rest => (match sizes with | List.nil => (Option.some (Obligation.bridgeUnproved (position)) : Option (Obligation)) | List.cons measuredSize laterSizes => (match bridgePosition (bridge) (head) (measuredSize) (position) with | Option.none => scanBridge (bridge) (rest) (laterSizes) ((position + 1)) | Option.some obligation => (Option.some (obligation) : Option (Obligation)))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{representationVerdict}}
 \noindent Kind: \texttt{definition}.\par

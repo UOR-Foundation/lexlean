@@ -46,7 +46,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{(Prod (Nat) ((Prod (Nat) (Bool))))}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterate ((fun (x : Nat) => (x + 1))) (n) (start) : Nat), (LexLeanCollections.iterateUntil ((fun (x : Nat) => (if (Nat.blt (x) (10)) then Option.some ((x + 2)) else Option.none))) (n) (start) : (Prod (Nat) (Bool))))}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterate ((fun (x : Nat) => (x + 1))) (n) (start) : Nat), (LexLeanCollections.iterateUntil ((fun (x : Nat) => (if (Nat.blt (x) (10)) then (Option.some ((x + 2)) : Option (Nat)) else (Option.none : Option (Nat))))) (n) (start) : (Prod (Nat) (Bool))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{graphs}}
 \noindent Kind: \texttt{definition}.\par

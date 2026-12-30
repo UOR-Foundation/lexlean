@@ -9,14 +9,14 @@ How this repository's claims are checked, which recipe enforces which rule, and 
 | Recipe | Command | Rules it enforces |
 | --- | --- | --- |
 | `fmt-check` | `cargo fmt --all -- --check` | one canonical source formatting |
-| `model` | `cargo xtask validate-model` | R1 (model is the single source; every model file parsed with unknown-field rejection), R2 (honesty levels and vocabulary, via the meta-gate), R3 (register/scenario/test bijection, Gherkin subset), R4 (`audit-deferral`), R5 (`audit-errors`), R6 (`audit-shipped`, including the shipped crate's normative links, and every vendored authority's SHA-256 recomputed from its copy), R8 (`audit-generated`, `audit-language-closure`), RP-09 (`audit-no-unsafe`), PD-07 (`audit-production`), §17.19 (`audit-oracle-isolation`), §27.5 (CONFORMANCE.md and ERRORS.md equal regeneration) |
+| `model` | `cargo xtask validate-model` | R1 (model is the single source; every model file parsed with unknown-field rejection), R2 (honesty levels and vocabulary, via the meta-gate), R3 (register/scenario/test bijection, Gherkin subset), R4 (`audit-deferral`), R5 (`audit-errors`), R6 (`audit-shipped`, including the shipped crate's normative links, and every vendored authority's κ-label recomputed from its copy), AR-15 (`audit-hashes`: no SHA-256 identity outside the formats that require one), R8 (`audit-generated`, `audit-language-closure`), RP-09 (`audit-no-unsafe`), PD-07 (`audit-production`), §17.19 (`audit-oracle-isolation`), §27.5 (CONFORMANCE.md and ERRORS.md equal regeneration) |
 | `spec-links` | `cargo xtask validate-spec-links` | RP-07, §27.6: the §31 table and `model/ids.toml` are bijective and byte-consistent |
 | `lint` | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | no tolerated warnings |
 | `test` | `cargo test --workspace --exclude repo-conformance --all-features` | §28.1 classes 1–2 and 4–5 (unit, property, integration, CLI) of every crate but `repo-conformance`, and the model crate's own tests. `repo-conformance` is excluded, not skipped: `bdd` owns it (RP-13) |
 | `features` | `cargo check --workspace --all-features --all-targets` | every target compiles |
 | `bdd` | `cargo xtask bdd` | `cargo test -p repo-conformance --all-features`, or in CI the part of `.github/bdd-parts.json` that `LEXLEAN_BDD_PART` names (§9.4). R3, §27.7, §27.8: the sole owner of the complete `repo-conformance` suite — its library tests, the `bdd` meta-gate target (register ↔ scenario ↔ test bijection and its own falsifiability test), and the `conformance` target with every registered conformance test, which include the §28.2 fixture suite (`conformance_ex_07`) and the crate-packaging round trip (`conformance_rp_12`) |
 | `inventory` | `cargo xtask check-test-inventory` | RP-13: the tests listed by `test` and by `bdd` (`cargo test … -- --list`) are disjoint and their union is the list of `cargo test --workspace --all-features`: no test lost, none run twice; the lists of the parts of `.github/bdd-parts.json`, each with its harness filters, are disjoint and their union is `bdd`'s list |
-| `examples` | `cargo xtask verify-examples` | §28.6, EX-01: every example directory and the `compiler` project (§17.14, §17.15) format, lock, check, build, and verify with real Lean 4.32.1; when an example commits `expected/verify/`, its normalized verification records must equal it (§29.5) |
+| `examples` | `cargo xtask verify-examples` | §28.6, EX-01: every example directory and the `compiler` project (§17.14, §17.15) format, lock, check, build, and verify with real Lean 4.32.2; when an example commits `expected/verify/`, its normalized verification records must equal it (§29.5) |
 | `golden` | `cargo xtask check-golden` | R10, §28.3: the *published* build tree of a real `build` in a fresh directory equals the committed oracles byte for byte |
 | `repro` | `cargo xtask check-reproducibility` | AR-13, §28.4: two clean `build`s in distinct absolute directories publish byte-identical trees with no absolute path inside |
 | `deny` | `cargo deny --all-features check` | advisories, bans, licenses, sources |
@@ -33,7 +33,7 @@ Outside `vv`:
 ## What the claims mean
 
 - Every §31 conformance ID is level `build` (§27.3): constructed here and validated against its oracle by the test `conformance_<id>`. Evidence, not a proof.
-- Facts about Lean 4.32.1, Lake, `leanchecker`, and `#print axioms` output are `some-true` rows in `model/ledger.toml`: reproduced from the cited authority rows in `model/authorities.toml`, not established here.
+- Facts about Lean 4.32.2, Lake, `leanchecker`, and `#print axioms` output are `some-true` rows in `model/ledger.toml`: reproduced from the cited authority rows in `model/authorities.toml`, not established here.
 - `lexlean verify` is the only command that runs Lean; its attestation records toolchain hashes, per-process records, and per-declaration observed axiom sets, and its ID is recomputed by `conformance_vr_14`.
 - Lean-backed conformance cases detect the host at run time (`repo_conformance::support::lean_backed`): on Linux x86-64 the pinned toolchain is mandatory and a missing toolchain fails the case; on another supported host without the toolchain the case runs only its platform-independent assertions and prints that it did (§8.3). A verified fixture is reached only through `example_backed`, `corpus_backed`, `f1_backed`, or `verify_ok_backed`, so a case that forgets the gate fails on every non-normative host rather than claiming a verification it never ran. The generated Lean and LaTeX of those same fixtures are `build` products and are asserted byte for byte on every supported host.
 - The cases whose subject is an external program written as `#!/bin/sh` take the same shape through `posix_shell_backed`, and a unix-only half of any other case reports itself through `unix_only` rather than dropping its assertions in silence.
@@ -41,7 +41,584 @@ Outside `vv`:
 
 ## Falsifiability records
 
+### The documentation route can be wrong (RP-14, #598)
+
+A README-only pull request ran the whole gate: #646 (`README.md` +33/-1) allocated 90 job
+records in run 46230247642 (42 passed, 45 cancelled, 3 skipped; 1,843.7 job-minutes of wall
+time before its cancellation, 1,152.0 of them on `ubuntu-24.04`), and its reproducibility run
+46230247592 took 7.1 minutes, 6.5 of them `just repro`; #595 did the same on 2026-11-21. The
+route (SPEC.md §9.4) replaces that with honesty, `documentation` and `qualification` for a
+change whose tree differs from a fully qualified tree only by an in-place edit of `README.md`.
+
+*The readers of each documentation path* (an inventory of every path-naming reader and every
+repository-wide walker: what it reads, under which extension filter, and in which part):
+
+| Path | Readers | Where they run |
+| --- | --- | --- |
+| `README.md` | `audit-deferral`, the R2 vocabulary (`crates/conformance/src/meta.rs`), `audit-documentation`; RP-11 (capability claims); RP-12 (the crate package ships it as `readme`) | honesty; `documentation` |
+| Descriptive `docs/**/*.md`, excluding reserved architecture records, edited in place | `audit-documentation`; RP-03 (the names Git tracks) | honesty; `documentation` |
+| `assets/lexlean-logo.png`, `.svg` | `audit-documentation` (README.md's image names the PNG; each logo keeps its type: the PNG signature, an SVG of UTF-8 text with an `<svg>` element and no script); RP-03 (the §7 tree names the SVG; the names Git tracks) | honesty; `documentation` |
+
+Architecture owner and decision records (`docs/README.md`, `docs/adr/`, `docs/architecture/`, including case variants) are contracts of the full gate. The inventory checker must reject a `guide` row for such a path; planted additions, modifications, deletions and renames must refuse the documentation route. Ordinary guides remain eligible. The focused Python tests exercise these controls; qualification evidence is recorded only after execution.
+
+No writer, example, golden file, oracle, export package or Lean module reads any of them, and
+every other repository-wide walker (the bootstrap, authoring, runtime, verification and
+lexicon cases, and the remaining audits) filters to `.rs`, `.toml`, `.json`, `.lex.tex`, `.lean`
+or `.tex`, or starts below the root. `SPEC.md`, `AGENTS.md` (pinned authority; RP-02 reads its
+template commit), `CHANGELOG.md` (the release and the version bump read it), `VERIFICATION.md`
+(a dozen conformance cases in the bootstrap and other parts read it), the generated
+`CONFORMANCE.md` and `ERRORS.md`, and the Markdown of `bootstrap/` (BS-01 reads its README),
+`examples/`, `tests/` and `model/` (cases, fixtures and `audit-errors` read them) are not
+documentation paths, and nor is any other Markdown file or asset. RP-14 records every workspace source, workflow and script that
+names a documentation path (`README.md`, `docs/`, `lexlean-logo`) and fails on a new one. A reader that selects files by extension rather than by name is not found by it; each
+is in honesty or reaches the next full gate of the line, and every release cut runs the whole
+gate. Results that depend on the time rather than the tree (the advisories `deny` reads, a
+toolchain fetched at run time) are not read again on the route; the next full gate of the line
+reads them.
+
+*Independent review.* A separate review of the first candidate, given the code and the
+requirements and not these conclusions, found that only the inner classification ran from the
+baseline: the reading of the evidence, the walk and the test of the verdict ran from the
+candidate, so a plan changed in one character (`= docs` to `!= full`) routed itself, and the
+final qualification accepted it. The evidence functions now live in `.github/ci-impact.sh`,
+`admit-as` runs the baseline's copy of both the evidence and the classification, the plan
+requires it, and the final qualification requires it again (and `reused-as` for a reused run),
+so the plan only proposes a baseline. The review also found that a README test ran outside the
+route, that no plant edited in place a path merely named like `README.md`, that links resolved
+against the file system (so an ignored `target/` passed), and that the route is sound only while
+`qualification` is a required check; each is answered below or in SPEC.md §9.4. It found the
+classifier's tree diff, the shallow-checkout walk, the refusal of stale and in-progress
+evidence, and every consumer of whole-gate evidence sound. Its second pass confirmed those
+fixes (the one-character plan is refused) and found that the qualification still trusted the
+plan's route: a plan that took a release line for a stacked base (`release/*` misspelt) earned
+`DEVELOPMENT_SIGNAL` for a code change, and a `reuse` naming any run earned
+`VERIFIED_TREE_REUSE`. The qualification now binds the receipt to the event GitHub names and
+reads the run a reuse or an Intel completion rests on itself; the reproducibility route is
+admitted again before it packages, and the link audit refuses a Git checkout whose index it
+cannot list rather than reading the disk. A deliberate rewrite of the code that consumes the
+verdict (its plant changed three functions of the classifier together) still routes; review of
+`.github/` governs that, as SPEC.md §9.4 says, and the receipt names the classifier blob that
+admitted the run so a review can check it. A third pass, on the widening to `docs/` and the
+logos, tried classifier bypasses (case, suffix, sibling trees, CRLF blobs, names Git cannot hold)
+and readers outside the inventory (scripts, workflows, the Justfile, the Dockerfile, release
+paths, every walker without an extension filter) and found none; it noted that the reuse check
+reads job names with the baseline's code, so a later rename of the `documentation` job makes a
+reuse across it fail closed (the route is run again by the next push) rather than pass.
+
+*Additional diff-custody control.* A process substitution can hide `git diff-tree`'s exit
+status after a partial listing. A disposable Git repository with both README and Rust source
+changes reproduced the old false `docs` verdict when a wrapper emitted only the README
+record and exited 1. The corrected classifier captures the NUL-delimited listing in a temporary
+file, checks Git's success before reading it, and refuses incomplete records. Six focused
+shell assertions passed, including the old false admission, corrected refusal, positive README,
+mixed change, identical tree and truncated record. The extracted corrected function matches
+Git blob `055c3cfc0ec346e7601f59e4c5721e14b691ec49`. The new RP-14 regression is authored;
+its complete native execution remains pending. No broader path admission is claimed.
+
+*Plants, each refused by RP-14* (`cargo test -p repo-conformance --all-features --test
+conformance -- --exact conformance_rp_14`, the scripts read at run time, restored after each):
+
+| Plant | Refused by |
+| --- | --- |
+| the classifier ignores modes | a README made executable |
+| the classifier reads only the new mode | a README whose mode was 100755 |
+| the classifier accepts any status | a deleted README |
+| the classifier matches a path by its end | an in-place edit of `bootstrap/README.md` |
+| a release cut may take the route | a release cut is never routed |
+| `main` may take the route | a pull request into main is never routed |
+| the classifier runs the candidate's copy | the widened classifier is refused |
+| the admission runs the candidate's copy | a change to the classifier is the gate |
+| the plan takes any verdict but `full` (the review's plant) | documentation and code together |
+| the qualification does not admit the run again | a plan that routed a change of itself |
+| the admission reads no evidence | a route against a baseline no run qualified |
+| a reuse rests on any run of the head | a reuse of a run that is not the head's route |
+| the qualification ignores an unexpected job | an unexpected job that ran |
+| a route run with an unexpected passed job is reused | no reuse |
+| the walk reaches eight commits, not four | no qualified tree within four commits |
+| the reproducibility baseline needs no full step | a documentation-route run is no baseline |
+| identical trees are not refused | an identical tree |
+| a run of a fork is evidence | a run of a fork qualifies no baseline |
+| a failed Intel lane completes the line | Intel not completed on the line |
+| the qualification's docs route claims the whole gate | a docs route that claims the whole gate |
+| the qualification ignores the event (the second review's plant) | a release-line pull request planned as stacked |
+| the qualification does not read the run a reuse rests on | a reuse of a run that does not exist |
+| the read-back accepts a run of any tree | a reuse of a run of another tree |
+| the read-back accepts a run of any repository | a reuse of a run of a fork |
+| the reproducibility route is not admitted again | its workflow is read whole |
+| the tree rule admits any file under `docs/` | a file under docs that is not Markdown |
+| the tree is named without its slash | a Markdown file named like the tree |
+| a new source names a documentation path | every reader of a documentation path is on the route |
+| a logo is dropped from the list | the PNG logo, in place, is documentation |
+| `AGENTS.md` is admitted | AGENTS.md, which carries pinned authority |
+| a partial Git listing that fails after README's record (the owner's plant) | a partial Git listing is not evidence |
+| a listing that exits 0 but ends inside a record | a listing cut inside a record is not evidence |
+| the walk counts documentation landings | consecutive documentation landings keep the baseline in reach |
+| the walk has no cap | the lineage walks 32 commits at most |
+| any push run is lineage | no qualified tree within four commits |
+| a skipped reproducibility route step is lineage | a skipped route step is no lineage |
+
+A further plant, removing the qualification's separate check that the plan passed, was not
+refused: every route lists the plan among the jobs it expects, so the per-job loop refuses a
+failed plan by itself, and the separate check was removed rather than kept as a line that
+cannot fail. `audit-documentation` refuses, in `xtask/src/audit/tests.rs`, a missing file, a
+file named as a directory, a missing image, a link out of the repository, an absolute link, an
+unknown anchor, a missing `src`, a missing reference definition and a malformed escape, each by
+line, and in a Git checkout an ignored directory, an ignored file and an untracked file, and a
+document with no link; on #646's README it resolves every link, and a typo planted in one of
+#646's new links is refused by line.
+
+*The baseline in reach.* A line that lands documentation after documentation would leave its
+last fully qualified commit more than four first-parent commits below, and every later run would
+be the full gate. A commit whose own push run passed the route (or reused one) is now walked
+through without counting, at most 32 commits are walked, and every other commit counts toward the
+four. The walk only proposes the baseline; the difference is taken from that baseline's whole
+tree by its own code, so a route run recorded on a commit that changed code launders nothing
+(RP-14 plants one): its code is in the difference.
+
+*#646 replayed.* Its tree differs from its base `8d43b174` only by an in-place edit of
+`README.md` (`classify` says `docs`). The route needs that base to be qualified in full, and at
+05:41Z, when #646 was opened, the push run of `8d43b174` (46229633206) had passed honesty and
+the Intel construction and was still running its Intel lanes; the route would then have refused
+and run the gate, as it must. Once a base is qualified and carries the classifier, the same
+change runs four jobs of `ci.yml` (plan, honesty, `documentation`, qualification; the others are
+skipped and take no runner) and one of `reproducibility.yml`. Projected from the measured jobs:
+plan 0.4 and honesty 3.9 minutes (run 46230247642), `documentation` 4.6 minutes (278 s from a
+clean target directory on four local cores; not a hosted measurement) and the qualification
+under a minute, about 10 job-minutes on `ubuntu-24.04` against the 1,843.7 the cancelled run
+had used, and a reproducibility job of under a minute (checkout and toolchain 0.5 minutes
+measured, two packages 4 s locally) against 7.1. The push that lands it reuses the route
+(plan and qualification), where today it runs honesty and the Intel lanes, and its forward
+merge is not regenerated. These are projections; no hosted run of the route has happened.
+
+*What this is not.* These are local runs on Linux with a stand-in for `gh` that serves fixtures
+and applies the real `--jq` filters; the route starts only once a qualified commit of a line
+carries the classifier, and is sound only on a line whose rules require `qualification`.
+
+### The documentation classes can be wrong (RP-14, #598: inventory, classes, latency)
+
+The README route of #647 named its paths in the classifier's code. The route now reads them
+from a committed inventory, `.github/documentation-inventory.tsv`, as the qualified baseline
+commits it, and admits a guide added or deleted under `docs/` under explicit controls
+(SPEC.md §9.4).
+
+*The inventory* classes every path Git tracks that looks like documentation, an asset, a
+license or a site configuration (by extension: `md`, `markdown`, `mdx`, `rst`, `adoc`, `txt`,
+`html`, `htm`, `pdf`, `png`, `svg`, `jpg`, `jpeg`, `gif`, `webp`, `ico`; by name: `LICENSE*`,
+`LICENCE*`, `COPYING`, `NOTICE`, `CHANGELOG`, `CHANGES`, `AUTHORS`, `CONTRIBUTING`, `SECURITY`,
+`CODEOWNERS`; by place: under `docs/` or `assets/`; by a site configuration's name), each with
+its readers. At this commit it holds 107 paths:
+
+| Class | Paths | Route | Readers that decide it |
+| --- | --- | --- | --- |
+| `readme` | 1 (`README.md`) | documentation, in place | audit-documentation, audit-deferral, audit-source-authority, the R2 vocabulary (honesty); RP-11, RP-12 (crate `readme`), RP-03 (`documentation`) |
+| `guide` | 5 (`docs/LEAN-CONSUMER.md`, the four `docs/proposals/*.md`) | documentation, in place, added or deleted under the controls | audit-documentation (every tracked Markdown file under `docs/`), audit-deferral, audit-source-authority (honesty); RP-03 (`documentation`) |
+| `logo` | 2 (`assets/lexlean-logo.png`, `.svg`) | documentation, in place | audit-documentation (README's image, each logo's type) (honesty); RP-03 (`documentation`) |
+| `generated` | 3 (`SPEC.md`, `CONFORMANCE.md`, `ERRORS.md`) | full | written from `spec/src` (NS-02, NS-05); validate-model, check-freshness |
+| `contract` | 2 (`AGENTS.md`, `VERIFICATION.md`) | full | the rule table and pinned template commit; cases and the release stage read them |
+| `release` | 1 (`CHANGELOG.md`) | full | `xtask bump` (the cut), `tag.yml`, `crates/model/src/release.rs` |
+| `license` | 4 (root and `crates/lexlean/` copies) | full | the crate package (RP-12, audit-shipped, `just deny`) |
+| `ci` | 3 (`.github/CODEOWNERS`, the two `.github/CI-*.md`) | full | CI governance; every `.github/` path is the full gate |
+| `authority` | 3 (`model/authorities/*`) | full | pinned by digest (R6), rehashed by validate-model |
+| `compiled` | 7 (`language/runtime-1.2/frozen/*.txt`, `tests/golden/{axiom-parser,canonical-json}/*`, `rust_std_harness.txt`) | full | `crates/lexlean/build.rs` (compiler-semantics ID, RP-10), `include_str!` in `rust_std.rs` |
+| `fixture` | 76 (`examples/**`, `tests/**`, `bootstrap/*.md`, every `expected/verify` oracle) | full | the examples recipe, check-golden, reproducibility, cases (`packages.rs`, `perf.rs`), audit-errors |
+
+The classifier confines each documentation class to one shape of path whatever a row says
+(`documentation_class`), so a row that classes `src/lib.rs` or `CHANGELOG.md` as a guide changes
+nothing. `.github/scripts/check_documentation_inventory.py`, in the `documentation` job of every
+whole gate and every run on the route, refuses an unclassed documentation-shaped path, a row
+of an untracked path, a class that does not fit its path or a §9.4 path left out of its class,
+a documentation path that is not a regular file of mode 100644, a manifest `readme` or
+`license-file` that reads a documentation path (but `README.md` as the `readme` of
+`crates/lexlean`, which RP-12 runs on the route), an `include_str!`, `include_bytes!` or
+`include!` naming a documentation path's file name, and an `xtask/src/audit.rs` whose link-audit
+lists do not read every documentation path. So the inventory a later classification reads as
+its baseline's is one a qualified run checked.
+
+*Portability (review 7355087317).* The documentation route does not run the Windows host, so a
+documentation path it admits must be one every supported host can check out. Both the classifier
+(`portable_path`, called by `plain_path`) and the checker (`portable`) refuse two kinds of component:
+- a component ending in `.`, because Windows drops the dot and `dir.` collides with `dir`;
+- a component whose stem, the part before its first `.`, is a reserved device name in any case: `CON`, `PRN`, `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`. So `docs/CON.md`, `docs/aux/guide.md` and `docs/con.notes.md` are all refused.
+
+Plain ASCII already excludes the reserved characters and trailing spaces. Names that only resemble
+a device are admitted (`console`, `com10`, `lpt`, `auxiliary`, `nul-handling`), and the tests check
+both directions. The case-fold, mode, inventory and reader controls are unchanged.
+
+*The consumer scan is bounded.* The checker recognizes a fixed set of reader forms:
+- Cargo `readme` and `license-file`;
+- `include_str!`, `include_bytes!` and `include!` with a literal argument;
+- the link-audit lists of `xtask/src/audit.rs`.
+
+It does not see a generated, computed or dynamic reader (a path built at run time, or read by a
+build script through `std::fs`). Such readers are covered by the `compiled` class, whose paths are
+listed by hand, and by the full gate. A change that introduces a new class of reader must be
+re-audited on a trusted full gate before any documentation path it reads can be admitted to the
+route; the route does not detect that case by itself.
+
+*Additions, deletions, renames.* An addition is documentation only as a regular file of mode
+100644 named as a Markdown file under `docs/` with plain ASCII components (no leading `.` or
+`-`, no space, newline, tab, backslash or non-ASCII byte), equal to no other path under `docs/`
+but for case (a case-folding checkout would lose one), and added to the candidate's inventory
+as exactly one `guide` row. A deletion is documentation only of a baseline `guide` that no file
+of the candidate names by its file name (`git grep -F` on the candidate tree; an error of the
+search is `full`), with its row dropped. The candidate's inventory may differ from the
+baseline's by those rows and nothing else; an inventory edit alone is `full`. A rename is a
+deletion and an addition and needs both. New documentation remains readable by the gate only
+because audit-documentation, audit-deferral and audit-source-authority read every tracked
+Markdown file under `docs/`, and those run in honesty on the route.
+
+*Adversarial cases* (`.github/scripts/test_documentation_inventory.py`, 33 tests, in honesty;
+real `git`, the real classifier and checker, no network): README-only, guide-only (shallow and
+deep), logo-only, a guide added with its row, a guide deleted that nothing names, a guide
+renamed: `docs`. `full`: CHANGELOG-only (`release`), SPEC.md and CONFORMANCE.md edited
+(`generated`), docs and code, an example's and the bootstrap README (`fixture`), the
+`include_str!`ed text (`compiled`), the Cargo manifest that names the README, `.github/ci-plan.sh`
+and `.github/ci-impact.sh` (as executables and as plain files), a workflow added, CODEOWNERS
+(`ci`), an inventory edit alone, an inventory that widens itself (by `classify` and
+`classify-as`; once a baseline carried it, the shape still refuses), wrong-shape rows, a
+missing or malformed baseline inventory (a path twice, an unknown class, a fourth field, no
+readers, a name with a space, no row), an executable renamed to `docs/tool.md` and over
+`README.md`, a README made executable, a guide made a link, a link added as a guide, eleven
+malicious names (space, leading dash, newline, `é`, leading dot, a newline before `src`,
+`.MD`, `.md.sh`, a trailing space, a tab, a backslash), a guide added without its row, as a
+`fixture` row, with two rows, with a row reclassed beside it, Markdown added outside `docs/`, a
+text file added under `docs/`, an asset added, a guide equal to another but for case (file and
+directory), a guide deleted that README still names (also renamed), a guide deleted with its row
+kept, the README, a logo and CHANGELOG deleted, and an identical tree. The checker's cases: the
+planted repository and this repository's `HEAD` pass; eight unclassed documents (Markdown,
+a guide, a license, an image, `mkdocs.yml`, an extensionless CHANGELOG, `.rst`, a JSON file
+under `docs/`), a row of no path, a guide classed `fixture`, code classed `guide`, an executable
+guide, four malformed rows, five outside readers (`include_str!`, `include_bytes!` through
+`concat!`, a guide as `readme`, a second crate packaging README, a workspace `license-file`),
+and three link-audit lists that miss a documentation path are refused. The two encodings of the
+class shapes (bash and Python) agree on twelve paths in five classes.
+
+*Plants, each refused* (the suite above unless RP-14 is named; each restored after):
+
+| Plant | Refused by |
+| --- | --- |
+| `guide` admits any Markdown file | `test_added_guide_controls`, `test_inventory_never_widens_itself`, the encodings agree; RP-14 (the class shapes) |
+| the classifier reads the candidate's inventory | five cases, among them `test_malicious_names` and the deleted-guide controls |
+| an added guide needs no plain name | `test_malicious_names` |
+| an added guide may have any mode | the renamed executable; the link added as a guide |
+| no case-fold control | `test_added_guide_controls` |
+| no reference control on a deletion | `test_deleted_guide_controls` |
+| the inventory may change beside an addition | `test_added_guide_controls` |
+| an addition needs no inventory row | the added- and deleted-guide controls |
+| a deletion of any class | `test_deleted_guide_controls` |
+| a malformed inventory row is skipped | `test_baseline_inventory_missing_or_malformed` |
+| the checker misses unclassed documents | `test_a_new_document_must_be_classed` |
+| the checker ignores `include_str!` | `test_readers_outside_the_route` |
+| the checker ignores manifests | `test_readers_outside_the_route` |
+| the checker ignores rows of untracked paths | `test_rows_name_tracked_paths` |
+| the checker accepts any class shape | `test_classes_fit_their_paths` |
+| the checker ignores the link audit | `test_the_link_audit_reads_every_documentation_path` |
+| the `documentation` job without the inventory check | RP-14 (the job checks the inventory) |
+| honesty needs the `documentation` job | RP-14 (honesty follows the plan alone; the existing honesty-dependency check fires first) |
+| the classes' suite dropped from honesty | RP-14 (regression controls cannot be bypassed) |
+| an added guide may have a Windows device stem or a component ending in `.` (`portable_path` not called) | `test_windows_reserved_names` |
+| the checker accepts a documentation row that Windows cannot check out (`portable` not applied) | `test_documentation_paths_are_portable` |
+
+The qualification side (`qualify-run.sh`, the receipts) is unchanged, so its existing plants
+(absent, pending, skipped, failed and forged results, above) still stand and none was added.
+
+*Latency: measured, and what changes.* #656's gate (ci 46905635377) read from GitHub's job
+records: `plan` queued 79 s and ran 2.0 min; `documentation` and `honesty` were both created at
+14:45:20 when the plan ended (each `needs: [plan]` already); `documentation` waited 81 s for a
+runner and ran 4.9 min; `honesty` waited 6 min 16 s and started 2 s after `documentation`
+finished, then ran 5.6 min (3.4 of them `check-freshness`); `qualification` waited 2 min 49 s and
+ran 1.4 min: 19.5 min from creation to verdict, about 11.5 of them waiting for runners. The two
+jobs were serialized by runner availability at that moment, not by a dependency, so there is no
+`needs` to remove. RP-14 now pins that honesty and `documentation` each need only the plan
+(a plant making honesty need `documentation` is refused). The route adds one Python step of
+about 4 s locally (it reads each tracked Rust source once) to `documentation`; with runners free its critical path is expected to be
+plan, then the longer of honesty and `documentation` (about 5.6 min), then the qualification:
+roughly 9 to 10 minutes. That is expected, not measured: no hosted run of this change exists.
+Shortening honesty itself on the route (its `check-freshness` and probe steps read no
+documentation path) would change what the `honesty` receipt means and is left to the owner.
+
+*What was run.* Locally on Linux: the 33 tests above; `bash -n` on the classifier; the checker
+on this commit; `cargo fmt --all -- --check`; `conformance_rp_14` (pass, and each RP-14 plant
+above refused); `cargo xtask validate-model` after `validate-model --write`;
+`cargo xtask validate-spec-links`; `cargo xtask check-freshness`; `lexlean fmt --check` in
+`spec/`. The route with these classes starts only once a qualified commit of a line carries
+this classifier and inventory.
+
+### Regression shell execution is not command presence (RP-14, #609/#607)
+
+Independent offline review of the combined tree `96f35dce` found a
+rustfmt mismatch, a writer guard accepting a trailing `|| true`, and an
+honesty step accepting an early `exit 0`. The same review reported the
+build, writer/custody/tag/host-lane tests, three evaluator-budget tests,
+RP-14 and R4/R5 passing on that earlier tree; it is not acceptance of
+this changed tree.
+
+Pin the writer step to its exact single command and explicit Bash shell.
+Pin the small honesty step to its complete ordered five-test shell
+program, explicit Bash and `set -euo pipefail`. Refuse omission of any
+of the five tests, step conditions, ignored errors, early success,
+disabled errexit, appended success masking and shell overrides. The
+structural assertions are intentionally narrow; they are not general
+YAML or shell semantic analysis. An offline JavaScript equivalent of
+the two source guards passed against the actual edited workflow texts
+and refused 11 honesty and 5 writer-step mutations. Full Python
+workflow tests, actual RP-14, rustfmt, build and Clippy on the new
+commit remain to be run before promotion. No hosted gate was started
+for these edits.
+
+A local Bash process also executed the exact five-command program with a
+stub `python3` executable: all five ran and exit 0 was observed when
+all succeeded; independently failing each position with exit 7 produced
+exit 7 and stopped after that position (six experiments). This exercises
+shell failure propagation, not the real test suites or GitHub's runner.
+The formatting changes are source adjustments, not a rustfmt receipt.
+
+
+### Delayed successful CI is not release qualification (RP-14)
+
+The tag workflow waits for a push run only when the initial exact-tree
+release gate refuses and there is a push run to wait for. A provider's
+successful workflow conclusion is not evidence that every required
+obligation ran. After delayed success the workflow must invoke the same
+`.github/release-gate.sh` again before allowing the tag step.
+
+Local verification for [#607](https://github.com/UOR-Foundation/lexlean/pull/607)
+at `844bc0ce` matched the Python test blob
+`dff38f6537cf8273aafc3849e940786c3f304de2`. The command
+`python3 -m unittest discover -s .github/scripts -p 'test_tag_gate_poll.py' -v`
+passed all eight tests (0.090 s) in an isolated fixture containing the
+retrieved wait-step excerpt, with stubbed provider and gate results. The
+positive controls cover an already-qualified receipt and a delayed
+qualified receipt. Negative controls cover apparent provider success
+without qualifying receipts, provider failure/cancellation, a called
+workflow without proof, and unavailable provider responses under a
+test-only shortened polling horizon. The previous unconditional-success
+branch was separately planted in the local shell simulation and accepted
+the false-green outcome; the corrected branch refused it. No real tag,
+release, provider mutation or complete hosted release rehearsal ran.
+
+At `350938fe` the test is invoked by the existing CI honesty job; RP-14
+requires the command and rejects removal or bypass of its step. Equivalent
+source checks against the retrieved workflow passed and refused three
+plants (command removal, continue-on-error, and a false step condition).
+These are source checks, not a compiled RP-14 result. Exact-head compiled
+and hosted acceptance remains required, and a test-only receipt cannot
+authorize a release.
+
+### Early freshness refusal and regeneration ownership (RP-14)
+
+The early `cargo xtask check-freshness` check rejects stale committed inputs,
+locks, and export provenance before costly acceptance work. The original
+implementation's owner evidence is preserved in
+[#478](https://github.com/UOR-Foundation/lexlean/pull/478), and the
+documentation omission was retained in
+[review 5867944910](https://github.com/UOR-Foundation/lexlean/pull/478#pullrequestreview-5867944910)
+and [#489](https://github.com/UOR-Foundation/lexlean/issues/489).
+The owner reported the clean command on WSL at release/v0.4 base
+`7eb816284`: 23 build oracles, 262 recorded inputs, their locks, and 139
+committed export packages current in 2.5 s with Lean removed from PATH.
+The same detector refused these three direct plants (owner-reported):
+
+| Planted defect | Observed refusal |
+| --- | --- |
+| Append a line to `bootstrap/src/TokenAudit.lex.tex` | Recorded oracle input changed; 37 bootstrap packages lost their semantic ID |
+| Replace one stdlib export package's `sources` | Export provenance refused |
+| Alter the stdlib lock's compiler semantics | Input digest changed and `lock --check` refused |
+
+Command: `cargo xtask check-freshness`. The owner separately reported clean
+execution and the individual negative controls. Exact per-plant shell edits,
+stderr, exit numbers and restoration transcript were not included in the
+retained public evidence and are not reconstructed here. This is recorded
+historical owner evidence, not a repeat on this head. Hosted draft run
+[43142198451](https://github.com/UOR-Foundation/lexlean/actions/runs/43142198451)
+confirmed the clean detector on `834522b91`; no hosted stale-slice plant
+was reported. Existing full golden, example, PX and bootstrap checks retain
+authority over newly discovered inputs, completeness and output bytes.
+
+Regeneration ownership: the original local demonstration in
+[#609](https://github.com/UOR-Foundation/lexlean/pull/609) applied two Git
+patches touching separate hunks of the same file; Git accepted both, but
+the new preflight refused the overlapping path. The prior review at
+`7c8a17b7` also detected a working-directory dependency and missing
+negative controls. On a local Git 2.47.3 fixture, `git apply --numstat -z`
+from a nested checkout returned an empty path inventory for a real
+root-level file change. The new isolated scratch-directory invocation
+returned `1<TAB>1<TAB>unique.txt<NUL>` for the same patch. This focused
+reproduction verifies the invocation strategy, not a complete execution of
+the updated Python test modules.
+
+The updated draft adds source checks for bypassing the writer guard,
+removing either rename-source capture flag, and explicitly dropping the
+shared environment guard before replay. The environment checks inspect
+source placement and explicit binding use, not arbitrary Rust lifetimes
+or an observed production race. The caller-inclusive evaluator permit
+pool adds accounting, single-processor waiting and panic-return tests.
+These new tests and real export replay require execution at the resulting
+head before acceptance; no runtime or performance result is asserted here.
+
+Additional local validation of the draft at `d79bbd64` (2026-11-24):
+with Git 2.47.3, the checker blob
+`ed0fb7941da8a1784d3f069ed497f8f6c1f3b3d1` and test blob
+`71de2dcd8c9c1df0f682974f81068a52a1421aa6` were independently matched
+with `git hash-object`. Command from the scripts directory:
+`python -m unittest -v test_check_regen_writers.py`. Of 18 tests, 16
+passed and 2 workflow-dependent tests were skipped in the isolated local
+copy (0.583 s). On the actual retrieved workflow blob
+`9eae7e0c931b36bb1e53b4ffb9249f9b61514a14`, equivalent source assertions
+passed and all four bypass/rename mutations were refused; this was a
+separate source evaluation, not execution of the two skipped Python tests.
+
+For the nested-checkout regression, replaced the scratch-directory Git
+invocation with the previous invocation that inherits the caller's working
+directory. Command:
+`python -B -m unittest -v test_check_regen_writers.WriterCollisionTests.test_inspection_from_nested_checkout_preserves_root_paths`.
+The plant exited 1 with `ValueError: records: patch and declared file inventory disagree`.
+Restoring the original file yielded exit 0 (one test passed), and
+`git hash-object` again matched the checker blob above.
+
+The exact custody test blob `44ac4b9742f95ba82d5f6ede3f54fb37914ba175`
+passed six tests against the retrieved 2,935-byte `take()` function excerpt
+from Rust blob `a889651022f58202dc5a68fd8dab96887a78ef8d`, including the
+explicit early-drop plant. Command: `python -m unittest -v test_export_custody_guard.py`.
+This is source-level evidence, not a Rust compilation or replay. No hosted
+qualification, compiled evaluator test or performance measurement is
+claimed by these local receipts.
+
+### browser prover assets can differ, fail to build, or go unpublished (RP-20)
+
+`RP-20` holds the assets a browser prover loads (§7, §30.3).
+`conformance_rp_20` runs `cargo xtask runtime-package` and checks four
+things. Every runtime source must be the compiler's runtime text, with the
+pinned toolchain, every module listed, and one Lake library over all of them.
+A second run into the same directory must be refused. The four driver files
+under `lean/wasm-prover/driver/` must pin the same Lean and declare `elab` and
+`symlist`. The release's `lean-wasm` job and its `publish` wiring must build,
+wait for, and attach the three assets. With Lean, two packages in two
+directories must build to the same `.olean`, `.olean.server`,
+`.olean.private`, `.ir`, and `.ilean` bytes, and the driver's two executables
+must build. The case passed in 16 s on Linux x86-64 (WSL 2), with 30 runtime
+build files identical.
+
+Planted: `publish` does not wait for `lean-wasm`.
+
+```text
+publish: "release.yml job `publish` has no `needs: [identity, crate, gate, binaries, manifest, lean-wasm]`"
+```
+
+Measured beside it, outside the gate: `.github/lean-wasm.sh 0.4.3` on that
+host took 412 s and produced 35 labelled files. Lake's `.trace` and
+`setup.json` files record the build directory and differ between two
+directories, so the script neither compares nor publishes them. Every file it
+publishes agreed byte for byte across the two builds, `lexlean.wasm` across
+two clean target directories included.
+
+### semantic snapshot nesting can fail
+
+Before the correction for #430, the focused
+`artifact::snapshot::tests` library filter ran two cases: existing shallow
+snapshot bytes passed, while serializing a 160-level linked value panicked
+at `snapshot.rs` with `recursion limit exceeded`. The snapshot DTO had
+already been constructed; its redundant byte parse imposed serde_json's
+raw-reader nesting limit on that structured value.
+
+Snapshot serialization now converts its structured value directly into the
+canonical JSON domain. The checks excluding null and non-integer numbers
+remain shared with raw parsing; raw parsing still checks duplicate keys.
+The deep regression round-trips the complete snapshot and its content digest,
+and the shallow regression compares exact bytes with the previous recipe.
+All 221 LexLean library tests pass on release/v0.4 with ordinary test stacks.
+This is library evidence, not a complete `vv` or consuming-app attestation.
+
+
 Each gate below was made to fail by planting a defect, running the gate's command, recording the failure, and removing the defect. The observed lines are verbatim gate output (paths abbreviated to the repository root). `cargo xtask release-check` requires a `### <gate> can fail` record for every gate and audit named in `repo_model::release::GATES`.
+
+### The compiler-semantics IDs `relock-identity` reads
+
+`relock-identity.sh` read a lock's `compiler_semantics` as bare hex
+(`[0-9a-f]*`). A `blake3:` ID, the form the forward merge of release/v0.4
+brings, therefore read as no ID. Every moved lock was kept back, and the
+regeneration reported "relocked 0 lock(s), kept 275" (run 45581677739) instead
+of failing.
+
+The IDs are now read through `semantics-id.sh`. It accepts 64 lowercase hex
+digits, bare or labelled `blake3:`, and nothing else. The script now stops:
+- when no lock of a language yields an ID;
+- when a relock moves a `compiler_semantics` line whose IDs it cannot read.
+
+| Plant | Refused by |
+| --- | --- |
+| The helper reverted to the bare-hex pattern | `test_relock_identity.py` (5 failures, among them `test_bare_and_blake3_ids_are_read`) |
+| The relocker reads an ID other than through the helper, or drops the unread-ID stop | `test_the_relocker_reads_every_id_through_the_helper` |
+
+Locally, the helper reads every ID of the 347 locks tracked at #624's head
+2266efb8: 342 labelled `blake3:` and 5 bare (the old-schema negative fixtures).
+The relocker's behaviour is tested by `test_relock_behavior.py`. It runs the
+real `relock-identity.sh` in a disposable repository, where stand-ins replace
+only the two things it builds: `cargo` and the compiler's `production targets`
+and `lock`. Each lock's relock is scripted beside it.
+
+The tests cover:
+- a lock whose one change is its ID, bare or `blake3:`, moves;
+- the language's ID is its locks' most common one, so a minority or
+  deliberately stale fixture is put back;
+- a lock with more changes, or with two ID records, is put back;
+- a lock that does not resolve is left as it was;
+- a moved ID it cannot read stops the run (truncated, upper-case label,
+  another label, empty);
+- a language whose locks carry no readable ID stops it;
+- a tracked file a step touched is restored, and the build roots it created
+  are removed;
+- a tree with tracked changes is refused before anything is written;
+- a failed build-root lock stops the run, and its partial write leaves a tree
+  the next run refuses;
+- a `lib.rs` that names no language-1.2 ID stops it.
+
+| Plant | Refused by |
+| --- | --- |
+| The helper reverted to a bare-hex pattern | `test_relock_behavior.py` (7 failures, among them every malformed-ID case) |
+| A lock that moves more than its ID no longer put back | `test_only_a_lock_whose_one_change_is_its_id_moves` and 2 others |
+| The unread-ID stop removed | `test_a_moved_id_it_cannot_read_stops_the_run` (4 subtests) |
+| The put-back of other touched tracked files removed | `test_only_a_lock_whose_one_change_is_its_id_moves` |
+
+These tests do not build the compiler, so they say nothing of the IDs a real
+build computes. The first regeneration that moves the identity qualifies
+that.
+
+### BS-15 render corpus materialization
+
+Issue #457 changes only the construction of the two render vectors in
+`crates/conformance/src/cases/bootstrap/rust_package.rs`. The previous code
+encoded every full-library render, filtered the evaluator vector, then
+replaced the large native inputs with their existing 4,096-byte prefixes.
+The discarded full runs were inputs to neither differential. The direct
+assembler retains the same order: accepted manifests, shaped inputs, then
+seeded render mutants. At or below 16,384 bytes it uses the unchanged run and
+expected files in both vectors; above that boundary it constructs only the
+same native prefix and recipe outcome. The complete-library recipe assertion
+against `package::package` in `accepted` is unchanged.
+
+The construction change alters no corpus generation, seed, count, negative
+fixture, planted defect, native comparison, certificate limit, export check,
+host condition, timeout, or compiler-semantics input. On the original
+`cf76090d` base, the native render vector contains 735 runs and the evaluator
+vector 241; 494 full-library argument encodings that neither vector consumed
+are no longer materialized. After accepted `BS-21` (#395, `c66f83d`) adds its
+package, the same construction retains 737 native renders and 241 evaluator
+renders, avoiding 496 unused full-library encodings. These are work-count
+deductions, not measured CI speedups; the accepted member's corpus and count
+changes are retained.
+
+The library unit regression `render_corpora_preserve_inputs_and_outcomes`
+compares both vectors with the previous assembler on both profiles, distinct
+supplied package outcomes, recipe outcomes, and libraries of 0, 4,096,
+16,383, 16,384, 16,385 and 32,768 bytes. Local validation in the authoring
+environment passed whitespace checks and an independent assembly model:
+24 evaluator and 36 native results were identical in order and bytes across
+27 empty/mixed collection cases, and changes to the boundary, prefix and
+supplied-outcome routing were detected. That model does not execute Rust or
+the package renderer. Rust formatting, Clippy, the library regression and the
+complete release gate were not run locally because the environment has no
+Rust toolchain; they remain required acceptance evidence on the final tree.
 
 ### Intel host partition custody and complete evidence
 
@@ -903,6 +1480,198 @@ Planted: `mentions_family_group` ignored the arguments again (the comparison
 ```text
 test ir::semantic::family_order_tests::a_group_instantiated_at_its_own_type_has_two_motives ... FAILED
 ```
+
+### an array can take any element, lose its runtime import, or drag in the laws module (SM-39)
+
+`SM-39` holds the language-1.2 arrays of §17.12. `conformance_sm_39` reads the
+shipped runtime: `LexLeanRuntime.Arrays` imports the portable module alone,
+declares the two instances, the three primitives, and the nine registered laws,
+and no row of it depends on more than `propext`. It renders `examples/arrays`
+and requires the generated Lean to import the arrays module and to name
+`_root_.Array` and `_root_.LexLeanArrays`, and the canonical document to name
+neither root. It requires a module that applies an array law and no fold law
+to import the arrays module and not the laws module. It refuses, in linking,
+six element types that are not fixed-width integers, a write of another
+element type, a write to a list, both conversions applied to the wrong
+container or at the wrong element, an index at the wrong element, a pattern
+match on an array, an unregistered law, a law applied to a list, and a
+language-1.1 use, and in eligibility a production root over an array
+(`LLT4005`). With the pinned Lean it verifies the example with exactly its
+stated axioms and a round trip at each of the eight element types, and has
+Lean refuse, with `LLV7002`, a copy whose loop advances by two and a law
+applied to a statement it does not prove.
+
+Four planted defects were run against it, each alone, and each was refused.
+Command: `cargo test -p repo-conformance --test conformance conformance_sm_39 -- --exact`.
+
+- The element check accepting every type (`check_array_element` returning
+  `Ok` first): refused at the first element refusal.
+
+```text
+thread 'conformance_sm_39' panicked at crates/conformance/src/support.rs:874:14:
+check fails
+```
+
+- The arrays import never written (`(arrays && false, ARRAYS)` in
+  `render_lean`): refused at the rendered example.
+
+```text
+thread 'conformance_sm_39' panicked at crates/conformance/src/cases/semantic_ir/arrays.rs:245:9:
+missing "public import LexLeanRuntime.Arrays\n" in:
+```
+
+- Every `law` proof importing the laws module, whatever module states its law
+  (`law_modules` inserting `LAWS` always): refused at the module that applies
+  an array law alone.
+
+```text
+thread 'conformance_sm_39' panicked at crates/conformance/src/cases/semantic_ir/arrays.rs:270:5:
+an array law imports the arrays module alone:
+```
+
+- `array_set` typed to write an `Int16` whatever the array holds: refused at
+  the committed example, which no longer links.
+
+```text
+phase link: primitive ArraySet argument 2 has type Int8, expected Int16
+```
+
+Two registry plants are part of the case itself: a law row that names a
+theorem the arrays module does not declare, and the index law filed under the
+portable module, are each refused by `check_laws_registry` with the module
+named. The production audit of §17.17 refused the first version of this
+change, which wrote the array type with a rest pattern in
+`production/lower.rs` ("a rest pattern would classify constructs by default");
+every production match now names the element field.
+
+The five negative fixtures `array-element-not-fixed-width`,
+`array-set-wrong-element`, `array-pattern-match`, `array-under-1.1`
+(`LLT4001`), and `array-production-root` (`LLT4005`) hold the same refusals
+through the command line.
+
+That the pinned Lean indexes an array in constant time and writes one in
+place when it is referenced once is cited (`LEAN-ARRAY-4-32-2`), not gated
+here: no case measures time.
+
+### lean-modules can print a policy verify does not apply (CL-28)
+
+`CL-28` holds the `axiom_policies` of `lexlean lean-modules` (§22.6, §23.4).
+`conformance_cl_28` reads the table of every example that checks: each row
+must have a kind, axioms, and one of the five rules, a model must name its
+members, a runtime row must be exact, a text-laws module must have no row, and
+every rule must occur somewhere. It then verifies `peano-arithmetic`,
+`list-induction`, and `models` with the pinned Lean. The attestation's
+declaration rows must be exactly the printed rows, in stage order, with a
+model's members in its place and a `core` row only where the audit reports it.
+The case passed in 300 s on Linux x86-64 (WSL 2). The attestations hold 33, 7,
+and 806 rows, and the rows are the printed table.
+
+Planted: the printed kind is `none` or `allow` whatever the policy is.
+
+```text
+assertion `left == right` failed: CL-28: .../examples/collections: a runtime declaration is exact
+  left: "none"
+```
+
+Stage 11 now evaluates the table instead of walking the IR itself. The cases
+that drive `LLV7005` through real Lean pass unchanged on the refactored stage:
+`VR-11`, `VR-16`, `VR-25`, `MD-06`, `RT-03`, and `LM-02`. `CL-27` passes too,
+with the 18 documents, policies included, byte-identical under `node:wasi`.
+
+### lean-modules can differ from build, write, or differ on WASI (CL-27)
+
+`CL-27` holds `lexlean lean-modules` (§23.4). `conformance_cl_27` runs it on
+every example project that checks, then runs `build` on the same copy. The
+document must be canonical JSON, and it must write nothing. Its build ID,
+language, Lean toolchain, compiler, and source and semantic IDs must be the
+manifest's. It must have one `project` row per Lean output of the manifest,
+whose text is the file `build` wrote, byte for byte, and whose `sha256` is that
+file's manifest row. Its `runtime` and `text-laws` rows must be the compiler's
+own texts, and every row must come after each row it imports. In JSON mode the
+command result must name `lean-modules` with `check`'s IDs and modules, the
+build ID, and no artifact. A module `check` refuses must give `check`'s exit
+code and diagnostics and no document. Built for `wasm32-wasip1` and run under
+Node's `node:wasi`, the executable must print the native bytes on every example
+and write nothing, and `build` must stay refused there. The case passed in
+552 s, the module build included, on Linux x86-64 (WSL 2): 18 documents agree.
+
+Planted: the project text loses its final LF.
+
+```text
+CL-27: .../examples/collections: Collections.Tables is the bytes build writes at modules/Collections/Tables.lean
+```
+
+The first run of the case also found a real defect. On WASI the printer of a
+native core module asked for a thread, so `examples/uor-atlas` was refused:
+
+```text
+error[LLS8002]: a stack of 5324800 bytes for rendering a native core module 87 expressions deep could not be reserved: Not supported (os error 58)
+```
+
+The printer now runs on the instance's linked stack there, and the
+`uor-atlas` document, 54,153,022 bytes, is the native one. Under Node 22 it
+renders in 44 s; `models` takes 1.6 s and `nat-add-zero` 0.8 s.
+
+### snapshot can differ from the API, write, or differ on WASI (CL-26)
+
+`CL-26` holds `lexlean snapshot` (§23.4). `conformance_cl_26` runs it on every
+example project that checks. In human mode, stdout must equal
+`Engine::snapshot(..).canonical_bytes()` byte for byte, its SHA-256 the
+snapshot ID, its semantic and source IDs those `check` reports, and its spec
+the project's language's. In JSON mode the command result must name `snapshot`
+with `check`'s IDs and modules. Nothing may be written. A module `check`
+refuses must give `check`'s exit code and diagnostics and no snapshot. Built
+for `wasm32-wasip1` and run under Node's `node:wasi`, the executable must print
+the native bytes on every example. The case passed in 769 s, the module build
+included, on a shared Linux x86-64 host.
+
+Red first: run against the tree without the command,
+
+```text
+CL-26: .../examples/collections: snapshot exits 0: error[LLC0001]: unrecognized subcommand 'snapshot'
+```
+
+Measured beside it, outside the gate: on `examples/nat-add-zero` the native
+and WASI snapshots are both `d8497a00...`, 26,916 bytes, and under Node 22 a
+compiled `lexlean.wasm` (19,133,367 bytes, 4,112,161 gzipped, without
+`production-data`) checks it in 360 to 460 ms and takes its snapshot in 170 to
+300 ms.
+
+### check on WASI can trap, merge two names of a file, or differ (CL-25)
+
+`CL-25` holds `lexlean check` on `wasm32-wasip1` (§8.3). `conformance_cl_25`
+builds the executable for the target in the release profile, runs it under
+Node's `node:wasi` over the real file system, and compares it with
+`lexlean::cli::run`. It covers every single-step `check` fixture with no
+toolchain, overlay or environment of its own, and every example: 277 projects
+on the first run, each with the same exit code and byte-identical stdout and
+stderr. A hard-linked module is `LLC0104` on both builds. `fmt` on WASI exits 3
+with `LLV7010` and leaves the project as it was. With `max_scope_depth =
+100000000`, nesting 1,000 is identical on both, and nesting 1,040 is `LLS8002`
+(exit 4) on WASI, where the linked 80 MiB stack hosts 1,024. The case ran in
+435 s, the module build excluded, on a shared Linux x86-64 host.
+
+Planted defect: `build.rs` without the line that links the executable with
+`WASI_STACK_BYTES`, so it gets Rust's default 1 MiB stack. `cargo test -p
+repo-conformance --all-features --test conformance conformance_cl_25` still
+agreed on all 277 projects, then failed in 393 s at the depth vector:
+
+```text
+assertion `left == right` failed: CL-25: nesting 1000 on WASI
+  left: (1, "", "... RuntimeError: memory access out of bounds
+    at ...lexlean7grammar4mathNtB2_7MathAst5atoms ...
+```
+
+With the line restored, the case passes. Before the stack was linked, the
+same depth was measured directly: on WASI, nesting 512 checked and nesting 1,024
+trapped when the project allowed it, while natively both checked. This is the
+trap the depth vector exists to catch.
+
+Node 22 collects garbage inside its fast call of WASI `path_filestat_get`
+and dies with SIGSEGV on a language-1.2 project. The backtrace runs from
+`uvwasi_path_filestat_get` through `MallocImpl` to `Heap::CollectGarbage`. The
+case runs Node with `--no-turbo-fast-api-calls`, under which every project
+checks.
 
 ### a declaration ID can miss a reference or keep a proof (SM-38)
 
@@ -2282,6 +3051,86 @@ Nat, List, or a document inductive` at the accepted project); the language gate 
 language-1.1 project is accepted and the case fails at `check fails`); the induction refusal removed
 (the same).
 
+
+### a conversion of a Nat can fail (SM-45)
+
+`to_int` and `checked_convert` of a `Nat` operand in language 1.2 (`SM-45`, §17.11, §17.12
+*Widening conversions* rule 3, LexLean#652, option C1). The case is
+`cases/semantic_ir/nat_convert.rs`. Its accepted project has these parts:
+
+- definitions `exact n := to_int n` and `narrow n := checked_convert n : Option UInt8`;
+- one closed `reflexivity` theorem per vector. `checked_convert` of 0 is some 0 at every width,
+  of each width's greatest value it is some of that value, and of the value after it, none.
+  `to_int` of 0, of each of those values, and of 2^100 is the same value as an `Int`;
+- a theorem `from_int` that converts an `Int` 255 under the same policy as the `Nat` vectors.
+
+The case checks the following:
+
+- The module satisfies `semantic-module-v2`.
+- The generated Lean states `(Int.ofNat (n) : Int)`, the runtime's `checkedConvert` of that
+  `Int`, and `Int.ofNat` of 2^100. It contains no `__widen`, `toInt` or `toNat`.
+- The canonical LaTeX states `toInt`.
+- The pinned Lean verifies the project. Each `to_int` theorem has policy `[]`; each
+  `checked_convert` theorem, `from_int` included, has policy `[Quot.sound, propext]`. A `Nat`
+  source therefore observes exactly what an `Int` source does.
+- Three planted false equations each fail with `LLV7002`: wrapping (256 to some 0 : UInt8),
+  reinterpretation (128 to some -128 : Int8) and truncation (2^100 to 2^100 - 1).
+- The production-coverage example, relocked, still elaborates its fixed-width conversions to
+  bit sums and names no `Int.ofNat`.
+- These planted projects each fail `check` and `build` with `LLT4001`: a `Nat` converted to
+  `Option Nat` or `Option Int`, a result that is not an `Option`, two operands to either
+  operation, and `to_int` with result `Nat`.
+- A production root over `to_int` of a `Nat` and one over `checked_convert` of a `Nat` each fail
+  with `LLT4005` naming `` `to_int` of `Nat` ``.
+- In the 1.1 example, `checked_convert` of a `Nat` literal fails with `LLT4001`. It is planted in
+  `convertInt64`, where it is otherwise well typed, so only the language gate can refuse it.
+  `to_int` of a `Nat` also fails with `LLT4001`.
+
+Plants, each run with `cargo test -p repo-conformance --test conformance conformance_sm_45 --
+--exact` on the change (before the identity bump) and each restored afterwards:
+
+- P1. The Lean backend's `Int.ofNat` spelling made `toInt`. The case fails at the generated-Lean
+  assertion, `missing "(Int.ofNat (n) : Int)"`.
+- P2. The eligibility refusal for `to_int` of a `Nat` made `if false`. The generic
+  widening violation still refuses the root, but with "a widening conversion is realized only
+  through its elaboration", and the case fails at the message assertion.
+- P3. The language-1.1 gate in `infer_term` made `&& false`. The 1.1 project links, and the case
+  fails at `check fails`. A first version planted the conversion in place of `format_decimal`,
+  where the body's type mismatch refused it anyway. The case was moved to `convertInt64`
+  because of that.
+- P4. `checked_convert` of a `Nat` left unelaborated. The case fails at the generated-Lean
+  assertion for `LexLeanRuntime.checkedConvert ((Int.ofNat (n) : Int))`.
+- P5. `Int.ofNat` spelled `Int.negSucc`. The case fails at the same generated-Lean assertion as
+  P1.
+
+The unit tests `nat_sources_of_to_int_and_checked_convert` and
+`checked_convert_of_nat_is_language_1_2_only` cover the typing matrix and the 1.1 gate, in
+`ir/semantic.rs`. `a_natural_source_is_converted_through_its_exact_int` covers the elaboration,
+in `ir/semantic/widen.rs`. `parse_decimal` and `format_decimal` still refuse `Nat`.
+
+### an equality proved by evaluation can fail (SM-44)
+
+A language-1.2 theorem may be proved by `evaluation` (`SM-44`, §17.10, LexLean#553). The case
+(`cases/semantic_ir/evaluation.rs`) builds a project whose closed theorem `doubled` states
+`double 21 = 42` for `double n := n + n`, proved by `evaluation{}` with an empty axiom policy; it
+requires the module to satisfy `semantic-module-v2` with the proof `{"kind":"evaluation"}`, the
+formatter to keep the proof and its fixed point to link to the same module, the notation to write
+`evaluation{}` and read back to the same module, the generated Lean to hold the fixed `run_tac … MVarId.refl
+llGoal (check := false)` lowering and exactly the two `meta import`s, and the pinned Lean to verify the
+module. With the pinned Lean, `double 21 = 43` proved the same way fails at verification with
+`LLV7002` (the kernel's check, not the unifier's), and the same true theorem with the policy
+`[propext]` fails with `LLV7005`. A language-1.1 module with the proof is refused with `LLT4001`
+naming the evaluation proof, also as the negative fixture `evaluation-language-11`.
+
+Plants, each run with `cargo test -p repo-conformance --all-features --test conformance
+conformance_sm_44` on `release/v0.5` with the change, and each restored with `git checkout`:
+the language gate made `Ok(())` (the language-1.1 project links and the case fails at `check
+fails`, `support.rs`); the lowering's `check := false` made `check := true` (the case fails at the
+lowering assertion); a third `meta import` added to a module with the proof (the same). With a
+trailing `sorry` planted after the lowering, verification refuses the module (`LLI9001`, forbidden
+token `sorry`), which shows the case's verify leg runs the pinned Lean. The schema alternative is
+checked by the unit `evaluation_proof_is_language_1_2_only`, which also requires the v1 schema to
+lack it.
 ### a bitwise primitive on an unbounded Nat can fail (SM-42)
 
 Registered as `SM-38` on release/v0.5 until the forward merge of release/v0.4 (#405), where
@@ -3084,39 +3933,79 @@ case is wired for SP-16`, the red step of R3.
 `conformance_sp_17` reads the Rust sources with a lexer
 (`crates/conformance/src/lean_literals.rs`): comments, plain, raw and byte
 strings, character literals and lifetimes the way the Rust lexer reads them,
-every item under `#[cfg(test)]` dropped, and each remaining string literal
-tested for Lean syntax. It covers every source under
-`crates/lexlean/src/production/` and the probe and audit module part of
-`crates/lexlean/src/backend/lean.rs` (from the section "Probe and audit
-modules"; the rest of the file renders the lexicon terms of the program a user
-wrote, which is what the backend is for).
+every escape of a plain string decoded (`\n`, `\t`, `\\`, `\"`, `\x41`,
+`\u{2192}`, the line continuation), every item under `#[cfg(test)]` dropped, and
+the string literals that remain tested for Lean syntax. It covers every source
+under `crates/lexlean/src/production/` and the whole of
+`crates/lexlean/src/backend/lean.rs` (#181; the scan used to stop at the
+section "Probe and audit modules", which left the term renderer unread).
 
-A literal is Lean syntax when it holds one of: `:=`, `=>`, `↦`, `→`, `∀`, `∃`,
-`⟨`, `⟩`, `(.`, `«`, `@[`; a `fun` binder; a line of `#print`, `#check`,
-`#eval`, `import`, `namespace`, `set_option`, `universe`, or `open` with more
-after it; a parenthesized application of a capitalized name (`(Option {})`); or,
-when the literal holds a `:`, a line of `theorem`, `def`, `example`,
-`instance`, `structure`, `inductive`, or `abbrev` with more after it. A bare
-word (`"inductive"`) is a name, and an English diagnostic carries none of the
-above. The allow-list is 11 entries, each with its reason in the source: the
-printouts of kernel terms that developers read (`kernel/ext.rs`, the
-`LEXLEAN_ROWS` and `LEXLEAN_SHOW` printouts), the quote of one segment of a Lean
-name (`certificate.rs`), and the closed commands the auxiliary module renderer
-writes (`backend/lean.rs`). The case also requires every allow-list entry to
-match a literal that exists, so an entry cannot outlive its reason.
+Literals written one after another in one expression (`concat!`, `+`, an array
+of lines, the arguments of `format!`) are tested the way RT-04 reads them: each
+alone, joined, and joined with a line break. Two literals are one expression
+when no `;`, `{` or `}` and at most 64 characters of code lie between them. An
+expression is reported once, by its first reading that is Lean syntax.
 
-Planted templates, each reported by the scan on the real source of the file
-with the template appended, and nothing else reported:
+A text is Lean syntax when it holds one of: `:=`, `=>`, `↦`, `→`, `∀`, `∃`,
+`⟨`, `⟩`, `(.`, `«`, `@[`; a `fun` binder; a tactic block (`by` and a space, then
+`decide`, `simp`, `rfl`, `omega`, `exact`, ...); a line of `#print`, `#check`,
+`#eval`, `#reduce`, `import`, `namespace`, `set_option`, `universe`, or `open`
+with more after it; `end` and one name; a parenthesized application of a
+capitalized name (`(Option {})`); or a line of `theorem`, `def`, `example`,
+`instance`, `structure`, `inductive`, `abbrev`, or `class`, after any of
+`private`, `protected`, `public`, `noncomputable`, `partial` and `unsafe`, in a
+text that holds a `:` or when the line ends in ` where`. A bare word
+(`"inductive"`) is a name, and an English diagnostic carries none of the above.
+
+The allow-list is 17 entries, each with its reason in the source, and each
+matches a whole text, never a prefix (it used to match by prefix, so the
+`" := "` entry admitted any literal that began with ` := `): the printouts of
+kernel terms that developers read (`kernel/ext.rs`), the quote of one segment of
+a Lean name (`certificate.rs`), the closed commands the auxiliary module
+renderer writes, and the tokens the term renderer writes from typed data
+(`backend/lean.rs`: `→`, `=>`, `:=`, `⟨`, `⟩`, `@[`, and the printout of a let).
+The case also requires every entry to be Lean syntax and to equal a whole text
+of its file, so an entry cannot outlive its reason.
+
+What the scan does not read, each a shape a planted defect could take: a source
+that is not a `.rs` file of `production/` or `backend/lean.rs` (the other
+compiler sources, and any file brought in by `include_str!`); text assembled from
+pieces that are not literals (a `char`, `stringify!`, a name or keyword held in a
+variable or a constant); and literals of one text split across two statements.
+RT-04 reads the runtime texts of the whole compiler for the same reason.
+
+Planted, each in the real source of the file with the code appended, reported
+once, on the planted line, and nothing else reported:
 
 ```text
-SP-17 planted in production/preserve.rs: line 2032 `theorem t (n : Nat) : n = {x} := by decide`
-SP-17 planted in production/certificate.rs: line 3139 `theorem t (n : Nat) : n = {x} := by decide`
-SP-17 planted in production/lower.rs: line 3729 `theorem t (n : Nat) : n = {x} := by decide`
-SP-17 planted in backend/lean.rs: line 2714 `namespace Planted\nend Planted\n`
+SP-17 planted in production/preserve.rs: line 2168 `theorem t (n : Nat) : n = {x} := by decide`
+SP-17 planted in production/certificate.rs: line 3146 `theorem t (n : Nat) : n = {x} := by decide`
+SP-17 planted in production/lower.rs: line 4007 `theorem t (n : Nat) : n = {x} := by decide`
+SP-17 planted in backend/lean.rs: line 2714 `namespace Planted
+end Planted
+`
+SP-17 shape `concat!`: line 2714 `theorem t : True := `
+SP-17 shape `plus`: line 2714 `import Lean`
+SP-17 shape `lines`: line 2714 `namespace Planted`
+SP-17 shape `escapes`: line 2714 `import Lean
+`
+SP-17 shape `private theorem`: line 2714 `private theorem {n} : {n} = {n}
+  by decide`
+SP-17 shape `inductive where`: line 2714 `inductive {t} where
+  | a`
+SP-17 shape `end`: line 2714 `end {ns}`
+SP-17 shape `#reduce`: line 2714 `#reduce {}`
+SP-17 shape `by simp`: line 2714 `by simp [{}]`
+SP-17 shape `allowed prefix`: line 2714 ` := by {x}`
 ```
 
+The shapes the earlier scan read past (the old scan found 2 of these 10, and 18
+literals of the unread part of the backend): split with `concat!` or `+`,
+written with escapes, a `private theorem`, an `inductive .. where`, an `end`, a
+`#reduce`, a `by simp [..]`, and a literal that begins with an allowed text.
+
 The same template under `#[cfg(test)]` is not reported, and the definition
-accepts seven Lean literals and refuses five plain ones (the case lists them).
+accepts twelve Lean literals and refuses eight plain ones (the case lists them).
 
 Before it ran, the scan found the templates the survey of #89 named, not only
 the audit module: the `render_ty`, `render_value`, `render_prim`, `render_expr`
@@ -17595,6 +18484,342 @@ axioms the module now declares. The case then stops at the stack-bound step,
 bootstrap member did before its regeneration, which produces the package and
 measures the root's stack bound.
 
+### the tables of the lexicon entry schema are source (BS-50)
+
+`BS-50` holds the six production roots of `LexLeanBoot.LexiconSchema`
+(`bootstrap/src/LexiconSchema.lex.tex`) to `lexicon::entry` and
+`lexicon::package`: `tokenIndex` to the category, frame, channel, and
+associativity parsers and the feature list, as a position in the schema's
+order; `shapeFacts` to `frame_permitted`, `Frame::fixed_arity`, and the
+category's `core_only`, `has_signature`, `required_channels`, and
+`needs_some_canonical`; `surfaceSafety` to `surface_safety` over the atoms the
+primitive scanner returns, which reads each scalar of a Unicode atom from its
+UTF-8 bytes against the allow-list of `is_math_safe_scalar`; `isLeanName` to
+`is_lean_name`; `tomlCommentAt` to `toml_comment_at`; and `entryPath` to
+`entry_path`. No root admits `recursion`: each scan is a loop under
+`iterate_until` or a fold. The oracle is the existing public code of
+`entry.rs` and `package.rs`; no Rust outside the case changes.
+
+The case holds the roots to the oracle on hand-built vectors that reach every
+token of every table and near misses, every category with every frame at
+arities 0 to 3 and at the largest, every class of atom in every channel and
+the edges of every range of the allow-list, Lean names with empty, leading,
+and trailing segments, comments inside and after every TOML string form with
+escapes, and entry IDs of empty segments; on every form surface in its own
+channel and the two others, every Lean name of a denotation or an eliminator,
+and every entry ID of the committed lexicon entries, and on every committed
+TOML file; and on seeded inputs. Each of the 24 planted defects names the one
+vector that catches it, and the case asserts that the site of each plant
+occurs once. The row's statement carries no counts.
+
+The case was first compiled and run on the normative host over `release/v0.4`
+at `26e5e0ace` (`cargo test -p repo-conformance --test conformance --
+conformance_bs_50`). Its corpus is 838 named vectors, 1,064 committed forms,
+725 Lean names, 1,007 entry IDs, 1,055 lexicon files, and 1,683 other TOML
+files, and 300 and 2,000 seeded runs per root. The evaluator agrees with the
+oracle on 8,317 runs, the rendered packages under the pinned rustc on 18,500
+runs, and each of the 24 planted defects is detected by its own vector. The
+case then stops at the stack-bound step, `bootstrap/token_index is no package
+of the committed exports`, as each bootstrap member does before its
+regeneration, which produces the six packages.
+
+### the scopes and references of a semantic expression are source (BS-51)
+
+`BS-51` holds the three production roots of `LexLeanBoot.LseScopes`
+(`bootstrap/src/LseScopes.lex.tex`) to `lexicon::lse`: `checkScopes` to
+`Lse::check_scopes`, `referencedConsts` to `Lse::referenced_consts`, and
+`outerShape` to `outer_explicit_binders` with whether `result` is a sort. Each
+walks an expression of `BS-25` with an explicit work stack in the oracle's
+order of visit, so that the first error is the oracle's first; a universe is
+walked on the same stack, and a scope is a list truncated when its binder
+ends. The host passes the length of the expression's text, which bounds the
+walk. No root admits `recursion`. The oracle is the existing public code of
+`lse.rs`; the case reads the encoder and the seeded expressions of `BS-25`'s
+case, made visible to its sibling, and no other Rust changes.
+
+The case holds the roots to the oracle on hand-built expressions that reach
+both errors, a binder's type before its name, a `let`'s value before its name,
+shadowing, the end of the scope of every binder form, and every universe form;
+on every signature and defined value of the committed lexicon entries under
+the universes its entry declares, each of which the case asserts is in scope;
+and on seeded expressions under seeded declarations. Each of the 14 planted
+defects names the one vector that catches it, and the case asserts that the
+site of each plant occurs once. The row's statement carries no counts.
+
+The case was first compiled and run on the normative host over `release/v0.4`
+at `26e5e0ace` (`cargo test -p repo-conformance --test conformance --
+conformance_bs_51`). Its corpus is 43 named vectors, the 417 committed
+signatures and defined values, and 300 and 2,000 seeded expressions. The
+evaluator agrees with the oracle on 2,194 runs, the rendered packages under
+the pinned rustc on 7,294 runs, and each of the 14 planted defects is detected
+by its own vector. The case then stops at the stack-bound step, as each
+bootstrap member does before its regeneration, which produces the three
+packages.
+
+### the checker of semantic expressions is source (BS-52)
+
+`BS-52` holds the two production roots of `LexLeanBoot.LseTypes`
+(`bootstrap/src/LseTypes.lex.tex`) to `lexicon::lse::check_signature` and
+`check_value`: the zonked type and the type of every natural literal in
+occurrence order, or the message of the first error. The module threads the
+oracle's state through inference, unification, zonking, and capture-avoiding
+substitution: solved metavariables are named `?n` in the order the oracle
+makes them, a renamed binder is `x#n` with the oracle's counter, and every
+message prints its expressions with `printLse` of `BS-25`. Each recursive
+definition is structural over a chain the host's bound on nesting builds, so
+the roots admit `recursion`; a root whose bound runs out returns an error of
+its own, which no run of the case reaches. What the oracle's lookup closure
+answers is handed over as rows and a fallback. The oracle is the existing
+public code of `lse.rs`; the case reads the encoder and the seeded
+expressions of `BS-25`'s case, and no other Rust changes.
+
+The case holds the roots to the oracle on hand-built expressions over a
+hand-built glossary that reach every error of the checker, an opaque head, a
+defined result type, partial application, literals of an inferred and an
+undetermined type, a binder and a `let` renamed to avoid capture, and binders
+named apart; on every signature and defined value of the committed lexicon
+packages, checked against its own package with every other constant opaque
+as a package loads and against the builtin packages with every other
+constant missing as a closure does; and on seeded expressions. Each of the 20
+planted defects names the one vector that catches it, and the case asserts
+that the site of each plant occurs once. The row's statement carries no
+counts.
+
+The case passes a bound of 192: the evaluator copies the chain the bound
+builds at each call, so a bound of 4,096 made each run cost seconds, and no
+committed or seeded expression nests near 192. Two rules of the Rust rendering
+shaped the source. A call that can overflow is bound with `let` or is the
+value the function returns, never an operand, so each message prints its
+expressions into names first. And a definition that calls itself as its last
+step is rendered as a loop whose exit does not propagate the overflow of a
+call to another definition, so `inferBinding`, `inferRest`, and `unifyPiLoop`
+bind their own recursive call and rebuild its record.
+
+The case was first compiled and run on the normative host over `release/v0.4`
+at `26e5e0ace` (`cargo test -p repo-conformance --test conformance --
+conformance_bs_52`). Its corpus is 39 named vectors, the signatures and
+defined values of the 43 committed packages that load (224 signature and 236
+value runs), and 200 and 1,500 seeded expressions. The evaluator agrees with
+the oracle on 899 runs, the rendered packages under the pinned rustc on 3,499
+runs, and each of the 20 planted defects is detected by its own vector. The
+case then stops at the stack-bound step, `bootstrap/check_signature is no
+package of the committed exports`, as each bootstrap member does before its
+regeneration, which produces the two packages and measures their stack bounds.
+
+### a reader for the compiler's own TOML subset is source (BS-53)
+
+`BS-53` holds the one production root of `LexLeanBoot.TomlRead`
+(`bootstrap/src/TomlRead.lex.tex`) to the `toml` crate: the sections and rows a TOML text holds,
+or none when the text lies outside the subset the compiler's own committed files use (a lexicon
+manifest, an entry file, `language/bootstrap.toml`, or `language/renderer-tokens.toml`). The
+reader is a line-oriented scan over `LexLeanStd.Text::lines` with no recursion: each line extends
+the row it is building (a basic string decoding only the escapes `\\`, `\"`, `\n`, `\t`, `\r`, a
+boolean, a canonical decimal, or a string array that may span lines), closes it at a `[table]` or
+`[[array of table]]` header or at the end of the text, and a repeated `[[name]]` header appends a
+further row to the one section it already opened; duplicate keys in one row and a redefined table
+are refused, as the `toml` crate refuses them. Anything the reader does not fully understand (an
+unsupported escape, a literal or multi-line string, a float, a date, an inline table, or a dotted
+key) is refused too, even though the `toml` crate accepts it. None of the reader admits
+`recursion`.
+
+The case holds the root to the `toml` crate on hand-built documents that reach every scalar type,
+every supported escape, single-line and multi-line arrays with and without a trailing comma, `#`
+comments, a `[table]` header, a repeated `[[array-of-table]]` header, one dotted
+`[[table.array]]` header, CRLF line endings, and the boundary of the subset; on every TOML
+document the compiler's own lexicon manifests, entry files, `language/bootstrap.toml`, and
+`language/renderer-tokens.toml` commit, each converted from the `toml` crate's own read of the
+same bytes, with file order recovered from the text since `toml::Table` does not keep it; and on
+seeded documents that mix flat in-subset fields with a boundary violation. Each of the 8 planted
+defects names the one vector that catches it, and the case asserts that the site of each plant
+occurs once. The row's statement carries no counts.
+
+The case was first compiled and run on the normative host over `release/v0.4` at `f8854bf7db`
+(`cargo test -p repo-conformance --test conformance -- conformance_bs_53`). Its corpus is 37
+named vectors and 826 committed TOML documents, and 200 and 1,500 seeded documents. The evaluator
+agrees with the `toml` crate on 1,063 runs, the rendered package under the pinned rustc on 2,363
+runs, and each of the 8 planted defects is detected by its own vector. The case then stops at the
+stack-bound step, `bootstrap/toml_parse is no package of the committed exports`, as each
+bootstrap member does before its regeneration, which produces the package.
+
+### a package@version reference is source (BS-54)
+
+`BS-54` holds the one production root of `LexLeanBoot.PackageRef`
+(`bootstrap/src/PackageRef.lex.tex`) to `lexicon::package::PackageRef::parse`: the package and
+the exact version of a `package@version` text, or none. The package is held to
+`LexiconLse::isPackageId` (`BS-25`); the version is held to the full SemVer 2.0.0 grammar, not
+only the plain `X.Y.Z` every committed reference happens to write, since the oracle is
+`semver::Version::parse` itself and a project's own `imports` may write a pre-release or build
+metadata. None of the root admits `recursion`.
+
+The case holds the root to the oracle on hand-built references that reach a pre-release, build
+metadata, both, a leading zero in a core or a numeric pre-release part (refused), build metadata
+with a leading zero (allowed, since that rule is only for a numeric identifier outside build
+metadata), an empty or malformed segment, a non-ascii-alnum pre-release byte, an invalid package
+ID, and a missing or a doubled at-sign; on every `package@version` text a `\useglossary`
+directive or a `lexicon.toml` manifest's `imports` commits; and on seeded references mixing a
+random package word, random core parts, and an optional pre-release and build each occasionally
+malformed. Each of the 5 planted defects names the one vector that catches it, and the case
+asserts that the site of each plant occurs once. The row's statement carries no counts.
+
+The case was first compiled and run on the normative host over `release/v0.4` at `f8854bf7db`
+(`cargo test -p repo-conformance --test conformance -- conformance_bs_54`). Its corpus is 28
+named vectors and 37 committed references, and 300 and 2,000 seeded references. The evaluator
+agrees with the oracle on 365 runs, the rendered package under the pinned rustc on 2,065 runs,
+and each of the 5 planted defects is detected by its own vector. The case then stops at the
+stack-bound step, `bootstrap/parse_package_ref is no package of the committed exports`, as each
+bootstrap member does before its regeneration, which produces the package.
+
+### a lexicon entry is source (BS-55)
+
+`BS-55` holds the one production root of `LexLeanBoot.LexiconEntry`
+(`bootstrap/src/LexiconEntry.lex.tex`) to `lexicon::entry::parse_entry`: the entry, or every
+diagnostic the oracle raises, in the oracle's own order. The root does not collapse to
+`Option Entry`: past its four hard gates it keeps validating every remaining section (header,
+signature, denotation, forms, render, calculation, eliminator) and returns the full diagnostic
+list, never only the first, reproducing the oracle's own "keep validating to report every
+problem" behavior on the paths where the oracle does that. The root admits `recursion`, reached
+through `LexiconLse::printLse`.
+
+One message is approximated, in the style `BS-25` and `BS-26` state their own boundaries: the
+text of `toml::from_str::<RawEntry>`'s own error stays in the host. Rust's `parse_entry` collapses
+two different causes to this one message, `format!("invalid entry file: {parse_error}")` --
+the text is not TOML at all, or the TOML does not have `RawEntry`'s shape (a required key
+missing, an unknown key present, or a value of the wrong type) -- because `serde`'s one call
+reports both through the same `toml::de::Error`. `LexiconEntry.lex.tex` has no such detail to
+report for either cause and emits the bare literal `invalid entry file` at both of its own hard
+gates (the first, on `TomlRead::tomlParse`; the second, on its own shape extraction). For these
+two causes only, over 6 named vectors of the case (one for the first cause, five for the
+second, one per class of the shape table below): the code and the refusal (`kind`) are exact,
+and the message is exact up to this fixed prefix, which is also the whole of the Lean side's
+message. Every other diagnostic of the root, over every other vector, is exact, byte for byte.
+
+The case does not compare against a hand-written prefix text: each of the 6 vectors' own
+expected value is built from the real oracle's own output, and the case asserts, before
+trimming it, that the oracle's own message starts with the fixed prefix and that its code and
+refusal are what this boundary expects -- so a change to the oracle's message that broke this
+relation would fail the case loudly, not pass it by comparing against a prefix that no longer
+holds.
+
+The shape boundary -- the specification against which the second cause is checked -- is this
+table, read from `RawEntry` and its nested `Raw*` types in `entry.rs`. Checked individually:
+every one of the seven -- `RawEntry`, `RawDenotation`, `RawForm`, `RawRender`, `RawCalculation`,
+`RawEliminator`, `RawEliminatorConstructor` -- carries its own `#[serde(deny_unknown_fields)]`
+(`entry.rs` has exactly seven `#[serde(...)]` attributes in the whole file, one per struct, and
+none of the other six is anything else); so an unlisted key at any of these tables is also a
+hard-gate failure, same as a required key missing or a value of the wrong type, at every one of
+them, not just some. No field of any of the seven carries `#[serde(rename)]`, `alias`, or
+`flatten`: every Rust field name is the TOML key verbatim, so the table below names both with
+one column.
+
+| Table | Field | Rust requirement | Lean extraction |
+| --- | --- | --- | --- |
+| root | `spec`, `id`, `category`, `surface_arity`, `frame` | required scalar | `getStr`/`getNat`; `Option.none` on absence or the wrong `Value` variant |
+| root | `signature`, `associativity` | `Option<String>` | `getOptStr`; `Option.some Option.none` on absence, never a hard failure by itself |
+| root | `universes` | `Option<Vec<String>>` | `getOptArr` |
+| root | `precedence` | `Option<u32>` | `getOptNat` |
+| root | `denotation` | required table | `TomlRead::docSection ["denotation"]`; `Option.none` if the table is absent |
+| root | `form` | required `Vec<RawForm>` (no `#[serde(default)]`) | `formRowsOrEmpty`: a `[[form]]`-shaped section if one exists, else a root-level `form = []` row read as zero forms, else `Option.none` -- neither representation present is the shape failure, not either one alone |
+| root | `render`, `calculation`, `eliminator` | `Option<table>` | absent is `Option.none` at the Lean level too, never a failure |
+| `[denotation]` | `kind` | required scalar | `extractDenotationRow`'s `getStr`; checked against `denotationAllowedKeys` first |
+| `[denotation]` | `constructor`, `module`, `name`, `component`, `value` | `Option<String>` | `getOptStr` |
+| `[[form]]` row | `id`, `channel`, `surface`, `canonical_source`, `features` | required (scalar or array) | `extractForm`; checked against `formAllowedKeys` first |
+| `[render]` | `math`, `text` | `Option<String>` | `getOptStr`; an absent `[render]` table reads as an all-`Option.none` row, not a failure |
+| `[calculation]` | `kind` | required scalar | `getStr`, only when `[calculation]` is present at all |
+| `[eliminator]` | `cases_lean_name`, `induction_lean_name` | required scalar | `getStr`; checked against `eliminatorAllowedKeys` first |
+| `[eliminator]` | `constructor` | required `Vec<RawEliminatorConstructor>` (no default) | `constructorRowsOrEmpty`, the same three-way read as root `form`: `[[eliminator.constructor]]` sections, or a `constructor = []` row inside `[eliminator]`'s own row, or neither (the shape failure) |
+| `[[eliminator.constructor]]` row | `entry`, `lean_name`, `fields`, `induction_hypotheses` | required (scalar or array) | `extractConstructor`; checked against `eliminatorConstructorAllowedKeys` first |
+
+Every row whose Lean extraction reads "checked against ... first" or is itself a required-field
+read that returns `Option.none` on absence or a type mismatch propagates that `Option.none` up
+through `extractRaw`, reproducing the same single hard-gate failure `toml::from_str` would raise
+in Rust for the same input, before any diagnostic of the accumulating pass is considered. The
+case holds hand-built vectors to a representative of every row of this table that can fail it: a
+missing required scalar, an entry omitting `form` under both representations, an eliminator
+omitting `constructor` under both representations, an unknown key, and a value of the wrong
+type -- each refused at the one approximated message, and `form = []` held separately, as the
+one case in the table's `form` row that is in-shape and reaches the ordinary "an entry declares
+at least one form" diagnostic rather than the shape failure.
+
+The case was first compiled and run on the normative host (`cargo test -p repo-conformance
+--test conformance -- conformance_bs_55`). Its corpus is 35 named vectors and 1,009 committed
+lexicon entries. The evaluator agrees with the oracle on 1,194 runs, the rendered `rust-std`
+package under the pinned rustc on 2,244 runs, and each of the 5 planted defects -- the entry-ID
+check dropped, the non-core-category check dropped, the empty-eliminator-constructor-list check
+dropped, the empty-form check dropped, and the header's two checks reordered -- is detected by
+its own vector. The case then stops at the stack-bound step,
+`bootstrap/parse_entry is no package of the committed exports`, as each bootstrap member does
+before its regeneration, which produces the package.
+
+Compiling and running the case against the real `entry.rs` surfaced two defects the design
+review alone had not: `LexiconEntry.lex.tex` was missing the unconditional "an entry declares at
+least one form" diagnostic entirely (`entry.rs` raises it before its per-form loop, regardless
+of category; grepping the Lean source for the literal message found no match), fixed in
+`validateForms` by prepending it to the fold's own accumulator; and the case's own
+reordering-plant swap was asymmetric (one site's text included its own `(if ... )` wrapper, the
+other did not), which produced a dangling `then` the first time the plant was ever actually
+exercised end to end, fixed by making both sites symmetric.
+
+A single-module `lexlean verify` of `LexiconEntry.lex.tex`, with `max_file_bytes` at the current
+16,777,216 (16 MiB) and `LEXLEAN_CI_TELEMETRY` recording every child process, passed: `verified
+11 modules`, exit 0, 24 minutes 5 seconds of wall clock (1,444.83 s; `/usr/bin/time -v`: user
+1,138.05 s, system 412.53 s, 107% CPU), maximum resident set size 2,288,048 KiB (2.23 GiB), on a
+machine with 10-12 GiB free and nothing else heavy running. The telemetry's own per-process
+records (`wall_ms`, `peak_rss_kib` per `lean`/`leanchecker`/`lake` child) name the longest two
+children by a wide margin as the two phases of `parseEntry`'s own certificate B (the `R0.RustStd`
+phase identified earlier): `lean` type-checking it at 229,966 ms (230 s, peak RSS 2,390,504 KiB),
+`leanchecker` replaying it at 207,939 ms (208 s, peak RSS 1,920,052 KiB); every other child in
+the run, including the general preservation library's own largest module, stayed under 85
+seconds. Both numbers were under the bootstrap project's `child_timeout_ms` of 300,000 as it
+stood at the time of this measurement, but with real margin, not an artifact of a contended
+run: scaling by the 0.4-2.1x spread a differently-shaped module (`LexLeanPreservation.RustLemmas`)
+showed across ten CI children against this same laptop (36-177 s in CI against 84.5 s locally),
+`parseEntry`'s certificate B could plausibly run from about 100 to 480 seconds in CI -- past the
+300-second timeout at the slow end. On this measurement, the maintainer decided to raise the
+bootstrap project's `child_timeout_ms` to 600,000 (10 minutes) rather than shrink the
+certificate or raise `max_file_bytes` further; `bootstrap/lexlean.toml` carries that value from
+this slice on, and the bootstrap project's `project_config_sha256` and lock move with it.
+
+The root's signature identity follows #581: the oracle computes
+`Kappa::of` of the canonical signature, so the module imports
+`LexLeanStd.Blake3` and calls `blake3Label` where it was written against
+`LexLeanStd.Sha256::sha256Hex`, and the case encodes the oracle's identity by
+`label()`.
+
+### the axiom policy of a declaration is source (BS-74)
+
+`BS-74` holds the four production roots of `LexLeanBoot.AxiomPolicy`
+(`bootstrap/src/AxiomPolicy.lex.tex`) to `verify::policy`: `policyKind` to `Policy::kind`,
+`policyAxioms` to `Policy::axioms`, `policyPermits` to `Policy::permits`, and `ruleToken` to
+`Rule::token`. None of the roots admits `recursion`.
+
+The module was not written by hand. It is the output of a Rust-to-LexLean translator run over
+the whole of `crates/lexlean/src`, cut to these four roots and the ten declarations they reach,
+with only the roots renamed; the other names (`Policy`, `RuleVerifyPolicy`,
+`memListOfBytesEnd`, `eqListOfBytesEnd`, `insertsortedListOfBytesEnd`, `dedupListOfBytesEnd`)
+are the translator's own. Two steps of the cut are recorded here because they are not in the
+translation itself: each definition states the union of the axioms its callees state, which
+puts `propext` on `insertsortedListOfBytesEnd` and `policyPermits` through
+`AxiomOutput::lessBytes`; and the list helpers over a non-recursive element type are folds, not
+structural recursion, so no root realizes `recursion`. The translator is not part of this
+repository; where it lives is an open decision of the maintainer (#92).
+
+The case holds the roots to the oracle on hand-built vectors that reach every kind and every
+rule, an empty, unsorted, repeated, and byte-ordered axiom set, and both outcomes of each kind of
+policy, including an `exact` policy written out of order or with a repeat, which the oracle
+permits nothing under; on every distinct axiom list the committed `.lex.tex` sources declare, each
+held as an `allow` and an `exact` policy against each of them; and on seeded policies and
+observed sets. Each of the 6 planted defects names the one vector that catches it, and the case
+asserts that the site of each plant occurs once. The row's statement carries no counts.
+
+The case was first compiled and run on the normative host over `release/v0.4` at `fa2280e226`
+(`cargo test -p repo-conformance --test conformance -- conformance_bs_74`). Its corpus is 28
+named vectors and 5 committed axiom lists (70 committed runs), and 300 and 2,000 seeded runs.
+The evaluator agrees with the oracle on 398 runs across the four roots, the rendered packages
+under the pinned rustc on 2,098 runs, and each of the 6 planted defects is detected by its own
+vector. The case then stops at the stack-bound step, `bootstrap/policy_kind is no package of the
+committed exports`, as each bootstrap member does before its regeneration, which produces the
+packages.
+
 ### the lexer of the authoring notation is source (BS-22)
 
 `BS-22` holds the two production roots of `LexLeanBoot.SurfaceLex`
@@ -17771,6 +18996,375 @@ committed exports`, as `BS-21` to `BS-26` did before their regeneration, which
 produces the three packages and measures the row of `print_tooling_module` in
 `tests/stack-bounds.json` (`PD-08`). The branch is stacked on `BS-24` and lands
 after it.
+### the text channel and the simple proof sentences are source (BS-35)
+
+`BS-35` holds the production roots `LexLeanBoot.GrammarProof.textTokens` and
+`parseProofSentence` (`bootstrap/src/GrammarProof.lex.tex`) to
+`grammar::chart::text_tokens` and `grammar::proof::parse_proof_sentence`: the
+tokens of an atom range with each mathematical island folded, and one of the
+seven registered simple proof sentences with the keywords that cover it, or the
+refusal. The module imports `PrimitiveScan`, whose atoms, places, and
+`Rejection` it reads and returns, and the standard library's `Text`; neither
+root admits `recursion`. The case holds the roots to the oracle on hand-built
+sentences and ranges that reach every refusal of the two (the dollar delimiter,
+a nested, unclosed, or stray island, a forbidden word, and an unregistered
+sentence), every registered sentence, and each of the 31 forbidden words; on
+ranges that start inside the atoms and on atoms without their white space, which
+hold the composition of a tactic word to bytes; on seeded atom ranges of every
+committed `.lex.tex` source, each scanned once and dropped; and on seeded
+sentences and seeded edits of the registered ones. Each planted defect names the
+one vector that catches it, and the case asserts that the site of each plant
+occurs once. The oracle's tests for the `<;>` combinator and the focusing dot
+`·` are kept in the module as written but no plant can reach them: a semicolon
+ends a composed word, and `·` is a Unicode symbol, so no scanned sentence
+decides them. The row's statement carries no counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoint is `GrammarProof`: `lexlean check`, `lexlean build`, and
+`lexlean verify` pass, and Lean's audit reports no axiom.
+
+The case was first compiled and run on the normative host on `release/v0.4` at
+`aaf845507` (`cargo test -p repo-conformance --test conformance --
+conformance_bs_35`, 278 s), and again after merging `release/v0.4` at `26e5e0ace`
+(302 s), with the same counts. Its corpus is 110 named vectors (99 of them read as
+sentences), 1,002 committed sources, 600 and 4,000 seeded ranges, and 400 and
+3,000 seeded sentences. The evaluator agrees with the oracle on 1,110 runs of
+`textTokens` and 1,008 of `parseProofSentence`, the rendered packages under the
+pinned rustc on 13,518, and each of the 25 planted defects is detected by its
+own vector. The first run found no fault of the module; it found the case's own:
+holding the scanned atoms of every committed source at once took 9.4 GB, so the
+ranges are drawn one source at a time. The case then stops at the stack-bound
+step, `bootstrap/text_tokens is no package of the committed exports`, as each
+bootstrap member did before its regeneration, which produces the
+`bootstrap/text_tokens` and `bootstrap/parse_proof_sentence` packages. The
+branch is based on `release/v0.4` and stacks on nothing.
+### the printer of the semantic notation is source (BS-36)
+
+`BS-36` holds the production roots `LexLeanBoot.SemanticPrint.printAt` and
+`printSemanticModule` (`bootstrap/src/SemanticPrint.lex.tex`) to
+`surface::semantic::print_at` and `print_module`. The semantic-module schema is
+the host's input, the bytes the oracle reads from the embedded tree, which the
+case asserts are the committed `schemas/semantic-module-v2.schema.json`. The
+module imports `SurfaceGeneric` (`BS-24`), `SurfaceDoc` (`BS-23`), `SurfaceLex`
+(`BS-22`), and the standard library's `Json`, `Order`, and `Text`; both roots
+admit `recursion`, as the printer of `BS-24` does. The case holds the roots to
+the oracle on hand-built values that reach every readable form of a term and a
+type and each condition that writes a value generically (a member more, a name
+the form cannot write, a non-canonical literal, empty type arguments, a member
+spelled like a type), every error of a module, and the schema's sample of every
+alternative of the declaration, term, type, and proof unions; on the committed
+semantic modules written in the notation, read by the oracle and printed whole
+and one declaration at a time; and on seeded edits of their declarations. Each
+planted defect names the one vector that catches it, and the case asserts that
+the site of each plant occurs once. One test of the oracle cannot be planted:
+`plain` refuses a variable named `false`, which `is_bare` already refuses, so
+dropping it changes no output. The row's statement carries no counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoint is `SemanticPrint`: `lexlean check`, `lexlean build`, and
+`lexlean verify` pass once the axioms Lean's audit reports are declared
+(`Quot.sound` and `propext` on the definitions that match on the schema's
+values). The first verify refused `docAt` for returning its own matched
+parameter in a leaf arm (`LLI9001`); the arm rebuilds the constructor.
+
+The case was compiled and run on the normative host on `release/v0.4` at
+`26e5e0ace`. Its corpus is 314 named vectors (306 values at a position and 8
+modules), 408 committed modules with 9,022 declarations (328 declarations and
+176 modules under the evaluator, 1,508 and 340 under rustc, sampled because
+each run carries the schema), and 200 and 800 seeded edits. The evaluator
+agrees with the oracle on 834 runs of `printAt` and 184 of
+`printSemanticModule`, and each of the 29 planted defects is detected by its own
+vector. The first runs found no fault of the module and three of the case: two
+schema samples shared a label, the whole corpus with a copy of the schema in
+each run took 9 GB, and one plant's vector used a parameter name that is still
+bare. The rustc differential of that run was ended by the host's out-of-memory
+killer, which stopped the shared VM's largest processes for another job; it
+reruns with the regeneration. The case then stops at the stack-bound step, as
+each bootstrap member did before its regeneration, which produces the
+`bootstrap/print_at` and `bootstrap/print_semantic_module` packages. The branch
+is based on `release/v0.4` and stacks on nothing.
+
+On the `batch/bs35-52` merge with `release/v0.4` at `fa271080` (issue #532), a
+direct measurement (`lexlean verify` with `max_file_bytes` lowered to isolate
+the first oversized part, no Lean child reached) found `printAt`'s
+certificate B at 3,812,490 bytes and `printSemanticModule`'s at 3,874,213
+bytes, both past the case's default `CERTIFICATE_BUDGET` of 3,145,728; the
+case now configures `CERTIFICATE_BUDGET = 3,932,160` (62.49% of
+`max_file_bytes`, rounded up to a 64 KiB multiple).
+### the reader of the semantic notation is source (BS-37)
+
+`BS-37` holds the production roots `LexLeanBoot.SemanticRead.parseAt`,
+`parseSemanticModule`, and `semanticSpans` (`bootstrap/src/SemanticRead.lex.tex`)
+to `surface::semantic::parse_at`, `parse_module`, and `declaration_spans`. The
+semantic-module schema is the host's input, as for `BS-36`. The module lexes the
+text with `lexText` of `SurfaceLex` (`BS-22`), so that a lexical error comes
+first as the oracle's `Reader::new` reports it, and reads the tokens with an
+explicit stack of frames under `iterate_until`, at the depths the oracle uses
+(a value at depth 1, each member one deeper, 256 at most); generic values go
+through the value reader of `SurfaceGeneric` (`BS-24`). None of the roots admits
+`recursion`. The case holds the roots to the oracle on hand-built texts that
+reach each of the 46 error messages of the reader, every readable form, and the
+limit on nesting; on the schema's sample of every alternative printed and read
+back; on the committed semantic modules written in the notation, read and
+spanned whole, and each declaration printed and read back; and on seeded edits
+of printed declarations. Each planted defect names the one vector that catches
+it, and the case asserts that the site of each plant occurs once. The row's
+statement carries no counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoint is `SemanticRead`: `lexlean check`, `lexlean build`, and
+`lexlean verify` pass, with the axioms Lean's audit reports declared on 52
+definitions.
+
+The case was compiled and run on the normative host on `release/v0.4` at
+`26e5e0ace`. Its corpus is 341 named vectors, 408 committed modules with 9,042
+declarations (329 declarations and 112 modules under the evaluator, 760 and 309
+under rustc, sampled because each run carries the schema), and 150 and 400
+seeded edits. The evaluator agrees with the oracle on 812 runs of `parseAt`, 116
+of `parseSemanticModule`, and 116 of `semanticSpans`, and each of the 37 planted
+defects is detected by its own vector. The first runs found no fault of the
+module and three of the case: two schema samples shared a label, no vector
+reached `expected a name after `::``, and the evaluator's helper threads (one per
+processor) each holding a reader's run took the case past the host's memory, so
+it runs on four processors. The rustc differential of that run was ended when the
+host's out-of-memory killer stopped a harness build for another job; it reruns
+with the regeneration. The case then stops at the stack-bound step, as each
+bootstrap member did before its regeneration. The branch is based on
+`release/v0.4` and stacks on nothing.
+
+On the `batch/bs35-52` merge with `release/v0.4` at `fa271080` (issue #532), a
+direct measurement (`lexlean verify` with `max_file_bytes` lowered to isolate
+each oversized part in turn, no Lean child reached) found `parseAt`'s
+certificate B at 5,160,254 bytes, `parseSemanticModule`'s at 5,178,538, and
+`semanticSpans`'s at 5,208,013, all past the case's default
+`CERTIFICATE_BUDGET` of 3,145,728; the case now configures
+`CERTIFICATE_BUDGET = 5,242,880` (83.35% of `max_file_bytes`, rounded up to
+a 64 KiB multiple).
+### the canonical JSON of a core module is source (BS-38)
+
+`BS-38` holds the production root `LexLeanBoot.CoreJson.coreJson`
+(`bootstrap/src/CoreJson.lex.tex`) to `surface::core::canonical_json`: a native
+core module as its canonical JSON text. The root takes the module as
+first-order data (its schema tag, imports, node table, proof nodes, and
+declarations, each declaration as the standard library's `Json` of the value
+the host serializes it to) and writes the rest in the oracle's order; it admits
+`recursion` over a level and through the writer of a declaration. The case holds
+the root to the oracle on hand-built modules that reach every kind of node,
+level, binder, and annotation value, on every committed core module of
+language 1.2, and on seeded edits of them. Each planted defect names the one
+vector that catches it, and the case asserts that the site of each plant occurs
+once. The row's statement carries no counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoint is `CoreJson`: `lexlean check`, `lexlean build`, and
+`lexlean verify` pass, with the axioms Lean's audit reports declared.
+
+The case was first compiled and run on the normative host on `release/v0.4` at
+`26e5e0ace` (`cargo test -p repo-conformance --test conformance --
+conformance_bs_38`, 1,209 s). Its corpus is 12 named vectors, the 407 committed
+core modules (19 under the evaluator, all 407 under rustc), and 60 and 600
+seeded edits. The evaluator agrees with the oracle on 91 runs and the rendered
+package under the pinned rustc on 1,019, and each of the 20 planted defects is
+detected by its own vector. The first run found no fault of the module. The case
+then stops at the stack-bound step, `bootstrap/core_json is no package of the
+committed exports`, as each bootstrap member did before its regeneration. The
+branch is based on `release/v0.4`; `BS-39` and `BS-40` stack on it.
+### the printer of the core notation is source (BS-39)
+
+`BS-39` holds the production root `LexLeanBoot.CorePrint.printCoreModule`
+(`bootstrap/src/CorePrint.lex.tex`) to `surface::core::print_module`: the notation
+of a native core module of `lexlean/core-module/2` (§17.21.8). The root takes the
+module as the first-order data of `CoreJson` (`BS-38`), checks it as the oracle
+does, decides which nodes are written inside the node that uses them, builds the
+terms in one pass over the nodes with a stack, resolves each variable to the
+name of its binder or to its index and each constant to a bare word or
+`const "…"` per statement, and lays the statements out at 100 columns with
+`SurfaceDoc` (`BS-23`). It admits `recursion` in its printers of levels and
+documents. The case holds the root to the oracle on hand-built modules that reach
+every node, level, binder, annotation, and declaration form, a shadowed binder, a
+constant named like a binder, and every error of the check; on every committed
+core module of language 1.2; and on seeded edits of them. Each planted defect
+names the one vector that catches it, and the case asserts that the site of each
+plant occurs once. The row's statement carries no counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoint is `CorePrint`: `lexlean check`, `lexlean build`, and
+`lexlean verify` pass, with the axioms Lean's audit reports declared. Lean's
+certificate check first refused a helper that tested a field of a pair inside a
+condition; it reads a record of its own.
+
+The case was compiled and run on the normative host on `release/v0.4` at
+`26e5e0ace` with `BS-38` (1,382 s). Its corpus is 39 named vectors, the 407
+committed core modules (2 under the evaluator, all 407 under rustc), and 25 and
+500 seeded edits. The evaluator agrees with the oracle on 66 runs and the
+rendered package under the pinned rustc on 946, and each of the 29 planted
+defects is detected by its own vector. The first runs found no fault of the
+module and two of the case: the evaluator's runs on modules of 14 KB took the
+case past the host's memory, so it evaluates those of at most 9 KB on three
+processors; and the vector of the shadowed binder put the inner lambda in a
+statement of its own, where the variable is free either way, so it was rebuilt
+to write both lambdas inside one statement. The case then stops at the
+stack-bound step, `bootstrap/print_core_module is no package of the committed
+exports`, as each bootstrap member did before its regeneration. The branch is
+stacked on `BS-38`.
+
+On the `batch/bs35-52` merge with `release/v0.4` at `fa271080` (issue #532), a
+direct measurement (`lexlean verify` with `max_file_bytes` lowered to isolate
+the oversized part, no Lean child reached) found `printCoreModule`'s
+certificate B at 4,215,238 bytes, past the case's default
+`CERTIFICATE_BUDGET` of 3,145,728; the case now configures
+`CERTIFICATE_BUDGET = 4,259,840` (67.70% of `max_file_bytes`, rounded up to
+a 64 KiB multiple).
+### the reader of the core notation is source (BS-40)
+
+`BS-40` holds the production root `LexLeanBoot.CoreRead.readCoreModule`
+(`bootstrap/src/CoreRead.lex.tex`) to the reader of `surface::core::parse_module`
+up to the decoding of each declaration: the imports, the node table numbered in
+the order its nodes finish, the proof nodes, each declaration's members with its
+roots resolved, and the byte range of each declaration, or the offset and
+message of the first error. The decoding of a declaration's members (serde's
+messages) stays in the host and outside the claim; to hold the module to the
+reader alone, `core.rs` splits `parse_module_with_spans` into a doc-hidden
+`read_module` and the decoding over it, which keeps what the function returns
+and the order of its errors. The module reads the text with explicit stacks of
+jobs under `iterate_until` and admits no `recursion`; it imports `CoreJson`
+(`BS-38`), whose node and level types it builds, `SurfaceGeneric`, whose reader
+reads a declaration's members, `SurfaceLex`, and `AxiomOutput`. The case holds the
+root to the oracle on hand-built texts that reach the reader's errors, every
+term, level, binder, annotation, and declaration form, named statements, a
+shadowed and an unnamed binder, and the limits on depth, on `+` beyond 1,024, and
+on numbers beyond 64 bits; on the committed core modules of language 1.2 written
+in the notation; and on seeded edits of them. Two of the oracle's refusals are
+kept in the module but no text reaches them (`the members of a declaration are
+an object`: the members are the text between matching braces, which the generic
+reader reads as an object or refuses; and `a statement defines the node its term
+ends with`: a term's own node is the last one reading it numbers), and one test
+cannot be planted (a binder's empty name never matches a word, which is never
+empty). Each planted defect names the one vector that catches it, and the case
+asserts that the site of each plant occurs once. The row's statement carries no
+counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoints are `CoreJson` and `CoreRead`: `lexlean check`, `lexlean build`,
+and `lexlean verify` pass, with the axioms Lean's audit reports declared.
+
+The case was compiled and run on the normative host on `release/v0.4` at
+`26e5e0ace` with `BS-38` and `BS-39`. Its corpus is 97 named vectors, the 376
+committed core modules in the notation (1 under the evaluator, all under rustc),
+and 80 and 800 seeded edits. The evaluator agrees with the oracle on 178 runs,
+and each of the 29 planted defects is detected by its own vector. The first runs
+found three faults of the module: it returned a declaration's members as a bare
+chain where the oracle has an object; two messages named the node type where the
+oracle writes `@N`; and a number beyond 64 bits overflowed before it was refused,
+so the module now decides `the number is too large` on the digits. They found
+four of the case: a vector's line feed made the oracle refuse a control character
+before the end of an unterminated string, two plants named a pair type the module
+had since replaced by a record, a vector's statement label was not its node's
+number, and a plant needed a reference to the node being written. The rendered package under the pinned rustc agrees with the oracle on 1,273 runs
+(520 s).
+The case then stops at the stack-bound step, as each bootstrap member did before
+its regeneration. The branch is stacked on `BS-39`.
+
+On the `batch/bs35-52` merge with `release/v0.4` at `fa271080` (issue #532), a
+direct measurement (`lexlean verify` with `max_file_bytes` lowered to isolate
+the oversized part, no Lean child reached) found `readCoreModule`'s
+certificate B at 6,006,217 bytes, past the case's default
+`CERTIFICATE_BUDGET` of 3,145,728; the case now configures
+`CERTIFICATE_BUDGET = 6,029,312` (95.83% of `max_file_bytes`, rounded up to
+a 64 KiB multiple) -- the tightest margin of the eight new roots, 262,144
+bytes under `max_file_bytes` itself.
+On review of #532, the rows of `BS-35`, `BS-36`, `BS-37`, `BS-39`, and `BS-40`
+claimed more than their cases test, and by the owner's decision the rows were
+restated to what the cases test rather than the cases widened. Bounds: `BS-36`,
+`BS-37`, `BS-39`, and `BS-40` each stated no certificate part beyond 3,145,728
+bytes, while their measured parts are 3,874,213, 5,208,013, 4,215,238, and
+6,006,217 bytes and their cases assert 3,932,160, 5,242,880, 4,259,840, and
+6,029,312; each row now states its case's bound, the measured size rounded up to
+a 64 KiB multiple. Coverage: `BS-35` stated every committed source, and its case
+draws ranges of at most 48 atoms from the sources of at most 400,000 bytes;
+`BS-36` and `BS-37` stated every committed module and declaration, and their
+cases run the modules up to a size bound and one declaration in every 25 under
+the evaluator and in every 6 (`BS-36`) or 12 (`BS-37`) under rustc, because each
+run carries the schema and the whole corpus took 9 GB. The rows now state those
+bounds. No case, source, or certificate changed.
+
+### the grammar of a mathematical island is source (BS-42)
+
+`BS-42` holds the production root `LexLeanBoot.GrammarMath.parseMath`
+(`bootstrap/src/GrammarMath.lex.tex`) to `grammar::math::parse_math`: the covers
+of an island's atom range, or the refusal's code, message, and span. The glossary
+closure belongs to the lexicon, so the root takes its projection as the host's
+input (the math-channel edges at each atom position with their forms' frame,
+precedence, and associativity, the limits, and the budget spent before); it keeps
+the lattice's edge counter and memo itself, so every `LLS8002` falls where the
+oracle's does. The Pratt parser is a stack of frames under `iterate_until` and
+the segmentations are the oracle's worklist, so the root admits no `recursion`.
+The case builds the projection from a real closure, the built-in packages and a
+lexicon package of the case's own whose entries (`lean` denotations of `Not`,
+`Eq`, and `rfl`) reach what the committed lexicons never write: a postfix form,
+prefix and operator candidates that disagree on their profile, a surface that is
+both a prefix operator and a leaf, and leaves of two atoms that branch the token
+lattice. It holds the root to the oracle on those vectors, on the committed
+islands, and on seeded islands. Each planted defect names the one vector that
+catches it, and the case asserts that the site of each plant occurs once. One
+test of the oracle cannot be planted: a comma after the expression is bindable by
+the comma form of `lexlean.core`, which every closure holds, whatever the
+module's own test says. The row's statement carries no counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoint is `GrammarMath`: `lexlean check`, `lexlean build`, and
+`lexlean verify` pass, and Lean's audit reports no axiom.
+
+The case was compiled and run on the normative host on `release/v0.4` at
+`26e5e0ace` (209 s). Its corpus is 74 named vectors, 509 committed islands (169
+under the evaluator, all under rustc), and 300 and 3,000 seeded islands. The
+evaluator agrees with the oracle on 543 runs and the rendered package under the
+pinned rustc on 3,583, and each of the 26 planted defects is detected by its own
+vector. The first runs found no fault of the module and two of the case: its
+lexicon package used core denotations, which only `lexlean.core` may use, and
+two of its surfaces were not renderer-safe in the math channel. The case then
+stops at the stack-bound step, `bootstrap/parse_math is no package of the
+committed exports`, as each bootstrap member did before its regeneration. The
+branch is based on `release/v0.4` and stacks on nothing.
+### the proposition grammar's keywords, binders, and term phrases are source (BS-43)
+
+`BS-43` holds four production roots of `LexLeanBoot.PropositionTerms`
+(`bootstrap/src/PropositionTerms.lex.tex`) to the term half of
+`grammar/proposition.rs`: `keywordEntry` to `keyword_entry`, `unknownAtom` to
+`TextParser::unknown_atom_diagnostic`, `binderAlternatives` to
+`TextParser::binder`, and `termPhrase` to `TextParser::term_phrase`. The module
+reads the text tokens and keyword occurrences of `GrammarProof` (`BS-35`) and the
+atoms of `PrimitiveScan` (`BS-03`); the glossary closure belongs to the lexicon,
+so the roots take its projection as the host's input, as `BS-42` does, with the
+text-channel edges carrying each form's category and whether it is plural or
+sentence-case. `termPhrase` gathers every alternative in the oracle's order with
+an explicit stack, so no root admits `recursion`. The case builds the projection
+from the built-in closure and the committed `peano.arith` glossary and holds the
+roots to the oracle on hand-built sentences that reach every refusal and every
+shape of a binder and a term phrase, on the 40 keyword spellings, on committed
+sentences asked at every token, and on seeded sentences. Each planted defect
+names the one vector that catches it, and the case asserts that the site of each
+plant occurs once. Two tests of the oracle cannot be planted: an atom that is a
+grammar or proof keyword is never reported unknown, but every such keyword,
+sentence-case spellings included, is the surface of a text form of
+`lexlean.core`, which every closure holds, so the glossary covers it either way.
+The row's statement carries no counts.
+
+Measured with the compiler binary of this tree, on a copy of the project whose
+only entrypoints are `GrammarProof` and `PropositionTerms`: `lexlean check`,
+`lexlean build`, and `lexlean verify` pass, and Lean's audit reports no axiom.
+
+The case was compiled and run on the normative host on `release/v0.4` at
+`26e5e0ace` with `BS-35` (409 s). Its corpus is 47 named vectors, 40 keywords,
+1,500 committed sentences (150 under the evaluator, 20,550 runs under rustc), and
+200 and 2,000 seeded runs. The evaluator agrees with the oracle on 40 runs of
+`keywordEntry`, 84 of `unknownAtom`, 155 of `binderAlternatives`, and 158 of
+`termPhrase`, the rendered packages under the pinned rustc on 22,637, and each of
+the 23 planted defects is detected by its own vector. The first runs found no
+fault of the module and one of the case: it read acceptance from the run's JSON
+by a tag the calculus does not write. The case then stops at the stack-bound
+step, `bootstrap/keyword_entry is no package of the committed exports`, as each
+bootstrap member did before its regeneration. The branch is stacked on `BS-35`.
 
 ## The `bdd` recipe as the parts of one run (Issue #131)
 
@@ -20026,26 +21620,36 @@ script's output to that function, so the file the gate job writes is the file
 | the script no longer writes the gate line | same | `the evidence satisfies the release criterion` failed: `Err(["release/vv-evidence.txt does not record the gate passing"])` |
 | the criterion accepts the legs' lines | `cargo test -p repo-model the_ci_evidence_criterion` | `left: Ok(())` against the refusal |
 
-## κ-addressing in LexLean (`KA-01`..`KA-06`, #127)
+## κ-addressing in LexLean (`KA-01`..`KA-08`, #127)
 
 The `kappa` project (decision D7 of #110) writes the sha256 axis of uor-addr's
 κ-label, the data handle of decision D3 (`kind@label`), uor-addr's JSON
 canonical form, the five categorical compositions of uor-addr on the sha256
 axis (`KA-04`), the other four hash axes of uor-addr, blake3, sha3-256,
 keccak256 and sha512 (`KA-05`), and the five compositions on all five axes
-(`KA-06`). uor-addr 0.2.0 is the oracle of the cases: a dependency of
+(`KA-06`), and the GGUF v3 (`KA-07`) and ONNX (`KA-08`) realizations of
+uor-addr, `canonicalGguf`, `ggufLabel`, `ggufLabelOn`, `canonicalOnnx`,
+`onnxLabel` and `onnxLabelOn`. uor-addr 0.2.0 is the oracle of the cases: a dependency of
 `repo-conformance` that can falsify the package and never establishes it, and
 a disagreement fails the case and is not resolved by adopting the oracle's
 output. `conformance_ka_01` holds the project, its roots, and the identities
 it does not move; `conformance_ka_02` holds the label, the handle and the
 twelve committed JSON fixtures under the evaluator and under the pinned
 rustc; `conformance_ka_03` holds `canonicalJson` to `uor_addr::json::canonicalize`
-on a seeded corpus under both. What the package does not do is stated in the
-rows: the GGUF and ONNX forms are not written (slice 2 added the compositions
-on the sha256 axis, slice 3 the four other hash axes and the compositions on
-them), so the acceptance sentence of #127 (every committed fixture yields the
-same label) holds for the twelve JSON fixtures and, for the five GGUF and
-ONNX `.kappa-label` files, only for the label form (`isLabel`).
+on a seeded corpus under both. `conformance_ka_07` and `conformance_ka_08` hold the GGUF and ONNX roots
+to `uor_addr::gguf` and `uor_addr::onnx` (`canonicalize`, `address` and the
+`address_*` axes) under the evaluator and under the pinned rustc, on the three
+committed GGUF and the two committed ONNX fixtures, inputs at each bound the
+crate checks, and seeded corpora. With them the acceptance sentence of #127
+(every committed fixture yields the same label) holds for all 17 fixtures of
+uor-addr 0.2.0, the twelve JSON fixtures and the five GGUF and ONNX
+`.kappa-label` files, by the label itself and not only by its form. What the
+package does not do is stated in the rows: the pin is uor-addr 0.2.0 (GGUF and
+ONNX canonical form v2), so upstream's later sixth pair
+(`onnx/empty-name-tiebreak`, form v3) and its duplicate-name refusal for JSON
+are outside it; the Python reference encoders of uor-addr agree with the five
+binary labels at the pin and are not run; and the `rust-std` certificate of
+`onnxLabelOn` needs the project's `max_file_bytes` of 16 MiB.
 
 ### the kappa differentials can fail
 
@@ -20053,6 +21657,12 @@ Each plant below is made on a copy of the project by the case itself, on every
 run, and the case fails when a plant is not detected. The lines are the case's
 own report on this host (`cargo test -p repo-conformance --test conformance
 conformance_ka_0 -- --nocapture --test-threads=1`); no committed file was edited.
+The `KA-07` and `KA-08` lines are those of the passing local runs at the
+implementation commits `db30364850` (2026-11-14T21:12Z, 38.9 s) and
+`f7671b182e` (2026-11-14T22:01Z, 225.3 s), where the case also printed the
+committed label of each fixture; the gate does not print them, and no run of
+`conformance_ka_07` or `conformance_ka_08` before the implementation, the
+initial red of R3, was recorded.
 
 | Plant | Case | Observed |
 | --- | --- | --- |
@@ -20085,6 +21695,23 @@ conformance_ka_0 -- --nocapture --test-threads=1`); no committed file was edited
 | `composeE6On` tags the degree-6 class with the remainder nine for eight | `KA-06` | 50 of 371 runs disagree, the first `sha256:083b…` |
 | `composeE7On` takes quarters of 16 digits for a quarter of the width | `KA-06` | 54 of 371 runs disagree, the first a `sha512` label (the 64-digit axes are unchanged) |
 | `composeE6On` reads the degree at offset 7 for the length of the axis prefix | `KA-06` | 20 of 371 runs disagree, the first a `sha3-256` label (the prefixes of `sha256`, `blake3` and `sha512` are 7 bytes) |
+| metadata kept in reverse key order (`lessKey (first item) key`) | `KA-07` | 21 of 94 runs of `canonicalGguf` disagree |
+| tensors kept in reverse name order | `KA-07` | 13 of 94 runs disagree |
+| a default alignment of 16 for 32 | `KA-07` | 34 of 94 runs disagree |
+| an alignment of 4 admitted (`4 <=? alignment` for `8`) | `KA-07` | 5 of 94 runs disagree |
+| a string digested from inside its length (`at + 4` for `at + 8`) | `KA-07` | 7 of 94 runs disagree |
+| canonical offsets left unaligned | `KA-07` | 15 of 94 runs disagree |
+| a data section that starts unaligned | `KA-07` | 23 of 94 runs disagree |
+| an array depth bound one deeper (`65` for `64`) | `KA-07` | 1 of 94 runs disagree |
+| the first of tied ready nodes taken for the last | `KA-08` | 1 of 69 runs of `canonicalOnnx` disagree |
+| a node order that ignores readiness | `KA-08` | 12 of 69 runs disagree |
+| a message digested in wire order (a frame at depth 0 over the fields as read) | `KA-08` | 5 of 69 runs disagree |
+| a message digested one level deep (`depth <? 1`) | `KA-08` | 3 of 69 runs disagree |
+| a subgraph bound one deeper (`65`) | `KA-08` | 1 of 69 runs disagree |
+| attributes left in wire order | `KA-08` | 4 of 69 runs disagree |
+| initializers left in wire order | `KA-08` | 2 of 69 runs disagree |
+| another external-data marker | `KA-08` | 3 of 69 runs disagree |
+| an opset of version zero admitted | `KA-08` | 3 of 69 runs disagree |
 
 The corpus of `KA-03` holds 78 refusals and 42 accepted documents of 120
 (malformed texts and the proper prefixes and extensions of documents, which
@@ -20566,6 +22193,64 @@ The diagnostic change does not run Lean or establish a new verification claim;
 The nesting diagnostic retains the existing `recursion limit exceeded` category,
 which the `SP-02` 130-level let-chain refusal also asserts. Only its generated
 JSON coordinates are replaced by the bound and workaround advice.
+
+## A semantic module nests to `max_scope_depth` (`SM-12`)
+
+This supersedes the record above: the 128-level limit is gone. A consumer
+application whose acceptance vectors are one closed list could not carry more
+than about 115 of them, and its design does not admit splitting the list.
+
+Before the change, on a Windows host with the debug compiler, a language-1.2
+project whose one definition is a list of n `Nat` cells: n = 100 and 120
+checked and their `build` overflowed the main thread's stack (the renderer ran
+on the caller's thread); n = 130 was `LLT4001` from the 128-level JSON reader;
+and past the snapshot's own bounded re-read (`SemanticSnapshot::to_json`) a
+snapshot panicked writing its bytes, which is where the consumer stopped at
+about 115. The notation had a fixed 256-level bound of its own behind that.
+
+The change bounds the notation and the JSON of a project's module by its
+`max_scope_depth` as the compile thread's stack hosts it, read on that thread;
+every later reading of what the linker admitted reads to the same depth on a
+stack sized for it: `render_build` on a thread of the compile stack's size,
+and the snapshot (`from_checked`, `to_json`, `canonical_bytes`) on one of the
+largest compile stack's size, so a caller on any stack gets its bytes. The
+re-reads of the linker's own data (document JSON, declaration IDs, definition
+digests, the snapshot's values) read without the 128-level limit. Readers with
+no project keep their bounds: `SemanticModule::parse` 127 levels, the
+authoring library's notation 256, tooling modules 128 (`LLT4013`).
+
+After it, with the same compiler: n = 130, 256, and 1000 check and build, and
+n = 1100 is `LLP2001` naming `max_scope_depth` 1024. `lexlean verify` with the
+pinned Lean 4.32.1 verified n = 256 (45 s) and n = 1000 (29 s), so the
+ceiling is the project's bound, not Lean's. `cargo xtask check-golden` passed
+for every project (no published artifact moved), and the diff touches no
+identity input (`language/`, `schemas/`, the embedded goldens).
+
+`conformance_sm_12` passes (4 s). It checks and builds the 1000-cell fixture,
+writes its snapshot on a 2 MiB thread and requires the snapshot ID to be the
+digest of the bytes and the bytes to nest past 1000 levels; refuses the
+1100-cell fixtures with `LLP2001`; and under `max_scope_depth = 150` checks 145
+cells and refuses 146 and 147 with `LLT4001` and 148 with `LLP2001`, so both
+bounds are the project's. Three planted defects, each restored:
+
+| Planted defect | `conformance_sm_12` |
+| --- | --- |
+| the linker reads the data with `parse` (127 levels) | fails: the 1000-cell list is refused |
+| `to_json` re-reads with the bounded `Json::parse` | fails: `recursion limit exceeded` panic in the snapshot |
+| `canonical_bytes` runs on its caller's stack | fails: `STATUS_STACK_OVERFLOW` on the 2 MiB thread |
+| the authoring API reads the notation to 256 levels | fails: the 1000-cell list is not read |
+| the authoring API runs on its caller's stack | fails: `STATUS_STACK_OVERFLOW` on the 2 MiB thread |
+
+The authoring API had the same limits on its caller's stack (notation 256,
+JSON 128), so `conformance_au_08`, which reads every committed module through
+it, failed on the 1000-cell fixture in the gate. It now reads a semantic
+module to 1024 levels on a stack of its own; `conformance_sm_12` reads,
+converts both ways, and writes the fixture on a 2 MiB thread and refuses the
+1100-cell one, and `conformance_au_08` passes.
+
+`SP-02` asserted the 130-level let-chain refusal; it now asserts that the
+chain checks. `conformance_au_01`, `conformance_au_03` (a 50,000-level
+notation is still `LLP2001`), and `conformance_au_06` pass.
 
 ## Release evidence consumes the whole jobs listing (RP-18, #408)
 
@@ -21433,6 +23118,44 @@ the crates and vectors those evaluators are given is unchanged, as are the
 verify records move the mutant draws of `BS-12` (-4), `BS-13` (+2) and
 `BS-14` (+5).
 
+## A balanced ordered map is source (`SL-15`)
+
+`SL-15` holds the two production roots of `LexLeanStd.OrdMap`
+(`stdlib/src/OrdMap.lex.tex`), an AVL tree keyed by `Bytes`, to the
+`BTreeMap<Vec<u8>, Vec<u8>>` the compiler keeps its tables in. `Map` (`SL-14`)
+keeps a map as an ascending list, so each operation walks it; the compiler's
+own tables, the hash-consed kernel terms of a certificate among them, hold
+entries by the hundred thousand, and translated onto `Map` they would cost a
+quadratic walk. `OrdMap` is the structure they need once they are source: a
+lookup, an insertion, or a removal descends one path and rebalances it.
+
+`ordMapRun` applies a sequence of insertions, removals, and lookups and
+returns what the map holds at each operation's key before it acts and the
+entries left at the end; its oracle is the same sequence on a `BTreeMap`.
+`ordMapBalanced` applies the sequence and checks the tree it leaves (each
+stored height right, the sides of every node within one in height, the keys
+strictly ascending); its oracle is `true`, so a defect that keeps every answer
+right but lets the tree degrade is caught. Three of the six plants are of that
+kind: a left-heavy node never rotated, a left-right zigzag rotated once rather
+than twice, and a stored height one too many.
+
+The case was first compiled and run on the normative host (WSL Ubuntu, Rust
+1.97.1) over `release/v0.4` at `9ed24d4e3a`
+(`cargo test -p repo-conformance --test conformance -- conformance_sl_15`).
+Its corpus is 16 named sequences, among them forty ascending and forty
+descending insertions, forty insertions then forty removals, and both
+zigzags, and seeded sequences of up to 32 operations over keys that repeat and
+are prefixes of one another. The evaluator agrees with the oracle on 300 runs
+of each root, the rendered packages under the pinned rustc on 600 runs of
+each, and each of the 6 planted defects is detected by its own sequence. The
+rustc corpus is smaller than a `Map` member's 2,000 runs because each run is a
+literal of the harness rustc compiles: at 2,000 sequences of up to 48
+operations, rustc ran out of the 13 GiB host's memory. The case then stops at
+the stack-bound step, `stdlib/ord_map_balanced is no package of the committed
+exports`, as each new member does before its regeneration, which produces the
+two packages, measures their stack bounds, and moves the package counts of the
+bootstrap cases.
+
 ## PR394 after actual393 landing: observed producer results (2026-11-05)
 
 The integration retains contributor d80997cf050ac70319a9517fff6a93f98e227712 (including d34/1170/0a36 history) and actual accepted393 landing55be5514cf4fe377c186059260d7666c7c9c2304, whose tested/reviewed/landed tree is3065516167862533e0594427c28be8fe74406aae. Only the exact admitted TokenAudit/PERFORMANCE source was adopted; source-compatible original frozen CLI/xtask and archived selected905 inputs/errors were reused. Physical review393 remained detached atc613 with its original raw index/logical0328 tree. No new identity, model, blanket-lock, fixture or calculus wave was run.
@@ -21686,10 +23409,12 @@ test result: FAILED. 0 passed; 2 failed
 carried the planted digit while the default build's carried the tree's. With
 each plant removed, `conformance_rp_10` and `conformance_rp_19` pass.
 
+## The plan and the release gate read a retried run's jobs in pages of 50 (§9.4, #603)
+
 ## `simplify` discharges a conditional rule from a named hypothesis (`PF-25`, #291)
 
-Registered as `PF-28` at its v0.5 landing (`PF-25` and `PF-26` are claimed on
-release/v0.4 by #507); the records below keep the number they were made under.
+Registered as `PF-29` at its v0.5 landing (`PF-28` is the natural-number
+laws row on release/v0.5; `PF-25` and `PF-26` were claimed on release/v0.4 by #507); the records below keep the number they were made under.
 
 A language-1.2 `simplify` may name the leading premises of its goal
 (`hypotheses`). It introduces them and puts them first in its `simp only` set,
@@ -21778,176 +23503,1165 @@ The full PF-25 conformance case, coordinated identity regeneration, merge of
 the current v0.5 line and complete acceptance gate remain the existing PR's
 integration work; this local source correction does not close #291.
 
-## SM-39 R3 source preparation (#434, formatting slice of #381)
+After the single failed job of run 45316289312 (the whole gate on
+`bd80fa37`, PR #619) was run again, GitHub answered every listing of that
+run's 70 jobs with HTTP 502 at 60 or more jobs a page (`attempts/1` still
+listed at 100; 50 and 35 listed every time). `ci-plan.sh` and
+`release-gate.sh` read jobs at `per_page=100`, so the tree the whole gate had
+verified was unreadable: the plan of the merge's push ran the whole gate
+again, and the release gate refused the tree. Both failed closed; neither
+passed anything. Both now read runs and jobs through
+`.github/scripts/ci-provider-read.sh` (three tries of the whole read, never a
+partial response) and read jobs in pages of 50, every page.
 
-Renumbered at its v0.5 landing: this capability is registered as `SM-43`,
-because `SM-39`..`SM-41` are claimed on release/v0.4 (#493). The records
-below keep the number they were made under.
+The same review found a fail-open in the plan: `for part in $(jq …)` ran no
+iteration when `jq` failed, so the check of every leg passed vacuously.
+Planted on a host without `jq`, with a listing that held no `just vv` leg,
+the plan printed `full=false` and ran nothing; it now reads the legs first and
+counts a failed or empty read as no verified run (`full=true`). The release
+gate likewise refuses a rows file that names no leg.
 
-This is source preparation, not an observed failing test or an implemented
-runtime change. Scoped issue #434 reserves SM-39 for language-1.2 decimal
-formatting isolation; #381 remains open for its other design requests. The
-source row in `spec/src/IdsSM.lex.tex`, normative Chapter17 paragraph, exact
-scenario, named `conformance_sm_39` case, and native notation fixture precede
-implementation. The fixture declares all eight fixed-width formatters and
-transitive callers with no axioms member, Int formatting with exact `propext`,
-and parsers with their existing exact three-axiom policy. Authored closed
-proofs state numeric boundary strings and canonicality/range parsing controls.
+Observed with the real provider against a local merge of `bd80fa37` into
+`release/v0.5` (tree `2f618ea9`): the old plan printed `Push: the whole
+gate.` and the old release gate `no run of ci.yml was the whole gate`; the new
+plan named run 45316289312 and ran nothing, and the new release gate accepted
+it with all 70 jobs and 55 leg transcripts.
 
-Source review corrected three defects in the preparation: observations now
-come from the actual verification attestation's per-declaration records rather
-than parsing an aggregated runtime audit against a partial list; output checks
-are authored proofs in the same verified project rather than a second copied
-Lean module whose imports would be unresolved; and a mutated authored boundary
-proposition must be rejected with `LLV7002`, rather than merely printing a false
-Boolean. An Int empty-policy mutation must be refused with `LLV7005`.
+| Planted defect | Refused by |
+| --- | --- |
+| the old `ci-plan.sh` with one failed jobs read (planted with a `gh` stand-in) | `plan_decisions`: `§9.4: a jobs read that fails once is tried again` (left: the whole gate, right: nothing) |
+| a jobs read that fails all three tries counted as a verified tree | `plan_decisions`: `§9.4: a jobs listing that cannot be read is the whole gate` |
+| `per_page=100`, or a direct `gh api` evidence read, in either script (both originals) | `§9.4: … reads runs and jobs through the bounded helper, jobs in pages of 50, every page` |
+| `per_page=100` in `ci-plan.sh` against a stand-in that answers 502 above 50 a page, as the provider did | `test_ci_plan_provider_retry.py`: 5 of 5 cases fail (all pass at 50) |
+| no `jq` on `PATH`, every leg missing from the listing | the planner as #620 first drafted it: `full=false`; now `full=true` (observed, host without `jq`) |
+## The `bdd` legs' evaluator and the remainder's parts (2026-11-13)
 
-Execution depends on the coordinated integration of #396's closed-decision
-`decide +kernel` source (reviewed head
-`84e38cb0230a1e0f52302f0d144ce10f2d5279c5`). The base renders ordinary `decide`,
-whose string-primitive unfolding limitation is recorded in §17.17. Once that
-source base and the Host validation lock are available, the R3 witness must
-be an actual fixed-width `LLV7005` on the unchanged Decimal-coupled runtime.
-An unrelated generation failure or unsupported proof does not count. Only
-then may implementation change the native Portable, Fixed and RustLemmas
-graphs and production certificate constructor, preserving shared parsing
-instance nodes and frozen language-1.0/1.1 bytes.
+On green run 43433085919 the gate took 205 minutes and 1,738 runner-minutes;
+the `bdd` legs were 688 of them. Two causes are addressed here, neither of
+which changes what a case asserts.
 
-Measured here: the existing pinned Rust 1.97.1 `rustfmt` formatted and checked
-only the three authored Rust files, with module traversal disabled; static
-checks confirmed identical row/scenario statements, 27 fixture definitions,
-18 authored theorems, the unique boundary mutation marker, and whitespace.
-No Cargo command, compilation, conformance test, Lean verification, model or
-projection writer, runtime regeneration, identity update, full gate or CI ran.
-Generated model/SPEC projections deliberately remain untouched. The source
-requires the coordinated #396/#405/#433 integration and official writer/gate
-sequence; no additional identity wave or passing verification is claimed.
+**The reference interpreter copied every value it touched.**
+`calculus::interp` cloned the whole environment, deep, at every `let` and
+call, deep-copied a value at every variable read and field, and copied a
+list's tail at every `Cons` match. Its values now share their parts
+(`Rc`), the environment is a list whose extension shares the scope it
+extends, and a list's tail shares its items. Lookup still walks the
+bindings innermost first and charges the same depth, and every step and
+weight is charged as before, so every outcome is the one the step-for-step
+transcription of `TargetSemantics.eval` gave. Measured locally on a loaded
+4-CPU host in the debug profile the gate builds, `BS-15`'s evaluator phase
+(2,531 header and 241 render runs) took 239 s against about 800 s before; the
+evaluator, not rustc, was most of `BS-15`'s 3,880 s on that run, and every
+bootstrap, stdlib, preservation and calculus differential runs on it.
 
-## SM-39 policy witness and explicit test-method revision (2026-11-04)
+**The remainder held a fixture's waiters and a duplicate fixture.** On that
+run the `rest` leg's `bdd` took 59.7 of its 76.7 minutes. Four `SL` cases
+spent about 15 minutes each blocked on one `OnceLock` (the `stdlib` export),
+holding three of the four test threads, and `MD-13` verified `models` again
+although `verified_models` is the fixture of the `MD` cases in `production`
+(it reached the remainder by default when it was registered). Two parts are
+added and `MD-13` joins its fixture's part:
 
-The original unchanged 27-definition/18-theorem fixture failed with 18
-LLV7002 diagnostics: decide +kernel could not reduce opaque formatting and
-parsing computations. That group is preserved at
-/workspace/work/sm39-396-baseline; it is not the policy witness or a passing
-SM-39 run. The original fixture/case remain in commit 2c49d3235 and external
-source evidence. No failed theorem is counted as a successful negative plant.
+| Part | Cases | Case seconds on that run |
+| --- | --- | ---: |
+| `stdlib` | `SL-*` (the `stdlib` export) and `EX-09` (the `helpdesk` export), whose exports run side by side | 4,595 |
+| `language-models` | `LM-*`, each verifying its own copy of `models` | 3,043 |
+| `production` | gains `MD-13`, which now reads the fixture the part already builds | (765 in `rest`) |
 
-A separate exact formatUInt8/callUInt8 definition-only diagnostic used the
-admitted frozen #396 CLI (SHA256 5076c71e), actual landed 2b039 inputs and
-pinned Lean 4.32.1. Official lock/check passed; one verify refused formatUInt8
-with LLV7005 in 7.052 seconds: expected empty policy, actual
-[Classical.choice, Quot.sound, propext]. Verification stopped there, so no
-caller-policy result is claimed. Issue #434 comment 6623893537 records this
-qualifying unchanged-runtime witness. No runtime implementation or identity
-writer ran for it.
+The remainder keeps about 5,800 case seconds, so its `bdd` falls from
+about 60 to about 24 minutes and the leg from 77 to about 42; the new legs
+are about 20 minutes each. Both new parts run in the Intel and Windows
+`moves` lane, which held them as part of `rest`, so no host lane's work
+changes. `check-test-inventory` reports the 545 tests of `bdd` as the 41
+parts, disjoint and complete (RP-13).
 
-The revised named case is source-only and unexecuted. It preserves the exact
-27 definition bodies/policies and translates every original theorem conjunct
-into an independent literal table: 151 cases, 54 formatter/caller outputs and
-97 parse outcomes (136 fixed-width cases, 15 native unbounded-Int cases).
-Policies come from actual per-declaration attestation observations. Boundary
-observations use actual native functions in the existing staged preservation
-workspace, avoiding the earlier unresolved copied-module approach. Eligible
-fixed-width functions also receive real A/B/E certificate compile/replay and
-exact audit checks plus explicit interpreter/denotation boundary comparisons.
-Unbounded Int is evaluated natively and never narrowed to the i64 calculus.
+## The WASI cases as their own part (2026-11-18)
 
-A changed independent expected UInt8 output must be detected. A separate
-well-typed false-output lowering returns "254" for the unchanged formatter's
-UInt8(255) input; its original source returns "255". The existing checked
-preservation path must refuse it. A phase-preservation constructor refusal is
-recorded as such, never presented as a kernel refusal or LLV7002. If a
-certificate is generated, only a targeted real relation refusal counts; a
-resource or unrelated failure does not. The Int negative changes only the
-formatter's propext policy, keeping the caller unchanged.
+`CL-25`..`CL-28` each build `lexlean` for `wasm32-wasip1` in the release
+profile and run it under Node beside the native executable; `CL-27` also
+builds every example that checks, and `CL-28` verifies three with Lean. In the remainder they overlapped the rest
+of `bdd` and the leg's `golden` and `repro` recipes. With `CL-27` on the
+`release/v0.4` base, the `rest` leg of run 44396317256 lost its runner 55
+minutes in ("The hosted runner lost communication with the server"), as did
+run 44396318041 with `CL-28` beside it, where the remainder otherwise
+finishes in 32 to 48 minutes. They become the `wasi` part, one leg of their
+own; no case's assertion changes. The part runs in the Intel and Windows
+`moves` lane, which held them as part of `rest`, so no host lane's work
+changes, and `check-test-inventory` still requires the parts to be disjoint
+and complete (RP-13).
 
-This explicitly revises the unmerged scenario's proof method; its normative
-SM-39 claim, canonical outputs, exact policies, all boundary/parse cases and
-negative guarantees remain. No new proof/backend/law interface is introduced.
-Only source/static checks support this candidate; no Cargo, compilation,
-named test, native formatting implementation, model/projection writer, pin,
-artifact wave, commit, push or full gate ran. Independent source review is
-required before execution or the complete native implementation. Official
-projections remain pending; #434 and parent #381 remain open.
+## The `bdd-bootstrap-*` legs start after the bootstrap export (§9.4, #603)
 
-Independent source review corrected the draft's production effect contract:
-all 24 fixed roots declare allocation, including parsers whose String input
-requires it. The Int policy negative now checks exactly the formatter's
-LLV7005 none-to-propext diagnostic, and a false-certificate fallback passes
-the real child exit/signal status to resource classification. README states
-the observed 484 named-test register truthfully; official projection is still
-required by AGENTS before the named R3 case. These are source corrections,
-not executed acceptance evidence.
+In run 45437716141 (#620, all green) the 28 `just vv (bdd-bootstrap-*)` legs
+started when honesty passed, beside the `bootstrap export` job (34 minutes,
+mostly Lean certificate checking), and each leg's fetcher held its runner
+until the export existed. Read from each leg's `take-bootstrap-export.txt` in
+its `acceptance-gate-evidence-bdd-bootstrap-*` artifact and summed over the 28
+legs: 986.6 job-minutes, of which 366.4 were work before a case first asked
+for the export, 595.0 were waiting for it, and 25.2 came after it arrived.
+The wait was 22.5% of the gate's 2,643 job-minutes. The gate's wall time is
+set by the macOS and Linux AArch64 host jobs (about 182 to 196 minutes), and
+the longest of these legs' own work before the export was 48 minutes
+(`bdd-bootstrap-lower`).
 
-### Revised named SM-39 R3 phase: actual policy refusal
+`.github/ci-plan.sh` now writes a fifth output, `bootstrap`: the planned rows
+whose part starts with `bdd-bootstrap-`, which leave `fanout`. The job
+`vv-bootstrap` runs them with `needs: [plan, honesty, bootstrap-export]` and
+the steps, permissions, timeout and evidence upload of `vv` line for line,
+under the same `just vv (${{ matrix.part }})` name, so the plan's
+previous-run check and `release-gate.sh`, which look a leg up as
+`just vv (<part>)`, are unchanged. Its condition names no status function, so
+a failed or skipped export skips every leg in it; a skipped job is not
+`success`, and both predicates require every job to be `success` and every
+leg of `.github/vv-rows.json` by name. The fetcher, the custody record and
+its checks are unchanged. A draft or stacked run plans honesty and `rest`
+only, so its `bootstrap` is `[]`, and `vv-bootstrap` is skipped with the
+export, as before.
 
-On 2026-11-04 the reviewed revised source was validated once, before native
-implementation, on the actual landed #396 integration. Official
-`validate-model --write` projected the authored SM-39 register/chapter into
-SPEC.md, model/ids.toml and CONFORMANCE.md; all other tracked bytes and the
-embedded diagnostic registry were preserved. The actual register is 484 IDs
-and 86 diagnostic codes. Official model comparison and spec-links passed,
-as did workspace Rust formatting and focused conformance Clippy with warnings
-denied. This source projection did not move compiler/runtime identities or
-run calculus, fixture, export, golden or verification writers.
+`RP-14` now holds `vv-bootstrap` to `vv` with every non-comment line equal but
+the three that name its need, its condition and its rows
+(`bootstrap_legs_workflow`); requires the plan to expose `fanout` and
+`bootstrap` and each to be read by exactly one job; requires the plan's
+outputs to partition its rows, every planned leg run by exactly one job, each
+output the planned rows of its kind in the plan's order, and no bootstrap leg
+in a run that is not the whole gate (`plan_partition`, run on the script's own
+outputs by `plan_decisions` on Linux and on plants of the committed rows on
+every host); counts eight step `!cancelled()` conditions besides the Atlas
+jobs' (two each on honesty, the export, `vv` and `vv-bootstrap`), one job
+condition on `bootstrap`, and three uses of the gate command; and requires
+the fetcher's lines and the absence of `continue-on-error`, a run id and a
+token on both leg jobs. `test_ci_plan_provider_retry.py` gains a planned run
+with two bootstrap legs: the outputs partition its rows, a draft plans no
+bootstrap leg, and a listing in which `vv-bootstrap` was skipped as one
+unexpanded job is no verified run.
 
-Cargo-selected xtask and conformance executables were frozen. Actual linked
-model/support/fixture roots matched this checkout, and all 905 actual selected
-embedded inputs matched admitted source bytes in both selections. Exact
-listing selected only conformance_sm_39. That named case ran once and failed
-as intended: 0 passed, 1 failed, 483 filtered, 7.15 seconds (libtest exit 101).
-Its sole diagnostic was LLV7005: `LexLeanExample.Main.formatUInt8` violates
-its none axiom policy, observing [Classical.choice, Quot.sound, propext].
-This establishes the revised named policy regression, not passing SM-39
-acceptance. Caller and later policy/output/certificate assertions were not
-reached. No LLV7002 or resource failure is counted as the witness.
+Each plant below was applied alone to the working tree, the check run, and
+the file restored (`cmp` against the saved copy). Workflow plants were run
+with `cargo test -p repo-conformance --test conformance -- --exact
+conformance_rp_14` on Windows; the planner plants with a copy of
+`test_ci_plan_provider_retry.py` whose `PATH` joins with `os.pathsep` (the
+committed test joins with `:` and fails on Windows, unchanged and planted
+alike) and with a harness that runs the planner on the committed rows for a
+draft, a stacked, a ready and an other-event run and checks the split as
+`plan_partition` does. `plan_decisions` and `release_gate_decisions` return
+early off Linux and were not run here.
 
-Immutable receipt: /workspace/work/sm39-revised-named-baseline/results.json,
-SHA256 d8c6bb852d989423db67dc9a959f5cd855de8495b710065dcc7154bbb203a69f.
-Exact stdout/stderr/listing remain beside it. Frozen xtask SHA256 is
-4fba5e904059f08a6d41d85f96abc081329c972fc28f86496fc23ab00df64d34;
-conformance SHA256 is
-e93fc249646734aedc47bec36f1ce32a6f2308269530374780b4c651e0ded1f1.
-The whole-phase lock was released. The prior 18-proof failure and minimal
-policy witness remain separate historical records. Native implementation,
-shared parsing preservation, complete positive/negative evidence and the
-coordinated identity/artifact wave and final gate remain outstanding.
+| Planted defect | Refused by |
+| --- | --- |
+| `vv-bootstrap` without `bootstrap-export` in `needs` | `RP-14`: `` `vv-bootstrap` is not `vv` but for its need, condition and rows: line 2 is Some("    needs: [plan, honesty]") `` |
+| `vv-bootstrap` named `just vv bootstrap (${{ matrix.part }})` | `RP-14`: the same refusal at line 1 |
+| `continue-on-error: true` on `vv-bootstrap` | `RP-14`: `` ci.yml has no `continue-on-error` ``; inside `RP-14`, `bootstrap_legs_workflow` alone also refuses it |
+| `vv-bootstrap` reading `fanout`, so the legs of `vv` run twice | `RP-14`: the same refusal at line 7 |
+| `if: ${{ !cancelled() && needs.plan.outputs.bootstrap != '[]' }}`, legs after a failed export | `RP-14`: `a condition other than a step's !cancelled() or a job's condition on the plan`; `bootstrap_legs_workflow` alone also refuses it |
+| the fetcher's `if [ "$FULL_GATE" = true ]` removed from `vv-bootstrap` | `RP-14`: `the fetcher fills the directory the harness waits in: missing …` |
+| the plan's `bootstrap` output removed | `RP-14`: `` the plan does not expose `bootstrap` `` |
+| `fanout` as `select(.part != "honesty")`, every bootstrap leg also in `vv` | harness: `leg bdd-bootstrap-check run 2 times` (ready and other-event runs); `test_outputs_partition_the_rows` fails |
+| `bootstrap` as `startswith("bdd-bootstrap-l")`, 23 bootstrap legs in neither job | harness: `leg bdd-bootstrap-check run 0 times`; `test_outputs_partition_the_rows` fails |
+| a draft planning every row but `examples`, 28 bootstrap legs with `full=false` | harness: `bootstrap legs in a run that is not the whole gate`; `test_outputs_partition_the_rows` fails |
+| a third job reading the bootstrap rows as `${{ fromJson( needs.plan.outputs.bootstrap ) }}` | `RP-14`: `` the rows of `bootstrap` are run by 2 jobs, not one ``; under the earlier exact-text count it passed |
+| `full_run_of` accepting `skipped` jobs as well as `success` | nothing: the skipped `vv-bootstrap` names no leg, so the per-leg check still refuses it (`test_skipped_bootstrap_legs_are_no_verified_run` passes) |
+| `full_run_of` without its per-leg check | `test_recovered_read_does_not_relax_inventory` (`missing`) fails |
+| both of the two above | `test_skipped_bootstrap_legs_are_no_verified_run` fails as well |
 
-### SM-39 native formatting isolation: reviewed source implementation only
+Inside `RP-14` the partition is also planted on the committed rows: a
+bootstrap leg left in `fanout`, one run by no job, one run by `vv` instead,
+and bootstrap legs in a draft are each refused, as are `vv-bootstrap` without
+the export's need, with another name, with `continue-on-error`, with a status
+function in its condition, reading `fanout`, with a step that differs from
+`vv`'s, and a plan without the `bootstrap` output.
 
-The complete authored source unit changes four files (35 insertions,
-24 deletions): Portable, Fixed, RustLemmas, and the production certificate-A
-source constructor. Portable.formatDecimal accepts ToString and invokes its
-formatter directly. All nine Fixed format theorem operands and nine
-RustLemmas format application operands supply the corresponding native
-ToString instance. The certificate constructor supplies that same instance
-for FormatDecimal; ParseDecimal retains its original Decimal evidence.
+The rows are read by exactly one job however the reader is spelt: GitHub
+accepts expression function names in any case and spaces inside a call, so
+`RP-14` counts readers on each non-comment line with its spaces removed and
+its case folded. An exact-text count let a `fromJson(...)` reader run the
+legs a second time unnoticed (found by an independent review of #630). That
+would have wasted runners without failing open, since every leg must still
+pass.
 
-Shared Decimal class/instance nodes and parse operands are retained, including
-the nodes shared by formatting and parsing before this change. Static local
-graph comparisons preserve the complete Decimal/parseDecimal closures in
-Portable and all nine Fixed parsing theorem type/value closures. Broader
-RustLemmas proofs share the whole primitive evaluator, so their formatting
-subclosures change intentionally; the separate parse evidence and declaration
-metadata/policies do not. All exact policies and the certificate runtime-axiom
-table remain unchanged. The 169 older-language partition files are byte-exact.
-No generated Lean, policy weakening, new law/model interface or backend
-language feature was introduced.
+A skipped `vv-bootstrap` is refused by two predicates of `full_run_of`, each
+of them enough: every listed job must be `success`, and every leg must be
+listed by name. A failed export uploads no bundle, because its upload step
+has no status function. "Re-run failed jobs" then runs the export and the
+skipped `vv-bootstrap` again, and the fetcher takes only this run's newest
+unexpired `bootstrap-export`. An export rerun after the bundle's one-day
+retention is a known limit that this change neither introduces nor
+changes: the fetcher waits until its timeout.
 
-Independent review covered this four-part dependency unit and its actual
-node bindings. Validation here is source-only: static graph/diff checks and
-standalone Rust formatting, with no compilation or positive SM-39 execution
-on the changed runtime. The earlier named LLV7005 remains the pre-fix R3
-witness; it does not establish a post-fix pass. All 27 policy observations,
-151 native boundary/parse observations, eligible fixed-width A/B/E checks,
-false-output controls and Int policy refusal still require execution on the
-final admitted implementation and products.
+The planner harness (`test_ci_plan_provider_retry.py`) now joins its stub
+directory to `PATH` with `os.pathsep`. With `:` it found no stub on Windows,
+so it failed there on the unchanged base too. It gives 7/7 on Windows (5/5 on
+the base, once the same fix is applied), and the plants above were made
+there.
 
-These embedded native inputs require the coordinated v0.5 identity and
-official product refresh. Pins, generated artifacts, locks and runtime
-identities have deliberately not been updated by this source commit. The
-source delivery uses [skip ci] because this intermediate tree knowingly lacks
-that coordinated regeneration; it is draft preparation, never merge-ready.
-The final changed head still requires complete acceptance and full CI before
-readiness/merge. #434 and parent #381 remain open until their proper scope is
-accepted. No baseline rerun or writer was used to manufacture positive evidence.
+SPEC.md §9.4 states which jobs start when honesty passes and that the legs do
+not wait for the export to start; both sentences now name `vv-bootstrap`,
+ported to `spec/src/Chapter09.lex.tex` with `cargo xtask spec port` (NS-07),
+which regenerated SPEC.md and the model files. The register is unchanged:
+no row of `model/ids.toml` names the jobs' dependencies.
+
+What this saves is modeled from the run above, not measured: the 595.0
+job-minutes of waiting per whole gate, 22.5% of 2,643, leaving about 2,048.
+The legs now start about 34 minutes after honesty and the longest ends about
+48 minutes later, well before the host jobs that set the wall time, so the
+wall time is modeled unchanged. Runner queueing under the shared pool can
+move both figures. No CI run of this change was made. One effect is not a
+saving: when the export fails, these legs no longer run at all, so a case of
+theirs that does not need the export no longer reports in that run.
+
+Merged after #621, `vv-bootstrap` is also a traced Linux gate job. It starts
+the advisory read recorder right after checkout and stops it as its last step,
+exactly as `vv` does, so the two jobs remain equal line for line.
+`read_trace_workflow` lists it among the traced jobs, and the step-condition
+count is eight plus two per Atlas job plus one per recorder stop. With
+`vv-bootstrap`'s stop step removed, `RP-14` refuses with `#603: vv-bootstrap
+never stops the read recorder`.
+
+## The host matrix samples its own CPU and memory while it tests (evidence, #603 DOD-7a)
+
+DOD-7 needs each host's CPU use and memory pressure during `cargo test`, and no
+job recorded them: only the Linux x86-64 legs sample memory. The host matrix's
+one test step now runs `.github/scripts/sample-host.sh` beside the tests (one
+row every five seconds: CPU busy share, available memory, swap in use, largest
+resident set; `/proc` on Linux, `top`/`vm_stat`/`sysctl` on macOS) and prints
+`summarize_host_samples.py`'s one-line summary to the log and the step summary.
+It decides nothing: the step's status is cargo's alone, and RP-14 pins the step
+as exactly that program. A stubbed `cargo` exiting 101 gave a step exit of 101
+with the sampler stopped.
+
+| Planted defect | Refused by |
+| --- | --- |
+| `exit 0` in place of `exit "$status"` | `conformance_rp_14`: the host matrix's test step propagates cargo's status and nothing else |
+| `|| true` in place of `|| status=$?` | `conformance_rp_14` (same) |
+| `continue-on-error: true` on the step | `conformance_rp_14` (same) |
+| an `exit 0` before the tests | `conformance_rp_14` (same) |
+| a summary that fails on missing or empty samples | `test_summarize_host_samples.py` |
+
+## The Linux gate jobs record the workspace files they open (advisory, #603 phase 1)
+
+A change-scoped gate may skip a job only when a change cannot reach what the
+job reads, and LexLean's cases read arbitrary repository files at run time
+(`root_file`), so the reads are measured. Right after checkout, each of the 12
+Linux gate jobs (`honesty`, `bootstrap-export`, every `vv` and `vv-bootstrap`
+leg, every Atlas job) starts `.github/scripts/ci_read_trace.py`, which bind-mounts the workspace
+onto itself and marks that mount with fanotify; the job's last step stops it
+and prints its report into the job log as one digest-checked block. The report
+lists the files and directories opened, `.git` reads apart, and counts build
+output (`target/`) without listing it.
+
+A report is an observation of one run, not evidence of independence. Each one
+says so (`authority`) and lists what it cannot see: `stat`-only probes, failed
+opens (a dependency on a file's absence), files reached through a symlink that
+leaves the workspace, descriptors opened before the mark, non-file inputs, and
+other control flows. `usable` is false after a queue overflow, at the path cap,
+on any recorder error, or when the recorder never reported. It binds the
+checked-out `HEAD`, tree and dirtiness, the workflow, run and attempt, the
+matrix row and index, the tracked symlinks and their targets, and the digests
+of the recorder's own files at start and at stop. The provider binds the log to
+the exact job ID.
+
+The recording decides nothing, and every failure path is built to cost only the
+trace. `ci.yml` still admits no `continue-on-error`. Each action is one step run
+by `bash` without `-e`, ignores its script's status, and ends in `exit 0`. There
+is no artifact upload, so no upload, quota or retried-attempt name conflict can
+fail the job. The recorder limits its own address space to 1 GiB, makes itself
+the OOM killer's first choice, keeps the kernel queue bounded, caps its path
+sets at 100,000, and reads a bounded amount per loop turn so that a stop is
+always seen. It refuses a workspace that is already a mount point, and unmounts
+on every exit. A per-attempt private directory, a nonce, the recorder's process
+start time (so a recycled PID is never signalled), and atomic writes keep a
+stale or partial file from passing as this run's. A hung recorder is killed and
+its mount removed. Whether fanotify is permitted on hosted runners, and what the
+recording costs, can be measured only there. Until then non-interference is a
+design property, not a measured one.
+
+| Planted defect | Refused by |
+| --- | --- |
+| the stop step removed from `atlas-join` | `conformance_rp_14`: `#603: atlas-join never stops the read recorder` |
+| the recorder started in the native `host-matrix` job | `conformance_rp_14`: `#603: native host job host-matrix is traced` |
+| the recorder started after the toolchain step instead of right after checkout (`vv`) | `conformance_rp_14`: `#603: vv starts the read recorder once, right after checkout` |
+| the matrix row dropped from `atlas-l1`'s start | `conformance_rp_14`: `#603: atlas-l1 starts the read recorder once, right after checkout` |
+| an artifact upload put back in `read-trace-stop` | `conformance_rp_14`: `#603: read-trace-stop can fail the job it traces` |
+| `shell: bash` (that is, `-e -o pipefail`) in `read-trace-start` | `conformance_rp_14`: `#603: read-trace-start can fail the job it traces` |
+| the stop script's status no longer ignored (`|| true` removed) | `conformance_rp_14`: `#603: read-trace-stop can fail the job it traces` |
+| `set -e` in the stop script; the start script's final `exit 0` removed | `conformance_rp_14`: `#603: read-trace-{stop,start} can fail the job it traces` |
+| a start input named `matrix:` (it broke the single-shard Atlas jobs' no-matrix rule) | the existing §9.4 single-shard check in `conformance_rp_14`; the input is `row:` |
+| a truncated, overlong, or wrong-version fanotify event | `test_ci_read_trace.py` (`Parse`; `Record`: the trace fails, not the job) |
+| no unmount on exit | `Record.test_a_clean_recording_is_usable_and_unmounts` |
+| a fault injected at confine, bind, init, mark or read | `Record.test_every_injected_failure_ends_in_an_unusable_report_and_no_mount` |
+| a queue overflow ignored | `Record.test_a_queue_overflow_makes_the_trace_unusable` |
+| no path cap | `Inventory.test_the_path_sets_stop_at_the_cap_and_say_so` |
+| an unbounded read loop per turn | `Record.test_one_turn_reads_a_bounded_amount_so_a_stop_is_seen` |
+| a recycled PID signalled | `Stop.test_a_recycled_pid_is_never_signalled` |
+| a report with another recording's nonce accepted | `Stop.test_a_stale_or_partial_report_is_not_accepted` |
+| a half-written report | `Record.test_a_clean_recording_is_usable_and_unmounts` (atomic write) |
+| a log block that fails its digest | `Delivery.test_tampered_duplicated_and_truncated_blocks_are_refused` |
+| start with no `sudo` or no writable temp; stop with failing `sudo`, `timeout` or Python | `test_ci_read_trace.py` (`Scripts`): status 0 in every case |
+| a test inheriting the job's own `LEXLEAN_READ_TRACE_*` (found by #621's first hosted gate, run 45487283362: the scripts test stopped the honesty job's live recorder and failed) | `Scripts.test_the_job_s_own_recording_is_never_reached` |
+| a directory known by `FAN_ONDIR` in the event mask (found by #621's second hosted gate, run 45520831037: the hosted kernel sent no such flag, so all 45 traces recorded no directory, and the advisory kernel test failed with `'sub' not found in []`) | `Record.test_a_directory_is_known_by_its_descriptor_not_the_event_mask`; on a host, `KernelRecording` |
+## The forward merge listed its conflicts while it resolved them (#600, 2026-11-24)
+
+Every `forward.yml` run on `release/v0.4` since run 45087014994 failed
+before it committed or opened a pull request; run 45461480494 (v0.4
+`d553cbf4` into v0.5 `471237b3`, 4,136 conflicted paths) ended 71 s after
+the merge with `fatal: Unable to create '.git/index.lock': File exists`
+(exit 128). The conflict loop read porcelain `git diff --name-only
+--diff-filter=U` through a process substitution and wrote the index once per
+path while that `git diff` was still running. Porcelain `git diff` refreshes
+the index when it finds stat-dirty entries whose content is unchanged, which
+the entries a merge smudges as racily clean are, and takes `index.lock` to do
+it after its last output: once the loop had read all but the last pipe buffer
+of names, the refresh held the lock and the loop's next `git checkout` was
+refused. The lock is the listing's own and is gone when it exits, which is
+why a replay found none. `GIT_OPTIONAL_LOCKS=0` does not suppress the
+refresh (observed with Git 2.55); plumbing `git diff-files` never writes the
+index. Reproduced on this host with 3,000 conflicted paths and 300 stat-dirty
+2 MB files: the original loop failed at path 2,038 with the same message
+and left no lock.
+
+The script now lists the conflicts with `git diff-files -z` into a file,
+read whole before the index is written (a failed listing stops the run
+instead of reading as no conflicts), and restores each side with one
+`git checkout --pathspec-from-file` and one `git rm --pathspec-from-file`.
+The directories `calculus::GENERATED_DIRECTORIES` names
+(`compiler/{certificates,fixtures,gnaf,rust}`, `language/lcnf-1.2/tooling`)
+take the next line's side: `calculus-write`, which regenerate's `oracles`
+writer runs with the pinned Lean, writes every file in them and deletes any
+other. In that run 351 conflicts were under `compiler/rust/`.
+
+`.github/scripts/test-forward-merge.sh` runs the script against a scratch
+origin with `gh` and `cargo` recorded, in the honesty job, and `RP-14`
+requires that step, the plumbing listing, no porcelain listing read through
+a pipe, and a pattern for every generated directory. Its four cases, with
+the defect each was seen to catch (`FORWARD_MERGE=<plant>`):
+
+| Case | Plant | Observed |
+| --- | --- | --- |
+| `clean` | `git checkout HEAD -- .` before `git add --all` (the line's side dropped) | `v0.4's change is not carried` |
+| `generated` | the `compiler/...` pattern removed | `generated-only conflicts are not clean`, opened as a draft; `RP-14`: `forward-merge.sh has compiler/rust/*` |
+| `source` | `draft=()` for an unclean merge | `an authored conflict was not opened as a draft` |
+| `source` | every path generated (`*) return 0`) | reported clean, not a draft, `src/main.rs` and `src/dropped.rs` not named |
+| `lock` | the listing read by `while read … < <(git diff -z …)` while writing | exit 128, `Unable to create '…/index.lock': File exists`; `RP-14`: `forward-merge.sh has git diff-files …` |
+| all | the script as it was at `d553cbf4` | `generated` and `lock` fail as above, the latter with the message of run 45461480494 |
+| (RP-14) | the honesty step removed from `ci.yml` | `the honesty job runs the forward merge's behavioral tests` |
+
+The `lock` case's `git` holds `index.lock` for two seconds after a listing
+(`diff`, `diff-files`) prints, as the refresh does, and fails closed if that
+never happened (`the listing never held index.lock: the case tested
+nothing`).
+## The release gate reads provider evidence whole or not at all (§30.3, #603; backport of #620)
+
+`release-gate.sh` read a run's jobs as `gh api …/jobs?per_page=100 --paginate … || true`.
+A request that printed a success-shaped partial listing and then failed was
+taken as the run's whole roster, so it could authorize a tag; reproduced on
+synthetic provider output (advisory #606 @ `a752992f`, which runs once its two
+function definitions gain `()`). It now reads through `ci-provider-read.sh` as
+release/v0.5 does: each read is retried whole up to three times (30 s each) and
+its output is used only from a read that succeeded; jobs are read in pages of
+50; and a rows file naming no leg is refused. The planner's two legs loops
+treat an empty or failed legs read as no verified run (the whole gate).
+
+| Planted defect | Refused by |
+| --- | --- |
+| release/v0.4's original `release-gate.sh` (partial output accepted) | `test_release_gate_partial_read.py`: partial, transient, no-leg and source cases fail |
+| release/v0.4's original `ci-plan.sh` (`for part in $(jq …)`) | `test_release_gate_partial_read.py` (`Source`) |
+| either test removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |
+
+## Regenerated changes pass between jobs as bounded patch sets (#624, 2026-11-25)
+
+Regeneration 45666573528 of #624 ran every writer to success and stopped in
+`combine`: `HOLD: records: invalid binary/text patch path inventory`. Its
+records artifact (ID 15057858750, 176,164,718 bytes, digest
+`sha256:46ea49c8…526a` as recorded) holds a single `records.patch` of
+1,077,735,486 bytes for 6,849 paths, a whole rewrite of the verification
+records under a moved compiler-semantics ID. Git refuses it outright:
+`git apply --numstat -z records.patch` prints `error: patch too large` and
+exits 128, because `git apply` reads no patch of 1023 MiB (1,072,693,248
+bytes) or more. The same limit stood in front of every later apply of the
+run: `combine`'s, `finish`'s, and `deliver`'s.
+
+Every change now passes as a patch set (`.github/scripts/patch_set.py`):
+parts cut only between whole file diffs, each about 128 MiB and always below
+768 MiB, with a manifest binding the commit regenerated, the tree the change
+starts from and the tree it gives, every part's size and checksum, and every
+part's path inventory as Git reads it. A writer writes its set; `combine`
+checks all three whole (`check_regen_writers.py`: each set's parts present,
+untampered, rename-free, disjoint and exactly its `.files`; made from the one
+start tree; giving its recorded tree in a scratch index; no path in two
+writers) before applying any, applies them in turn and requires the index to
+be each writer's tree on its paths and the start tree elsewhere; `finish` and
+`deliver` apply a set only to its start tree and require its recorded tree
+after. Nothing of a real checkout changes until the whole set, or all three,
+has given its recorded tree in a scratch index, and only a clean checkout of
+the start tree is accepted; a refusal Git still makes on the real checkout
+puts the start tree back before it is reported (#634, review 6067846933).
+`SHA256SUMS` lists every file of the `regenerated` artifact and `deliver`
+refuses any it does not list; it binds those files to each other, not to their
+producer. Retained-artifact check: the 1,077,735,486-byte patch splits into 9
+parts (123.5 to 128.0 MiB, and 13.1 MiB), whose concatenation is
+byte-identical to it and which apply in a scratch index to the tree of
+2266efb8, the commit it was made from, through `load` and `check_tree`, all
+6,849 paths accounted for.
+
+| Planted defect | Refused by |
+| --- | --- |
+| a part's byte altered | `test_patch_set.py` (`checksum`) |
+| a part missing, a part row dropped, parts reordered | `test_patch_set.py` (`missing`, `unlisted files claim the set`, `part order`) |
+| one path written by two parts | `test_patch_set.py` (`another part also writes`) |
+| a set of another commit, or applied to another tree | `test_patch_set.py` (`made from`, `not the start tree`) |
+| a recorded tree the parts do not give (the start tree, or the empty tree), with every checksum recomputed | `test_patch_set.py`, `test_check_regen_writers.py` (`the parts give tree`), refused before the real index or any work-tree file changes |
+| a later part still a valid patch of its paths but not applicable, its size and checksum recomputed, in `apply`, in `combine`, and in a real run of `deliver-regenerated.sh` | `test_patch_set.py`, `test_check_regen_writers.py` (`DeliveryTests`): refused in the scratch index; real index, work tree and remote branch unchanged, no gate dispatched |
+| a work tree that differs from the index, an index that is not the start tree, an untracked file where a set adds one | `test_patch_set.py` (`work tree differs`, `not the start tree`, `untracked file stands`), nothing changed |
+| Git refusing the second part on the real checkout after the preflight passed | `test_patch_set.py` (`restored to the start tree`): index and work tree put back byte for byte |
+| a repeated manifest key; a part's path count `true` in place of `1` | `test_patch_set.py` (`unreadable manifest`, `path inventory`) |
+| a file of the `regenerated` artifact that `SHA256SUMS` does not list; `--strict` dropped from its check | `test_check_regen_writers.py` (`DeliveryTests`, `does not list exactly the files`; the delivery pin) |
+| one file diff at the part maximum; thresholds at Git's limit | `test_patch_set.py` (`reaches the part maximum`, `thresholds`) |
+| an unknown manifest key; an unsafe set name | `test_patch_set.py` (`manifest keys`, `unsafe set name`) |
+| overlapping writer sets combined | `test_patch_set.py`, `test_check_regen_writers.py` (`writer collision`) |
+| a writer made from another start tree; an old single-patch artifact | `test_check_regen_writers.py` (`shared start tree`, `unlisted files claim the set`) |
+| a raw `git diff`/`git apply` in place of a set in any of the four steps or in `deliver-regenerated.sh`; the guard's `--base` dropped; `--no-renames` dropped from either diff of `patch_set.py` | `test_check_regen_writers.py` (`test_workflow_refuses_weakened_writer_guards`) |
+| at any lifecycle boundary (capture, guard, combine, the `combined` write, `finish`'s apply, the return write, delivery): `\|\| true` or `\|\| :` appended, `exit 0` before or after, `if: false` or `continue-on-error`, the return step's `!cancelled()` dropped, a changed shell, `pipefail` dropped or `set +e`/`trap` added, a step reordered, added or removed, a job's `needs` or `if` changed, the delivery's checksum, coverage, fast-forward or lease check removed, its apply moved after the commit, a forced push | `test_check_regen_writers.py` (`test_workflow_refuses_weakened_writer_guards`, against the exact job headers, step order and step texts of `regen_lifecycle.py` and the ordered delivery lines; `test_a_pin_edited_to_a_masked_command_is_still_refused`). Before this table row the old guard accepted all six of: `finish`'s apply `\|\| true`, its `if: false`, the delivery apply `\|\| true`, `exit 0` before combine, the return write `\|\| true`, `pipefail` dropped from `Apply every part`. In a real run, a masked delivery apply dispatches the gate on the unregenerated commit (`test_a_masked_apply_would_dispatch_the_gate_on_the_unregenerated_commit`) |
+| `test_patch_set.py` removed from the honesty step | `conformance_rp_14` (`regression_honesty`, and its command-removal plant) |
+| in `deliver-regenerated.sh`, with every required line still present and in order (review 6077939760): the coverage branch's `exit 1` deleted; `listed=$present` before the coverage comparison; the apply wrapped in `if false; then … fi`; the base-commit branch's `exit 1` replaced by `:`. The roster check accepted all four | `test_check_regen_writers.py`: the delivery script is now pinned whole (`regen_lifecycle.DELIVERY`, `not the reviewed script`), and a pin edited to a weakened script still fails its shape check. In a real run, the skipped apply exits 0 and dispatches the gate on the unregenerated commit (`test_a_skipped_apply_would_dispatch_the_gate_and_is_refused`) |
+| `if: false` on any producer of the regenerated tree: the lock refresh, the write recipes, the counts, the model documents, the stack bounds (and, on release/v0.5, the identity relock) | `test_check_regen_writers.py` (`test_workflow_refuses_weakened_writer_guards`): every step of every job is now pinned whole, not only the patch-set steps |
+
+### The identity stage as a patch set (release/v0.5, #624)
+
+On this line every writer starts from the relocked identity (`identity`,
+`just relock-identity`), which passed between jobs as a raw patch. It is now
+the set `identity`, made on the commit's tree; each writer applies it with
+`patch_set.py apply` and commits it locally, so its own set starts from the
+tree the identity gives. `check_regen_writers.py --identity identity` checks
+that set whole on the commit's tree in a scratch index first, and then
+requires every writer's set to start from the identity's tree; `combine`
+applies the identity to the commit's tree, then the writers' sets, and writes
+`combined` against the commit. A CLI rehearsal of identity, three writers,
+guard, combine and finish on a scratch repository gave 34 combined paths: the
+identity's 4, records' 20 and oracles' 10, production-export's three locks
+superseding the identity's on the same paths.
+
+| Planted defect | Refused by |
+| --- | --- |
+| a writer's set made on the commit's tree rather than the identity's | `test_check_regen_writers.py` (`made from tree … shared start tree`) |
+| an identity set whose parts do not give its recorded tree; no identity set | `test_check_regen_writers.py` (`identity: the parts give tree`, `identity manifest missing`) |
+| the guard's `--identity` dropped; the identity's capture, the writers' start, or combine's apply masked, removed, preceded by `exit 0` or skipped; the writers' `needs: [identity]` dropped; a raw identity patch | `test_check_regen_writers.py` (`test_workflow_refuses_weakened_writer_guards`, against `regen_lifecycle.py`) |
+
+### Linux AArch64 as lanes of one run (release/v0.5, #624)
+
+After the forward merge of release/v0.4 into this line, the Linux AArch64
+host's one `cargo test` reached its 240-minute bound with 66 of the
+conformance harness's 549 cases done (#624, run 46053363443): the bootstrap
+cases, serialized by the harness, took over three and a half hours alone. The
+same run's five macOS AArch64 lanes took 20,023 s together, about twice the
+10,322 s of the B1 monolith, which projects one Linux AArch64 job to about
+5.4 hours. The host now runs as the lanes of one run exactly as Windows and
+Apple silicon macOS do (`linux-arm-part`, `linux-arm-join`,
+`host_lanes.py`): the producer and the conformance lanes of
+`.github/intel-host-lanes.json`, each a clean checkout and build on
+`ubuntu-24.04-arm`, joined into the unchanged context
+`build and non-Lean tests (aarch64-unknown-linux-gnu)` that `ci-plan.sh` and
+`release-gate.sh` count. RP-14 holds it as the third lane host
+(`LANE_HOSTS`), so every lane-host control above applies to it, and the
+single job's pins are gone with the job. The host-resource sampler of the
+section *The host matrix samples its own CPU and memory while it tests* moves
+with the host: each Linux AArch64 lane runs `sample-host.sh` beside its
+`host_lanes.py execute`, and RP-14 pins that step exactly, so its status is
+the lane's alone.
+
+The join is #631's validator (#603 DOD-8), integrated here so that the new
+lane host is never joined by the weaker one: each receipt must sit at its own
+exact artifact path, name its own lane, carry a positive attempt, and execute
+exactly the conformance tests the partition assigns its lane, the producer
+the rest of the workspace listing.
+
+| Planted defect | Refused by |
+| --- | --- |
+| the Linux AArch64 lanes on `ubuntu-24.04` (x86-64) | `conformance_rp_14`: `§8.3: the Linux arm64 lanes and their join: RP-14: the lanes run on the host` |
+| the join's context renamed (`Linux arm64 aggregate`) | `conformance_rp_14`: `RP-14: the matrix and Intel aggregate must expose each exact host context once` |
+| a lane dropped from the matrix; the join's receipt pattern, needs, condition or result check weakened | `conformance_rp_14`: the lane-host plants, now run for all three lane hosts |
+| the lanes traced by the read recorder | `conformance_rp_14`: `#603: native host job linux-arm-part is traced` |
+| a Linux AArch64 lane's receipt missing | `test_host_lanes.py` `LinuxArm`: `artifact files differ: missing=[…-moves/receipt.json]` |
+| a duplicated receipt directory; a receipt naming another lane | `test_host_lanes.py` `LinuxArm`: `unexpected artifact directory`, `receipt lane differs from artifact name` |
+| a receipt of another host; another host's artifact directory | `test_host_lanes.py` `LinuxArm`: `a receipt of another host or format`, `unexpected artifact directory` |
+| a failed lane | `test_host_lanes.py` `LinuxArm`: ``lane `validate` did not pass`` |
+| one test swapped between two lanes | `test_host_lanes.py` `LinuxArm`: ``lane `lower` execution differs from its assigned inventory`` |
+| a zero attempt, in a receipt or the join's own | `test_host_lanes.py` `LinuxArm`: `ran in another attempt`, `invalid join attempt` |
+| the lane step's `exit "$status"` replaced by `exit 0` | `conformance_rp_14`: `the Linux AArch64 lane step propagates the lane's status and nothing else` |
+| the join's per-lane inventory check removed | `conformance_rp_13`: `a lane host's producer lists the whole workspace and its join requires all of it` |
+
+## The byte update and the released certificates move the counts of `BS-05` to `BS-08` and `BS-11` to `BS-15` (#443, #559)
+
+#443 (`prim update`, `Machine.bytesUpdate`) and #559 (staged certificates
+released before Lean checks them; taken branches restated by `if_pos` /
+`if_neg`) are integrated onto `release/v0.5` at `2603b6c9` by one merge that
+keeps both heads (`655a577e`, `31ca0682`) as ancestors. The branches' generated
+records were not carried: every one was taken from the base and written again
+from the merged tree, on one local Linux x86-64 host (4 cores, 15 GiB, Lean
+4.32.2), in this order: the identity relock, `check-calculus --write`,
+`check-golden --write`, `check-calculus --write` again (the shipped
+`LexLeanTarget` modules then equal the compiler's golden ones),
+`check-fixtures --write`, `check-production-export --write`,
+`verify-examples --write` without UOR Atlas, the counts, and the model
+documents. UOR Atlas's verification records were not rewritten: its proof does
+not fit this host. The counts were written by `cargo xtask counts --write` from
+runs of the nine count parts under `LEXLEAN_COUNTS=fast`; the counts that a
+part checks only after its evaluator and rustc runs were not run here. The
+byte-update fixture and package add one committed fixture and two committed
+manifests.
+
+| Count | before | after |
+| --- | --- | --- |
+| `BS-05` committed crates, fixtures, manifests, programs; evaluator correspond, crates, validate; refused correspond, validate; seeded refused correspond, validate; vectors correspond, validate | 336, 122, 360, 277; 332, 228, 467; 103, 214; 253, 275; 440, 575 | 338, 123, 362, 279; 335, 230, 470; 104, 215; 258, 296; 443, 578 |
+| `BS-06` committed crates, distinct, fixtures, manifests, packages, programs; evaluator crate; hand expressions; refused; vectors crate, expr | 336, 672, 122, 360, 360, 277; 634; 1,532; 75; 849, 2,329 | 338, 676, 123, 362, 362, 279; 636; 1,539; 76; 854, 2,338 |
+| `BS-07` vectors, within | 446, 315 | 464, 318 |
+| `BS-08` crates, within | 473, 365 | 476, 368 |
+| `BS-11` evaluator mutants, vectors, within | 264, 158, 157 | 274, 161, 160 |
+| `BS-12` evaluator mutants | 142 | 148 |
+| `BS-13` evaluator mutants, vectors | 139, 206 | 157, 221 |
+| `BS-14` evaluator mutants, vectors, within | 554, 450, 319 | 532, 468, 322 |
+| `BS-15` accepted, manifests, render mutants | 360, 379, 360 | 362, 381, 362 |
+
+Planted defects, each applied alone and reverted: `Certificate::released`
+also clearing the declarations, dropping the data, or keeping the text, and
+the exact audit accepting a certificate row with more axioms than its policy
+pins, are each caught by `released_certificate_retains_exact_audit_policy`;
+`Prim::Update` of the calculus evaluator not replacing the byte, or returning
+the bytes past their end instead of `none`, are each caught by
+`check-calculus` (the `byte-updates` fixture differs from its generator).
+
+The table above is the integration tree's. The gate of `3a049ff2` then failed
+on four causes, corrected at `7267d31a`: `BS-05`'s counts (the plant "width of
+a runtime call not compared" had been reached only by a seeded mutant, so a
+57th hand-built crate, a `prim:nat_add` call at width `u8`, now reaches it on
+every run: 585 `validateCrate` runs, 216 of them refusals, and 450
+`correspondCrate` runs, 105 of them refusals); `SP-03`'s certified roots (59 to
+60); the linked BLAKE3 copy `crates/lexlean/blake3_package.rs`, which `SL-06`
+and `SL-08` compare byte for byte with the production-export package; and UOR
+Atlas's audit records, which the integration did not rewrite. The hosted
+regeneration of that tree with UOR Atlas (`regenerate/atlas/659-7267d31a`, run
+46942312032) wrote UOR Atlas's verification records and moved `BS-08` from
+482 crates, 372 within the bound, to 483 and 373.
+### BS-15's run total as a checked count (#412, #423, #424, #425)
+
+BS-15's register row, scenario and §31 row stated that the rendered packages
+agree with the oracle under the pinned rustc "on all 3,190 runs". That total
+was prose. Nothing checked it, so it went stale while every count it is
+made of was kept current by `cargo xtask counts`. On this line the case gives
+rustc 385 + 186 + 2,000 = 2,571 header runs and 366 + 137 + 366 = 869 render
+runs, 3,440 in all. #412's final-head review recorded an earlier version of
+the same gap: 3,238 actual against 3,190 described.
+
+The total is now the case's constant `RUSTC_RUNS`, checked with the other
+counts before any run, as `header.len() + compiled.len()`. The writer moved it
+and its three statements:
+
+| counts | before | after |
+| --- | --- | --- |
+| `BS-15` RUSTC_RUNS | 3,190 | 3,440 |
+
+| Plant | Refused by |
+| --- | --- |
+| `RUSTC_RUNS` set to 3,439 | `conformance_bs_15`: "BS-15: the runs the rustc differential is given … observed: [3440]", before any run |
+
+BS-07's stated counts (446 vectors, 315 within the evaluator's bound, 22 rule
+programs) equal what the case observes under `LEXLEAN_COUNTS=fast`, and no
+other BS-07 total is stated in prose.
+
+## The documentation route on release/v0.5: the forward merge of #647 (2026-11-29)
+
+`forward.yml` run 46307682421 merged release/v0.4 at `9373fce2` (#647) into
+release/v0.5 at `2603b6c9` but could not push it: the workflow token may not
+update `.github/workflows/reproducibility.yml`. The merge was made again, by
+`forward-merge.sh` itself up to its push, and its 21 authored conflicts and
+the hunks of SPEC.md and the register both lines changed were finished by
+hand. Every generated projection, lock and oracle takes release/v0.5's side,
+as the script takes them, for `regenerate.yml` to write from the merged tree.
+
+What release/v0.5 changes in the code #647 moved into `.github/ci-impact.sh`
+is kept there: every run and job read is bounded and retried (#620), by a
+copy of the helper the file defines itself, since the classifier runs as the
+copy a baseline commits from a temporary path; runs are filtered to the
+completed and successful ones on the exact commit; jobs are read in pages
+of 50; one read per run decides `linux` or `whole` (#633); and each refusal
+is named. The qualification needs release/v0.5's 23 jobs, and a stacked
+run's leg is `vv`. release/v0.5 adds two readers of `README.md`, both covered
+on the route: `audit-source-authority` in `validate-model` (honesty), and
+NS-06, which plants into a scratch copy to see that audit refuse. #644,
+carried with this merge, adds a third, which RP-14 found:
+`test_relock_behavior.py` writes the `README.md` of its own temporary
+repository and never reads this one's.
+
+| Planted defect | Caught by |
+| --- | --- |
+| a run list read with `gh api` rather than the bounded helper | `conformance_rp_14` (the plan's read checks) |
+| a run on another commit accepted (no `head_sha` filter) | `conformance_rp_14` |
+| jobs read in pages of 100 | `conformance_rp_14` |
+| the reuse refusals collapsed into one note | `test_ci_plan_provider_retry.py` |
+| `qualify-run.sh` without `linux-arm-join` | `conformance_rp_14` |
+| the qualification's `needs` without `vv-bootstrap` | `conformance_rp_14` |
+| a stacked run expecting `vv-fast` | `conformance_rp_14` |
+| the push reuse reading the provider a second time | `test_ci_plan_provider_retry.py` (7 failures) |
+| the qualification running on drafts (`always()` alone) | `conformance_rp_14` (the draft check) |
+| README.md's bootstrap range stopping at `BS-55` | `conformance_rp_11` |
+
+## Release automation under the `release-lines` ruleset (#598, #603)
+
+The `release-lines` ruleset (28351997) protects `release/v*`:
+- no deletion and no force push;
+- a pull request, merged by merge commit only;
+- `qualification` and `repro` from GitHub Actions, on a head that contains
+  the line;
+- no bypass actor.
+
+Two pieces of automation had to change for it.
+
+**Landing a cut.** `cut.yml`'s `land` job made the merge commit itself and
+pushed it to the line with a lease, which the ruleset refuses. It now merges
+the pull request through `PUT /pulls/{n}/merge` with `merge_method=merge`
+and `sha` set to the verified head. The checks the push made are unchanged:
+one open pull request at that head, and the line an ancestor of it. The line
+must then be at the merge, whose second parent is the verified head and whose
+tree is the head's tree. `ci.yml`'s gate does not run `repro`, so the job
+waits up to 60 minutes for `repro` on the head first, and its timeout rises
+to 75 minutes. `tag.yml` is called with the merge as before.
+
+**Delivering a regeneration.** `deliver-regenerated.sh` (and its reviewed copy
+`regen_lifecycle.DELIVERY`) dispatched only `ci.yml` on a delivered head.
+That push, made with the workflow token, starts no run, so a delivered head
+had no `repro`. It now also dispatches `reproducibility.yml`.
+
+`test_cut_land.py` runs the `land` script, read out of `cut.yml`, against a
+local bare remote. A stub `gh` stands in for GitHub: it merges the pull
+request as GitHub does and refuses a stale `sha`. Its 7 tests pass. Every
+plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| `sha` dropped from the merge call | `test_a_verified_head_is_merged_through_the_api_with_its_sha` and `test_a_merge_whose_tree_is_not_the_heads_fails_the_step` |
+| the ancestry check removed | `test_a_line_that_moved_since_the_cut_is_not_merged` |
+| a failed `repro` accepted | `test_a_failed_repro_is_not_merged` |
+| the parent and tree read-back removed | `test_a_merge_whose_tree_is_not_the_heads_fails_the_step` |
+| `reproducibility.yml`'s dispatch removed from delivery | `test_check_regen_writers.py` (the pinned script) |
+
+The test runs in honesty, and RP-14 pins it in the honesty program and among
+the removal plants. The delivery behaviour tests of
+`test_check_regen_writers.py` need coreutils and were skipped on the Windows
+host that wrote this. They run in honesty.
+
+**Handing the delivered head to the cut (#673).** `cut.yml`'s `gate`, `gate-more`,
+`land` and `tag` jobs run only when `needs.regenerate.outputs.head` is not empty.
+`regenerate.yml` is called as a reusable workflow, and such a workflow gives its
+caller only the outputs its `on.workflow_call.outputs` declares. It declared none,
+its `deliver` job mapped none, and the delivery step had no `id`, although
+`deliver-regenerated.sh` writes `head` to that step's `GITHUB_OUTPUT`. So `head`
+was always empty and every cut stopped after the regeneration: cut run 47109735950
+for `v0.4.6` delivered the regenerated head and skipped its gate, landing and tag.
+The delivery step now has `id: deliver`, the job maps
+`head: ${{ steps.deliver.outputs.head }}`, and the workflow declares
+`head` with `value: ${{ jobs.deliver.outputs.head }}`; `regen_lifecycle.py` pins
+the new job header and step text.
+
+`test_cut_land.py`'s `ReusableOutputs` traces every `needs.<job>.outputs.<key>` of
+every workflow where `<job>` calls a local reusable workflow (today
+`cut.yml` → `regenerate.yml` for `head` and `release.yml` → `crate.yml` for
+`sha256`): the callee must declare the key with a value naming
+`jobs.<J>.outputs.<key2>`, job `J` must map `key2` to `steps.<id>.outputs.<k>`, a
+step of `J` must carry that `id`, and that step, or a `.github/scripts/` file it
+names, must `echo "<k>=..." >>` either `$GITHUB_OUTPUT` or a variable assigned from
+it in the same text. Each plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| `regenerate.yml` as the cut ran it (no declared output, no job mapping, no step `id`), planted in the working tree | `test_every_output_read_from_a_called_workflow_is_wired` (`on.workflow_call.outputs.head does not name jobs.<job>.outputs.<key>`) |
+| the declared output removed alone; the job mapping removed alone; the step `id` removed alone | `test_each_missing_link_is_refused` |
+| the declared output naming another job (`finish`); the job mapping naming another step key | `test_each_missing_link_is_refused` |
+| `deliver-regenerated.sh` writing `tip=` where it wrote `head=` | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
+| `deliver-regenerated.sh` redirecting its `head=` writes to `/dev/null`, or to another variable; its `output` alias assigned `/dev/null` instead of `${GITHUB_OUTPUT:-/dev/null}` (each refused by the destination check that review 6175139071 on #679 showed the first version lacked) | `test_each_missing_link_is_refused` (`step deliver never writes head`) |
+
+The check reads text, because the honesty job has no YAML library: it understands
+block mappings at the indentation GitHub's own examples use, which every workflow
+here follows, and a workflow written otherwise reads as a missing link and is
+refused, never passed.
+It checks the supported syntax only; it is not proof that the output is delivered
+at run time.
+
+## One admission policy for the relocker on release/v0.5 (#629, #644, #648; 2026-11-30)
+
+#629 (carried by #644) and #648 fixed the same defect in `relock-identity.sh`
+independently: on this line every lock carries `blake3:<hex>`, the census and
+the diff reads matched bare hex only, and a regeneration reported `relocked 0`
+while semantics records and request pins still moved. Neither fix was the
+whole policy. #629's helper read a bare 64-hex ID as a census candidate, so
+deliberate legacy pins could become a language's ID if they outnumbered its
+locks, and its census was read after `cargo xtask semantics-records --write`.
+#648 read the census first and excluded bare pins, but admitted any
+`<algorithm>:<hex>` of any length.
+
+The reconciled policy, in `.github/scripts/semantics-id.sh`:
+
+- `semantics_ids` recognises an ID: `blake3:` or bare, 64 lowercase hex
+  digits. A lock whose diff moves an ID it cannot recognise stops the run.
+- `census_ids` admits an ID: `blake3:` and 64 lowercase hex digits only. The
+  census of each language reads only admitted IDs, from the committed locks,
+  before anything is built or written; a language with locks and no admitted
+  ID stops there. What the compiler wrote must be admitted too, or the run
+  stops. A legacy bare pin is recognised, never admitted, and its lock is put
+  back.
+
+On the tree of #650 the census reads 347 locks. It admits language 1.0
+`blake3:07b35b36…`, 1.1 `blake3:6109325c…` and 1.2 `blake3:70995069…` (the
+`LANGUAGE_1_2_SEMANTICS_ID` of `lib.rs`), with 53, 14 and 273 locks eligible
+to move. It keeps the seven deliberate negative-fixture pins: five bare ones
+(`git-lexicon-offline`, `lexicon-unsafe-surface`, `package-language-mismatch`,
+`module-prefix-reserved`, `module-prefix-shipped-root`) and the two
+`lock-schema-language-mismatch` fixtures, which pin another line's `blake3:`
+ID.
+
+`test_relock_identity.py` tests both grammars, including malformed labels and
+lengths. `test_relock_behavior.py` runs the real relocker in disposable
+repositories under #629's scripted-lock harness and under #648's
+mapped-compiler harness, whose cases are carried with their controls. Plants
+into the real script, each run alone against the two suites:
+
+| Plant | Caught |
+| --- | --- |
+| the census reads with `semantics_ids` | 9 failures |
+| what the compiler wrote is not admitted | 3 failures |
+| the census is read after the build and the records write | 3 failures |
+| `CENSUS_ID` is #648's `[a-z0-9]+:[0-9a-f]+` | 5 failures |
+| `CENSUS_ID` equals the recognising grammar | 11 failures |
+
+## CI-18: the regeneration writer refuses a BS-07 certificate it cannot deliver (release/v0.5, 2026-12-01)
+
+`conformance_bs_07` checks that no certificate part of
+`LexLeanBoot.CalculusCheck.siteTrees` or of a `LexLeanBoot.RustLower.*` root
+is beyond `CERTIFICATE_BUDGET` (3,538,944, SPEC.md §17.16, #650). It runs in
+the gate, so an oversize part was found only after `regenerate.yml` had
+delivered the tree and dispatched a whole qualification run. CI-18 runs the
+same predicate in the writer that made the export.
+
+**Where.** `production_export::write_expected`, reached by
+`cargo xtask check-production-export --write` (`just
+production-export-write`, the `production-export` leg of `regenerate.yml`'s
+`writer` job), calls `preflight_bootstrap` on the bootstrap export it has just
+made and replayed, before any of its packages is written. The preflight reads
+only that export's `ProductionResult` (its 95 roots and their certificate
+records A, B and E), never a cached measurement, and starts no second export.
+It refuses:
+
+- stale certificate evidence, judged by the identities the result itself
+  binds: records whose content is not the result's `result_id`, a result the
+  replay of this export does not name, a compiler-semantics ID other than this
+  tree's, or a lock other than the exported project's;
+- then, through `cases::check_bs07_certificate_budget`, the predicate
+  `conformance_bs_07` asserts: a budgeted root missing or listed twice, an
+  output with no certificate, a zero-byte part, or a part beyond the budget.
+
+**Before delivery.** A refusal is the xtask's error: `gate failed: …`, exit 1,
+under the step's `set -euo pipefail`, so the `production-export` writer job
+fails and uploads no part. `combine` needs `[writer]`, `finish` needs
+`[combine]` and `deliver` needs `[finish]`, none with an `if:`, so none runs,
+and the only `gh workflow run ci.yml` is in `deliver-regenerated.sh`, which
+only `deliver` runs. `test_check_regen_writers.py`
+(`test_the_bs07_preflight_fails_the_writer_before_delivery`) requires that
+wiring, from the workflow through the `Justfile` recipe and the xtask to the
+refusal ahead of the first write.
+
+**Plants.** The writer tests drive `write_expected` over an export shaped
+like the real one (the committed `roots.json`, one `rust-std` output per root,
+certificates A, B and E, a replay, a lock), into committed packages holding a
+sentinel; every refusal leaves the sentinel alone and writes nothing.
+
+| Plant | Result |
+| --- | --- |
+| the passing set (siteTrees at its measured 3,478,027) | accepted, 95 packages written (`ci18_writer_accepts_a_passing_set`) |
+| a siteTrees part exactly 3,538,944 | accepted (`ci18_writer_budget_boundary`) |
+| a siteTrees part of 3,538,945 | `BS-07: LexLeanBoot.CalculusCheck.siteTrees: a certificate part of 3538945 bytes is beyond 3538944, the measured budget of SPEC.md §17.16` |
+| `RustLower.lowerTypes` missing | `BS-07: missing certificate root LexLeanBoot.RustLower.lowerTypes` |
+| `RustLower.deadFunctions` twice | `BS-07: duplicate certificate root LexLeanBoot.RustLower.deadFunctions` |
+| `RustLower.deadFunctions` with no certificates | `BS-07: LexLeanBoot.RustLower.deadFunctions: missing certified output` |
+| a zero-byte certificate B | `BS-07: LexLeanBoot.RustLower.deadFunctions: missing or empty certificate part` |
+| a part edited after the export, within the budget | `CI-18: stale certificate evidence: the records identify result <content>, not <result_id>` |
+| a replay of another export | `CI-18: stale certificate evidence: the replay of this export names result <id>, the records are of <result_id>` |
+| another compiler's records | `CI-18: stale certificate evidence: the records are of compiler <id>, this tree's is blake3:70995069…` |
+| another tree's lock | `CI-18: stale certificate evidence: the records bind lock <id>, this tree's is <id>` |
+| in the shared predicate, `> CERTIFICATE_BUDGET + 1` | 4 failures: the writer's boundary test and BS-07's (`bs07_assertion_fails_on_an_oversized_part`, `bs07_budget_refuses_each_oversize_root`, `bs07_budget_ignores_unrelated_roots_but_checks_extra_lower_roots`) |
+| in the shared predicate, the duplicate check dropped | 2 failures, writer and predicate |
+| `if: always()` on `combine` or `finish`, `if: ${{ !cancelled() }}` on `deliver`, `continue-on-error` on the writer, the recipe `\|\| true`, the read-only `production-export` recipe, `--write` dropped from the `Justfile`, the xtask's error discarded, the preflight call removed or moved after the write, the budget check replaced by `Ok(())` | `test_the_bs07_preflight_fails_the_writer_before_delivery` |
+
+**Overhead.** Over that export (95 roots, 285 certificate records), in the
+unoptimized test build: 14 to 18 ms per preflight in three runs, of which
+recomputing `result_id` is 14 ms and the budget predicate 23 µs. The compiler
+ID it compares is the one the export computed in the same process. The real
+result lists each package's files, which the fixture leaves empty, so its
+`result_id` takes somewhat longer; no production export was run to measure
+it.
+
+**What BS-07 still enforces.** `conformance_bs_07` asserts the same predicate
+over the export it consumes, with the same budget and the #650 wording
+(`assert_certificate_budget`; its refusal now begins `BS-07: `). It is the
+normative check: CI-18 only refuses earlier, and
+BS-07's packages, closure and Rust harness checks are unchanged. BS-07 itself
+was not run here: it exceeds this session's memory.
+
+## The Intel `lower` lane gives three bootstrap cases to a fifth lane, `core` (release/v0.5, 2026-12-01)
+
+The push run of #650's merge, 46573314471 on `ef26cc2a`, earned no
+`INTEL_COMPLETION`: `Intel conformance (lower)` was cancelled at its
+240-minute bound (job wall 14,520 s) with `conformance_bs_39`, `_43`, `_50`
+and `_51` unfinished. The other lanes' job walls were `validate` 9,296 s,
+`print` 6,417 s and `moves` 5,906 s (its 426 tests passed; its evidence
+upload then failed with `ENOTFOUND`, which this change does not address).
+Before #650, on `2603b6c9` (run 46228502861), the lanes took 9,583, 6,307,
+13,995 and 7,637 s: `lower` was already at 97% of the bound. Recorded on
+#637 (CI-04b, CI-23).
+
+Each lane runs its cases four at a time, in name order, and each bootstrap
+case sizes its own workers from `available_parallelism()`
+(`cases/bootstrap.rs`), so cases that overlap on the four-vCPU runner slow
+one another. In `lower`, `conformance_bs_36` ran 11,427 s before #650 and
+11,978 s after, while `conformance_bs_07` and then `_39`, `_43` and `_50`
+ran beside it; those three waited for `_07`'s thread and then ran 9,184 to
+9,438 s before #650, and more than 9,900 s after.
+
+`bootstrap-core-print`, `bootstrap-proposition-terms` and
+`bootstrap-lexicon-schema` (BS-39, BS-43, BS-50) leave `lower` for a new lane,
+`core`, in `.github/intel-host-lanes.json`, and the Windows, macOS AArch64 and
+Linux AArch64 matrices name it (RP-14 requires each matrix to equal the
+producer and the partition's lanes; a matrix without `core` was refused). The
+partition stays complete and disjoint, the join still requires every lane's
+receipt, and `moves` is unchanged. Each host runs one more lane job.
+
+What this does not establish: no lane's wall under the new partition is
+measured. `conformance_bs_36` alone exceeded the 192-minute warning
+(11,520 s) in the last run while contended; whether it stays under it with
+only `conformance_bs_07` and the light cases beside it is what the first
+Intel push run after this lands measures, lane by lane.
+
+## `fmt` and `migrate` never fold a string (`LX-02`, #653, release/v0.5, 2026-12-02)
+
+Before this change `Engine::format` NFC-normalized every staged module
+(`normalize(…, true)`) before it computed the "before" IR that the LLI9001
+comparison reads, so the comparison saw only the folded text. A language-1.2
+module with the definition `body: "\u{F900}"` written raw (the CJK
+compatibility ideograph, NFC quick check No, which NFC maps to U+8C48) was
+rewritten by `fmt` to the different string U+8C48 and reported as a
+formatting; `migrate` reads its sources through the same normalization and
+folded a data-form string the same way.
+
+`normalize` in fmt mode now splits the unfolded text at NFC boundaries
+(a starter whose NFC quick check is Yes), and when a run NFC rewrites holds a
+byte of a quoted string of a module payload (`scan::payload_string_bytes`, the
+scanner's own string tracking, which covers notation and data-form strings)
+refuses with `LLL1003` at the first such byte, its help naming the `\u` and
+`\U` escapes. Prose and notation words still fold. A text the scanner refuses
+is refused with the scanner's diagnostic rather than folded.
+
+Falsified, on this commit's tree, with the refusal disabled
+(`if false && folded && …` in `normalize`):
+
+```text
+$ cargo test -p repo-conformance --test conformance conformance_lx_02 -- --exact
+thread 'conformance_lx_02' panicked at crates/conformance/src/cases/lexical_closure.rs:109:9:
+fmt folded a string
+test result: FAILED. 0 passed; 1 failed
+```
+
+With the refusal: `test result: ok. 1 passed`. The unit test
+`source::normalize::tests::fmt_never_changes_the_value_of_a_string` covers a
+CJK compatibility ideograph, the angstrom sign, a supplementary compatibility
+ideograph, a decomposed letter, marks out of canonical order, and a fold after
+an escape, and that prose, a notation word after a closed string, a data-form
+string, and a quotation mark in prose are treated as stated.
+
+## The canonical notation of a string (`AU-15`, `BS-22`, #653, release/v0.5, 2026-12-02)
+
+`surface::lex::quote` wrote every scalar but `"`, `\` and the controls raw, so
+a string whose value held `%`, U+007F, a non-ASCII white-space scalar, or a
+scalar NFC changes printed as a source that §12.1 or the NFC check refuses, and
+a scalar beyond the Basic Multilingual Plane had no escape at all (`\u` takes
+four digits, and a surrogate is refused). The escape set is now the committed
+file `language/notation-1.2.toml` (Unicode 17.0.0: 2,229 scalars in 306
+merged ranges, 13 `forbidden` entries and 295 `unstable` ones), compiled into
+`quote` by `crates/lexlean/build.rs`, and the reader takes `\U` with exactly
+eight digits. The file is part of the language-1.2 compiler-semantics tree and
+is excluded from the 1.1 and 1.0 trees as a file introduced for 1.2, so the
+1.2 ID moves and the older two do not.
+
+Falsified: with the entry `"0300..034e"` deleted from the file, the unit test
+that recomputes the set over every scalar fails at its first scalar:
+
+```text
+$ cargo test -p lexlean --lib surface::lex
+thread 'surface::lex::tests::every_scalar_has_a_canonical_notation' panicked at crates/lexlean/src/surface/lex.rs:435:13:
+assertion `left == right` failed: U+0300
+test result: FAILED. 4 passed; 2 failed
+```
+
+`conformance_au_15` recomputes both lists over every scalar value from the
+`toml` crate's read of the file and the pinned `unicode-normalization`
+0.1.25 tables (`UNICODE_VERSION` is `(17, 0, 0)`), compares the compiled
+tables and the bootstrap's `escapeTable` with them, and quotes and reads back
+every one-scalar string. Run here with the example's lock relocked locally
+for the moved ID (the relocked lock is not committed):
+`AU-15: 2229 scalars escaped in 306 ranges, every scalar value read back`,
+six malformed escapes refused with `LLP2001`, `test result: ok`.
+
+`BS-22`: `quoteText` writes plain ASCII runs as they are and each other scalar
+one at a time, deciding by a binary search over `escapeTable`, the same set as
+one byte string of three-byte bounds; `lexText` reads `\U`. Nineteen plants
+were added, one for each new decision. Run here with `bootstrap/lexlean.lock`
+relocked locally (not committed):
+
+```text
+BS-22: 273 vectors (205 lexed, 134 accepted, 68 quoted), 1513 committed sources, 600 and 2400 seeded runs
+BS-22: lexText: the evaluator agrees on 2318 runs
+BS-22: quoteText: the evaluator agrees on 1847 runs
+BS-22: plant detected: … (65 of 65)
+BS-22: 6713 rustc runs agree
+```
+
+Not established here: the export step of `BS-22` (the certificate budget of
+3,145,728 bytes per part and the committed packages). The bootstrap
+production export was stopped when the session's disk fell below 1 GB free
+with the test at 12.9 GB resident; no certificate of the new `quoteText` was
+measured. The committed packages under `bootstrap/expected/` are those of the
+old source and are regenerated by `regenerate.yml`.
+
+## BS-07 moves from the Intel `lower` lane to `core` (release/v0.5, 2026-12-02)
+
+The first push run after the five-lane split was CI run 46809447481 on `de7ee1af`, which concluded success. Its walls:
+
+| Lane | Wall (s) |
+|---|---:|
+| `lower` | 11,568 |
+| `validate` | 7,827 |
+| `print` | 7,204 |
+| `moves` | 5,259 |
+| `core` | 2,563 |
+
+`lower` was under the 240-minute bound but 48 s over the 192-minute warning of 11,520 s.
+
+The lane log shows why. The cases run four at a time, and `conformance_bs_36` started only when `conformance_bs_07` finished (07:09 → 08:13). It then ran 08:14 → 10:17. Those two cases in series were the lane's critical path.
+
+The part `bootstrap-lower` (BS-07) therefore moves to `core`, which had 8,957 s of room under the warning. That lets BS-36 start with the lane's first cases.
+
+The partition still covers every part exactly once, and the matrices keep the same five lanes, so RP-14's equality of matrix and partition is unchanged. The expected `lower` wall is about 2.1–2.3 h. That is an expectation; the first push run after this lands measures it against 192/240 (#637, CI-26).
+
+## Release-assembly provenance (#583)
+
+A release tag's `publish` job attests the assembled release with
+`actions/attest` (`1e69f48acb82d1966a394da916b4c1698aa569d6`, the commit the
+upstream tag `v4.2.2` names). The job's permissions are `contents: write`,
+`id-token: write` and `attestations: write`; no other job has
+`attestations`. The attestation is made after `release-check` has been read,
+the binaries archive and `checksums.txt` written and the crate identity
+checked. It comes before the crates.io token, the crate upload and
+`gh release create`.
+
+`.github/scripts/release_provenance.py subjects` lists 23 subjects and
+refuses a missing, empty, symbolic-link or non-regular subject. It also
+refuses a file in `release/` that is not a subject, and a host directory
+holding more than its one binary. The 23 are the 18 files `gh release create`
+attaches and the five host binaries inside the archive. The container image's
+multi-architecture digest is attested in a second step. The crates.io crate
+is the attested `lexlean.crate` by digest; RP-18 already checks that the two
+are byte-identical. The per-architecture image tags and the workflow's
+intermediate run artifacts are not attested on their own. The index digest
+covers the image tags, and the run artifacts are not release assets.
+
+Before anything below it runs, the job checks every bundle as a consumer
+would. Each subject goes through `gh attestation verify --bundle` with
+`--repo`, `--signer-workflow`, `--source-ref`, `--source-digest` and
+`--deny-self-hosted-runners`. Then `release_provenance.py check-verified` compares the
+statement's subject digest, repository, workflow path, ref, commit, builder
+and runner with the run. The step refuses unless exactly 23 subjects were
+verified. The file and index checks now consume the successful GitHub CLI
+JSON verification result directly: the signing certificate's
+`runInvocationURI` and that same verified statement's SLSA
+`invocationId` must both equal this repository, run ID and attempt. This
+prevents a matching but unverified bundle record from satisfying the
+invocation check. Same-source/digest attestations from other runs or
+attempts are refused for release-assembly custody. The bounded provider
+probe must confirm the real certificate and statement field encoding
+before release; the synthetic tests do not establish provider behavior.
+Consumer source-origin commands remain separate from exact assembly-run
+admission. The release notes name the assembly invocation, and the README
+provides exact-invocation commands for a downloaded file and the digest-
+addressed index. The expected run/attempt must be independently confirmed
+against repository Actions history. The release regression also checks that
+a cryptographic verifier which emits matching JSON and then fails cannot
+pass the pipeline. Full candidate qualification and provider validation
+remain pending.
+
+`test_release_provenance.py` reads these steps out of `release.yml` and runs
+them in bash against a fixture release, with a stub `gh`. The previously
+qualified RP-21 suite ran at least 30 tests; the invocation-binding
+candidate adds three test methods (including multiple same-source swap
+controls and a failed-verifier-after-output control). Its full suite and provider validation are pending. They cover:
+
+- a missing, empty, symbolic-link, directory or unlisted subject;
+- a tampered artifact (digest mismatch);
+- an attestation of another repository, workflow, tag, branch, commit,
+  builder, runner or predicate type, each refused with its own reason;
+- a failed `gh attestation verify`;
+- a different run or attempt for the same artifact and source, mismatched
+  certificate/statement invocations, and a matching unverified record;
+- an artifact changed after attestation;
+- fewer than 23 subjects;
+- the order, permissions and pins of the job;
+- the absence of any step that would still run after a failed provenance
+  step;
+- the equality of the attached and attested sets;
+- the release notes' commands, run against a stubbed `git ls-remote` for an
+  annotated tag, a lightweight tag and a missing tag.
+
+Every plant was refused:
+
+| Plant | Refused by |
+| --- | --- |
+| the attestation moved after `Publish` | `test_provenance_follows_acceptance_and_precedes_publication`, `test_a_failed_provenance_step_runs_no_publication_step` |
+| `sbom.json` dropped from the subjects | `test_the_published_assets_are_exactly_the_attested_ones`, `test_the_release_attaches_what_it_attested_and_says_how_to_verify_it` (and the fixture tests that read it) |
+| `attestations: write` removed | `test_the_publish_job_has_exactly_the_permissions_it_uses` |
+| `continue-on-error: true` on the attestation | `test_a_failed_provenance_step_runs_no_publication_step` |
+| `if: always()` on `Publish` | `test_a_failed_provenance_step_runs_no_publication_step` |
+| the attestation given a literal list in place of the checked subjects | `test_every_action_is_pinned_by_full_commit` |
+| symbolic links followed (`lstat` to `stat`) | `test_a_symbolic_link_is_not_a_subject` |
+| the ref not compared | `test_a_swapped_attestation_fails_naming_what_differs`, `test_a_swapped_bundle_stops_the_release_even_past_the_signature_check` |
+| `--source-digest` dropped from the verification | `test_every_subject_is_verified_against_repository_workflow_tag_and_commit` |
+| the subject count check removed | `test_fewer_subjects_than_the_release_attests_stop_the_release` |
+| the notes' empty-commit guard removed | `test_the_printed_commands_verify_every_asset_against_the_pinned_commit` |
+
+The test runs in honesty. RP-14 pins it in the honesty program and among
+the removal plants.
+
+Some things only a real tagged release shows, and none has run:
+
+- that `actions/attest` gets a Sigstore certificate for the run and stores
+  the attestation;
+- that `gh attestation verify` accepts that certificate under the policy
+  above;
+- that a consumer can fetch the attestation by digest, including the image's
+  through `oci://`;
+- that a swapped or tampered bundle fails the real signature check.
+
+Signing, the certificate and the attestation API are stubbed in every test
+above. This is release-assembly provenance on a GitHub-hosted runner. It is
+not a signature from each native builder, not Authenticode or notarization
+(platform code signing is not supported and not tracked), and not evidence
+that any Lean proof is valid.
+
+### Release provenance can be skipped, moved, or weakened (RP-21)
+
+SPEC.md §30.3 makes the provenance above normative as `RP-21`, at level
+`build`. `conformance_rp_21` reads `release.yml` and
+`release_provenance.py` and refuses the workflow unless:
+
+- the workflow's default permissions are `contents: read` alone, and
+  `attestations` appears once, on the `publish` job, whose permissions are
+  exactly `contents: write`, `id-token: write` and `attestations: write`;
+- the release criterion, the checksums, the crate identity, the subject
+  check, the attestation of the checked list, the image attestation and the
+  verification come in that order, and no step that runs `gh release create`,
+  `cargo publish` without `--dry-run`, the crates.io auth action or the
+  `CARGO_REGISTRY_TOKEN` secret comes before the verification;
+- no provenance step has an `if:` or `continue-on-error`, no step of the job
+  runs on `always()`, `failure()` or `cancelled()`, and every action of the
+  job is pinned by a 40-hex commit;
+- the attestation takes `subject-path` from the subject step's output, and
+  the image attestation takes the index digest;
+- the one `gh attestation verify` command carries `--bundle`, `--repo`,
+  `--signer-workflow`, `--source-ref`, `--source-digest` and
+  `--deny-self-hosted-runners` bound to the run, `release_provenance.py
+  check` is held to the run's repository, workflow, ref and commit for the
+  files and the image, and the count the step requires is the length of the
+  script's `ATTACHED` plus `HOST_TARGETS`;
+- the files `gh release create` attaches are the script's `ATTACHED` list, in
+  order.
+
+It then runs `test_release_provenance.py` (Linux, the normative host) and
+requires it to pass with at least its 27 tests. The case carries 17 workflow
+plants and 2 script plants of its own, each of which must be refused. It
+passed in 8.8 s on Linux x86-64.
+
+Planted in the committed files, one at a time, with the test binary built
+from this tree:
+
+| Plant | `conformance_rp_21` refused it with |
+| --- | --- |
+| `--deny-self-hosted-runners` dropped from `release.yml` | `` `gh attestation verify` has no `--deny-self-hosted-runners` `` |
+| `"sbom.json"` dropped from `ATTACHED` in `release_provenance.py` | ``the verification step has no `if [ "$verified" -ne 22 ]; then` `` |
+| `continue-on-error: true` on the verification step | `a provenance step is conditional or continues on error: name: Verify the attestations as a consumer would` |
+| `lstat` changed to `stat` in `release_provenance.py` (symbolic links followed) | `RP-21: test_release_provenance.py fails` |
+| `attestations: write` removed from `publish` | ``a job other than `publish` holds `attestations`, or none does`` |
+
+With each file restored the case passed again. This is `build` evidence of
+the repository's own checks with signing stubbed. It does not show that
+GitHub's provider issues an attestation these checks accept; nothing here
+claims that.
+
+### A bounded provider probe, not run (#583)
+
+`.github/workflows/provenance-probe.yml` is the one run that would show what
+the stubs cannot, without a tag, a release or any publication. It is written
+and checked; it has not been dispatched, and dispatching it is the owner's
+decision.
+
+- **Trigger and bounds.** `workflow_dispatch` only, with a required input
+  that must read `public-and-permanent`; the job is skipped on a tag ref. One
+  job on `ubuntu-24.04`, `timeout-minutes: 10`, a `concurrency` group that
+  never cancels a run in progress, no matrix. Expected cost: one small hosted
+  job of a few minutes.
+- **Permissions.** Workflow default `{}`; the job holds `contents: read`
+  (checkout, no persisted credentials), `id-token: write` (the OIDC token
+  Fulcio exchanges for the signing certificate) and `attestations: write`
+  (storing the attestation and reading it back). No secret, no environment,
+  no `contents: write`, no `packages: write`, no `artifact-metadata`, no
+  registry push.
+- **What it does.** It writes a throwaway file under `$RUNNER_TEMP`, attests
+  it with the `actions/attest` commit `release.yml` pins, and verifies it with
+  `gh attestation verify` under the release's policy (`--repo`,
+  `--signer-workflow`, `--source-ref`, `--source-digest`,
+  `--deny-self-hosted-runners`), once from the bundle and once from the
+  attestation API. It requires a refusal of a tampered file, of
+  `release.yml` as the signer workflow, of another source ref, of another
+  source commit and of another repository. It then reads the real bundle with
+  `release_provenance.py`'s `records`, `statement` and `judge` (its
+  command-line form admits only a release tag) and requires the subject to be
+  bound to the run and each swap to be named by its digest or ref.
+- **Disclosure.** The repository is public, so `actions/attest` signs with
+  the public-good Sigstore instance. The certificate, which names the
+  repository, the workflow, the branch, the commit and the run, goes into the
+  public Rekor transparency log, and the attestation, which names the file
+  and its SHA-256, is stored with the repository. Both are permanent and
+  cannot be withdrawn. Nothing in them is secret.
+- **Where it can run.** GitHub starts `workflow_dispatch` only for a workflow
+  present on the default branch, so the probe cannot be dispatched until the
+  file reaches `main`.
+
+One authorized run would establish what no test here can: that the hosted
+runner's OIDC token yields a Fulcio certificate for this repository, that
+`actions/attest` at that commit stores an attestation the API serves back,
+that the runner's `gh` accepts it under these exact flags from both the
+bundle and the API, that the real signature check refuses each swap above,
+and that the provenance `actions/attest` actually writes has the fields
+`release_provenance.py` expects (workflow path and ref, source URI and
+commit, builder ID, `github-hosted` runner), which the stubbed tests assume.
+It would not establish anything about a tag ref, `oci://` image attestations,
+or the release job itself, which only a release shows.
+
+`test_provenance_probe.py` checks the probe offline. It has 10 tests: the
+trigger, the permissions, the bounds, the absence of any publishing command
+or secret, and the pins equal to `release.yml`'s; then the verification step
+run in bash with a stub `gh` and a synthetic bundle, which passes when the
+provider behaves and fails when the stub accepts any one of the five swaps,
+when the bundle is of another ref, or when `--deny-self-hosted-runners` is
+dropped. It runs in honesty, and RP-14 pins it in the honesty program and
+among the removal plants. Planted in the probe, one at a time:
+
+| Plant | Refused by |
+| --- | --- |
+| a `push:` trigger | `test_only_a_dispatch_with_the_disclosure_typed_starts_it` |
+| `contents: write` | `test_it_holds_exactly_the_permissions_an_attestation_needs`, `test_it_publishes_nothing_and_reads_no_secret` |
+| the tag-ref guard removed | `test_only_a_dispatch_with_the_disclosure_typed_starts_it` |
+| `timeout-minutes: 60` | `test_it_is_one_bounded_hosted_job_that_never_overlaps_itself` |
+| the source-ref negative case dropped | `test_it_verifies_under_the_release_policy_and_names_every_swap`, `test_a_provider_that_accepts_any_one_swap_fails_the_probe`, `test_a_provider_that_behaves_passes` |

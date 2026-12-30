@@ -107,6 +107,20 @@
 \noindent Kind: \texttt{theorem}.\par
 \noindent Statement: \texttt{(byteSlicesRun = LexLeanTarget.TargetSemantics.Outcome.value (LexLeanTarget.TargetSyntax.Value.list ((LexLeanTarget.TargetSyntax.Value.some (LexLeanTarget.TargetSyntax.Value.bytes (ByteArray.mk \#[17, 34])) :: (LexLeanTarget.TargetSyntax.Value.none :: (LexLeanTarget.TargetSyntax.Value.some (LexLeanTarget.TargetSyntax.Value.bytes (ByteArray.mk \#[])) :: ([] : List (LexLeanTarget.TargetSyntax.Value))))))) (44))}.\par
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
+\subsection*{\texttt{byteUpdatesProgram}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Type: \texttt{LexLeanTarget.TargetSyntax.Program}.\par
+\noindent Definition: \texttt{(\{ adts := ([] : List (LexLeanTarget.TargetSyntax.Adt)), functions := ((\{ parameters := ([] : List (Nat)), types := ([] : List (LexLeanTarget.TargetSyntax.Ty)), result := LexLeanTarget.TargetSyntax.Ty.list (LexLeanTarget.TargetSyntax.Ty.option (LexLeanTarget.TargetSyntax.Ty.bytes)), body := LexLeanTarget.TargetSyntax.Expr.build (LexLeanTarget.TargetSyntax.Shape.cons) (LexLeanTarget.TargetSyntax.Ty.list (LexLeanTarget.TargetSyntax.Ty.option (LexLeanTarget.TargetSyntax.Ty.bytes))) ((LexLeanTarget.TargetSyntax.Expr.prim (LexLeanTarget.TargetSyntax.Prim.update) ((LexLeanTarget.TargetSyntax.Expr.value (LexLeanTarget.TargetSyntax.Ty.bytes) (LexLeanTarget.TargetSyntax.Value.bytes (ByteArray.mk \#[0, 17, 34, 51])) :: (LexLeanTarget.TargetSyntax.Expr.value (LexLeanTarget.TargetSyntax.Ty.nat) (LexLeanTarget.TargetSyntax.Value.nat (1)) :: (LexLeanTarget.TargetSyntax.Expr.value (LexLeanTarget.TargetSyntax.Ty.fixed (LexLeanTarget.TargetSyntax.IntKind.u8)) (LexLeanTarget.TargetSyntax.Value.u8 ((255 : UInt8))) :: ([] : List (LexLeanTarget.TargetSyntax.Expr)))))) :: (LexLeanTarget.TargetSyntax.Expr.build (LexLeanTarget.TargetSyntax.Shape.cons) (LexLeanTarget.TargetSyntax.Ty.list (LexLeanTarget.TargetSyntax.Ty.option (LexLeanTarget.TargetSyntax.Ty.bytes))) ((LexLeanTarget.TargetSyntax.Expr.prim (LexLeanTarget.TargetSyntax.Prim.update) ((LexLeanTarget.TargetSyntax.Expr.value (LexLeanTarget.TargetSyntax.Ty.bytes) (LexLeanTarget.TargetSyntax.Value.bytes (ByteArray.mk \#[0, 17, 34, 51])) :: (LexLeanTarget.TargetSyntax.Expr.value (LexLeanTarget.TargetSyntax.Ty.nat) (LexLeanTarget.TargetSyntax.Value.nat (4)) :: (LexLeanTarget.TargetSyntax.Expr.value (LexLeanTarget.TargetSyntax.Ty.fixed (LexLeanTarget.TargetSyntax.IntKind.u8)) (LexLeanTarget.TargetSyntax.Value.u8 ((0 : UInt8))) :: ([] : List (LexLeanTarget.TargetSyntax.Expr)))))) :: (LexLeanTarget.TargetSyntax.Expr.build (LexLeanTarget.TargetSyntax.Shape.nil) (LexLeanTarget.TargetSyntax.Ty.list (LexLeanTarget.TargetSyntax.Ty.option (LexLeanTarget.TargetSyntax.Ty.bytes))) (([] : List (LexLeanTarget.TargetSyntax.Expr))) :: ([] : List (LexLeanTarget.TargetSyntax.Expr))))) :: ([] : List (LexLeanTarget.TargetSyntax.Expr))))) \} : LexLeanTarget.TargetSyntax.Function) :: ([] : List (LexLeanTarget.TargetSyntax.Function))) \} : LexLeanTarget.TargetSyntax.Program)}.\par
+\noindent Axiom policy: \texttt{none}.\par
+\subsection*{\texttt{byteUpdatesRun}}
+\noindent Kind: \texttt{definition}.\par
+\noindent Type: \texttt{LexLeanTarget.TargetSemantics.Outcome}.\par
+\noindent Definition: \texttt{LexLeanTarget.TargetSemantics.run (200) (byteUpdatesProgram) (0) (([] : List (LexLeanTarget.TargetSyntax.Value)))}.\par
+\noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
+\subsection*{\texttt{byteUpdatesOutcome}}
+\noindent Kind: \texttt{theorem}.\par
+\noindent Statement: \texttt{(byteUpdatesRun = LexLeanTarget.TargetSemantics.Outcome.value (LexLeanTarget.TargetSyntax.Value.list ((LexLeanTarget.TargetSyntax.Value.some (LexLeanTarget.TargetSyntax.Value.bytes (ByteArray.mk \#[0, 255, 34, 51])) :: (LexLeanTarget.TargetSyntax.Value.none :: ([] : List (LexLeanTarget.TargetSyntax.Value)))))) (32))}.\par
+\noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{bytesAndTextProgram}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Type: \texttt{LexLeanTarget.TargetSyntax.Program}.\par
@@ -797,7 +811,7 @@
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{iterateUntilAgrees}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(iterateUntilRun = LexLeanTarget.TargetSemantics.Outcome.value (LexLeanTarget.TargetSyntax.Value.pair (LexLeanTarget.TargetSyntax.Value.nat (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (10) (0) : (Prod (Nat) (Bool)))).1)) (LexLeanTarget.TargetSyntax.Value.bool (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (10) (0) : (Prod (Nat) (Bool)))).2))) (144))}.\par
+\noindent Statement: \texttt{(iterateUntilRun = LexLeanTarget.TargetSemantics.Outcome.value (LexLeanTarget.TargetSyntax.Value.pair (LexLeanTarget.TargetSyntax.Value.nat (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (10) (0) : (Prod (Nat) (Bool)))).1)) (LexLeanTarget.TargetSyntax.Value.bool (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (10) (0) : (Prod (Nat) (Bool)))).2))) (144))}.\par
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{iterateUntilBoundedProgram}}
 \noindent Kind: \texttt{definition}.\par
@@ -815,7 +829,7 @@
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{iterateUntilBoundedAgrees}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(iterateUntilBoundedRun = LexLeanTarget.TargetSemantics.Outcome.value (LexLeanTarget.TargetSyntax.Value.pair (LexLeanTarget.TargetSyntax.Value.nat (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (2) (0) : (Prod (Nat) (Bool)))).1)) (LexLeanTarget.TargetSyntax.Value.bool (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then Option.some ((value + 1)) else Option.none))) (2) (0) : (Prod (Nat) (Bool)))).2))) (87))}.\par
+\noindent Statement: \texttt{(iterateUntilBoundedRun = LexLeanTarget.TargetSemantics.Outcome.value (LexLeanTarget.TargetSyntax.Value.pair (LexLeanTarget.TargetSyntax.Value.nat (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (2) (0) : (Prod (Nat) (Bool)))).1)) (LexLeanTarget.TargetSyntax.Value.bool (((LexLeanCollections.iterateUntil ((fun (value : Nat) => (if (Nat.blt (value) (3)) then (Option.some ((value + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) (2) (0) : (Prod (Nat) (Bool)))).2))) (87))}.\par
 \noindent Axiom policy: \texttt{exact [Classical.choice, Quot.sound, propext]}.\par
 \subsection*{\texttt{listAppendLongProgram}}
 \noindent Kind: \texttt{definition}.\par

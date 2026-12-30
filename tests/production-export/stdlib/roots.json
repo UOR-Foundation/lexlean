@@ -81,6 +81,14 @@
       "version": "1.0.0"
     },
     {
+      "name": "blake3_label",
+      "root": "LexLeanStd.Blake3.blake3Label",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
       "name": "sha256",
       "root": "LexLeanStd.Sha256.sha256",
       "targets": [
@@ -291,6 +299,22 @@
     {
       "name": "read_json_file",
       "root": "LexLeanStd.JsonRead.readJsonFile",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "ord_map_run",
+      "root": "LexLeanStd.OrdMap.ordMapRun",
+      "targets": [
+        "rust-std"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "name": "ord_map_balanced",
+      "root": "LexLeanStd.OrdMap.ordMapBalanced",
       "targets": [
         "rust-std"
       ],

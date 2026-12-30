@@ -338,7 +338,7 @@ fn schema_kinds(definition: &str, property: &str) -> BTreeSet<String> {
 
 /// One minimal well-formed value of every type kind and every term kind, as
 /// semantic-module JSON. The analysis must map each to its own registry key.
-const TYPE_SAMPLES: [&str; 28] = [
+const TYPE_SAMPLES: [&str; 29] = [
     r#"{"kind":"type"}"#,
     r#"{"kind":"parameter","name":"T"}"#,
     r#"{"kind":"nat"}"#,
@@ -365,6 +365,7 @@ const TYPE_SAMPLES: [&str; 28] = [
     r#"{"kind":"function","parameters":[{"kind":"nat"}],"result":{"kind":"nat"}}"#,
     r#"{"kind":"map","key":{"kind":"nat"},"value":{"kind":"nat"}}"#,
     r#"{"kind":"set","element":{"kind":"nat"}}"#,
+    r#"{"kind":"array","element":{"kind":"int8"}}"#,
     r#"{"kind":"contract_violation"}"#,
     r#"{"kind":"reasoning_failure"}"#,
 ];
@@ -418,7 +419,7 @@ const TERM_SAMPLES: [&str; 42] = [
 /// allocation, overflowing representations, and recursion. A changed column
 /// is a change to LexLean's production contract, so it must change here too.
 #[rustfmt::skip]
-const REGISTRY_ROWS: [(&str, &str, bool, &[&str], bool); 148] = [
+const REGISTRY_ROWS: [(&str, &str, bool, &[&str], bool); 153] = [
     ("type.type", "formal-only", false, &[], false),
     ("type.parameter", "runtime", false, &[], false),
     ("type.nat", "runtime", false, &[], false),
@@ -447,6 +448,7 @@ const REGISTRY_ROWS: [(&str, &str, bool, &[&str], bool); 148] = [
     ("type.set", "runtime", true, &[], false),
     ("type.contract_violation", "runtime", false, &[], false),
     ("type.reasoning_failure", "runtime", false, &[], false),
+    ("type.array", "formal-only", false, &[], false),
     ("term.var", "runtime", false, &[], false),
     ("term.nat", "runtime", false, &[], false),
     ("term.integer", "runtime", false, &[], false),
@@ -546,6 +548,10 @@ const REGISTRY_ROWS: [(&str, &str, bool, &[&str], bool); 148] = [
     ("primitive.less_than", "runtime", false, &[], false),
     ("primitive.to_int", "runtime", false, &["int"], false),
     ("primitive.to_nat", "runtime", false, &[], false),
+    ("primitive.array_from_list", "formal-only", false, &[], false),
+    ("primitive.array_to_list", "formal-only", false, &[], false),
+    ("primitive.array_set", "formal-only", false, &[], false),
+    ("primitive.update", "runtime", true, &[], false),
     ("declaration.structure", "runtime", false, &[], false),
     ("declaration.class", "runtime", false, &[], false),
     ("declaration.instance", "runtime", false, &[], false),
@@ -581,6 +587,10 @@ pub fn run(id: &str) {
         "PD-08" => super::bootstrap::stack_bounds(),
         // §17.13, §17.22: a request's effect is declared and checked.
         "PD-10" => host_effects(),
+        // §17.13, §17.24: the ts-std row and its descriptor.
+        "PD-11" => super::imperative_core::ts_std_registry(),
+        // §17.13, §24.7: the js-std target row and descriptor.
+        "PD-16" => super::js_std::registry(),
         "PD-01" => {
             let registry = registry().expect("the embedded production registry parses");
             // Every key the analysis can produce has exactly one row, and
@@ -681,7 +691,15 @@ pub fn run(id: &str) {
                 .values()
                 .map(|target| (target.id.as_str(), target.allocation))
                 .collect();
-            assert_eq!(targets, [("rust-core", false), ("rust-std", true)]);
+            assert_eq!(
+                targets,
+                [
+                    ("js-std", true),
+                    ("rust-core", false),
+                    ("rust-std", true),
+                    ("ts-std", true)
+                ]
+            );
             assert!(registry
                 .targets
                 .values()
@@ -730,7 +748,7 @@ pub fn run(id: &str) {
                 let production = &support::schema(schema)["$defs"][definition]["properties"];
                 assert_eq!(
                     strings(&production["targets"]["items"]["enum"]),
-                    ["rust-core", "rust-std"]
+                    ["js-std", "rust-core", "rust-std", "ts-std"]
                 );
                 assert_eq!(
                     strings(&production["effects"]["items"]["enum"]),
@@ -867,10 +885,22 @@ pub fn run(id: &str) {
             // The same root, declared for a target without allocation, is
             // rejected before any backend runs.
             let mutated = P::copy_example("production");
-            mutated.edit(
+            // Add `rust-core` to the root's targets whatever other targets the
+            // example declares: insert it just before `rust-std`, which keeps
+            // the list ascending.
+            let main = mutated.read(MAIN);
+            let marker = r#""effects":["allocation","overflow","recursion"],"targets":["#;
+            let at = main
+                .find(marker)
+                .expect("PD-04: sumAll's production declaration")
+                + marker.len();
+            let rust_std = main[at..]
+                .find(r#""rust-std""#)
+                .expect("PD-04: sumAll targets rust-std")
+                + at;
+            mutated.write(
                 MAIN,
-                r#""effects":["allocation","overflow","recursion"],"targets":["rust-std"]"#,
-                r#""effects":["allocation","overflow","recursion"],"targets":["rust-core","rust-std"]"#,
+                &format!("{}\"rust-core\",{}", &main[..rust_std], &main[rust_std..]),
             );
             let error = mutated.check_fails_with("LLT4005");
             let text = error.to_string();
@@ -1033,10 +1063,7 @@ pub fn run(id: &str) {
                 .find(|row| row.path == "production/Production/Main.eligibility.json")
                 .expect("the manifest records the report");
             assert_eq!(row.kind, "production-eligibility");
-            assert_eq!(
-                row.sha256,
-                lexlean::artifact::content_id::Sha256Digest::of(&bytes)
-            );
+            assert_eq!(row.kappa, lexlean::artifact::content_id::Kappa::of(&bytes));
             // Every reported effect names its sources, and every construct is
             // a runtime row of the registry.
             for root in value["roots"].as_array().expect("roots") {

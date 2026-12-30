@@ -28,7 +28,7 @@ use crate::support::{self, repo_root};
 
 const MODULE: &str = "LexLeanBoot.SurfaceTooling";
 const JSON_SOURCE: &str = "stdlib/src/Json.lex.tex";
-const SPEC: &str = "lexlean/tooling-module/1";
+const SPEC: &str = "lexlean/tooling-module/2";
 const ROOTS: [(&str, &[&str]); 3] = [
     (
         "printToolingModule",
@@ -39,7 +39,9 @@ const ROOTS: [(&str, &[&str]); 3] = [
 ];
 
 /// The most a part of a certificate of a root may be, as the row states.
-const CERTIFICATE_BUDGET: u64 = 3_145_728;
+/// `declarationSpans` measured 3,591,203 bytes on the reconciled tree;
+/// the bound is the maximum rounded up to a 64 KiB multiple.
+const CERTIFICATE_BUDGET: u64 = 3_604_480;
 /// Committed JSON files read, by size; the values whose printed module is at
 /// most the first bound run under the evaluator, one in `EVALUATOR_EVERY` by a
 /// hash of the path, and those within the second bound under rustc, one in
@@ -252,11 +254,11 @@ fn named() -> Vec<Vector> {
         ("a minimal module printed", r#"{"spec":"s"}"#),
         (
             "a module with members around spec printed",
-            r#"{"a":1,"spec":"lexlean/tooling-module/1","z":[true,"x"]}"#,
+            r#"{"a":1,"spec":"lexlean/tooling-module/2","z":[true,"x"]}"#,
         ),
         (
             "the oracle's own module printed",
-            r#"{"authority":{"id":"A","lean_githash":"g","lean_version":"4.32.1"},"declarations":[{"constructors":[{"fields":[],"name":"false"}],"kind":"type","name":"Bool","parameters":[]},{"kind":"call","name":"f"}],"imports":[],"spec":"lexlean/tooling-module/1"}"#,
+            r#"{"authority":{"id":"A","lean_githash":"g","lean_version":"4.32.2"},"declarations":[{"constructors":[{"fields":[],"name":"false"}],"kind":"type","name":"Bool","parameters":[]},{"kind":"call","name":"f"}],"imports":[],"spec":"lexlean/tooling-module/2"}"#,
         ),
         ("a module whose spec is a boolean", r#"{"spec":true}"#),
         ("a module whose spec is an object", r#"{"spec":{"a":1}}"#),

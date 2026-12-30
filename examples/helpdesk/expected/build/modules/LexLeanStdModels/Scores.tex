@@ -45,7 +45,7 @@
 \noindent Parameters: \texttt{(threshold : Int) (scores : List (Int))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(if (Nat.blt ((LexLeanRuntime.length (scores) : Nat)) (2)) then Option.none else (if (LexLeanCollections.lessThan (margin (scores)) (threshold) : Bool) then Option.none else Option.some (best (scores))))}.\par
+\noindent Definition: \texttt{(if (Nat.blt ((LexLeanRuntime.length (scores) : Nat)) (2)) then (Option.none : Option (Nat)) else (if (LexLeanCollections.lessThan (margin (scores)) (threshold) : Bool) then (Option.none : Option (Nat)) else (Option.some (best (scores)) : Option (Nat))))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{best\_first\_maximal}}
 \noindent Kind: \texttt{theorem}.\par
@@ -61,19 +61,19 @@
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{decide\_or\_commits}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(decideOr ((2 : Int)) (((3 : Int) :: ((9 : Int) :: ((4 : Int) :: ([] : List (Int)))))) = Option.some (1))}.\par
+\noindent Statement: \texttt{(decideOr ((2 : Int)) (((3 : Int) :: ((9 : Int) :: ((4 : Int) :: ([] : List (Int)))))) = (Option.some (1) : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{decide\_or\_tie\_abstains}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(decideOr ((1 : Int)) (((5 : Int) :: ((5 : Int) :: ([] : List (Int))))) = Option.none)}.\par
+\noindent Statement: \texttt{(decideOr ((1 : Int)) (((5 : Int) :: ((5 : Int) :: ([] : List (Int))))) = (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{decide\_or\_single\_abstains}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(decideOr ((0 : Int)) (((7 : Int) :: ([] : List (Int)))) = Option.none)}.\par
+\noindent Statement: \texttt{(decideOr ((0 : Int)) (((7 : Int) :: ([] : List (Int)))) = (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{decide\_or\_empty\_abstains}}
 \noindent Kind: \texttt{theorem}.\par
-\noindent Statement: \texttt{(decideOr ((0 : Int)) (([] : List (Int))) = Option.none)}.\par
+\noindent Statement: \texttt{(decideOr ((0 : Int)) (([] : List (Int))) = (Option.none : Option (Nat)))}.\par
 \noindent Axiom policy: \texttt{exact [propext]}.\par
 \subsection*{\texttt{Candidate}}
 \noindent Kind: \texttt{inductive}.\par
@@ -94,7 +94,7 @@
 \noindent Parameters: \texttt{(candidate : Candidate (T))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (T)}.\par
-\noindent Definition: \texttt{(match candidate with | Candidate.confident value => Option.some (value) | Candidate.unsure \_ => Option.none)}.\par
+\noindent Definition: \texttt{(match candidate with | Candidate.confident value => (Option.some (value) : Option (T)) | Candidate.unsure \_ => (Option.none : Option (T)))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{isCommitted}}
 \noindent Kind: \texttt{definition}.\par

@@ -21,9 +21,9 @@ namespace LexLeanStd.Map
 
 @[expose] public def mapInsert (entries : List ((Prod (ByteArray) (ByteArray)))) (key : ByteArray) (value : ByteArray) : List ((Prod (ByteArray) (ByteArray))) := (let fresh : (Prod (ByteArray) (ByteArray)) := (key, value); (let done : (Prod (Bool) (List ((Prod (ByteArray) (ByteArray))))) := (LexLeanCollections.listFold ((fun (state : (Prod (Bool) (List ((Prod (ByteArray) (ByteArray)))))) (entry : (Prod (ByteArray) (ByteArray))) => insertEntryStep (fresh) (state) (entry))) ((false, ([] : List ((Prod (ByteArray) (ByteArray)))))) (entries) : (Prod (Bool) (List ((Prod (ByteArray) (ByteArray)))))); (match (done).1 with | Bool.true => reverseEntries ((done).2) | Bool.false => reverseEntries ((fresh :: (done).2)))))
 
-@[expose] public def getStep (key : ByteArray) (found : Option (ByteArray)) (entry : (Prod (ByteArray) (ByteArray))) : Option (ByteArray) := (if (LexLeanRuntime.equal (key) ((entry).1) : Bool) then Option.some ((entry).2) else found)
+@[expose] public def getStep (key : ByteArray) (found : Option (ByteArray)) (entry : (Prod (ByteArray) (ByteArray))) : Option (ByteArray) := (if (LexLeanRuntime.equal (key) ((entry).1) : Bool) then (Option.some ((entry).2) : Option (ByteArray)) else found)
 
-@[expose] public def mapGet (entries : List ((Prod (ByteArray) (ByteArray)))) (key : ByteArray) : Option (ByteArray) := (LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (entry : (Prod (ByteArray) (ByteArray))) => getStep (key) (found) (entry))) (Option.none) (entries) : Option (ByteArray))
+@[expose] public def mapGet (entries : List ((Prod (ByteArray) (ByteArray)))) (key : ByteArray) : Option (ByteArray) := (LexLeanCollections.listFold ((fun (found : Option (ByteArray)) (entry : (Prod (ByteArray) (ByteArray))) => getStep (key) (found) (entry))) ((Option.none : Option (ByteArray))) (entries) : Option (ByteArray))
 
 @[expose] public def removeEntryStep (key : ByteArray) (kept : List ((Prod (ByteArray) (ByteArray)))) (entry : (Prod (ByteArray) (ByteArray))) : List ((Prod (ByteArray) (ByteArray))) := (if (LexLeanRuntime.equal (key) ((entry).1) : Bool) then kept else (entry :: kept))
 

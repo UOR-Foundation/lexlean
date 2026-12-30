@@ -1,0 +1,84 @@
+\begin{lexlean}{Lineage}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{LexLeanStd.Text}
+\importmodule{LexLeanKappa.Axis}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: text,
+  parameters: [literal : String],
+  result: Bytes,
+  body: (prim utf8_encode literal : Bytes)
+}
+
+definition{
+  name: same,
+  parameters: [left : Bytes, right : Bytes],
+  result: Bool,
+  body: (if ((prim length left : Nat) =? (prim length right : Nat)) then (LexLeanStd.Text::startsWith left right) else false)
+}
+
+definition{
+  name: shapeRefusal,
+  parameters: [],
+  result: Bytes,
+  body: (text "refused: a request is admit, then a candidate, a parent, the current kernel, the lineage, a verifier, a signature and a verdict, each after a tab")
+}
+
+definition{
+  name: genesisAdmitted,
+  parameters: [candidate : Bytes, head : Bytes, verifier : Bytes],
+  result: Bytes,
+  body: (if (same head (text "none")) then (if (same verifier candidate) then (prim append (text "admitted: kernel ") (prim append candidate (text " is the genesis, verified by itself with no key") : Bytes) : Bytes) else (prim append (text "refused: the genesis kernel ") (prim append candidate (prim append (text " was verified by ") (prim append verifier (text ", not by itself") : Bytes) : Bytes) : Bytes) : Bytes)) else (prim append (text "refused: kernel ") (prim append candidate (prim append (text " names no parent, but the genesis is already made and the current kernel is ") head : Bytes) : Bytes) : Bytes))
+}
+
+definition{
+  name: successorAdmitted,
+  parameters: [candidate : Bytes, parent : Bytes, head : Bytes, lineage : Bytes, verifier : Bytes],
+  result: Bytes,
+  body: (if (same lineage (text "reaches")) then (if (same parent head) then (if (same verifier head) then (prim append (text "admitted: kernel ") (prim append candidate (prim append (text " follows ") (prim append head (prim append (text ", verified by ") (prim append head (text " with no key") : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) else (prim append (text "refused: kernel ") (prim append candidate (prim append (text " was verified by ") (prim append verifier (prim append (text ", not by the current kernel ") (prim append head (text ", and no verifier outside the kernel admits a kernel") : Bytes) : Bytes) : Bytes) : Bytes) : Bytes) : Bytes)) else (prim append (text "refused: kernel ") (prim append candidate (prim append (text " derives from ") (prim append parent (prim append (text ", not from the current kernel ") head : Bytes) : Bytes) : Bytes) : Bytes) : Bytes)) else (prim append (text "refused: the lineage of kernel ") (prim append candidate (text " does not reach the genesis") : Bytes) : Bytes))
+}
+
+definition{
+  name: judge,
+  parameters: [
+    candidate : Bytes,
+    parent : Bytes,
+    head : Bytes,
+    lineage : Bytes,
+    verifier : Bytes,
+    signature : Bytes,
+    verdict : Bytes
+  ],
+  result: Bytes,
+  body: (if (LexLeanKappa.Axis::isLabelOn (text "blake3") candidate) then (if (same signature (text "none")) then (if (same verdict (text "passed")) then (if (same parent (text "none")) then (genesisAdmitted candidate head verifier) else (successorAdmitted candidate parent head lineage verifier)) else (prim append (text "refused: the checks did not pass on kernel ") (prim append candidate (text ", so it is not admitted") : Bytes) : Bytes)) else (prim append (text "refused: kernel ") (prim append candidate (text " carries a signature, but a kernel is keyless: only the verification of the current kernel admits one") : Bytes) : Bytes)) else (prim append (text "refused: ") (prim append candidate (text " is no kappa, and a kernel is named by the kappa of its own record") : Bytes) : Bytes)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: request,
+  parameters: [value : Bytes],
+  result: Bytes,
+  body: (match (LexLeanStd.Text::splitOn value (9 : UInt8))
+    | List.nil => (shapeRefusal)
+    | List.cons verb rest0 => (match rest0
+      | List.nil => (shapeRefusal)
+      | List.cons candidate rest1 => (match rest1
+        | List.nil => (shapeRefusal)
+        | List.cons parent rest2 => (match rest2
+          | List.nil => (shapeRefusal)
+          | List.cons head rest3 => (match rest3
+            | List.nil => (shapeRefusal)
+            | List.cons lineage rest4 => (match rest4
+              | List.nil => (shapeRefusal)
+              | List.cons verifier rest5 => (match rest5
+                | List.nil => (shapeRefusal)
+                | List.cons signature rest6 => (match rest6
+                  | List.nil => (shapeRefusal)
+                  | List.cons verdict rest7 => (match rest7
+                    | List.nil => (if (same verb (text "admit")) then (judge candidate parent head lineage verifier signature verdict) else (shapeRefusal))
+                    | List.cons extra others => (shapeRefusal)))))))))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

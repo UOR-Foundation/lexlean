@@ -1189,20 +1189,20 @@ const ROOTS: [(&str, &[&str]); 2] = [
 // The counts SPEC.md §17.23, the register statement of BS-06, its scenario,
 // and VERIFICATION.md state, over the tree with the packages of the two roots
 // committed: the case fails when the tree no longer gives them.
-const COMMITTED_MANIFESTS: usize = 330;
-const COMMITTED_FIXTURES: usize = 122;
-const COMMITTED_PROGRAMS: usize = 247;
-const COMMITTED_CRATES: usize = 306;
-const COMMITTED_PACKAGES: usize = 330;
-const VECTORS_CRATE: usize = 785;
-const COMMITTED_DISTINCT: usize = 612;
-const REFUSED_CRATE: usize = 71;
-const VECTORS_EXPR: usize = 2_265;
-const HAND_EXPR: usize = 1_532;
-const EVALUATOR_CRATE: usize = 612;
+const COMMITTED_MANIFESTS: usize = 368;
+const COMMITTED_FIXTURES: usize = 123;
+const COMMITTED_PROGRAMS: usize = 285;
+const COMMITTED_CRATES: usize = 344;
+const COMMITTED_PACKAGES: usize = 368;
+const VECTORS_CRATE: usize = 867;
+const COMMITTED_DISTINCT: usize = 688;
+const REFUSED_CRATE: usize = 77;
+const VECTORS_EXPR: usize = 2_363;
+const HAND_EXPR: usize = 1_539;
+const EVALUATOR_CRATE: usize = 645;
 const SEEDED_CRATE: usize = 400;
-const SEEDED_EXPR: usize = 400;
-const RUSTC_SEEDED_RUNS: usize = 2_989;
+const SEEDED_EXPR: usize = 398;
+const RUSTC_SEEDED_RUNS: usize = 2_991;
 
 /// The crates the evaluator is given in full: those of at most this many
 /// expressions.

@@ -1176,6 +1176,22 @@ fn core_cases() -> Vec<Case> {
         Vec::new(),
         200,
     ));
+    out.push(case(
+        "byte-updates",
+        constant(
+            list_t(opt_t(Ty::Bytes)),
+            list_of(
+                &opt_t(Ty::Bytes),
+                vec![
+                    p(Prim::Update, vec![bytes("00112233"), nat(1), fx(U8, 255)]),
+                    p(Prim::Update, vec![bytes("00112233"), nat(4), fx(U8, 0)]),
+                ],
+            ),
+        ),
+        0,
+        Vec::new(),
+        200,
+    ));
 
     out.push(case(
         "split-and-join",
@@ -3594,7 +3610,7 @@ pub fn files() -> BTreeMap<String, Vec<u8>> {
 }
 
 /// The directories whose every file, at any depth, is generated.
-const GENERATED_DIRECTORIES: [&str; 5] = [
+pub(crate) const GENERATED_DIRECTORIES: [&str; 5] = [
     "compiler/certificates",
     "compiler/fixtures",
     "compiler/gnaf",

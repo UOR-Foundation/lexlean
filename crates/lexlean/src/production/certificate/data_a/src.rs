@@ -93,6 +93,7 @@ impl Writer<'_, '_> {
             | SemanticType::Nat
             | SemanticType::Bool
             | SemanticType::Prop
+            | SemanticType::Array { element: _ }
             | SemanticType::Unit
             | SemanticType::Int
             | SemanticType::String
@@ -133,6 +134,7 @@ impl Writer<'_, '_> {
             | SemanticType::Nat
             | SemanticType::Bool
             | SemanticType::Prop
+            | SemanticType::Array { element: _ }
             | SemanticType::Unit
             | SemanticType::Int8
             | SemanticType::Int16
@@ -183,6 +185,7 @@ impl Writer<'_, '_> {
             SemanticType::Type
             | SemanticType::Parameter { name: _ }
             | SemanticType::Prop
+            | SemanticType::Array { element: _ }
             | SemanticType::Unit
             | SemanticType::Int
             | SemanticType::Option { value: _ }
@@ -210,7 +213,8 @@ impl Writer<'_, '_> {
         Ok(self.b.apps(beq, &[carrier, decide]))
     }
 
-    /// The `Decimal` instance of the type a decimal is parsed to.
+    /// The `Decimal` instance of the type a decimal is parsed to or printed
+    /// from.
     fn decimal_instance(&mut self, site: &Site, ty: &SemanticType) -> Result<Term, String> {
         if matches!(ty, SemanticType::Int) {
             return self.runtime(site, "LexLeanRuntime", "instDecimalInt");
@@ -221,16 +225,6 @@ impl Writer<'_, '_> {
         let fixed = self.fixed_instance(site, ty)?;
         let to_string = self.b.konst(&format!("instToString{name}"));
         Ok(self.b.apps(head, &[carrier, fixed, to_string]))
-    }
-
-    /// Formatting uses only ToString, without the parser's Decimal evidence.
-    fn to_string_instance(&mut self, ty: &SemanticType) -> Result<Term, String> {
-        let name = if matches!(ty, SemanticType::Int) {
-            "Int"
-        } else {
-            Self::fixed_name(ty)?
-        };
-        Ok(self.b.konst(&format!("instToString{name}")))
     }
 
     /// A primitive's runtime call on operands of the given types, as the
@@ -250,6 +244,13 @@ impl Writer<'_, '_> {
             value: Box::new(SemanticType::Int64),
         };
         let special = match operation {
+            SemanticPrimitive::ArrayFromList
+            | SemanticPrimitive::ArrayToList
+            | SemanticPrimitive::ArraySet => {
+                return Err(format!(
+                    "{operation:?} is formal-only and has no certificate rule"
+                ));
+            }
             SemanticPrimitive::ToInt | SemanticPrimitive::ToNat => {
                 return Err(format!(
                     "{operation:?} is certified only through its elaboration"
@@ -320,6 +321,13 @@ impl Writer<'_, '_> {
         let head = self.runtime(site, namespace, name)?;
         let mut leading: Vec<Term> = Vec::new();
         match operation {
+            SemanticPrimitive::ArrayFromList
+            | SemanticPrimitive::ArrayToList
+            | SemanticPrimitive::ArraySet => {
+                return Err(format!(
+                    "{operation:?} is formal-only and has no certificate rule"
+                ));
+            }
             SemanticPrimitive::ToInt | SemanticPrimitive::ToNat => {
                 return Err(format!(
                     "{operation:?} is certified only through its elaboration"
@@ -349,6 +357,7 @@ impl Writer<'_, '_> {
                     | SemanticType::Nat
                     | SemanticType::Bool
                     | SemanticType::Prop
+                    | SemanticType::Array { element: _ }
                     | SemanticType::Unit
                     | SemanticType::Int
                     | SemanticType::Int8
@@ -407,6 +416,13 @@ impl Writer<'_, '_> {
                 let ty = first.ok_or("a sequence operation without an operand")?;
                 leading.push(self.lean_ty(ty)?);
                 let class = match operation {
+                    SemanticPrimitive::ArrayFromList
+                    | SemanticPrimitive::ArrayToList
+                    | SemanticPrimitive::ArraySet => {
+                        return Err(format!(
+                            "{operation:?} is formal-only and has no certificate rule"
+                        ));
+                    }
                     SemanticPrimitive::ToInt | SemanticPrimitive::ToNat => {
                         return Err(format!(
                             "{operation:?} is certified only through its elaboration"
@@ -487,6 +503,7 @@ impl Writer<'_, '_> {
                     | SemanticType::Nat
                     | SemanticType::Bool
                     | SemanticType::Prop
+                    | SemanticType::Array { element: _ }
                     | SemanticType::Unit
                     | SemanticType::Int
                     | SemanticType::Int8
@@ -529,6 +546,7 @@ impl Writer<'_, '_> {
                     | SemanticType::Nat
                     | SemanticType::Bool
                     | SemanticType::Prop
+                    | SemanticType::Array { element: _ }
                     | SemanticType::Unit
                     | SemanticType::Int
                     | SemanticType::Int8
@@ -560,7 +578,7 @@ impl Writer<'_, '_> {
             SemanticPrimitive::FormatDecimal => {
                 let ty = first.ok_or("a decimal format without an operand")?;
                 leading.push(self.lean_ty(ty)?);
-                leading.push(self.to_string_instance(ty)?);
+                leading.push(self.decimal_instance(site, ty)?);
             }
             SemanticPrimitive::Update
             | SemanticPrimitive::Utf8Encode
@@ -620,6 +638,7 @@ impl Writer<'_, '_> {
             | SemanticType::Nat
             | SemanticType::Bool
             | SemanticType::Prop
+            | SemanticType::Array { element: _ }
             | SemanticType::Unit
             | SemanticType::Int
             | SemanticType::Int8
@@ -700,6 +719,7 @@ impl Writer<'_, '_> {
                     | SemanticType::Nat
                     | SemanticType::Bool
                     | SemanticType::Prop
+                    | SemanticType::Array { element: _ }
                     | SemanticType::Unit
                     | SemanticType::Int
                     | SemanticType::Int8
@@ -864,6 +884,7 @@ impl Writer<'_, '_> {
             SemanticType::Type
             | SemanticType::Parameter { name: _ }
             | SemanticType::Prop
+            | SemanticType::Array { element: _ }
             | SemanticType::Unit
             | SemanticType::Int
             | SemanticType::Int8
@@ -995,6 +1016,7 @@ impl Writer<'_, '_> {
                     | SemanticType::Nat
                     | SemanticType::Bool
                     | SemanticType::Prop
+                    | SemanticType::Array { element: _ }
                     | SemanticType::Unit
                     | SemanticType::Int
                     | SemanticType::Int8
@@ -1141,6 +1163,7 @@ impl Writer<'_, '_> {
                     | SemanticType::Nat
                     | SemanticType::Bool
                     | SemanticType::Prop
+                    | SemanticType::Array { element: _ }
                     | SemanticType::Unit
                     | SemanticType::Int
                     | SemanticType::Int8
@@ -1181,6 +1204,7 @@ impl Writer<'_, '_> {
                     | SemanticType::Nat
                     | SemanticType::Bool
                     | SemanticType::Prop
+                    | SemanticType::Array { element: _ }
                     | SemanticType::Unit
                     | SemanticType::Int
                     | SemanticType::Int8
@@ -1357,6 +1381,7 @@ impl Writer<'_, '_> {
             | SemanticType::Nat
             | SemanticType::Bool
             | SemanticType::Prop
+            | SemanticType::Array { element: _ }
             | SemanticType::Unit
             | SemanticType::Int
             | SemanticType::Int8

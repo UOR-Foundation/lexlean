@@ -22,7 +22,7 @@
 \noindent Parameters: \texttt{(count : Nat) (digest : ByteArray) (state : (Prod (Nat) (ByteArray)))}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option ((Prod (Nat) (ByteArray)))}.\par
-\noindent Definition: \texttt{(if (Nat.blt ((state).1) (count)) then Option.some ((((state).1 + 1), (LexLeanRuntime.append ((state).2) (hexChar ((LexLeanRuntime.subtract (15) (LexLeanKappa.Json.hexValue (LexLeanKappa.Label.byteNat (digest) ((state).1))) : Nat))) : ByteArray))) else Option.none)}.\par
+\noindent Definition: \texttt{(if (Nat.blt ((state).1) (count)) then (Option.some ((((state).1 + 1), (LexLeanRuntime.append ((state).2) (hexChar ((LexLeanRuntime.subtract (15) (LexLeanKappa.Json.hexValue (LexLeanKappa.Label.byteNat (digest) ((state).1))) : Nat))) : ByteArray))) : Option ((Prod (Nat) (ByteArray)))) else (Option.none : Option ((Prod (Nat) (ByteArray)))))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{mirror}}
 \noindent Kind: \texttt{definition}.\par
@@ -66,7 +66,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (left) then (if LexLeanKappa.Axis.isLabelOn (axis) (right) then LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (lower (left) (right)) (upper (left) (right)) : ByteArray)) else Option.none) else Option.none)}.\par
+\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (left) then (if LexLeanKappa.Axis.isLabelOn (axis) (right) then LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (lower (left) (right)) (upper (left) (right)) : ByteArray)) else (Option.none : Option (ByteArray))) else (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{composeF4On}}
 \noindent Kind: \texttt{definition}.\par
@@ -74,7 +74,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then (let start : Nat := (LexLeanRuntime.length (LexLeanKappa.Axis.prefixOf (axis)) : Nat); LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (LexLeanKappa.Axis.prefixOf (axis)) (lower (digestOn (operand) (start) (LexLeanKappa.Axis.width (axis))) (mirror (operand) (start) (LexLeanKappa.Axis.width (axis)))) : ByteArray))) else Option.none)}.\par
+\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then (let start : Nat := (LexLeanRuntime.length (LexLeanKappa.Axis.prefixOf (axis)) : Nat); LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (LexLeanKappa.Axis.prefixOf (axis)) (lower (digestOn (operand) (start) (LexLeanKappa.Axis.width (axis))) (mirror (operand) (start) (LexLeanKappa.Axis.width (axis)))) : ByteArray))) else (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{composeE6On}}
 \noindent Kind: \texttt{definition}.\par
@@ -82,7 +82,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (degreeTag (operand) ((LexLeanRuntime.length (LexLeanKappa.Axis.prefixOf (axis)) : Nat))) (operand) : ByteArray)) else Option.none)}.\par
+\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (degreeTag (operand) ((LexLeanRuntime.length (LexLeanKappa.Axis.prefixOf (axis)) : Nat))) (operand) : ByteArray)) else (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{composeE7On}}
 \noindent Kind: \texttt{definition}.\par
@@ -90,7 +90,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (LexLeanKappa.Axis.prefixOf (axis)) (sortedQuarters (operand) ((LexLeanRuntime.length (LexLeanKappa.Axis.prefixOf (axis)) : Nat)) ((LexLeanRuntime.quotient (LexLeanKappa.Axis.width (axis)) (4) (0) : Nat))) : ByteArray)) else Option.none)}.\par
+\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then LexLeanKappa.Axis.labelOn (axis) ((LexLeanRuntime.append (LexLeanKappa.Axis.prefixOf (axis)) (sortedQuarters (operand) ((LexLeanRuntime.length (LexLeanKappa.Axis.prefixOf (axis)) : Nat)) ((LexLeanRuntime.quotient (LexLeanKappa.Axis.width (axis)) (4) (0) : Nat))) : ByteArray)) else (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{composeE8On}}
 \noindent Kind: \texttt{definition}.\par
@@ -98,7 +98,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then LexLeanKappa.Axis.labelOn (axis) (operand) else Option.none)}.\par
+\noindent Definition: \texttt{(if LexLeanKappa.Axis.isLabelOn (axis) (operand) then LexLeanKappa.Axis.labelOn (axis) (operand) else (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{composeG2}}
 \noindent Kind: \texttt{definition}.\par

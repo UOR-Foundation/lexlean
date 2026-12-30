@@ -62,7 +62,7 @@ impl Certified {
 pub fn certificates(project: &P) -> Vec<Certified> {
     let checked = support::checked_project(project);
     let modules = linked_modules(&checked);
-    let hex32: String = checked.semantic_id.to_hex()[..32].to_owned();
+    let hex32: String = checked.semantic_id.hex()[..32].to_owned();
     let limits = support::limits(project);
     roots(&checked)
         .expect("the eligibility reports")
@@ -93,8 +93,8 @@ pub fn certificates(project: &P) -> Vec<Certified> {
                 .report
                 .targets
                 .iter()
-                .map(|row| {
-                    let profile = Profile::named(&row.target).expect("a Rust profile");
+                .filter_map(|row| Profile::named(&row.target).map(|profile| (row, profile)))
+                .map(|(row, profile)| {
                     let krate = lower(&lowered.program, profile).unwrap_or_else(|reason| {
                         panic!(
                             "{} has no {} rendering: {reason}",
@@ -119,6 +119,7 @@ pub fn certificates(project: &P) -> Vec<Certified> {
                 .report
                 .targets
                 .iter()
+                .filter(|row| Profile::named(&row.target).is_some())
                 .map(|row| {
                     let module_b = module_for(&module, &row.target).expect("a Rust target");
                     let module_e =
@@ -149,6 +150,7 @@ pub fn certificates(project: &P) -> Vec<Certified> {
                     .report
                     .targets
                     .iter()
+                    .filter(|row| Profile::named(&row.target).is_some())
                     .map(|row| row.target.clone())
                     .collect(),
                 certificate,
@@ -173,7 +175,7 @@ pub fn certificates(project: &P) -> Vec<Certified> {
 pub fn halved(project: &P, certified: &[Certified]) -> Vec<(String, String, Vec<String>)> {
     let checked = support::checked_project(project);
     let modules = linked_modules(&checked);
-    let hex32: String = checked.semantic_id.to_hex()[..32].to_owned();
+    let hex32: String = checked.semantic_id.hex()[..32].to_owned();
     let limits = support::limits(project);
     let code = |result: Result<Certificate, lexlean::diagnostic::Diagnostic>| match result {
         Ok(_) => "accepted".to_owned(),
@@ -259,8 +261,12 @@ pub fn aligned(project: &P, limit: u64) -> Result<Vec<usize>, String> {
     {
         let lowered = lower_root(&modules, &root.module, &root.name, root.report, &limits)
             .unwrap_or_else(|diagnostic| panic!("lowering failed: {diagnostic:?}"));
-        for row in &root.report.targets {
-            let profile = Profile::named(&row.target).expect("a Rust profile");
+        for (row, profile) in root
+            .report
+            .targets
+            .iter()
+            .filter_map(|row| Profile::named(&row.target).map(|profile| (row, profile)))
+        {
             let krate = lower(&lowered.program, profile).expect("a rendering");
             let module = module_for(&format!("LexLeanPreserve.Aligned.R{index}"), &row.target)
                 .expect("a Rust target");
@@ -361,7 +367,9 @@ pub(crate) fn shipped() -> &'static Shipped {
             digest.push_str(&format!("{}\n{}\n", file.module, file.text));
         }
         digest.push_str(lexlean::LEAN_TOOLCHAIN);
-        let key = lexlean::artifact::content_id::Sha256Digest::of(digest.as_bytes()).to_hex();
+        let key = lexlean::artifact::content_id::Kappa::of(digest.as_bytes())
+            .hex()
+            .to_owned();
         let base = std::env::current_exe()
             .ok()
             .and_then(|exe| {
@@ -2661,6 +2669,7 @@ pub fn plant_renderings(renderings: &[Rendering]) -> Vec<(RustPlanted, Vec<(Stri
                         .as_ref()
                         .expect("certificate B is data"),
                     &rendering.certificate.module,
+                    &rendering.program,
                     &mutated,
                 )
                 .expect("the derivation is restated over the mutated crate"),

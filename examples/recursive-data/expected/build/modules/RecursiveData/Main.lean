@@ -12,10 +12,10 @@ namespace RecursiveData.Main
   | RecursiveData.Types.Tree.node left _ right => ((treeSize (left) + 1) + treeSize (right))
 
 @[expose] public def mirror : (tree : RecursiveData.Types.Tree (Nat)) -> RecursiveData.Types.Tree (Nat)
-  | RecursiveData.Types.Tree.leaf => RecursiveData.Types.Tree.leaf
-  | RecursiveData.Types.Tree.node left value right => RecursiveData.Types.Tree.node (mirror (right)) (value) (mirror (left))
+  | RecursiveData.Types.Tree.leaf => (RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat))
+  | RecursiveData.Types.Tree.node left value right => (RecursiveData.Types.Tree.node (mirror (right)) (value) (mirror (left)) : RecursiveData.Types.Tree (Nat))
 
-@[expose] public def sampleTree : RecursiveData.Types.Tree (Nat) := RecursiveData.Types.Tree.node (RecursiveData.Types.Tree.node (RecursiveData.Types.Tree.leaf) (1) (RecursiveData.Types.Tree.leaf)) (2) (RecursiveData.Types.Tree.leaf)
+@[expose] public def sampleTree : RecursiveData.Types.Tree (Nat) := (RecursiveData.Types.Tree.node ((RecursiveData.Types.Tree.node ((RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat))) (1) ((RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat))) : RecursiveData.Types.Tree (Nat))) (2) ((RecursiveData.Types.Tree.leaf : RecursiveData.Types.Tree (Nat))) : RecursiveData.Types.Tree (Nat))
 
 public theorem sample_tree_size : (treeSize (sampleTree) = 2) := by
   decide +kernel
@@ -29,7 +29,7 @@ public theorem mirror_involutive (tree : RecursiveData.Types.Tree (Nat)) : (mirr
 
 @[expose] public def roseLabel (rose : RecursiveData.Types.Rose (Nat)) : Nat := (match rose with | RecursiveData.Types.Rose.node label _ => label)
 
-public theorem rose_label : (roseLabel (RecursiveData.Types.Rose.node (7) (([] : List (RecursiveData.Types.Rose (Nat))))) = 7) := by
+public theorem rose_label : (roseLabel ((RecursiveData.Types.Rose.node (7) (([] : List (RecursiveData.Types.Rose (Nat)))) : RecursiveData.Types.Rose (Nat))) = 7) := by
   rfl
 
 @[expose] public def isLiteral (expression : RecursiveData.Types.Expr) : Bool := (match expression with | RecursiveData.Types.Expr.literal _ => true | RecursiveData.Types.Expr.plus _ _ => false | RecursiveData.Types.Expr.block _ _ => false)
@@ -39,7 +39,7 @@ public theorem block_is_not_literal : (isLiteral (RecursiveData.Types.Expr.block
 
 @[expose] public def outcomeOrZero (outcome : RecursiveData.Types.Outcome (String) (Nat)) : Nat := (match outcome with | RecursiveData.Types.Outcome.failure _ => 0 | RecursiveData.Types.Outcome.success value => value)
 
-public theorem success_value : (outcomeOrZero (RecursiveData.Types.Outcome.success (5)) = 5) := by
+public theorem success_value : (outcomeOrZero ((RecursiveData.Types.Outcome.success (5) : RecursiveData.Types.Outcome (String) (Nat))) = 5) := by
   rfl
 
 @[expose] public def swap (pair : (Prod (Nat) (Bool))) : (Prod (Bool) (Nat)) := ((pair).2, (pair).1)

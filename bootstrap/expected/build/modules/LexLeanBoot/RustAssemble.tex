@@ -15,21 +15,21 @@
 \noindent Parameters: \texttt{(ty : LexLeanBoot.CalculusCheck.Ty)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{LexLeanBoot.RustValidate.Origin}.\par
-\noindent Definition: \texttt{(\{ element := kindText (ty), width := Option.none \} : LexLeanBoot.RustValidate.Origin)}.\par
+\noindent Definition: \texttt{(\{ element := kindText (ty), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) \} : LexLeanBoot.RustValidate.Origin)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{functionAt}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(seed : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{LexLeanBoot.RustValidate.Origin}.\par
-\noindent Definition: \texttt{(\{ element := (LexLeanRuntime.utf8Encode ("function") : ByteArray), width := Option.none \} : LexLeanBoot.RustValidate.Origin)}.\par
+\noindent Definition: \texttt{(\{ element := (LexLeanRuntime.utf8Encode ("function") : ByteArray), width := (Option.none : Option (LexLeanBoot.RustValidate.IntKind)) \} : LexLeanBoot.RustValidate.Origin)}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{firstEmpty}}
 \noindent Kind: \texttt{definition}.\par
 \noindent Parameters: \texttt{(types : LexLeanBoot.CalculusCheck.Ty) (inhabited : LexLeanBoot.CalculusCheck.Ty) (index : Nat)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Nat)}.\par
-\noindent Definition: \texttt{(match types with | LexLeanBoot.CalculusCheck.Ty.TUnit => Option.none | LexLeanBoot.CalculusCheck.Ty.TBool => Option.none | LexLeanBoot.CalculusCheck.Ty.TNat => Option.none | LexLeanBoot.CalculusCheck.Ty.TInt => Option.none | LexLeanBoot.CalculusCheck.Ty.TFixed \_ => Option.none | LexLeanBoot.CalculusCheck.Ty.TString => Option.none | LexLeanBoot.CalculusCheck.Ty.TBytes => Option.none | LexLeanBoot.CalculusCheck.Ty.TOrdering => Option.none | LexLeanBoot.CalculusCheck.Ty.TOption \_ => Option.none | LexLeanBoot.CalculusCheck.Ty.TResult \_ \_ => Option.none | LexLeanBoot.CalculusCheck.Ty.TList \_ => Option.none | LexLeanBoot.CalculusCheck.Ty.TPair \_ \_ => Option.none | LexLeanBoot.CalculusCheck.Ty.TAdt \_ => Option.none | LexLeanBoot.CalculusCheck.Ty.TFn \_ \_ => Option.none | LexLeanBoot.CalculusCheck.Ty.TNil => Option.none | LexLeanBoot.CalculusCheck.Ty.TCons head tail => (if LexLeanBoot.RustLower.visible (head) (inhabited) then firstEmpty (tail) (inhabited) ((index + 1)) else Option.some (index)))}.\par
+\noindent Definition: \texttt{(match types with | LexLeanBoot.CalculusCheck.Ty.TUnit => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TBool => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TNat => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TInt => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TFixed \_ => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TString => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TBytes => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TOrdering => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TOption \_ => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TResult \_ \_ => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TList \_ => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TPair \_ \_ => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TAdt \_ => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TFn \_ \_ => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TNil => (Option.none : Option (Nat)) | LexLeanBoot.CalculusCheck.Ty.TCons head tail => (if LexLeanBoot.RustLower.visible (head) (inhabited) then firstEmpty (tail) (inhabited) ((index + 1)) else (Option.some (index) : Option (Nat))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{binderPat}}
 \noindent Kind: \texttt{definition}.\par

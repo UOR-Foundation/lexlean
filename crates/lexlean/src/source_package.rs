@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use camino::{Utf8Path, Utf8PathBuf};
 use serde::Deserialize;
 
-use crate::artifact::content_id::{tree_digest, Sha256Digest};
+use crate::artifact::content_id::{tree_kappa, Kappa};
 use crate::code;
 use crate::config::{
     is_module_segment, is_project_relative, parse_project, LexiconSource, Limits, ProjectConfig,
@@ -62,7 +62,7 @@ impl Workspace {
     /// document, is refused.
     pub fn read(directory: &Utf8Path) -> Result<Option<Self>, Diagnostic> {
         let file = directory.join(WORKSPACE_FILE);
-        let metadata = match std::fs::symlink_metadata(file.as_std_path()) {
+        let metadata = match crate::observe::symlink_metadata(file.as_std_path()) {
             Ok(metadata) => metadata,
             Err(io_error) if io_error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(io_error) => return Err(security(format!("{WORKSPACE_FILE}: {io_error}"))),
@@ -72,7 +72,7 @@ impl Workspace {
                 "{WORKSPACE_FILE}: the workspace file must be a regular file"
             )));
         }
-        let bytes = std::fs::read(file.as_std_path())
+        let bytes = crate::observe::read(file.as_std_path())
             .map_err(|io_error| workspace_error(format!("{WORKSPACE_FILE}: {io_error}")))?;
         let text = std::str::from_utf8(&bytes)
             .map_err(|_| workspace_error(format!("{WORKSPACE_FILE} is not UTF-8")))?;
@@ -155,9 +155,9 @@ pub struct ResolvedSourcePackage {
     /// Its parsed manifest.
     pub config: ProjectConfig,
     /// The tree digest over its manifest and source files.
-    pub tree_sha256: Sha256Digest,
+    pub tree_kappa: Kappa,
     /// The digest of its manifest bytes.
-    pub manifest_sha256: Sha256Digest,
+    pub manifest_kappa: Kappa,
     /// The identifiers of the packages its manifest declares, sorted.
     pub dependencies: Vec<String>,
     /// Every file the tree digest covers beneath the member, by
@@ -204,8 +204,8 @@ impl SourcePackages {
                 kind: "path".to_owned(),
                 source: package.member.clone(),
                 module_prefix: package.prefix.clone(),
-                tree_sha256: package.tree_sha256,
-                manifest_sha256: package.manifest_sha256,
+                tree_kappa: package.tree_kappa,
+                manifest_kappa: package.manifest_kappa,
                 imports: package
                     .dependencies
                     .iter()
@@ -265,7 +265,7 @@ fn confined_member(workspace: &Workspace, member: &str) -> Result<Utf8PathBuf, D
             walked.push('/');
         }
         walked.push_str(segment);
-        let metadata = std::fs::symlink_metadata(current.as_std_path())
+        let metadata = crate::observe::symlink_metadata(current.as_std_path())
             .map_err(|io_error| workspace_error(format!("`{walked}`: {io_error}")))?;
         if metadata.file_type().is_symlink() {
             return Err(security(format!(
@@ -273,7 +273,7 @@ fn confined_member(workspace: &Workspace, member: &str) -> Result<Utf8PathBuf, D
             )));
         }
     }
-    let metadata = std::fs::symlink_metadata(current.as_std_path())
+    let metadata = crate::observe::symlink_metadata(current.as_std_path())
         .map_err(|io_error| workspace_error(format!("`{member}`: {io_error}")))?;
     if !metadata.is_dir() {
         return Err(workspace_error(format!(
@@ -289,7 +289,7 @@ fn read_file(
     shown: &str,
     limits: &Limits,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
-    let metadata = std::fs::symlink_metadata(absolute.as_std_path())
+    let metadata = crate::observe::symlink_metadata(absolute.as_std_path())
         .map_err(|io_error| vec![workspace_error(format!("{shown}: {io_error}"))])?;
     if metadata.file_type().is_symlink() {
         return Err(vec![security(format!(
@@ -311,7 +311,7 @@ fn read_file(
             ),
         )]);
     }
-    std::fs::read(absolute.as_std_path())
+    crate::observe::read(absolute.as_std_path())
         .map_err(|io_error| vec![workspace_error(format!("{shown}: {io_error}"))])
 }
 
@@ -428,6 +428,7 @@ fn load_member(
             &format!("{member}/{root}"),
         )
         .map_err(|d| vec![d])?;
+        crate::observe::enumerating(absolute_root.as_std_path());
         for entry in walkdir::WalkDir::new(absolute_root.as_std_path())
             .follow_links(false)
             .sort_by_file_name()
@@ -453,21 +454,21 @@ fn load_member(
         .collect();
     let mut sorted = rows;
     sorted.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
-    let tree_sha256 = tree_digest(&sorted);
+    let tree_kappa = tree_kappa(&sorted);
     let modules = package_modules(id, &config, &files)?;
     Ok(ResolvedSourcePackage {
         id: id.to_owned(),
         version: version.to_owned(),
         member: member.to_owned(),
         prefix: config.module_prefix.clone(),
-        manifest_sha256: Sha256Digest::of(&manifest_bytes),
+        manifest_kappa: Kappa::of(&manifest_bytes),
         dependencies: config
             .source_packages
             .iter()
             .map(|package| package.package.clone())
             .collect(),
         config,
-        tree_sha256,
+        tree_kappa,
         files,
         modules,
     })
@@ -671,18 +672,18 @@ pub fn check_pins(
                         row.module_prefix, current.module_prefix
                     ));
                 }
-                if row.tree_sha256 != current.tree_sha256 {
+                if row.tree_kappa != current.tree_kappa {
                     differences.push(format!(
-                        "tree_sha256: locked {}, found {}",
-                        row.tree_sha256.to_hex(),
-                        current.tree_sha256.to_hex()
+                        "tree_kappa: locked {}, found {}",
+                        row.tree_kappa.label(),
+                        current.tree_kappa.label()
                     ));
                 }
-                if row.manifest_sha256 != current.manifest_sha256 {
+                if row.manifest_kappa != current.manifest_kappa {
                     differences.push(format!(
-                        "manifest_sha256: locked {}, found {}",
-                        row.manifest_sha256.to_hex(),
-                        current.manifest_sha256.to_hex()
+                        "manifest_kappa: locked {}, found {}",
+                        row.manifest_kappa.label(),
+                        current.manifest_kappa.label()
                     ));
                 }
                 if row.imports != current.imports {

@@ -64,7 +64,7 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-core, rust-std}; admitted effects: \texttt{overflow}.\par
 \noindent Type: \texttt{(Prod (Option (Nat)) (Except (Unit) (Nat)))}.\par
-\noindent Definition: \texttt{(Option.some (Nat.succ (n)), (if (Nat.blt (n) (3)) then Except.ok (Nat.zero) else Except.error (())))}.\par
+\noindent Definition: \texttt{((Option.some (Nat.succ (n)) : Option (Nat)), (if (Nat.blt (n) (3)) then (Except.ok (Nat.zero) : Except (Unit) (Nat)) else (Except.error (()) : Except (Unit) (Nat))))}.\par
 \noindent Axiom policy: \texttt{none}.\par
 \subsection*{\texttt{pairs}}
 \noindent Kind: \texttt{definition}.\par

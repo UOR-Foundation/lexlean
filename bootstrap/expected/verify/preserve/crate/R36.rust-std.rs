@@ -666,6 +666,7 @@ pub struct Bytes(Rc<[u8]>);
 impl Bytes {
     pub fn lit(octets: &[u8]) -> Bytes { Bytes(Rc::from(octets)) }
     pub fn octets(&self) -> &[u8] { &self.0 }
+    pub fn update(mut a: Bytes, i: u64, byte: u8) -> Option<Bytes> { let at = match usize::try_from(i) { Ok(at) => at, Err(_) => return None, }; if at >= a.0.len() { return None; }; tick(1); match Rc::get_mut(&mut a.0) { Some(cells) => { let slot: &mut [u8] = cells; slot[at] = byte; Some(a) }, None => { tick(a.0.len() as u64); let mut out = Vec::with_capacity(a.0.len()); out.extend_from_slice(&a.0); out[at] = byte; Some(Bytes(Rc::from(out))) }, } }
     pub fn append(a: Bytes, b: Bytes) -> Bytes { tick((a.0.len() + b.0.len()) as u64); let mut out = Vec::with_capacity(a.0.len() + b.0.len()); out.extend_from_slice(&a.0); out.extend_from_slice(&b.0); Bytes(Rc::from(out)) }
     pub fn length(&self) -> u64 { self.0.len() as u64 }
     pub fn index(&self, i: u64) -> Option<u8> { match usize::try_from(i) { Ok(at) => self.0.get(at).copied(), Err(_) => None, } }
@@ -855,72 +856,17 @@ pub fn format_int(p0: i64) -> Str {
     Str::format_i64(p0)
 }
 
+pub fn update_bytes(p0: Bytes, p1: u64, p2: u8) -> Option<Bytes> {
+    Bytes::update(p0, p1, p2)
+}
+
 #[derive(Clone)]
 pub enum Adt0 {
-    C0,
-    C1(std::rc::Rc<Adt1>, std::rc::Rc<Adt6>, std::rc::Rc<Adt0>),
+    C0(Adt1, u64, u64, u64, u64, u64, u64, Bytes),
 }
 
 #[derive(Clone)]
 pub enum Adt1 {
-    C0(Adt2),
-    C1(std::rc::Rc<Adt3>),
-    C2(std::rc::Rc<Adt1>),
-    C3(Adt4, std::rc::Rc<Adt1>),
-    C4(u64, u64, std::rc::Rc<Adt1>),
-    C5,
-    C6(std::rc::Rc<Adt1>, std::rc::Rc<Adt1>),
-    C7(Adt5),
-}
-
-#[derive(Clone)]
-pub enum Adt2 {
-    C0,
-    C1,
-    C2,
-}
-
-#[derive(Clone)]
-pub enum Adt3 {
-    C0(u64),
-    C1(u64),
-    C2(u64),
-    C3(u64),
-    C4(u64),
-    C5(u64),
-    C6(u64),
-    C7(u64),
-    C8(u64),
-    C9(Bytes),
-}
-
-#[derive(Clone)]
-pub enum Adt4 {
-    C0,
-    C1,
-    C2,
-}
-
-#[derive(Clone)]
-pub enum Adt5 {
-    C0,
-    C1,
-    C2,
-}
-
-#[derive(Clone)]
-pub enum Adt6 {
-    C0(Adt7),
-    C1(Adt8),
-    C2(Adt9, std::rc::Rc<Adt6>),
-    C3(Adt10, std::rc::Rc<Adt6>, std::rc::Rc<Adt6>),
-    C4(Adt11, u64),
-    C5,
-    C6(std::rc::Rc<Adt6>, std::rc::Rc<Adt6>),
-}
-
-#[derive(Clone)]
-pub enum Adt7 {
     C0,
     C1,
     C2,
@@ -928,1738 +874,815 @@ pub enum Adt7 {
     C4,
     C5,
     C6,
-    C7,
-    C8,
 }
 
 #[derive(Clone)]
-pub enum Adt8 {
-    C0,
-    C1,
-    C2,
-    C3,
-    C4,
-    C5,
-    C6,
-    C7,
+pub enum Fn0 {
+    F2(u64),
+}
+
+impl Fn0 {
+    pub fn apply(&self, p0: (u64, Option<Bytes>), p1: Adt0) -> R<(u64, Option<Bytes>)> {
+        match self {
+            Fn0::F2(k0) => f2(*k0, p0, p1),
+        }
+    }
 }
 
 #[derive(Clone)]
-pub enum Adt9 {
-    C0,
-    C1,
-    C2,
-    C3,
-    C4,
+pub enum Fn1 {
+    F18(u64, Bytes),
+}
+
+impl Fn1 {
+    pub fn apply(&self, p0: u64) -> R<Option<u64>> {
+        match self {
+            Fn1::F18(k0, k1) => f18(*k0, k1.clone(), p0),
+        }
+    }
 }
 
 #[derive(Clone)]
-pub enum Adt10 {
-    C0,
-    C1,
+pub enum Fn2 {
+    F20(Bytes),
 }
 
-#[derive(Clone)]
-pub enum Adt11 {
-    C0,
-    C1,
-    C2,
+impl Fn2 {
+    pub fn apply(&self, p0: (u64, Option<u64>), p1: Bytes) -> R<(u64, Option<u64>)> {
+        match self {
+            Fn2::F20(k0) => f20(k0.clone(), p0, p1),
+        }
+    }
 }
 
-#[derive(Clone)]
-pub enum Adt12 {
-    C0(std::rc::Rc<Adt13>, std::rc::Rc<Adt14>),
-    C1(Adt15, std::rc::Rc<Adt3>, std::rc::Rc<Adt14>),
-    C2(Adt16, std::rc::Rc<Adt12>, std::rc::Rc<Adt14>),
-    C3(std::rc::Rc<Adt17>, std::rc::Rc<Adt12>, bool, std::rc::Rc<Adt14>),
-    C4(std::rc::Rc<Adt3>, std::rc::Rc<Adt12>, bool, std::rc::Rc<Adt14>),
-    C5(std::rc::Rc<Adt19>, std::rc::Rc<Adt12>, std::rc::Rc<Adt14>),
-    C6(std::rc::Rc<Adt12>, std::rc::Rc<Adt12>, std::rc::Rc<Adt14>),
-    C7(std::rc::Rc<Adt12>, std::rc::Rc<Adt12>, std::rc::Rc<Adt12>, std::rc::Rc<Adt14>),
-    C8(std::rc::Rc<Adt12>, std::rc::Rc<Adt12>, std::rc::Rc<Adt14>),
-    C9(std::rc::Rc<Adt12>),
-    C10(Adt20, std::rc::Rc<Adt3>, std::rc::Rc<Adt14>),
-    C11(std::rc::Rc<Adt12>, std::rc::Rc<Adt12>),
-    C12,
-    C13(std::rc::Rc<Adt12>, std::rc::Rc<Adt12>),
-    C14(std::rc::Rc<Adt1>, bool, std::rc::Rc<Adt6>, std::rc::Rc<Adt12>, std::rc::Rc<Adt14>, std::rc::Rc<Adt12>),
-    C15(std::rc::Rc<Adt1>, std::rc::Rc<Adt12>, std::rc::Rc<Adt12>),
-    C16(std::rc::Rc<Adt3>, std::rc::Rc<Adt12>),
+pub fn f0(v0: List<Adt0>, v1: u64) -> R<Option<Bytes>> {
+    let (_, h1) = f1(Fn0::F2(v1), (0u64, None::<Bytes>), v0)?;
+    Ok(h1)
 }
 
-#[derive(Clone)]
-pub enum Adt13 {
-    C0,
-    C1(bool),
-    C2(u64),
-    C3(bool, u64),
-    C4(Adt8, bool, u64),
-    C5(Bytes),
-    C6(Bytes),
-    C7(Adt5),
-    C8,
+pub fn f1(v0: Fn0, p5: (u64, Option<Bytes>), p6: List<Adt0>) -> R<(u64, Option<Bytes>)> {
+    let m4 = (p5, p6);
+    {
+        let mut m4 = m4;
+        loop {
+            let step = {
+                let (v1, v2) = m4;
+                let m2 = v2;
+                match m2.uncons() {
+                    None => {
+                        Err::<((u64, Option<Bytes>), List<Adt0>), R<(u64, Option<Bytes>)>>(Ok(v1))
+                    }
+                    Some((v3, v4)) => {
+                        Ok::<((u64, Option<Bytes>), List<Adt0>), R<(u64, Option<Bytes>)>>(({
+                            let c3: Fn0 = v0.clone();
+                            c3.apply(v1, v3)?
+                        }, v4))
+                    }
+                }
+            };
+            match step {
+                Ok(next) => { m4 = next; }
+                Err(done) => break done,
+            }
+        }
+    }
 }
 
-#[derive(Clone)]
-pub enum Adt14 {
-    C0(Bytes, Option<Adt8>),
+pub fn f2(v0: u64, v1: (u64, Option<Bytes>), v2: Adt0) -> R<(u64, Option<Bytes>)> {
+    let m8 = {
+        let (_, h7) = v1.clone();
+        h7
+    };
+    match m8 {
+        None => {
+            if f3(v2.clone(), {
+                let (h9, _) = v1.clone();
+                h9
+            }, v0)? {
+                Ok(({
+                    let a11 = {
+                        let (h10, _) = v1;
+                        h10
+                    };
+                    let a12 = 1u64;
+                    nat_add(a11, a12)?
+                }, None::<Bytes>))
+            } else {
+                Ok(({
+                    let a14 = {
+                        let (h13, _) = v1;
+                        h13
+                    };
+                    let a15 = 1u64;
+                    nat_add(a14, a15)?
+                }, Some(f4(v2, v0))))
+            }
+        }
+        Some(_) => {
+            Ok(v1)
+        }
+    }
 }
 
-#[derive(Clone)]
-pub enum Adt15 {
-    C0,
-    C1,
-    C2,
-    C3,
-    C4,
+pub fn f3(v0: Adt0, v1: u64, v2: u64) -> R<bool> {
+    let a16 = v2;
+    let a17 = 0u64;
+    if nat_eq(a16, a17) {
+        f5(v0)
+    } else {
+        let a18 = v2;
+        let a19 = 1u64;
+        if nat_eq(a18, a19) {
+            f6(v0, v1)
+        } else {
+            if f5(v0.clone())? {
+                f6(v0, v1)
+            } else {
+                Ok(false)
+            }
+        }
+    }
 }
 
-#[derive(Clone)]
-pub enum Adt16 {
-    C0,
-    C1,
-    C2,
-    C3,
+pub fn f4(v0: Adt0, v1: u64) -> Bytes {
+    f7(f7(f7(f7(f7(f7(f8(Str::lit("`")), match v0.clone() {
+        Adt0::C0(_, _, _, _, _, _, _, h20) => {
+            h20
+        }
+    }), f8(Str::lit("` ("))), f9(v0)), f8(Str::lit(") is not renderer-safe in the "))), f10(v1)), f8(Str::lit(" channel")))
 }
 
-#[derive(Clone)]
-pub enum Adt17 {
-    C0(u64),
-    C1(std::rc::Rc<Adt18>),
-    C2(u64, Option<Adt8>),
-}
-
-#[derive(Clone)]
-pub enum Adt18 {
-    C0(u64, Option<Adt8>),
-}
-
-#[derive(Clone)]
-pub enum Adt19 {
-    C0(std::rc::Rc<Adt6>),
-    C1,
-    C2(std::rc::Rc<Adt6>, std::rc::Rc<Adt6>),
-    C3(std::rc::Rc<Adt6>, std::rc::Rc<Adt6>),
-    C4(u64, u64),
-    C5(u64, u64),
-    C6,
-    C7(std::rc::Rc<Adt6>),
-}
-
-#[derive(Clone)]
-pub enum Adt20 {
-    C0,
-    C1,
-    C2,
-    C3,
-}
-
-#[derive(Clone)]
-pub enum Adt21 {
-    C0(bool, std::rc::Rc<Adt0>, std::rc::Rc<Adt12>, u64),
-}
-
-#[derive(Clone)]
-pub enum Adt22 {
-    C0(bool, std::rc::Rc<Adt12>),
-}
-
-#[derive(Clone)]
-pub enum Adt23 {
-    C0(bool, u64, std::rc::Rc<Adt6>, std::rc::Rc<Adt1>, std::rc::Rc<Adt12>, std::rc::Rc<Adt0>),
-}
-
-#[derive(Clone)]
-pub enum Adt24 {
-    C0(u64, std::rc::Rc<Adt0>, std::rc::Rc<Adt12>, std::rc::Rc<Adt6>, std::rc::Rc<Adt6>),
-}
-
-pub fn f0(v0: u64, v1: Adt0, v2: Adt6, v3: Adt12, v4: u64) -> R<Adt21> {
-    let v5: Adt22 = f1(v3.clone(), v3.clone(), v0, 1u64);
-    let a2 = match v5.clone() {
-        Adt22::C0(h1, _) => {
-            h1
+pub fn f5(v0: Adt0) -> R<bool> {
+    let m22 = match v0.clone() {
+        Adt0::C0(h21, _, _, _, _, _, _, _) => {
+            h21
         }
     };
-    if if bool_not(a2) {
-        true
-    } else {
-        f2(match v5.clone() {
-            Adt22::C0(_, h3) => {
-                (*h3).clone()
-            }
-        })
-    } {
-        Ok(Adt21::C0(false, std::rc::Rc::new(v1), std::rc::Rc::new(v3), v4))
-    } else {
-        let v6: Adt23 = f3(v1.clone(), match v5.clone() {
-            Adt22::C0(_, h4) => {
-                (*h4).clone()
-            }
-        }, 0u64, v4, 0u64)?;
-        let a6 = match v6.clone() {
-            Adt23::C0(h5, _, _, _, _, _) => {
-                h5
-            }
-        };
-        if if bool_not(a6) {
-            true
-        } else {
-            let a8 = match v6.clone() {
-                Adt23::C0(_, h7, _, _, _, _) => {
-                    h7
+    match m22 {
+        Adt1::C0 => {
+            Ok(false)
+        }
+        Adt1::C1 => {
+            Ok(true)
+        }
+        Adt1::C2 => {
+            Ok(false)
+        }
+        Adt1::C3 => {
+            Ok(false)
+        }
+        Adt1::C4 => {
+            f11(f12(), match v0 {
+                Adt0::C0(_, _, _, _, _, _, _, h23) => {
+                    h23
                 }
-            };
-            let a9 = 0u64;
-            nat_eq(a8, a9)
-        } {
-            Ok(Adt21::C0(false, std::rc::Rc::new(v1), std::rc::Rc::new(v3), v4))
-        } else {
-            let v7: Adt12 = f4(v3.clone(), v3, Adt24::C0(v0, std::rc::Rc::new(v1), std::rc::Rc::new(match v5 {
-                Adt22::C0(_, h10) => {
-                    (*h10).clone()
-                }
-            }), std::rc::Rc::new(match v6.clone() {
-                Adt23::C0(_, _, h11, _, _, _) => {
-                    (*h11).clone()
-                }
-            }), std::rc::Rc::new(v2)), 1u64)?;
-            Ok(Adt21::C0(true, std::rc::Rc::new(match v6.clone() {
-                Adt23::C0(_, _, _, _, _, h12) => {
-                    (*h12).clone()
-                }
-            }), std::rc::Rc::new(Adt12::C11(std::rc::Rc::new(Adt12::C14(std::rc::Rc::new(Adt1::C1(std::rc::Rc::new(Adt3::C1({
-                let a13 = v4;
-                let a14 = 1u64;
-                nat_add(a13, a14)?
-            })))), false, std::rc::Rc::new(f5(0u64)), std::rc::Rc::new(match v6.clone() {
-                Adt23::C0(_, _, _, _, h15, _) => {
-                    (*h15).clone()
-                }
-            }), std::rc::Rc::new(f6(0u64)), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(Adt12::C16(std::rc::Rc::new(Adt3::C1({
-                let a16 = v4;
-                let a17 = 1u64;
-                nat_add(a16, a17)?
-            })), std::rc::Rc::new(Adt12::C11(std::rc::Rc::new(Adt12::C14(std::rc::Rc::new(match v6.clone() {
-                Adt23::C0(_, _, _, h18, _, _) => {
-                    (*h18).clone()
-                }
-            }), false, std::rc::Rc::new(f5(0u64)), std::rc::Rc::new(Adt12::C1(Adt15::C0, std::rc::Rc::new(Adt3::C1({
-                let a19 = v4;
-                let a20 = 1u64;
-                nat_add(a19, a20)?
-            })), std::rc::Rc::new(f6(0u64)))), std::rc::Rc::new(f6(0u64)), std::rc::Rc::new(f7(v7.clone())))), std::rc::Rc::new(f8(v7)))))))), {
-                let a24 = {
-                    let a21 = v4;
-                    let a22 = 1u64;
-                    nat_add(a21, a22)?
-                };
-                let a25 = match v6 {
-                    Adt23::C0(_, h23, _, _, _, _) => {
-                        h23
-                    }
-                };
-                nat_add(a24, a25)?
-            }))
-        }
-    }
-}
-
-pub fn f1(v0: Adt12, v1: Adt12, v2: u64, v3: u64) -> Adt22 {
-    let m26 = v0;
-    match m26 {
-        Adt12::C0(_, _) => {
-            let a27 = v3;
-            let a28 = 0u64;
-            if nat_eq(a27, a28) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C1(_, _, _) => {
-            let a29 = v3;
-            let a30 = 0u64;
-            if nat_eq(a29, a30) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C2(_, _, _) => {
-            let a31 = v3;
-            let a32 = 0u64;
-            if nat_eq(a31, a32) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C3(r65, r66, _, _) => {
-            let v12 = (*r65).clone();
-            let v13 = (*r66).clone();
-            let m33 = v12;
-            match m33 {
-                Adt17::C0(v16) => {
-                    let a34 = v16;
-                    let a35 = v2;
-                    if nat_eq(a34, a35) {
-                        if f9(v13.clone(), v2) {
-                            Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                        } else {
-                            Adt22::C0(true, std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v13), std::rc::Rc::new(Adt12::C12))))
-                        }
-                    } else {
-                        if f9(v1, v2) {
-                            Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                        } else {
-                            Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                        }
-                    }
-                }
-                Adt17::C1(_) => {
-                    if f9(v1, v2) {
-                        Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                    } else {
-                        Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                    }
-                }
-                Adt17::C2(_, _) => {
-                    if f9(v1, v2) {
-                        Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                    } else {
-                        Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                    }
-                }
-            }
-        }
-        Adt12::C4(_, _, _, _) => {
-            let a36 = v3;
-            let a37 = 0u64;
-            if nat_eq(a36, a37) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C5(_, _, _) => {
-            let a38 = v3;
-            let a39 = 0u64;
-            if nat_eq(a38, a39) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C6(_, _, _) => {
-            let a40 = v3;
-            let a41 = 0u64;
-            if nat_eq(a40, a41) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C7(_, r67, r68, _) => {
-            let v31 = (*r67).clone();
-            let v32 = (*r68).clone();
-            let v34: Adt22 = f1(v31.clone(), v31, v2, 1u64);
-            let v35: Adt22 = f1(v32.clone(), v32, v2, 1u64);
-            Adt22::C0(if match v34.clone() {
-                Adt22::C0(h42, _) => {
-                    h42
-                }
-            } {
-                match v35.clone() {
-                    Adt22::C0(h43, _) => {
-                        h43
-                    }
-                }
-            } else {
-                false
-            }, std::rc::Rc::new(f10(match v34 {
-                Adt22::C0(_, h44) => {
-                    (*h44).clone()
-                }
-            }, match v35 {
-                Adt22::C0(_, h45) => {
-                    (*h45).clone()
-                }
-            })))
-        }
-        Adt12::C8(_, r69, _) => {
-            let v37 = (*r69).clone();
-            let v39: Adt22 = f1(v37.clone(), v37, v2, 2u64);
-            Adt22::C0(match v39.clone() {
-                Adt22::C0(h46, _) => {
-                    h46
-                }
-            }, std::rc::Rc::new(match v39 {
-                Adt22::C0(_, h47) => {
-                    (*h47).clone()
-                }
-            }))
-        }
-        Adt12::C9(_) => {
-            let a48 = v3;
-            let a49 = 0u64;
-            if nat_eq(a48, a49) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C10(_, _, _) => {
-            let a50 = v3;
-            let a51 = 0u64;
-            if nat_eq(a50, a51) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C11(r70, r71) => {
-            let v44 = (*r70).clone();
-            let v45 = (*r71).clone();
-            let v46: Adt22 = f1(v45.clone(), v45, v2, 0u64);
-            Adt22::C0({
-                let a52 = f9(v44, v2);
-                if bool_not(a52) {
-                    match v46.clone() {
-                        Adt22::C0(h53, _) => {
-                            h53
-                        }
-                    }
-                } else {
-                    false
-                }
-            }, std::rc::Rc::new(match v46 {
-                Adt22::C0(_, h54) => {
-                    (*h54).clone()
-                }
-            }))
-        }
-        Adt12::C12 => {
-            Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-        }
-        Adt12::C13(_, _) => {
-            let a55 = v3;
-            let a56 = 0u64;
-            if nat_eq(a55, a56) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C14(_, _, _, _, _, _) => {
-            let a57 = v3;
-            let a58 = 0u64;
-            if nat_eq(a57, a58) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-        Adt12::C15(_, r72, r73) => {
-            let v56 = (*r72).clone();
-            let v57 = (*r73).clone();
-            let v58: Adt22 = f1(v56.clone(), v56, v2, 1u64);
-            let v59: Adt22 = f1(v57.clone(), v57, v2, 2u64);
-            Adt22::C0(if match v58.clone() {
-                Adt22::C0(h59, _) => {
-                    h59
-                }
-            } {
-                match v59.clone() {
-                    Adt22::C0(h60, _) => {
-                        h60
-                    }
-                }
-            } else {
-                false
-            }, std::rc::Rc::new(f10(match v58 {
-                Adt22::C0(_, h61) => {
-                    (*h61).clone()
-                }
-            }, match v59 {
-                Adt22::C0(_, h62) => {
-                    (*h62).clone()
-                }
-            })))
-        }
-        Adt12::C16(_, _) => {
-            let a63 = v3;
-            let a64 = 0u64;
-            if nat_eq(a63, a64) {
-                if f9(v1, v2) {
-                    Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-                } else {
-                    Adt22::C0(true, std::rc::Rc::new(Adt12::C12))
-                }
-            } else {
-                Adt22::C0(false, std::rc::Rc::new(Adt12::C12))
-            }
-        }
-    }
-}
-
-pub fn f2(v0: Adt12) -> bool {
-    let m74 = v0;
-    match m74 {
-        Adt12::C0(_, _) => {
-            false
-        }
-        Adt12::C1(_, _, _) => {
-            false
-        }
-        Adt12::C2(_, _, _) => {
-            false
-        }
-        Adt12::C3(_, _, _, _) => {
-            false
-        }
-        Adt12::C4(_, _, _, _) => {
-            false
-        }
-        Adt12::C5(_, _, _) => {
-            false
-        }
-        Adt12::C6(_, _, _) => {
-            false
-        }
-        Adt12::C7(_, _, _, _) => {
-            false
-        }
-        Adt12::C8(_, _, _) => {
-            false
-        }
-        Adt12::C9(_) => {
-            false
-        }
-        Adt12::C10(_, _, _) => {
-            false
-        }
-        Adt12::C11(_, _) => {
-            false
-        }
-        Adt12::C12 => {
-            true
-        }
-        Adt12::C13(_, _) => {
-            false
-        }
-        Adt12::C14(_, _, _, _, _, _) => {
-            false
-        }
-        Adt12::C15(_, _, _) => {
-            false
-        }
-        Adt12::C16(_, _) => {
-            false
-        }
-    }
-}
-
-pub fn f3(v0: Adt0, v1: Adt12, v2: u64, v3: u64, v4: u64) -> R<Adt23> {
-    let m75 = v0;
-    match m75 {
-        Adt0::C0 => {
-            Ok(Adt23::C0(true, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-        Adt0::C1(r84, r85, r86) => {
-            let v5 = (*r84).clone();
-            let v6 = (*r85).clone();
-            let v7 = (*r86).clone();
-            let v8: bool = f11(v5.clone(), v1.clone(), v2);
-            f12(v5.clone(), v5, v6, f3(v7, v1, {
-                let a76 = v2;
-                let a77 = 1u64;
-                nat_add(a76, a77)?
-            }, v3, if v8 {
-                let a78 = v4;
-                let a79 = 1u64;
-                nat_add(a78, a79)?
-            } else {
-                v4
-            })?, v8, {
-                let a82 = v3;
-                let a83 = {
-                    let a80 = 2u64;
-                    let a81 = v4;
-                    nat_add(a80, a81)?
-                };
-                nat_add(a82, a83)?
             })
         }
+        Adt1::C5 => {
+            Ok(false)
+        }
+        Adt1::C6 => {
+            Ok(true)
+        }
     }
 }
 
-pub fn f4(v0: Adt12, v1: Adt12, v2: Adt24, v3: u64) -> R<Adt12> {
-    let m87 = v0;
-    match m87 {
-        Adt12::C0(_, _) => {
-            let a88 = v3;
-            let a89 = 0u64;
-            if nat_eq(a88, a89) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h90, _) => {
-                        (*h90).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h91) => {
-                        (*h91).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
+pub fn f6(v0: Adt0, v1: u64) -> R<bool> {
+    let m25 = match v0.clone() {
+        Adt0::C0(h24, _, _, _, _, _, _, _) => {
+            h24
         }
-        Adt12::C1(_, _, _) => {
-            let a92 = v3;
-            let a93 = 0u64;
-            if nat_eq(a92, a93) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h94, _) => {
-                        (*h94).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h95) => {
-                        (*h95).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
+    };
+    match m25 {
+        Adt1::C0 => {
+            Ok(false)
         }
-        Adt12::C2(_, _, _) => {
-            let a96 = v3;
-            let a97 = 0u64;
-            if nat_eq(a96, a97) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h98, _) => {
-                        (*h98).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h99) => {
-                        (*h99).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
+        Adt1::C1 => {
+            Ok(true)
         }
-        Adt12::C3(r156, r157, _, r158) => {
-            let v12 = (*r156).clone();
-            let v13 = (*r157).clone();
-            let v15 = (*r158).clone();
-            let m100 = v12;
-            match m100 {
-                Adt17::C0(v16) => {
-                    let a102 = v16;
-                    let a103 = match v2.clone() {
-                        Adt24::C0(h101, _, _, _, _) => {
-                            h101
-                        }
+        Adt1::C2 => {
+            let a26 = 0u64;
+            let a27 = v1;
+            Ok(nat_lt(a26, a27))
+        }
+        Adt1::C3 => {
+            f11(f13(), match v0 {
+                Adt0::C0(_, _, _, _, _, _, _, h28) => {
+                    h28
+                }
+            })
+        }
+        Adt1::C4 => {
+            Ok(!f11(f14(), match v0 {
+                Adt0::C0(_, _, _, _, _, _, _, h29) => {
+                    h29
+                }
+            })?)
+        }
+        Adt1::C5 => {
+            f15(match v0 {
+                Adt0::C0(_, _, _, _, _, _, _, h30) => {
+                    h30
+                }
+            })
+        }
+        Adt1::C6 => {
+            Ok(true)
+        }
+    }
+}
+
+pub fn f7(v0: Bytes, v1: Bytes) -> Bytes {
+    let a31 = v0;
+    let a32 = v1;
+    append_bytes(a31, a32)
+}
+
+pub fn f8(v0: Str) -> Bytes {
+    let a33 = v0;
+    utf8_encode(a33)
+}
+
+pub fn f9(v0: Adt0) -> Bytes {
+    let m35 = match v0 {
+        Adt0::C0(h34, _, _, _, _, _, _, _) => {
+            h34
+        }
+    };
+    match m35 {
+        Adt1::C0 => {
+            f8(Str::lit("control"))
+        }
+        Adt1::C1 => {
+            f8(Str::lit("word"))
+        }
+        Adt1::C2 => {
+            f8(Str::lit("numeral"))
+        }
+        Adt1::C3 => {
+            f8(Str::lit("delimiter"))
+        }
+        Adt1::C4 => {
+            f8(Str::lit("ascii-symbol"))
+        }
+        Adt1::C5 => {
+            f8(Str::lit("unicode-symbol"))
+        }
+        Adt1::C6 => {
+            f8(Str::lit("whitespace"))
+        }
+    }
+}
+
+pub fn f10(v0: u64) -> Bytes {
+    let a36 = v0;
+    let a37 = 0u64;
+    if nat_eq(a36, a37) {
+        f8(Str::lit("text"))
+    } else {
+        let a38 = v0;
+        let a39 = 1u64;
+        if nat_eq(a38, a39) {
+            f8(Str::lit("math"))
+        } else {
+            f8(Str::lit("text and math"))
+        }
+    }
+}
+
+pub fn f11(v0: List<Bytes>, v1: Bytes) -> R<bool> {
+    let m40 = f16(v0, v1)?;
+    match m40 {
+        None => {
+            Ok(false)
+        }
+        Some(_) => {
+            Ok(true)
+        }
+    }
+}
+
+pub fn f12() -> List<Bytes> {
+    List::cons(f8(Str::lit(":")), List::cons(f8(Str::lit("-")), List::cons(f8(Str::lit(",")), List::cons(f8(Str::lit(".")), List::cons(f8(Str::lit(";")), List::cons(f8(Str::lit("'")), List::<Bytes>::nil()))))))
+}
+
+pub fn f13() -> List<Bytes> {
+    List::cons(f8(Str::lit("(")), List::cons(f8(Str::lit(")")), List::cons(f8(Str::lit("[")), List::cons(f8(Str::lit("]")), List::<Bytes>::nil()))))
+}
+
+pub fn f14() -> List<Bytes> {
+    List::cons(Bytes::lit(&[0x5c]), List::cons(Bytes::lit(&[0x25]), List::cons(Bytes::lit(&[0x24]), List::cons(Bytes::lit(&[0x23]), List::cons(Bytes::lit(&[0x26]), List::cons(Bytes::lit(&[0x7e]), List::cons(Bytes::lit(&[0x5e]), List::cons(Bytes::lit(&[0x5f]), List::cons(Bytes::lit(&[0x7b]), List::cons(Bytes::lit(&[0x7d]), List::cons(Bytes::lit(&[0x22]), List::cons(Bytes::lit(&[0x60]), List::<Bytes>::nil()))))))))))))
+}
+
+pub fn f15(v0: Bytes) -> R<bool> {
+    let v1: u64 = {
+        let a41 = v0.clone();
+        length_bytes(a41)
+    };
+    let a45 = v1;
+    let a46 = {
+        let (h42, _) = f17(Fn1::F18(v1, v0), {
+            let a43 = v1;
+            let a44 = 1u64;
+            nat_add(a43, a44)?
+        }, 0u64)?;
+        h42
+    };
+    Ok(nat_le(a45, a46))
+}
+
+pub fn f16(v0: List<Bytes>, v1: Bytes) -> R<Option<u64>> {
+    let (_, h47) = f19(Fn2::F20(v1), (0u64, None::<u64>), v0)?;
+    Ok(h47)
+}
+
+pub fn f17(v0: Fn1, p52: u64, p53: u64) -> R<(u64, bool)> {
+    let m51 = (p52, p53);
+    {
+        let mut m51 = m51;
+        loop {
+            let step = {
+                let (v1, v2) = m51;
+                let m48 = v1;
+                if m48 == 0 {
+                    Err::<(u64, u64), R<(u64, bool)>>(Ok((v2, false)))
+                } else {
+                    let v3 = m48 - 1;
+                    let m50 = {
+                        let c49: Fn1 = v0.clone();
+                        c49.apply(v2)?
                     };
-                    if nat_eq(a102, a103) {
-                        Ok(Adt12::C5(std::rc::Rc::new(Adt19::C2(std::rc::Rc::new(match v2.clone() {
-                            Adt24::C0(_, _, _, h104, _) => {
-                                (*h104).clone()
-                            }
-                        }), std::rc::Rc::new(match v2.clone() {
-                            Adt24::C0(_, _, _, _, h105) => {
-                                (*h105).clone()
-                            }
-                        }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(f13(match v2.clone() {
-                            Adt24::C0(_, h106, _, _, _) => {
-                                (*h106).clone()
-                            }
-                        }, match v2 {
-                            Adt24::C0(_, _, h107, _, _) => {
-                                (*h107).clone()
-                            }
-                        }, v13, 0u64, v15.clone())?), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(v15)))
-                    } else {
-                        Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                            Adt24::C0(_, _, _, h108, _) => {
-                                (*h108).clone()
-                            }
-                        }), std::rc::Rc::new(match v2 {
-                            Adt24::C0(_, _, _, _, h109) => {
-                                (*h109).clone()
-                            }
-                        }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
+                    match m50 {
+                        None => {
+                            Err::<(u64, u64), R<(u64, bool)>>(Ok((v2, true)))
+                        }
+                        Some(v4) => {
+                            Ok::<(u64, u64), R<(u64, bool)>>((v3, v4))
+                        }
                     }
                 }
-                Adt17::C1(_) => {
-                    Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                        Adt24::C0(_, _, _, h110, _) => {
-                            (*h110).clone()
-                        }
-                    }), std::rc::Rc::new(match v2 {
-                        Adt24::C0(_, _, _, _, h111) => {
-                            (*h111).clone()
-                        }
-                    }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-                }
-                Adt17::C2(_, _) => {
-                    Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                        Adt24::C0(_, _, _, h112, _) => {
-                            (*h112).clone()
-                        }
-                    }), std::rc::Rc::new(match v2 {
-                        Adt24::C0(_, _, _, _, h113) => {
-                            (*h113).clone()
-                        }
-                    }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-                }
-            }
-        }
-        Adt12::C4(_, _, _, _) => {
-            let a114 = v3;
-            let a115 = 0u64;
-            if nat_eq(a114, a115) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h116, _) => {
-                        (*h116).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h117) => {
-                        (*h117).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C5(_, _, _) => {
-            let a118 = v3;
-            let a119 = 0u64;
-            if nat_eq(a118, a119) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h120, _) => {
-                        (*h120).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h121) => {
-                        (*h121).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C6(_, _, _) => {
-            let a122 = v3;
-            let a123 = 0u64;
-            if nat_eq(a122, a123) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h124, _) => {
-                        (*h124).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h125) => {
-                        (*h125).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C7(r159, r160, r161, r162) => {
-            let v30 = (*r159).clone();
-            let v31 = (*r160).clone();
-            let v32 = (*r161).clone();
-            let v33 = (*r162).clone();
-            Ok(Adt12::C7(std::rc::Rc::new(v30), std::rc::Rc::new(f4(v31.clone(), v31, v2.clone(), 1u64)?), std::rc::Rc::new(f4(v32.clone(), v32, v2, 1u64)?), std::rc::Rc::new(v33)))
-        }
-        Adt12::C8(r163, r164, r165) => {
-            let v34 = (*r163).clone();
-            let v35 = (*r164).clone();
-            let v36 = (*r165).clone();
-            Ok(Adt12::C8(std::rc::Rc::new(v34), std::rc::Rc::new(f4(v35.clone(), v35, v2, 2u64)?), std::rc::Rc::new(v36)))
-        }
-        Adt12::C9(_) => {
-            let a126 = v3;
-            let a127 = 0u64;
-            if nat_eq(a126, a127) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h128, _) => {
-                        (*h128).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h129) => {
-                        (*h129).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C10(_, _, _) => {
-            let a130 = v3;
-            let a131 = 0u64;
-            if nat_eq(a130, a131) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h132, _) => {
-                        (*h132).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h133) => {
-                        (*h133).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C11(r166, r167) => {
-            let v41 = (*r166).clone();
-            let v42 = (*r167).clone();
-            let a134 = v3;
-            let a135 = 1u64;
-            if nat_eq(a134, a135) {
-                Ok(Adt12::C11(std::rc::Rc::new(v41), std::rc::Rc::new(f4(v42.clone(), v42, v2, 0u64)?)))
-            } else {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h136, _) => {
-                        (*h136).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h137) => {
-                        (*h137).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            }
-        }
-        Adt12::C12 => {
-            let a138 = v3;
-            let a139 = 0u64;
-            if nat_eq(a138, a139) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h140, _) => {
-                        (*h140).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h141) => {
-                        (*h141).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C13(_, _) => {
-            let a142 = v3;
-            let a143 = 0u64;
-            if nat_eq(a142, a143) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h144, _) => {
-                        (*h144).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h145) => {
-                        (*h145).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C14(_, _, _, _, _, _) => {
-            let a146 = v3;
-            let a147 = 0u64;
-            if nat_eq(a146, a147) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h148, _) => {
-                        (*h148).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h149) => {
-                        (*h149).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C15(r168, r169, r170) => {
-            let v51 = (*r168).clone();
-            let v52 = (*r169).clone();
-            let v53 = (*r170).clone();
-            let a150 = v3;
-            let a151 = 2u64;
-            if nat_eq(a150, a151) {
-                Ok(Adt12::C15(std::rc::Rc::new(v51), std::rc::Rc::new(f4(v52.clone(), v52, v2.clone(), 1u64)?), std::rc::Rc::new(f4(v53.clone(), v53, v2, 2u64)?)))
-            } else {
-                Ok(v1)
-            }
-        }
-        Adt12::C16(_, _) => {
-            let a152 = v3;
-            let a153 = 0u64;
-            if nat_eq(a152, a153) {
-                Ok(Adt12::C5(std::rc::Rc::new(Adt19::C3(std::rc::Rc::new(match v2.clone() {
-                    Adt24::C0(_, _, _, h154, _) => {
-                        (*h154).clone()
-                    }
-                }), std::rc::Rc::new(match v2 {
-                    Adt24::C0(_, _, _, _, h155) => {
-                        (*h155).clone()
-                    }
-                }))), std::rc::Rc::new(Adt12::C13(std::rc::Rc::new(v1), std::rc::Rc::new(Adt12::C12))), std::rc::Rc::new(f6(0u64))))
-            } else {
-                Ok(v1)
+            };
+            match step {
+                Ok(next) => { m51 = next; }
+                Err(done) => break done,
             }
         }
     }
 }
 
-pub fn f5(_: u64) -> Adt6 {
-    Adt6::C0(Adt7::C0)
+pub fn f18(v0: u64, v1: Bytes, v2: u64) -> R<Option<u64>> {
+    f21(v1, v0, v2)
 }
 
-pub fn f6(_: u64) -> Adt14 {
-    Adt14::C0({
-        let a171 = Str::lit("expr:call");
-        utf8_encode(a171)
-    }, None::<Adt8>)
-}
-
-pub fn f7(v0: Adt12) -> Adt12 {
-    let m172 = v0;
-    match m172 {
-        Adt12::C0(_, _) => {
-            Adt12::C12
-        }
-        Adt12::C1(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C2(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C3(_, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C4(_, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C5(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C6(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C7(_, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C8(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C9(_) => {
-            Adt12::C12
-        }
-        Adt12::C10(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C11(r173, _) => {
-            (*r173).clone()
-        }
-        Adt12::C12 => {
-            Adt12::C12
-        }
-        Adt12::C13(_, _) => {
-            Adt12::C12
-        }
-        Adt12::C14(_, _, _, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C15(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C16(_, _) => {
-            Adt12::C12
-        }
-    }
-}
-
-pub fn f8(v0: Adt12) -> Adt12 {
-    let m174 = v0;
-    match m174 {
-        Adt12::C0(_, _) => {
-            Adt12::C12
-        }
-        Adt12::C1(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C2(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C3(_, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C4(_, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C5(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C6(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C7(_, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C8(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C9(_) => {
-            Adt12::C12
-        }
-        Adt12::C10(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C11(_, r175) => {
-            (*r175).clone()
-        }
-        Adt12::C12 => {
-            Adt12::C12
-        }
-        Adt12::C13(_, _) => {
-            Adt12::C12
-        }
-        Adt12::C14(_, _, _, _, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C15(_, _, _) => {
-            Adt12::C12
-        }
-        Adt12::C16(_, _) => {
-            Adt12::C12
-        }
-    }
-}
-
-pub fn f9(v0: Adt12, v1: u64) -> bool {
-    let m176 = v0;
-    match m176 {
-        Adt12::C0(_, _) => {
-            false
-        }
-        Adt12::C1(_, _, _) => {
-            false
-        }
-        Adt12::C2(_, r180, _) => {
-            let v8 = (*r180).clone();
-            f9(v8, v1)
-        }
-        Adt12::C3(r181, r182, _, _) => {
-            let v10 = (*r181).clone();
-            let v11 = (*r182).clone();
-            let m177 = v10;
-            match m177 {
-                Adt17::C0(v14) => {
-                    let a178 = v14;
-                    let a179 = v1;
-                    if nat_eq(a178, a179) {
-                        true
-                    } else {
-                        f9(v11, v1)
+pub fn f19(v0: Fn2, p57: (u64, Option<u64>), p58: List<Bytes>) -> R<(u64, Option<u64>)> {
+    let m56 = (p57, p58);
+    {
+        let mut m56 = m56;
+        loop {
+            let step = {
+                let (v1, v2) = m56;
+                let m54 = v2;
+                match m54.uncons() {
+                    None => {
+                        Err::<((u64, Option<u64>), List<Bytes>), R<(u64, Option<u64>)>>(Ok(v1))
+                    }
+                    Some((v3, v4)) => {
+                        Ok::<((u64, Option<u64>), List<Bytes>), R<(u64, Option<u64>)>>(({
+                            let c55: Fn2 = v0.clone();
+                            c55.apply(v1, v3)?
+                        }, v4))
                     }
                 }
-                Adt17::C1(_) => {
-                    f9(v11, v1)
-                }
-                Adt17::C2(_, _) => {
-                    f9(v11, v1)
-                }
+            };
+            match step {
+                Ok(next) => { m56 = next; }
+                Err(done) => break done,
             }
         }
-        Adt12::C4(_, r183, _, _) => {
-            let v19 = (*r183).clone();
-            f9(v19, v1)
+    }
+}
+
+pub fn f20(v0: Bytes, v1: (u64, Option<u64>), v2: Bytes) -> R<(u64, Option<u64>)> {
+    let m60 = {
+        let (_, h59) = v1;
+        h59
+    };
+    match m60 {
+        None => {
+            let a61 = v2;
+            let a62 = v0;
+            if equal(a61, a62) {
+                Ok(({
+                    let (h63, _) = v1;
+                    h63
+                }, Some({
+                    let (h64, _) = v1;
+                    h64
+                })))
+            } else {
+                Ok(({
+                    let a66 = {
+                        let (h65, _) = v1;
+                        h65
+                    };
+                    let a67 = 1u64;
+                    nat_add(a66, a67)?
+                }, None::<u64>))
+            }
         }
-        Adt12::C5(_, r184, _) => {
-            let v23 = (*r184).clone();
-            f9(v23, v1)
+        Some(_) => {
+            Ok(v1)
         }
-        Adt12::C6(r185, r186, _) => {
-            let v25 = (*r185).clone();
-            let v26 = (*r186).clone();
-            if f9(v25, v1) {
+    }
+}
+
+pub fn f21(v0: Bytes, v1: u64, v2: u64) -> R<Option<u64>> {
+    let a68 = v2;
+    let a69 = v1;
+    if nat_lt(a68, a69) {
+        if f22(f23(v0.clone(), v2)?) {
+            Ok(Some({
+                let a70 = v2;
+                let a71 = f24(f25(v0, v2)?);
+                nat_add(a70, a71)?
+            }))
+        } else {
+            Ok(None::<u64>)
+        }
+    } else {
+        Ok(None::<u64>)
+    }
+}
+
+pub fn f22(v0: u64) -> bool {
+    let a72 = v0;
+    let a73 = 172u64;
+    if if if if if nat_eq(a72, a73) {
+        true
+    } else {
+        let a74 = v0;
+        let a75 = 177u64;
+        nat_eq(a74, a75)
+    } {
+        true
+    } else {
+        let a76 = v0;
+        let a77 = 183u64;
+        if nat_eq(a76, a77) {
+            true
+        } else {
+            let a78 = v0;
+            let a79 = 215u64;
+            nat_eq(a78, a79)
+        }
+    } {
+        true
+    } else {
+        let a80 = v0;
+        let a81 = 247u64;
+        if if nat_eq(a80, a81) {
+            true
+        } else {
+            if f26(v0, 913u64, 937u64) {
+                let a82 = v0;
+                let a83 = 930u64;
+                !nat_eq(a82, a83)
+            } else {
+                false
+            }
+        } {
+            true
+        } else {
+            if f26(v0, 945u64, 969u64) {
                 true
             } else {
-                f9(v26, v1)
+                let a84 = v0;
+                let a85 = 8230u64;
+                nat_eq(a84, a85)
             }
         }
-        Adt12::C7(r187, r188, r189, _) => {
-            let v28 = (*r187).clone();
-            let v29 = (*r188).clone();
-            let v30 = (*r189).clone();
-            if f9(v28, v1) {
+    } {
+        true
+    } else {
+        if if if f26(v0, 8242u64, 8244u64) {
+            true
+        } else {
+            f26(v0, 8448u64, 8527u64)
+        } {
+            true
+        } else {
+            if f26(v0, 8592u64, 8703u64) {
                 true
             } else {
-                if f9(v29, v1) {
+                f26(v0, 8704u64, 8959u64)
+            }
+        } {
+            true
+        } else {
+            if if f26(v0, 8968u64, 8971u64) {
+                true
+            } else {
+                f26(v0, 10176u64, 10223u64)
+            } {
+                true
+            } else {
+                if f26(v0, 10624u64, 10751u64) {
                     true
                 } else {
-                    f9(v30, v1)
+                    f26(v0, 10752u64, 11007u64)
                 }
             }
         }
-        Adt12::C8(r190, r191, _) => {
-            let v32 = (*r190).clone();
-            let v33 = (*r191).clone();
-            if f9(v32, v1) {
-                true
-            } else {
-                f9(v33, v1)
-            }
-        }
-        Adt12::C9(r192) => {
-            let v35 = (*r192).clone();
-            f9(v35, v1)
-        }
-        Adt12::C10(_, _, _) => {
-            false
-        }
-        Adt12::C11(r193, r194) => {
-            let v39 = (*r193).clone();
-            let v40 = (*r194).clone();
-            if f9(v39, v1) {
-                true
-            } else {
-                f9(v40, v1)
-            }
-        }
-        Adt12::C12 => {
-            false
-        }
-        Adt12::C13(r195, r196) => {
-            let v41 = (*r195).clone();
-            let v42 = (*r196).clone();
-            if f9(v41, v1) {
-                true
-            } else {
-                f9(v42, v1)
-            }
-        }
-        Adt12::C14(_, _, _, r197, _, r198) => {
-            let v46 = (*r197).clone();
-            let v48 = (*r198).clone();
-            if f9(v46, v1) {
-                true
-            } else {
-                f9(v48, v1)
-            }
-        }
-        Adt12::C15(_, r199, r200) => {
-            let v50 = (*r199).clone();
-            let v51 = (*r200).clone();
-            if f9(v50, v1) {
-                true
-            } else {
-                f9(v51, v1)
-            }
-        }
-        Adt12::C16(_, r201) => {
-            let v53 = (*r201).clone();
-            f9(v53, v1)
-        }
+    } {
+        true
+    } else {
+        f26(v0, 119808u64, 120831u64)
     }
 }
 
-pub fn f10(v0: Adt12, v1: Adt12) -> Adt12 {
-    let m202 = v0;
-    match m202 {
-        Adt12::C0(_, _) => {
-            v1
-        }
-        Adt12::C1(_, _, _) => {
-            v1
-        }
-        Adt12::C2(_, _, _) => {
-            v1
-        }
-        Adt12::C3(_, _, _, _) => {
-            v1
-        }
-        Adt12::C4(_, _, _, _) => {
-            v1
-        }
-        Adt12::C5(_, _, _) => {
-            v1
-        }
-        Adt12::C6(_, _, _) => {
-            v1
-        }
-        Adt12::C7(_, _, _, _) => {
-            v1
-        }
-        Adt12::C8(_, _, _) => {
-            v1
-        }
-        Adt12::C9(_) => {
-            v1
-        }
-        Adt12::C10(_, _, _) => {
-            v1
-        }
-        Adt12::C11(_, _) => {
-            v1
-        }
-        Adt12::C12 => {
-            v1
-        }
-        Adt12::C13(r203, r204) => {
-            let v37 = (*r203).clone();
-            let v38 = (*r204).clone();
-            Adt12::C13(std::rc::Rc::new(v37), std::rc::Rc::new(f10(v38, v1)))
-        }
-        Adt12::C14(_, _, _, _, _, _) => {
-            v1
-        }
-        Adt12::C15(_, _, _) => {
-            v1
-        }
-        Adt12::C16(_, _) => {
-            v1
-        }
-    }
-}
-
-pub fn f11(v0: Adt1, v1: Adt12, v2: u64) -> bool {
-    let m205 = v0;
-    match m205 {
-        Adt1::C0(_) => {
-            false
-        }
-        Adt1::C1(r207) => {
-            let v4 = (*r207).clone();
-            let a206 = f14(v1, v2, v4);
-            bool_not(a206)
-        }
-        Adt1::C2(_) => {
-            false
-        }
-        Adt1::C3(_, _) => {
-            false
-        }
-        Adt1::C4(_, _, _) => {
-            false
-        }
-        Adt1::C5 => {
-            false
-        }
-        Adt1::C6(_, _) => {
-            false
-        }
-        Adt1::C7(_) => {
-            false
-        }
-    }
-}
-
-pub fn f12(v0: Adt1, v1: Adt1, v2: Adt6, v3: Adt23, v4: bool, v5: u64) -> R<Adt23> {
-    let m208 = v0;
-    match m208 {
-        Adt1::C0(_) => {
-            Ok(Adt23::C0(false, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-        Adt1::C1(_) => {
-            if v4 {
-                Ok(Adt23::C0(match v3.clone() {
-                    Adt23::C0(h209, _, _, _, _, _) => {
-                        h209
-                    }
-                }, {
-                    let a211 = match v3.clone() {
-                        Adt23::C0(_, h210, _, _, _, _) => {
-                            h210
-                        }
-                    };
-                    let a212 = 1u64;
-                    nat_add(a211, a212)?
-                }, std::rc::Rc::new({
-                    let a214 = match v3.clone() {
-                        Adt23::C0(_, h213, _, _, _, _) => {
-                            h213
-                        }
-                    };
-                    let a215 = 0u64;
-                    if nat_eq(a214, a215) {
-                        v2.clone()
-                    } else {
-                        Adt6::C3(Adt10::C1, std::rc::Rc::new(v2.clone()), std::rc::Rc::new(match v3.clone() {
-                            Adt23::C0(_, _, h216, _, _, _) => {
-                                (*h216).clone()
-                            }
-                        }))
-                    }
-                }), std::rc::Rc::new({
-                    let a218 = match v3.clone() {
-                        Adt23::C0(_, h217, _, _, _, _) => {
-                            h217
-                        }
-                    };
-                    let a219 = 0u64;
-                    if nat_eq(a218, a219) {
-                        v1
-                    } else {
-                        Adt1::C2(std::rc::Rc::new(Adt1::C6(std::rc::Rc::new(v1), std::rc::Rc::new(Adt1::C6(std::rc::Rc::new(match v3.clone() {
-                            Adt23::C0(_, _, _, h220, _, _) => {
-                                (*h220).clone()
-                            }
-                        }), std::rc::Rc::new(Adt1::C5))))))
-                    }
-                }), std::rc::Rc::new({
-                    let a222 = match v3.clone() {
-                        Adt23::C0(_, h221, _, _, _, _) => {
-                            h221
-                        }
-                    };
-                    let a223 = 0u64;
-                    if nat_eq(a222, a223) {
-                        Adt12::C1(Adt15::C0, std::rc::Rc::new(Adt3::C7(v5)), std::rc::Rc::new(f6(0u64)))
-                    } else {
-                        Adt12::C6(std::rc::Rc::new(Adt12::C1(Adt15::C0, std::rc::Rc::new(Adt3::C7(v5)), std::rc::Rc::new(f6(0u64)))), std::rc::Rc::new(match v3.clone() {
-                            Adt23::C0(_, _, _, _, h224, _) => {
-                                (*h224).clone()
-                            }
-                        }), std::rc::Rc::new(f6(0u64)))
-                    }
-                }), std::rc::Rc::new(Adt0::C1(std::rc::Rc::new(Adt1::C1(std::rc::Rc::new(Adt3::C7(v5)))), std::rc::Rc::new(v2), std::rc::Rc::new(match v3 {
-                    Adt23::C0(_, _, _, _, _, h225) => {
-                        (*h225).clone()
-                    }
-                })))))
-            } else {
-                Ok(Adt23::C0(match v3.clone() {
-                    Adt23::C0(h226, _, _, _, _, _) => {
-                        h226
-                    }
-                }, match v3.clone() {
-                    Adt23::C0(_, h227, _, _, _, _) => {
-                        h227
-                    }
-                }, std::rc::Rc::new(match v3.clone() {
-                    Adt23::C0(_, _, h228, _, _, _) => {
-                        (*h228).clone()
-                    }
-                }), std::rc::Rc::new(match v3.clone() {
-                    Adt23::C0(_, _, _, h229, _, _) => {
-                        (*h229).clone()
-                    }
-                }), std::rc::Rc::new(match v3.clone() {
-                    Adt23::C0(_, _, _, _, h230, _) => {
-                        (*h230).clone()
-                    }
-                }), std::rc::Rc::new(Adt0::C1(std::rc::Rc::new(v1), std::rc::Rc::new(v2), std::rc::Rc::new(match v3 {
-                    Adt23::C0(_, _, _, _, _, h231) => {
-                        (*h231).clone()
-                    }
-                })))))
-            }
-        }
-        Adt1::C2(_) => {
-            Ok(Adt23::C0(false, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-        Adt1::C3(_, _) => {
-            Ok(Adt23::C0(false, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-        Adt1::C4(_, _, _) => {
-            Ok(Adt23::C0(false, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-        Adt1::C5 => {
-            Ok(Adt23::C0(false, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-        Adt1::C6(_, _) => {
-            Ok(Adt23::C0(false, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-        Adt1::C7(_) => {
-            Ok(Adt23::C0(false, 0u64, std::rc::Rc::new(Adt6::C5), std::rc::Rc::new(Adt1::C5), std::rc::Rc::new(Adt12::C12), std::rc::Rc::new(Adt0::C0)))
-        }
-    }
-}
-
-pub fn f13(v0: Adt0, v1: Adt12, v2: Adt12, v3: u64, v4: Adt14) -> R<Adt12> {
-    let m232 = v0;
-    match m232 {
-        Adt0::C0 => {
-            Ok(Adt12::C12)
-        }
-        Adt0::C1(r235, _, r236) => {
-            let v5 = (*r235).clone();
-            let v7 = (*r236).clone();
-            Ok(f15(f11(v5, v1.clone(), v3), v2.clone(), v3, f13(v7, v1, v2, {
-                let a233 = v3;
-                let a234 = 1u64;
-                nat_add(a233, a234)?
-            }, v4.clone())?, v4))
-        }
-    }
-}
-
-pub fn f14(p241: Adt12, v1: u64, v2: Adt3) -> bool {
-    let m240 = p241;
-    {
-        let mut m240 = m240;
-        loop {
-            let step = {
-                let v0 = m240;
-                let m237 = v0;
-                match m237 {
-                    Adt12::C0(_, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C1(_, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C2(_, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C3(_, _, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C4(_, _, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C5(_, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C6(_, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C7(_, _, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C8(_, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C9(_) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C10(_, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C11(_, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C12 => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C13(r238, r239) => {
-                        let v38 = (*r238).clone();
-                        let v39 = (*r239).clone();
-                        if f16(f17(v38, v1), v2.clone()) {
-                            Ok::<Adt12, bool>(v39)
-                        } else {
-                            Err::<Adt12, bool>(false)
-                        }
-                    }
-                    Adt12::C14(_, _, _, _, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C15(_, _, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                    Adt12::C16(_, _) => {
-                        Err::<Adt12, bool>(true)
-                    }
-                }
+pub fn f23(v0: Bytes, v1: u64) -> R<u64> {
+    let v2: u64 = f25(v0.clone(), v1)?;
+    let v3: u64 = f24(v2);
+    let a86 = v3;
+    let a87 = 1u64;
+    if nat_eq(a86, a87) {
+        Ok(v2)
+    } else {
+        let a88 = v3;
+        let a89 = 2u64;
+        if nat_eq(a88, a89) {
+            let a97 = {
+                let a93 = {
+                    let a90 = v2;
+                    let a91 = 32u64;
+                    let a92 = 0u64;
+                    nat_rem(a90, a91, a92)
+                };
+                let a94 = 64u64;
+                nat_mul(a93, a94)?
             };
-            match step {
-                Ok(next) => { m240 = next; }
-                Err(done) => break done,
-            }
-        }
-    }
-}
-
-pub fn f15(v0: bool, v1: Adt12, v2: u64, v3: Adt12, v4: Adt14) -> Adt12 {
-    if v0 {
-        if f2(v3.clone()) {
-            f17(v1, v2)
+            let a98 = f27(v0, {
+                let a95 = v1;
+                let a96 = 1u64;
+                nat_add(a95, a96)?
+            })?;
+            nat_add(a97, a98)
         } else {
-            Adt12::C6(std::rc::Rc::new(f17(v1, v2)), std::rc::Rc::new(v3), std::rc::Rc::new(v4))
-        }
-    } else {
-        v3
-    }
-}
-
-pub fn f16(v0: Adt12, v1: Adt3) -> bool {
-    let m242 = v0;
-    match m242 {
-        Adt12::C0(_, _) => {
-            false
-        }
-        Adt12::C1(v4, r244, _) => {
-            let v5 = (*r244).clone();
-            let m243 = v4;
-            match m243 {
-                Adt15::C0 => {
-                    f18(v5, v1)
-                }
-                Adt15::C1 => {
-                    f18(v5, v1)
-                }
-                Adt15::C2 => {
-                    f18(v5, v1)
-                }
-                Adt15::C3 => {
-                    f18(v5, v1)
-                }
-                Adt15::C4 => {
-                    false
-                }
-            }
-        }
-        Adt12::C2(_, _, _) => {
-            false
-        }
-        Adt12::C3(_, _, _, _) => {
-            false
-        }
-        Adt12::C4(_, _, _, _) => {
-            false
-        }
-        Adt12::C5(_, _, _) => {
-            false
-        }
-        Adt12::C6(_, _, _) => {
-            false
-        }
-        Adt12::C7(_, _, _, _) => {
-            false
-        }
-        Adt12::C8(_, _, _) => {
-            false
-        }
-        Adt12::C9(_) => {
-            false
-        }
-        Adt12::C10(_, _, _) => {
-            false
-        }
-        Adt12::C11(_, _) => {
-            false
-        }
-        Adt12::C12 => {
-            false
-        }
-        Adt12::C13(_, _) => {
-            false
-        }
-        Adt12::C14(_, _, _, _, _, _) => {
-            false
-        }
-        Adt12::C15(_, _, _) => {
-            false
-        }
-        Adt12::C16(_, _) => {
-            false
-        }
-    }
-}
-
-pub fn f17(p250: Adt12, p251: u64) -> Adt12 {
-    let m249 = (p250, p251);
-    {
-        let mut m249 = m249;
-        loop {
-            let step = {
-                let (v0, v1) = m249;
-                let m245 = v0;
-                match m245 {
-                    Adt12::C0(_, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C1(_, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C2(_, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C3(_, _, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C4(_, _, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C5(_, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C6(_, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C7(_, _, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C8(_, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C9(_) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C10(_, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C11(_, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C12 => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C13(r247, r248) => {
-                        let v37 = (*r247).clone();
-                        let v38 = (*r248).clone();
-                        let m246 = v1;
-                        if m246 == 0 {
-                            Err::<(Adt12, u64), Adt12>(v37)
-                        } else {
-                            let v39 = m246 - 1;
-                            Ok::<(Adt12, u64), Adt12>((v38, v39))
-                        }
-                    }
-                    Adt12::C14(_, _, _, _, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C15(_, _, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                    Adt12::C16(_, _) => {
-                        Err::<(Adt12, u64), Adt12>(Adt12::C12)
-                    }
-                }
-            };
-            match step {
-                Ok(next) => { m249 = next; }
-                Err(done) => break done,
+            let a99 = v3;
+            let a100 = 3u64;
+            if nat_eq(a99, a100) {
+                let a114 = {
+                    let a110 = {
+                        let a104 = {
+                            let a101 = v2;
+                            let a102 = 16u64;
+                            let a103 = 0u64;
+                            nat_rem(a101, a102, a103)
+                        };
+                        let a105 = 4096u64;
+                        nat_mul(a104, a105)?
+                    };
+                    let a111 = {
+                        let a108 = f27(v0.clone(), {
+                            let a106 = v1;
+                            let a107 = 1u64;
+                            nat_add(a106, a107)?
+                        })?;
+                        let a109 = 64u64;
+                        nat_mul(a108, a109)?
+                    };
+                    nat_add(a110, a111)?
+                };
+                let a115 = f27(v0, {
+                    let a112 = v1;
+                    let a113 = 2u64;
+                    nat_add(a112, a113)?
+                })?;
+                nat_add(a114, a115)
+            } else {
+                let a135 = {
+                    let a131 = {
+                        let a125 = {
+                            let a119 = {
+                                let a116 = v2;
+                                let a117 = 8u64;
+                                let a118 = 0u64;
+                                nat_rem(a116, a117, a118)
+                            };
+                            let a120 = 262144u64;
+                            nat_mul(a119, a120)?
+                        };
+                        let a126 = {
+                            let a123 = f27(v0.clone(), {
+                                let a121 = v1;
+                                let a122 = 1u64;
+                                nat_add(a121, a122)?
+                            })?;
+                            let a124 = 4096u64;
+                            nat_mul(a123, a124)?
+                        };
+                        nat_add(a125, a126)?
+                    };
+                    let a132 = {
+                        let a129 = f27(v0.clone(), {
+                            let a127 = v1;
+                            let a128 = 2u64;
+                            nat_add(a127, a128)?
+                        })?;
+                        let a130 = 64u64;
+                        nat_mul(a129, a130)?
+                    };
+                    nat_add(a131, a132)?
+                };
+                let a136 = f27(v0, {
+                    let a133 = v1;
+                    let a134 = 3u64;
+                    nat_add(a133, a134)?
+                })?;
+                nat_add(a135, a136)
             }
         }
     }
 }
 
-pub fn f18(v0: Adt3, v1: Adt3) -> bool {
-    let a252 = f19(v0.clone());
-    let a253 = f19(v1.clone());
-    if nat_eq(a252, a253) {
-        let a254 = f20(v0);
-        let a255 = f20(v1);
-        nat_eq(a254, a255)
+pub fn f24(v0: u64) -> u64 {
+    let a137 = v0;
+    let a138 = 128u64;
+    if nat_lt(a137, a138) {
+        1u64
     } else {
-        false
-    }
-}
-
-pub fn f19(v0: Adt3) -> u64 {
-    let m256 = v0;
-    match m256 {
-        Adt3::C0(_) => {
-            0u64
-        }
-        Adt3::C1(_) => {
-            1u64
-        }
-        Adt3::C2(_) => {
+        let a139 = v0;
+        let a140 = 224u64;
+        if nat_lt(a139, a140) {
             2u64
-        }
-        Adt3::C3(_) => {
-            3u64
-        }
-        Adt3::C4(_) => {
-            4u64
-        }
-        Adt3::C5(_) => {
-            5u64
-        }
-        Adt3::C6(_) => {
-            6u64
-        }
-        Adt3::C7(_) => {
-            7u64
-        }
-        Adt3::C8(_) => {
-            8u64
-        }
-        Adt3::C9(_) => {
-            9u64
+        } else {
+            let a141 = v0;
+            let a142 = 240u64;
+            if nat_lt(a141, a142) {
+                3u64
+            } else {
+                4u64
+            }
         }
     }
 }
 
-pub fn f20(v0: Adt3) -> u64 {
-    let m257 = v0;
-    match m257 {
-        Adt3::C0(v1) => {
-            v1
+pub fn f25(v0: Bytes, v1: u64) -> R<u64> {
+    let m143 = f28(v0, v1);
+    match m143 {
+        None => {
+            Ok(256u64)
         }
-        Adt3::C1(v2) => {
-            v2
-        }
-        Adt3::C2(v3) => {
-            v3
-        }
-        Adt3::C3(v4) => {
-            v4
-        }
-        Adt3::C4(v5) => {
-            v5
-        }
-        Adt3::C5(v6) => {
-            v6
-        }
-        Adt3::C6(v7) => {
-            v7
-        }
-        Adt3::C7(v8) => {
-            v8
-        }
-        Adt3::C8(v9) => {
-            v9
-        }
-        Adt3::C9(_) => {
-            0u64
+        Some(v2) => {
+            let v3: u8 = v2;
+            let a188 = {
+                let a164 = {
+                    let a152 = {
+                        let a146 = {
+                            let a144 = v3;
+                            let a145 = 128u8;
+                            fixed_u8::bit_and(a144, a145)
+                        };
+                        let a147 = 128u8;
+                        if equal(a146, a147) {
+                            128u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    let a153 = {
+                        let a150 = {
+                            let a148 = v3;
+                            let a149 = 64u8;
+                            fixed_u8::bit_and(a148, a149)
+                        };
+                        let a151 = 64u8;
+                        if equal(a150, a151) {
+                            64u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    nat_add(a152, a153)?
+                };
+                let a165 = {
+                    let a162 = {
+                        let a156 = {
+                            let a154 = v3;
+                            let a155 = 32u8;
+                            fixed_u8::bit_and(a154, a155)
+                        };
+                        let a157 = 32u8;
+                        if equal(a156, a157) {
+                            32u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    let a163 = {
+                        let a160 = {
+                            let a158 = v3;
+                            let a159 = 16u8;
+                            fixed_u8::bit_and(a158, a159)
+                        };
+                        let a161 = 16u8;
+                        if equal(a160, a161) {
+                            16u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    nat_add(a162, a163)?
+                };
+                nat_add(a164, a165)?
+            };
+            let a189 = {
+                let a186 = {
+                    let a174 = {
+                        let a168 = {
+                            let a166 = v3;
+                            let a167 = 8u8;
+                            fixed_u8::bit_and(a166, a167)
+                        };
+                        let a169 = 8u8;
+                        if equal(a168, a169) {
+                            8u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    let a175 = {
+                        let a172 = {
+                            let a170 = v3;
+                            let a171 = 4u8;
+                            fixed_u8::bit_and(a170, a171)
+                        };
+                        let a173 = 4u8;
+                        if equal(a172, a173) {
+                            4u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    nat_add(a174, a175)?
+                };
+                let a187 = {
+                    let a184 = {
+                        let a178 = {
+                            let a176 = v3;
+                            let a177 = 2u8;
+                            fixed_u8::bit_and(a176, a177)
+                        };
+                        let a179 = 2u8;
+                        if equal(a178, a179) {
+                            2u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    let a185 = {
+                        let a182 = {
+                            let a180 = v3;
+                            let a181 = 1u8;
+                            fixed_u8::bit_and(a180, a181)
+                        };
+                        let a183 = 1u8;
+                        if equal(a182, a183) {
+                            1u64
+                        } else {
+                            0u64
+                        }
+                    };
+                    nat_add(a184, a185)?
+                };
+                nat_add(a186, a187)?
+            };
+            nat_add(a188, a189)
         }
     }
+}
+
+pub fn f26(v0: u64, v1: u64, v2: u64) -> bool {
+    let a190 = v0;
+    let a191 = v1;
+    if nat_lt(a190, a191) {
+        false
+    } else {
+        let a192 = v0;
+        let a193 = v2;
+        nat_le(a192, a193)
+    }
+}
+
+pub fn f27(v0: Bytes, v1: u64) -> R<u64> {
+    let a194 = f25(v0, v1)?;
+    let a195 = 64u64;
+    let a196 = 0u64;
+    Ok(nat_rem(a194, a195, a196))
+}
+
+pub fn f28(v0: Bytes, v1: u64) -> Option<u8> {
+    let a197 = v0;
+    let a198 = v1;
+    index_bytes(a197, a198)
 }

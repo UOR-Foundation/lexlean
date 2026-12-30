@@ -78,11 +78,12 @@ Feature: semantic-ir
     And the `All` selection returns the same complete sorted set
 
   @SM-12 @build
-  Scenario: No semantic IR node can contain opaque prose, raw backend text, or an unknown extension. Semantic modules retain the 128-level JSON nesting limit and an over-deep list is refused with LLT4001 naming smaller definitions joined by prim append as the remedy.
+  Scenario: No semantic IR node can contain opaque prose, raw backend text, or an unknown extension. A semantic module nests as deeply as the project's max_scope_depth allows, in its notation and in its data: a list of 1000 elements checks and builds, and its snapshot is written, and the authoring API reads and writes it, on a caller's default stack without a panic, while a list nested past the bound is refused, with LLP2001 in the notation and LLT4001 in the data, naming max_scope_depth.
     Given the example project checked through the internal pipeline
     When the linked IR is serialized to canonical JSON
     Then the JSON contains none of `natural number`, `For every`, `reflexivity`, or `Close the goal`
-    And a 122-element list checks while a 123-element list, including in a subsequent declaration, fails with LLT4001 naming the 128-level JSON bound and smaller definitions joined by prim append
+    And a 1000-element list checks and builds, and its snapshot is written and the authoring API reads, converts, and writes it on a 2 MiB stack, while a 1100-element list, including in a subsequent declaration, fails with LLP2001 naming max_scope_depth 1024
+    And under max_scope_depth 150 a 145-element list checks, 146 elements fail with LLT4001 and 148 with LLP2001, each naming max_scope_depth
     And two 100-element definitions joined by prim append check, and malformed, noncanonical, duplicate-member and out-of-schema data remain refused
 
   @SM-13 @build
@@ -129,7 +130,7 @@ Feature: semantic-ir
     And no backend-specific operation or open extension is admitted
 
   @SM-19 @build
-  Scenario: Portable semantic operations generate deterministic Lean 4.32.1 definitions that elaborate and replay with exact declared computational axiom policies.
+  Scenario: Portable semantic operations generate deterministic Lean 4.32.2 definitions that elaborate and replay with exact declared computational axiom policies.
     Given the committed portable semantic-module fixture
     When LexLean builds and verifies it on the pinned toolchain
     Then the generated runtime and module elaborate and replay
@@ -162,10 +163,10 @@ Feature: semantic-ir
   Scenario: Language 1.2 semantic modules use the versioned module and snapshot schemas and accept the typed nonrecursive let term, which language 1.1 rejects before either backend runs.
     Given the committed language-1.2 example whose definition and theorem statement use the let term
     When it is checked, snapshotted, rendered, and verified, and copies are changed to language 1.1 or to the other module discriminator
-    Then the 1.2 snapshot uses lexlean/semantic-snapshot/2 and validates against the v2 module and snapshot schemas
+    Then the 1.2 snapshot uses lexlean/semantic-snapshot/4 and validates against the v2 module and snapshot schemas
     And the generated Lean contains the fixed let lowering and verifies with real Lean
     And the language-1.1 copy and a /2 module under 1.1 fail with LLT4001, and a /1 module under 1.2 is the data form, which fails with LLP2003, before any build root exists
-    And a mistyped, shadowing, or self-referential let binder is rejected and the 1.1 snapshot keeps lexlean/semantic-snapshot/1
+    And a mistyped, shadowing, or self-referential let binder is rejected and the 1.1 snapshot keeps lexlean/semantic-snapshot/3
 
   @SM-24 @build
   Scenario: Language 1.2 product types, pairs, projections, and product matches are typed, snapshotted under the v2 schemas, and give identical semantic IDs from distinct roots.
@@ -263,14 +264,14 @@ Feature: semantic-ir
     And each planted project is refused naming the misuse
 
   @SM-37 @build
-  Scenario: A language-1.2 theorem may be proved by `nested_induction`, an induction over a nested inductive type of the document, one that holds a member of itself under `List`, `Option`, `Result`, or a product and is in no mutual group: the proof names a parameter of the theorem, states one proposition for each auxiliary member of the type's recursive family in the order the pinned Lean's recursor takes them, and gives a branch for every constructor of the type and of each auxiliary member, each binding the constructor's fields followed by one hypothesis for each field that is a member of the family, in field order; the backend lowers it to `induction` over the recursor the pinned Lean generates for the type, with the propositions as its auxiliary motives and the goals taken in the order of its minor premises, so that a theorem over every value of a type with a constructor that holds a `List` of the type verifies under the pinned Lean 4.32.1 with exactly the axioms `propext` and `Quot.sound`, the set its build observes; the schema, the linker, the notation, the formatter, and the canonical LaTeX accept it, and a use in language 1.1, a local whose type is not a nested inductive of the document or lies in a mutual group, an auxiliary member that is missing, repeated, or out of order, a missing or repeated branch, a branch with the wrong number of binders, a proposition that is not well typed, and an `induction` proof on a nested type are each refused as LLT4001.
+  Scenario: A language-1.2 theorem may be proved by `nested_induction`, an induction over a nested inductive type of the document, one that holds a member of itself under `List`, `Option`, `Result`, or a product and is in no mutual group: the proof names a parameter of the theorem, states one proposition for each auxiliary member of the type's recursive family in the order the pinned Lean's recursor takes them, and gives a branch for every constructor of the type and of each auxiliary member, each binding the constructor's fields followed by one hypothesis for each field that is a member of the family, in field order; the backend lowers it to `induction` over the recursor the pinned Lean generates for the type, with the propositions as its auxiliary motives and the goals taken in the order of its minor premises, so that a theorem over every value of a type with a constructor that holds a `List` of the type verifies under the pinned Lean 4.32.2 with exactly the axioms `propext` and `Quot.sound`, the set its build observes; the schema, the linker, the notation, the formatter, and the canonical LaTeX accept it, and a use in language 1.1, a local whose type is not a nested inductive of the document or lies in a mutual group, an auxiliary member that is missing, repeated, or out of order, a missing or repeated branch, a branch with the wrong number of binders, a proposition that is not well typed, and an `induction` proof on a nested type are each refused as LLT4001.
     Given a language-1.2 project whose type holds a `List` of itself and a `List` of pairs that end in itself, whose mutual definition groups range over its recursive family, and whose theorem over every value of the type is proved by `nested_induction`, and the planted projects that misuse the form
     When the project is linked, built, and verified by the pinned Lean, its formatted source and its LaTeX are read back, and each planted project is linked
     Then the generated Lean induces over the recursor the pinned Lean generates for the type, with the goals in the order of its minor premises, and the theorem verifies with exactly the axioms `propext` and `Quot.sound` and the formatter writes the proof unchanged
     And each planted project is refused as LLT4001 naming the misuse, and no backend output is written
 
   @SM-38 @build
-  Scenario: A language-1.2 build publishes, for every semantic module, a declaration ID for each declaration and a statement ID for each theorem: the declaration ID is a framed SHA-256 of the declaration's canonical JSON and of the declaration IDs of the project declarations it references, with declarations that reference one another hashed as one group, and the statement ID omits the theorem's proof; changing one literal of one definition changes the declaration IDs of exactly that definition and of the declarations that reach it by reference, changing a theorem's proof alone leaves its statement ID unchanged, adding or reordering independent declarations changes no ID, the IDs equal their recomputation from the specified framed inputs, the file validates against `api/schemas/declarations.schema.json`, and a language-1.0 or 1.1 build publishes none.
+  Scenario: A language-1.2 build publishes, for every semantic module, a declaration ID for each declaration and a statement ID for each theorem: the declaration ID is a framed κ-label of the declaration's canonical JSON and of the declaration IDs of the project declarations it references, with declarations that reference one another hashed as one group, and the statement ID omits the theorem's proof; changing one literal of one definition changes the declaration IDs of exactly that definition and of the declarations that reach it by reference, changing a theorem's proof alone leaves its statement ID unchanged, adding or reordering independent declarations changes no ID, the IDs equal their recomputation from the specified framed inputs, the file validates against `api/schemas/declarations.schema.json`, and a language-1.0 or 1.1 build publishes none.
     Given a language-1.2 project whose definitions reference one another, with a mutual pair of inductive types, a definition nothing references, and a theorem over one definition
     When the project is built, its declarations file is read, and copies are built with one literal changed, with the theorem's proof changed, and with a declaration added and the declarations reordered
     Then the IDs equal their recomputation from the framed inputs, the file validates against its schema, and exactly the changed definition and the declarations that reach it change ID
@@ -284,11 +285,23 @@ Feature: semantic-ir
     And the definitions and the theorems verify with exactly the axioms their policies state, and the false equation is rejected by Lean
     And each planted project is refused naming the misuse
 
-  @SM-43 @build
-  Scenario: Language-1.2 decimal formatting verifies with no axioms at fixed widths and exactly propext at Int, while decimal parsing preserves canonical spelling and range refusals.
-    Given a language-1.2 notation project with fixed-width formatters and callers with no axioms member, an Int formatter and caller with exactly propext, and decimal parsers with their existing exact policy
-    When the project is built and verified, its actual per-declaration policies are read, and native runtime observations and eligible certified realizations exercise every numeric boundary and parsing input
-    Then every formatter and caller observes exactly its stated policy and every boundary formats to its canonical decimal string
-    And canonical parses succeed while noncanonical spelling and out-of-range values are refused
-    And an Int formatter with an empty policy is refused with LLV7005
-    And a changed expected boundary output is detected and a valid false-output lowering is refused by the checked preservation path
+  @SM-44 @build
+  Scenario: A language-1.2 theorem may be proved by `evaluation`, an equality checked by the kernel alone: the proof carries no argument, the backend lowers it to `MVarId.refl` with `check := false` run as a finishing tactic, so the elaborator's unifier never compares the two sides, and the module imports as `meta` exactly the two Lean modules that tactic needs; a true equation verifies with exactly the axioms its policy states, a false one and a policy that states more axioms are refused at verification by the pinned Lean, the schema, the linker, the notation, the Lean backend, and the formatter accept it, and a use in language 1.1 is refused.
+    Given a language-1.2 project whose closed theorem is an equation between an evaluation and its value, proved by `evaluation`, and the planted projects that state a false equation, a wider axiom policy, or language 1.1
+    When the project is linked, formatted and read back through the notation, built, and verified by the pinned Lean, and each planted project is linked and verified
+    Then the theorem verifies with exactly the axioms its policy states, the formatter writes the proof unchanged, and the generated Lean states the fixed lowering and its two meta imports
+    And the false equation fails with LLV7002, the wider policy with LLV7005, and the language-1.1 project with LLT4001 naming the evaluation proof
+
+  @SM-45 @build
+  Scenario: In language 1.2, to_int also takes a Nat operand to the Int it denotes, and checked_convert also takes a Nat operand to Option of any fixed-width integer type, some of the value exactly when it lies within the target type's range and none otherwise, a range check on the mathematical value and never a reinterpretation of bits; generated Lean states the first as Int.ofNat and the second as the runtime's checked conversion of that Int, with no new runtime declaration, so the kernel decides each at zero, at every width's greatest value and the value after it, and at a Nat far beyond 64 bits, under an exact axiom policy; every conversion from another source is unchanged, a checked_convert of a Nat whose result is not Option of a fixed-width type, a wrong argument count, and a use of either Nat form in language 1.1 are refused as LLT4001, and a production root that applies either Nat form is refused as LLT4005.
+    Given a language-1.2 project of closed theorems converting Nat literals at zero, at every fixed-width type's greatest value and the value after it, and at 2^100, and the planted projects that target Option Nat or Option Int, return a result that is not an Option, pass two operands, use language 1.1, or declare a production root over either Nat form
+    When the project is linked, rendered, built, and verified by the pinned Lean, and each planted project is linked
+    Then each theorem verifies with exactly the axioms its policy states, the generated Lean names Int.ofNat and LexLeanRuntime.checkedConvert and the runtime gains no declaration, and the fixed-width conversions of the coverage example are elaborated as before
+    And the malformed and language-1.1 projects fail with LLT4001 and the production roots with LLT4005 naming primitive.to_int
+
+  @SM-39 @build
+  Scenario: Language 1.2 has arrays of one fixed-width integer type: the type lowers to the pinned Lean's `Array`, `length` and `index` apply to an array, and the primitives `array_from_list`, `array_to_list`, and `array_set` convert a list to an array, an array to the list of its elements, and replace one element, leaving the array as it is when the offset is at or past its length; the runtime module `LexLeanRuntime.Arrays` states the two instances, the three primitives, and the laws that relate an array to its list as LexLean source, every row within `propext`, and a `law` proof applies a registered array law and imports the module that states it; the committed arrays example proves, for all arrays, that an int8 dot product computed by index equals its list definition and that an in-place rectification keeps the length, and verifies with exactly the axioms its policies state; a use in language 1.1, an element type that is not a fixed-width integer, an ill-typed primitive, and a pattern match on an array are each refused as LLT4001, a production root whose closure reaches an array is refused as LLT4005, and Lean refuses a loop that skips an element with LLV7002.
+    Given the shipped runtime and the committed arrays example, whose dot product and rectification loops read and write arrays by index
+    When the runtime is built, the example is rendered and verified, copies give an array a natural-number element, write an element of another type, match on an array, declare a production root over an array, a language-1.1 module names the type, and a copy makes the loop skip an element
+    Then the arrays module is a native core module importing only Init and the portable module with every row within propext, the generated Lean names the pinned Lean's Array and the arrays module, and every theorem of the example verifies with exactly its stated axioms
+    And the malformed copies and the language-1.1 use fail with LLT4001, the production root fails with LLT4005, and the skipping loop fails verification with LLV7002

@@ -101,6 +101,16 @@ fn conformance_rp_19() {
 }
 
 #[test]
+fn conformance_rp_20() {
+    repo_conformance::cases::run("RP-20");
+}
+
+#[test]
+fn conformance_rp_21() {
+    repo_conformance::cases::run("RP-21");
+}
+
+#[test]
 fn conformance_cf_01() {
     repo_conformance::cases::run("CF-01");
 }
@@ -621,6 +631,21 @@ fn conformance_sm_42() {
 }
 
 #[test]
+fn conformance_sm_44() {
+    repo_conformance::cases::run("SM-44");
+}
+
+#[test]
+fn conformance_sm_45() {
+    repo_conformance::cases::run("SM-45");
+}
+
+#[test]
+fn conformance_sm_39() {
+    repo_conformance::cases::run("SM-39");
+}
+
+#[test]
 fn conformance_sm_32() {
     repo_conformance::cases::run("SM-32");
 }
@@ -846,6 +871,16 @@ fn conformance_pf_27() {
 }
 
 #[test]
+fn conformance_pf_26() {
+    repo_conformance::cases::run("PF-26");
+}
+
+#[test]
+fn conformance_pf_29() {
+    repo_conformance::cases::run("PF-29");
+}
+
+#[test]
 fn conformance_pf_28() {
     repo_conformance::cases::run("PF-28");
 }
@@ -1038,6 +1073,16 @@ fn conformance_ar_13() {
 #[test]
 fn conformance_ar_14() {
     repo_conformance::cases::run("AR-14");
+}
+
+#[test]
+fn conformance_ar_15() {
+    repo_conformance::cases::run("AR-15");
+}
+
+#[test]
+fn conformance_ar_16() {
+    repo_conformance::cases::run("AR-16");
 }
 
 #[test]
@@ -1273,6 +1318,91 @@ fn conformance_cl_23() {
 #[test]
 fn conformance_cl_24() {
     repo_conformance::cases::run("CL-24");
+}
+
+#[test]
+fn conformance_cl_25() {
+    repo_conformance::cases::run("CL-25");
+}
+
+#[test]
+fn conformance_cl_26() {
+    repo_conformance::cases::run("CL-26");
+}
+
+#[test]
+fn conformance_cl_27() {
+    repo_conformance::cases::run("CL-27");
+}
+
+#[test]
+fn conformance_cl_28() {
+    repo_conformance::cases::run("CL-28");
+}
+
+#[test]
+fn conformance_cl_29() {
+    repo_conformance::cases::run("CL-29");
+}
+
+#[test]
+fn conformance_cl_30() {
+    repo_conformance::cases::run("CL-30");
+}
+
+#[test]
+fn conformance_cl_31() {
+    repo_conformance::cases::run("CL-31");
+}
+
+#[test]
+fn conformance_cl_32() {
+    repo_conformance::cases::run("CL-32");
+}
+
+#[test]
+fn conformance_cl_33() {
+    repo_conformance::cases::run("CL-33");
+}
+
+#[test]
+fn conformance_cl_34() {
+    repo_conformance::cases::run("CL-34");
+}
+
+#[test]
+fn conformance_cl_35() {
+    repo_conformance::cases::run("CL-35");
+}
+
+#[test]
+fn conformance_cl_36() {
+    repo_conformance::cases::run("CL-36");
+}
+
+#[test]
+fn conformance_cl_37() {
+    repo_conformance::cases::run("CL-37");
+}
+
+#[test]
+fn conformance_cl_38() {
+    repo_conformance::cases::run("CL-38");
+}
+
+#[test]
+fn conformance_cl_39() {
+    repo_conformance::cases::run("CL-39");
+}
+
+#[test]
+fn conformance_cl_40() {
+    repo_conformance::cases::run("CL-40");
+}
+
+#[test]
+fn conformance_cl_48() {
+    repo_conformance::cases::run("CL-48");
 }
 
 #[test]
@@ -1866,6 +1996,11 @@ fn conformance_sp_33() {
 }
 
 #[test]
+fn conformance_sp_34() {
+    repo_conformance::cases::run("SP-34");
+}
+
+#[test]
 fn conformance_md_01() {
     repo_conformance::cases::run("MD-01");
 }
@@ -2231,6 +2366,11 @@ fn conformance_au_14() {
 }
 
 #[test]
+fn conformance_au_15() {
+    repo_conformance::cases::run("AU-15");
+}
+
+#[test]
 fn conformance_rt_01() {
     repo_conformance::cases::run("RT-01");
 }
@@ -2321,6 +2461,16 @@ fn conformance_ka_06() {
 }
 
 #[test]
+fn conformance_ka_07() {
+    repo_conformance::cases::run("KA-07");
+}
+
+#[test]
+fn conformance_ka_08() {
+    repo_conformance::cases::run("KA-08");
+}
+
+#[test]
 fn conformance_sl_09() {
     repo_conformance::cases::run("SL-09");
 }
@@ -2343,6 +2493,11 @@ fn conformance_sl_13() {
 #[test]
 fn conformance_sl_14() {
     repo_conformance::cases::run("SL-14");
+}
+
+#[test]
+fn conformance_sl_15() {
+    repo_conformance::cases::run("SL-15");
 }
 
 #[test]
@@ -2501,6 +2656,81 @@ fn conformance_bs_34() {
 }
 
 #[test]
+fn conformance_bs_35() {
+    repo_conformance::cases::run("BS-35");
+}
+
+#[test]
+fn conformance_bs_36() {
+    repo_conformance::cases::run("BS-36");
+}
+
+#[test]
+fn conformance_bs_37() {
+    repo_conformance::cases::run("BS-37");
+}
+
+#[test]
+fn conformance_bs_38() {
+    repo_conformance::cases::run("BS-38");
+}
+
+#[test]
+fn conformance_bs_39() {
+    repo_conformance::cases::run("BS-39");
+}
+
+#[test]
+fn conformance_bs_40() {
+    repo_conformance::cases::run("BS-40");
+}
+
+#[test]
+fn conformance_bs_42() {
+    repo_conformance::cases::run("BS-42");
+}
+
+#[test]
+fn conformance_bs_43() {
+    repo_conformance::cases::run("BS-43");
+}
+
+#[test]
+fn conformance_bs_50() {
+    repo_conformance::cases::run("BS-50");
+}
+
+#[test]
+fn conformance_bs_51() {
+    repo_conformance::cases::run("BS-51");
+}
+
+#[test]
+fn conformance_bs_52() {
+    repo_conformance::cases::run("BS-52");
+}
+
+#[test]
+fn conformance_bs_53() {
+    repo_conformance::cases::run("BS-53");
+}
+
+#[test]
+fn conformance_bs_54() {
+    repo_conformance::cases::run("BS-54");
+}
+
+#[test]
+fn conformance_bs_55() {
+    repo_conformance::cases::run("BS-55");
+}
+
+#[test]
+fn conformance_bs_74() {
+    repo_conformance::cases::run("BS-74");
+}
+
+#[test]
 fn conformance_pk_01() {
     repo_conformance::cases::run("PK-01");
 }
@@ -2616,6 +2846,46 @@ fn conformance_sl_12() {
 }
 
 #[test]
-fn conformance_sm_43() {
-    repo_conformance::cases::run("SM-43");
+fn conformance_pd_11() {
+    repo_conformance::cases::run("PD-11");
+}
+
+#[test]
+fn conformance_cl_41() {
+    repo_conformance::cases::run("CL-41");
+}
+
+#[test]
+fn conformance_ic_01() {
+    repo_conformance::cases::run("IC-01");
+}
+
+#[test]
+fn conformance_ic_02() {
+    repo_conformance::cases::run("IC-02");
+}
+
+#[test]
+fn conformance_ic_03() {
+    repo_conformance::cases::run("IC-03");
+}
+
+#[test]
+fn conformance_ic_04() {
+    repo_conformance::cases::run("IC-04");
+}
+
+#[test]
+fn conformance_pd_16() {
+    repo_conformance::cases::run("PD-16");
+}
+
+#[test]
+fn conformance_cl_56() {
+    repo_conformance::cases::run("CL-56");
+}
+
+#[test]
+fn conformance_cl_57() {
+    repo_conformance::cases::run("CL-57");
 }

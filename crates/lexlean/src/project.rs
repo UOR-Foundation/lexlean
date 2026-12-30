@@ -81,6 +81,27 @@ fn security(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(code!("LLS8001"), message)
 }
 
+/// What makes two paths one file (§25.1), compared by equality.
+#[cfg(not(target_os = "wasi"))]
+type FileIdentity = same_file::Handle;
+
+#[cfg(not(target_os = "wasi"))]
+fn file_identity(path: &Utf8Path) -> std::io::Result<FileIdentity> {
+    same_file::Handle::from_path(path.as_std_path())
+}
+
+/// `same-file` has no WASI implementation and refuses every path there, but
+/// WASI reports a device and an inode, which is what `same-file` compares on
+/// unix; so a host that links two names to one file is still refused.
+#[cfg(target_os = "wasi")]
+type FileIdentity = (u64, u64);
+
+#[cfg(target_os = "wasi")]
+fn file_identity(path: &Utf8Path) -> std::io::Result<FileIdentity> {
+    let stat = rustix::fs::stat(path.as_std_path())?;
+    Ok((stat.st_dev, stat.st_ino))
+}
+
 /// A non-UTF-8 path is outside language 1.0 and an environment failure
 /// (§8.3), never a security violation.
 pub fn non_utf8_path(path: &std::path::Path) -> Diagnostic {
@@ -106,7 +127,7 @@ pub fn discover(start: &Utf8Path) -> Result<Utf8PathBuf, LexLeanError> {
     let mut depth = 0usize;
     while let Some(directory) = current {
         let candidate = directory.join("lexlean.toml");
-        if let Ok(metadata) = std::fs::symlink_metadata(&candidate) {
+        if let Ok(metadata) = crate::observe::symlink_metadata(&candidate) {
             if metadata.file_type().is_symlink() {
                 // Named relative to the working directory, never absolutely
                 // (§20.6, §23.7).
@@ -178,7 +199,7 @@ impl Project {
         } else {
             config_path.to_string()
         };
-        let metadata = std::fs::symlink_metadata(config_path).map_err(|io_error| {
+        let metadata = crate::observe::symlink_metadata(config_path).map_err(|io_error| {
             LexLeanError::from_diagnostic(Diagnostic::new(
                 code!("LLC0101"),
                 format!("{shown}: {io_error}"),
@@ -212,7 +233,7 @@ impl Project {
         })?;
         let root = utf8_path(&root_std).map_err(LexLeanError::from_diagnostic)?;
         let config_name = config_path.file_name().unwrap_or("lexlean.toml").to_owned();
-        let config_bytes = std::fs::read(config_path).map_err(|io_error| {
+        let config_bytes = crate::observe::read(config_path).map_err(|io_error| {
             LexLeanError::from_diagnostic(Diagnostic::new(
                 code!("LLC0101"),
                 format!("{shown}: {io_error}"),
@@ -307,7 +328,7 @@ impl Project {
                 walked.push('/');
             }
             walked.push_str(segment);
-            match std::fs::symlink_metadata(&current) {
+            match crate::observe::symlink_metadata(&current) {
                 Ok(metadata) => {
                     if metadata.file_type().is_symlink() {
                         return Err(security(format!(
@@ -329,7 +350,7 @@ impl Project {
                 Err(io_error) => return Err(security(format!("`{walked}`: {io_error}"))),
             }
         }
-        let metadata = std::fs::symlink_metadata(&current)
+        let metadata = crate::observe::symlink_metadata(&current)
             .map_err(|io_error| security(format!("`{relative}`: {io_error}")))?;
         match expect {
             Expect::File if !metadata.is_file() => {
@@ -361,7 +382,7 @@ impl Project {
     ) -> Result<Utf8PathBuf, Diagnostic> {
         if crate::config::is_project_relative(relative) {
             let candidate = self.root.join(relative);
-            if std::fs::symlink_metadata(candidate.as_std_path())
+            if crate::observe::symlink_metadata(candidate.as_std_path())
                 .is_err_and(|io_error| io_error.kind() == std::io::ErrorKind::NotFound)
             {
                 return Err(missing());
@@ -420,9 +441,12 @@ impl Project {
     /// are rejected; duplicate logical modules and case-fold collisions are
     /// errors (§23.3, §25.1).
     pub fn all_modules(&self) -> Result<BTreeMap<String, String>, Vec<Diagnostic>> {
+        // An answer of `serve` that walks the source roots depends on what
+        // the walk finds (§23.4).
+        crate::observe::walking(self.root.as_std_path());
         let mut diagnostics = Vec::new();
         let mut modules: BTreeMap<String, String> = BTreeMap::new();
-        let mut identities: Vec<(same_file::Handle, String)> = Vec::new();
+        let mut identities: Vec<(FileIdentity, String)> = Vec::new();
         for root in &self.config.source_roots {
             let absolute_root = match self.confined(root, Expect::Creatable) {
                 Ok(absolute) => absolute,
@@ -434,7 +458,7 @@ impl Project {
             // A configured source root that does not exist is a broken
             // configuration, not an empty one (§10.1: source roots are
             // project-relative directories).
-            match std::fs::symlink_metadata(absolute_root.as_std_path()) {
+            match crate::observe::symlink_metadata(absolute_root.as_std_path()) {
                 Ok(metadata) if metadata.is_dir() => {}
                 Ok(_) => {
                     diagnostics.push(Diagnostic::new(
@@ -483,8 +507,9 @@ impl Project {
                 if !path.as_str().ends_with(".lex.tex") {
                     continue;
                 }
+                crate::observe::listed(path.as_std_path());
                 let relative = self.display(&path);
-                match same_file::Handle::from_path(path.as_std_path()) {
+                match file_identity(&path) {
                     Ok(handle) => {
                         if let Some((_, existing)) = identities
                             .iter()

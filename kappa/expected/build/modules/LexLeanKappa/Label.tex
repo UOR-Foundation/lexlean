@@ -42,7 +42,7 @@
 \noindent Closure 1: binds \texttt{(position)}, captures \texttt{(subject)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Nat}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (if lowerHexAt (subject) (position) then Option.some ((position + 1)) else Option.none))) ((LexLeanRuntime.length (subject) : Nat)) (<U+00AB>from<U+00BB>) : (Prod (Nat) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (if lowerHexAt (subject) (position) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) ((LexLeanRuntime.length (subject) : Nat)) (<U+00AB>from<U+00BB>) : (Prod (Nat) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{isLabel}}
 \noindent Kind: \texttt{definition}.\par
@@ -65,7 +65,7 @@
 \noindent Closure 1: binds \texttt{(position)}, captures \texttt{(subject)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Nat}.\par
-\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (if kindByteAt (subject) (position) then Option.some ((position + 1)) else Option.none))) ((LexLeanRuntime.length (subject) : Nat)) (0) : (Prod (Nat) (Bool)))).1}.\par
+\noindent Definition: \texttt{((LexLeanCollections.iterateUntil ((fun (position : Nat) => (if kindByteAt (subject) (position) then (Option.some ((position + 1)) : Option (Nat)) else (Option.none : Option (Nat))))) ((LexLeanRuntime.length (subject) : Nat)) (0) : (Prod (Nat) (Bool)))).1}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{isKind}}
 \noindent Kind: \texttt{definition}.\par
@@ -79,7 +79,7 @@
 \noindent Parameters: \texttt{(kind : ByteArray) (canonical : ByteArray)}.\par
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Type: \texttt{Option (Handle)}.\par
-\noindent Definition: \texttt{(if isKind (kind) then Option.some ((\{ kind := kind, label := kappaLabel (canonical) \} : Handle)) else Option.none)}.\par
+\noindent Definition: \texttt{(if isKind (kind) then (Option.some ((\{ kind := kind, label := kappaLabel (canonical) \} : Handle)) : Option (Handle)) else (Option.none : Option (Handle)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \subsection*{\texttt{handleWire}}
 \noindent Kind: \texttt{definition}.\par
@@ -87,6 +87,6 @@
 \noindent Execution: executable, non-escaping closures only.\par
 \noindent Production root for targets \texttt{rust-std}; admitted effects: \texttt{allocation, overflow}.\par
 \noindent Type: \texttt{Option (ByteArray)}.\par
-\noindent Definition: \texttt{(match handleOf (kind) (canonical) with | Option.some handle => Option.some ((LexLeanRuntime.append ((handle).kind) ((LexLeanRuntime.append (text ("@")) ((handle).label) : ByteArray)) : ByteArray)) | Option.none => Option.none)}.\par
+\noindent Definition: \texttt{(match handleOf (kind) (canonical) with | Option.some handle => (Option.some ((LexLeanRuntime.append ((handle).kind) ((LexLeanRuntime.append (text ("@")) ((handle).label) : ByteArray)) : ByteArray)) : Option (ByteArray)) | Option.none => (Option.none : Option (ByteArray)))}.\par
 \noindent Axiom policy: \texttt{exact [Quot.sound, propext]}.\par
 \end{document}

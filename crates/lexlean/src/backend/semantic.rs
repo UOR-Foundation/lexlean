@@ -41,6 +41,8 @@ struct Render<'a> {
     /// §17.12: in a well-founded definition, each `if` (by node address)
     /// lowers to a dependent match binding its numbered hypothesis.
     hypotheses: std::collections::BTreeMap<usize, usize>,
+    /// Statement-exact decrease proof applied at the recursive call site.
+    decrease_proofs: std::collections::BTreeMap<usize, (usize, String)>,
     /// Whether this renders the canonical document, which names a map and
     /// a set by their own type constructors rather than by the list
     /// encoding Lean receives (§17.12).
@@ -104,6 +106,60 @@ pub(crate) fn string_literal(value: &str) -> String {
     output
 }
 
+/// The type a constructor applied to `type_arguments` makes, as the checker
+/// gives it (`constructor_signature`): `Option`, `Result` and `List` among the
+/// built-ins, and otherwise its owner applied to them. None when it takes no
+/// type arguments, since Lean then has nothing to infer.
+fn constructed_type(
+    constructor: &MemberRef,
+    type_arguments: &[SemanticType],
+) -> Option<SemanticType> {
+    if type_arguments.is_empty() {
+        return None;
+    }
+    let (owner, _) = constructor.name.rsplit_once('.')?;
+    if constructor.module.is_none() {
+        match (owner, type_arguments) {
+            ("Option", [value]) => {
+                return Some(SemanticType::Option {
+                    value: Box::new(value.clone()),
+                })
+            }
+            ("Result", [ok, error]) => {
+                return Some(SemanticType::Result {
+                    ok: Box::new(ok.clone()),
+                    error: Box::new(error.clone()),
+                })
+            }
+            ("List", [element]) => {
+                return Some(SemanticType::List {
+                    element: Box::new(element.clone()),
+                })
+            }
+            _ => {}
+        }
+    }
+    Some(SemanticType::Named {
+        member: MemberRef {
+            module: constructor.module.clone(),
+            name: owner.to_owned(),
+        },
+        arguments: type_arguments.to_vec(),
+    })
+}
+
+/// A name bound by `let`, as written there. `rec` is no token of the
+/// toolchain (`lean_tokens`), so Lean reads it as an identifier anywhere else,
+/// but right after `let` it is the keyword of `let rec`; in guillemets it is
+/// the name in that place too.
+pub(crate) fn let_bound(spelled: String) -> String {
+    if spelled == "rec" {
+        "«rec»".to_owned()
+    } else {
+        spelled
+    }
+}
+
 /// The Lean spelling of a binder: its identifier when its scope mentions
 /// it, otherwise `_name`, which the unused-variable linter exempts.
 fn bound_name(name: &str, used: bool) -> String {
@@ -125,7 +181,10 @@ fn proof_uses(proof: &SemanticProof, local: &str) -> bool {
         })
     };
     match proof {
-        SemanticProof::Reflexivity | SemanticProof::Decide | SemanticProof::Congruence => false,
+        SemanticProof::Reflexivity
+        | SemanticProof::Evaluation
+        | SemanticProof::Decide
+        | SemanticProof::Congruence => false,
         // The lowered request lists every field of the theorem's one parameter.
         SemanticProof::RegionCheck => true,
         SemanticProof::LinearArithmetic { definitions }
@@ -180,6 +239,14 @@ fn proof_uses(proof: &SemanticProof, local: &str) -> bool {
         }
     }
 }
+
+/// Lean's structural recursion search tries no candidate argument once more
+/// than this many are possible (`maxCombinationSize` of
+/// `Lean.Elab.PreDefinition.Structural.FindRecArg`) and then compiles the
+/// definition by well-founded recursion, which reduction cannot unfold. Every
+/// candidate is a parameter, so a definition with at most this many
+/// parameters is never refused by that limit.
+const LEAN_STRUCTURAL_CANDIDATES: usize = 10;
 
 /// Whether a parameter before the recursive argument is matched in `body`.
 /// With no stated argument, Lean recurses on the first parameter every
@@ -401,9 +468,10 @@ fn reflected_iff(fields: &[SemanticReflectionField]) -> String {
 
 /// How a primitive is spelled in generated Lean.
 enum Spelling {
-    /// A widening conversion, printed bare: linking elaborates every one
-    /// before Lean is rendered (§17.12), and the canonical document states the
-    /// conversion itself, by a name no Lean runtime declares.
+    /// A widening conversion, printed bare: linking elaborates every
+    /// fixed-width one before Lean is rendered (§17.12), and the canonical
+    /// document states the conversion itself, by a name no Lean runtime
+    /// declares.
     Widening(&'static str),
     /// A function of `LexLeanRuntime`, and for a checked operation the
     /// specialization that replaces it when the result is an `Option Int64`.
@@ -413,6 +481,8 @@ enum Spelling {
     },
     /// A function of `LexLeanCollections`.
     Collection(&'static str),
+    /// A function of `LexLeanArrays` (§17.12, *Arrays*).
+    Array(&'static str),
 }
 
 /// The spelling of every primitive, named one by one so that a primitive
@@ -566,6 +636,9 @@ fn spelling(operation: SemanticPrimitive) -> Spelling {
         SemanticPrimitive::GraphReachable => Spelling::Collection("graphReachable"),
         SemanticPrimitive::GraphTopological => Spelling::Collection("graphTopological"),
         SemanticPrimitive::LessThan => Spelling::Collection("lessThan"),
+        SemanticPrimitive::ArrayFromList => Spelling::Array("fromList"),
+        SemanticPrimitive::ArrayToList => Spelling::Array("toList"),
+        SemanticPrimitive::ArraySet => Spelling::Array("set"),
     }
 }
 
@@ -664,6 +737,14 @@ impl Render<'_> {
             // §17.12 (reasoning): likewise for a reasoning failure.
             SemanticType::ReasoningFailure if self.document => "ReasoningFailure".to_owned(),
             SemanticType::ReasoningFailure => "(Prod Bool Bool)".to_owned(),
+            // §17.12 (arrays): Lean's own array, whose value is the list of
+            // its elements and whose runtime indexes in constant time. The
+            // document names it plainly; Lean names it from the root, so that
+            // a document type called `Array` stays legal and captures nothing.
+            SemanticType::Array { element } if self.document => {
+                format!("Array ({})", self.ty(element))
+            }
+            SemanticType::Array { element } => format!("_root_.Array ({})", self.ty(element)),
         }
     }
 
@@ -806,6 +887,7 @@ impl Render<'_> {
             prefix: self.prefix,
             lean_imports: self.lean_imports,
             hypotheses: std::collections::BTreeMap::new(),
+            decrease_proofs: std::collections::BTreeMap::new(),
             document: false,
             qualify: Some(module),
             injective: self.injective,
@@ -934,10 +1016,24 @@ impl Render<'_> {
                 Spelling::Runtime { name, .. } => {
                     (format!("LexLeanRuntime.{name}"), self.ty(result))
                 }
+                // Linking elaborates every fixed-width widening, so the only
+                // one generated Lean meets is `to_int` of a `Nat` (§17.12,
+                // `SM-45`), the core constructor; should a fixed-width one
+                // ever reach here, `Int.ofNat` of it fails to elaborate rather
+                // than mean something else.
+                Spelling::Widening("toInt") if !self.document => {
+                    ("Int.ofNat".to_owned(), self.ty(result))
+                }
                 Spelling::Widening(name) => (name.to_owned(), self.ty(result)),
                 Spelling::Collection(name) => {
                     (format!("LexLeanCollections.{name}"), self.ty(result))
                 }
+                // Rooted, so that no declaration of the document can capture the
+                // namespace and no document name had to be reserved for it.
+                Spelling::Array(name) if self.document => {
+                    (format!("LexLeanArrays.{name}"), self.ty(result))
+                }
+                Spelling::Array(name) => (format!("_root_.LexLeanArrays.{name}"), self.ty(result)),
             }
         };
         let mut out = format!("({head}");
@@ -1042,7 +1138,7 @@ impl Render<'_> {
             }
             SemanticTerm::Constructor {
                 constructor,
-                type_arguments: _,
+                type_arguments,
                 arguments,
             } => {
                 if let (false, Some(pattern)) = (self.document, violation_pattern(constructor)) {
@@ -1054,7 +1150,12 @@ impl Render<'_> {
                     out.push_str(&self.term(argument));
                     out.push(')');
                 }
-                out
+                // Lean infers a constructor's type arguments from where the value goes; where nothing says (the
+                // scrutinee of a `match`), it cannot, so the type the source states is written with the value.
+                match constructed_type(constructor, type_arguments) {
+                    Some(ty) => format!("({out} : {})", self.ty(&ty)),
+                    None => out,
+                }
             }
             SemanticTerm::InstanceValue { resolved, .. } => self.member(resolved),
             SemanticTerm::Project { value, field } => {
@@ -1076,7 +1177,15 @@ impl Render<'_> {
                     out.push_str(&self.term(argument));
                     out.push(')');
                 }
-                out
+                match self
+                    .decrease_proofs
+                    .get(&(std::ptr::from_ref(term) as usize))
+                {
+                    Some((index, proof)) => {
+                        format!("(have __decreaseEvidence{index} := {proof}; {out})")
+                    }
+                    None => out,
+                }
             }
             SemanticTerm::If {
                 condition,
@@ -1149,7 +1258,7 @@ impl Render<'_> {
                 body,
             } => format!(
                 "(let {} : {} := {}; {})",
-                bound_name(&binder.name, term_uses(body, &binder.name)),
+                let_bound(bound_name(&binder.name, term_uses(body, &binder.name))),
                 self.ty(&binder.r#type),
                 self.term(value),
                 self.term(body)
@@ -1301,6 +1410,11 @@ impl Render<'_> {
         let pad = "  ".repeat(indent);
         Ok(match proof {
             SemanticProof::Reflexivity => format!("{pad}rfl\n"),
+            // The goal is closed by `Eq.refl` of its left side without the
+            // unifier's check; the kernel checks it when the theorem is added.
+            SemanticProof::Evaluation => format!(
+                "{pad}run_tac _root_.Lean.Elab.Tactic.liftMetaFinishingTactic fun llGoal => _root_.Lean.MVarId.refl llGoal (check := false)\n"
+            ),
             // The kernel evaluator shares reductions of nested data. The
             // metaprogram evaluator can exhaust memory on ordinary closed
             // parser traces; both still produce kernel-checked proof terms.
@@ -1336,7 +1450,16 @@ impl Render<'_> {
                 };
                 let rules = hypotheses
                     .into_iter()
-                    .chain(definitions.iter().map(|member| self.member(member)))
+                    .chain(definitions.iter().map(|member| {
+                        // Linking admits a registered law by its Lean name;
+                        // no document member has a dotted name.
+                        member
+                            .module
+                            .is_none()
+                            .then(|| crate::ir::semantic::laws::law_by_lean(&member.name))
+                            .flatten()
+                            .map_or_else(|| self.member(member), law_lean_name)
+                    }))
                     .collect::<Vec<_>>()
                     .join(", ");
                 format!("{intro}{pad}simp only [{rules}]\n")
@@ -1515,7 +1638,7 @@ impl Render<'_> {
                 // Linking resolved the law; a law it did not resolve never
                 // reaches the backend.
                 let lean = crate::ir::semantic::laws::law(name)
-                    .map_or_else(|_| identifier(name), |law| law.lean.clone());
+                    .map_or_else(|_| identifier(name), law_lean_name);
                 let arguments = type_arguments
                     .iter()
                     .map(|argument| format!(" ({})", self.ty(argument)))
@@ -1601,6 +1724,24 @@ const LINEAR_BRIDGES: &[&str] = &[
     "↓reduceIte",
 ];
 
+/// What `linear_arithmetic` adds when the fixed script leaves a goal open:
+/// the equation of a conditional, which reads an `if` equal to a value as the
+/// disjunction of its branches, each with its condition, and the
+/// propositional simplifications that drop a branch whose condition is
+/// decided (§17.12). A first-match chain of many conditions then becomes
+/// cases `omega` decides rather than nested splits. They are a second
+/// attempt, not part of the first, so a proof the fixed script closes keeps
+/// the proof term, and the axioms, it has always had.
+const LINEAR_CASES: &[&str] = &[
+    "LexLeanLaws.ite_eq_iff",
+    "and_false",
+    "false_and",
+    "or_false",
+    "false_or",
+    "not_false_eq_true",
+    "not_true_eq_false",
+];
+
 /// The fixed-width integer types in the order `linear_arithmetic` names
 /// their order lemmas, each with the projection to its mathematical value.
 const FIXED_WIDTH: &[(&str, &str)] = &[
@@ -1649,10 +1790,19 @@ fn linear_arithmetic(pad: &str, definitions: &[String]) -> String {
     } else {
         format!("{pad}subst_vars\n")
     };
+    let mut cases = lemmas.clone();
+    cases.extend(LINEAR_CASES.iter().map(|lemma| (*lemma).to_owned()));
+    let attempt = |lemmas: &[String], last: &str| {
+        format!(
+            "(try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{pad}     try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{pad}     all_goals (repeat' split)\n{pad}     all_goals omega{last})\n",
+            lemmas.join(", "),
+            bits.join(", ")
+        )
+    };
     format!(
-        "{pad}intros\n{subst}{pad}try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{pad}try set_option linter.unusedSimpArgs false in simp only [{}] at *\n{pad}all_goals (repeat' split)\n{pad}all_goals omega\n",
-        lemmas.join(", "),
-        bits.join(", ")
+        "{pad}intros\n{subst}{pad}first\n{pad}  | {}{pad}  | {}",
+        attempt(&lemmas, &format!("\n{pad}     done")),
+        attempt(&cases, "")
     )
 }
 
@@ -1687,7 +1837,7 @@ fn well_founded_definition(
                     format!("phase lean-backend: unplanned well-founded definition: {reason}"),
                 )
             })?;
-    let render = Render {
+    let mut render = Render {
         prefix: base.prefix,
         lean_imports: base.lean_imports,
         hypotheses: plan
@@ -1696,6 +1846,7 @@ fn well_founded_definition(
             .enumerate()
             .map(|(index, address)| (*address, index))
             .collect(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: false,
         qualify: base.qualify,
         injective: base.injective,
@@ -1703,17 +1854,8 @@ fn well_founded_definition(
     // A parameter the measure alone mentions is used: `termination_by`
     // references it.
     let used = |local: &str| term_uses(body, local) || term_uses(&termination.measure, local);
-    let mut text = format!(
-        "@[expose, semireducible] public def {}{}{} : {} := {}\ntermination_by {}\ndecreasing_by all_goals first",
-        identifier(name),
-        render.type_parameters(type_parameters),
-        render.scoped_parameters(parameters, used),
-        render.ty(result),
-        render.term(body),
-        render.term(&termination.measure)
-    );
-    for (site, evidence) in plan.sites.iter().zip(&termination.evidence) {
-        let mut application = format!(" | (have __evidence := {}", render.member(evidence));
+    for (index, (site, evidence)) in plan.sites.iter().zip(&termination.evidence).enumerate() {
+        let mut application = render.member(evidence);
         for parameter in type_parameters {
             application.push_str(&format!(" ({})", identifier(parameter)));
         }
@@ -1732,8 +1874,21 @@ fn well_founded_definition(
         for step in &site.path {
             application.push_str(&format!(" ({})", hypothesis(step.node())));
         }
-        application.push_str("; subst_vars; exact __evidence)");
-        text.push_str(&application);
+        render
+            .decrease_proofs
+            .insert(site.address, (index, application));
+    }
+    let mut text = format!(
+        "@[expose, semireducible] public def {}{}{} : {} := {}\ntermination_by {}\ndecreasing_by all_goals first",
+        identifier(name),
+        render.type_parameters(type_parameters),
+        render.scoped_parameters(parameters, used),
+        render.ty(result),
+        render.term(body),
+        render.term(&termination.measure)
+    );
+    for index in 0..plan.sites.len() {
+        text.push_str(&format!(" | (subst_vars; exact __decreaseEvidence{index})"));
     }
     text.push('\n');
     Ok(text)
@@ -1757,10 +1912,103 @@ fn uses_collections(module: &serde_json::Value) -> bool {
                         .and_then(|operation| {
                             serde_json::from_value::<SemanticPrimitive>(operation.clone()).ok()
                         })
-                        .is_some_and(SemanticPrimitive::language_1_2),
+                        .is_some_and(|operation| operation.language_1_2() && !operation.array()),
                     _ => false,
                 };
                 collection || object.values().any(walk)
+            }
+            serde_json::Value::Null
+            | serde_json::Value::Bool(_)
+            | serde_json::Value::Number(_)
+            | serde_json::Value::String(_) => false,
+        }
+    }
+    walk(module)
+}
+
+/// How generated Lean names a registered law. A law of a module other than
+/// the laws module is named from the root: its namespace is not a reserved
+/// document name, so only the rooted name is safe from capture.
+fn law_lean_name(law: &crate::ir::semantic::laws::Law) -> String {
+    match law.module {
+        Some(_) => format!("_root_.{}", law.lean),
+        None => law.lean.clone(),
+    }
+}
+
+/// The runtime modules that state the laws a module's `law` proofs apply
+/// (§17.12, *Fold laws*): the laws module, unless the law's registry row names
+/// another. A law linking did not resolve never reaches the backend.
+fn law_modules(module: &serde_json::Value) -> std::collections::BTreeSet<String> {
+    fn walk(value: &serde_json::Value, found: &mut std::collections::BTreeSet<String>) {
+        match value {
+            serde_json::Value::Array(items) => items.iter().for_each(|item| walk(item, found)),
+            serde_json::Value::Object(object) => {
+                // A `simplify` that names a registered law by its Lean name
+                // rewrites with it, so it imports the law's module too.
+                if object.get("kind").and_then(serde_json::Value::as_str) == Some("simplify") {
+                    for law in object
+                        .get("definitions")
+                        .and_then(serde_json::Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter(|member| {
+                            member.get("module").is_none_or(serde_json::Value::is_null)
+                        })
+                        .filter_map(|member| member.get("name").and_then(serde_json::Value::as_str))
+                        .filter_map(crate::ir::semantic::laws::law_by_lean)
+                    {
+                        found.insert(
+                            law.module
+                                .clone()
+                                .unwrap_or_else(|| crate::backend::runtime::LAWS.to_owned()),
+                        );
+                    }
+                }
+                if object.get("kind").and_then(serde_json::Value::as_str) == Some("law") {
+                    let declared = object
+                        .get("name")
+                        .and_then(serde_json::Value::as_str)
+                        .and_then(|name| crate::ir::semantic::laws::law(name).ok())
+                        .and_then(|law| law.module.clone());
+                    found.insert(
+                        declared.unwrap_or_else(|| crate::backend::runtime::LAWS.to_owned()),
+                    );
+                }
+                object.values().for_each(|inner| walk(inner, found));
+            }
+            serde_json::Value::Null
+            | serde_json::Value::Bool(_)
+            | serde_json::Value::Number(_)
+            | serde_json::Value::String(_) => {}
+        }
+    }
+    let mut found = std::collections::BTreeSet::new();
+    walk(module, &mut found);
+    found
+}
+
+/// Whether a module needs the arrays runtime (§17.12, *Arrays*): it writes
+/// the array type or applies an array primitive. A module that only measures
+/// or indexes an array another module made names no array construct, and
+/// reaches the instances through that module's public import.
+fn uses_arrays(module: &serde_json::Value) -> bool {
+    fn walk(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Array(items) => items.iter().any(walk),
+            serde_json::Value::Object(object) => {
+                let kind = object.get("kind").and_then(serde_json::Value::as_str);
+                let array = match kind {
+                    Some("array") => true,
+                    Some("primitive") => object
+                        .get("operation")
+                        .and_then(|operation| {
+                            serde_json::from_value::<SemanticPrimitive>(operation.clone()).ok()
+                        })
+                        .is_some_and(SemanticPrimitive::array),
+                    _ => false,
+                };
+                array || object.values().any(walk)
             }
             serde_json::Value::Null
             | serde_json::Value::Bool(_)
@@ -1908,7 +2156,9 @@ pub(crate) fn notation_declaration_spans(
     let spans = if tooling {
         crate::surface::tooling::declaration_spans(body)
     } else {
-        crate::surface::semantic::declaration_spans(body)
+        // The linker has read this text to the project's `max_scope_depth`,
+        // and the renderer runs on a stack sized for it (§25.5).
+        crate::surface::semantic::declaration_spans_bounded(body, usize::MAX)
     }
     .ok()?;
     Some(
@@ -2115,6 +2365,7 @@ pub fn render_lean(
         prefix: module_prefix,
         lean_imports: &document.import_lean,
         hypotheses: std::collections::BTreeMap::new(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: false,
         qualify: None,
         injective: &injective,
@@ -2126,6 +2377,7 @@ pub fn render_lean(
         prefix: module_prefix,
         lean_imports: &document.import_lean,
         hypotheses: std::collections::BTreeMap::new(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: false,
         qualify: Some(&document.lean_module),
         injective: &injective,
@@ -2134,7 +2386,7 @@ pub fn render_lean(
     // runtime modules, native modules of the embedded runtime project; a
     // language-1.1 module splices the frozen portable runtime inside its
     // namespace, as its released output did.
-    let language_1_2 = module.spec == "lexlean/semantic-module/2";
+    let language_1_2 = module.spec == "lexlean/semantic-module/3";
     let collections = reasoning
         || uses_collections(
             &serde_json::to_value((&lowered, module.elaboration.all_checks()))
@@ -2145,20 +2397,47 @@ pub fn render_lean(
     });
     // §17.12 (fold laws): `linear_arithmetic` rewrites with the laws
     // module and `law` applies it, so a module with either proof uses it.
+    // A `law` proof imports the module that states its law: the laws module
+    // for a fold law, and the module its registry row names otherwise.
+    let law_modules = law_modules(
+        &serde_json::to_value((&lowered, module.elaboration.all_theorems()))
+            .expect("elaborated declarations serialize"),
+    );
     let laws = elaborated.contains("\"kind\":\"linear_arithmetic\"")
-        || elaborated.contains("\"kind\":\"law\"");
+        || law_modules.contains(crate::backend::runtime::LAWS);
+    // §17.12 (arrays): a module that writes the array type or applies an
+    // array primitive uses the arrays module, which also holds the instances
+    // `length` and `index` resolve on an array.
+    let arrays = law_modules.contains(crate::backend::runtime::ARRAYS)
+        || uses_arrays(
+            &serde_json::to_value((
+                &lowered,
+                module.elaboration.all_checks(),
+                module.elaboration.all_theorems(),
+            ))
+            .expect("elaborated declarations serialize"),
+        );
     // §17.12 (decision regions): a `region_check` proof applies the
     // soundness theorem of the regions module.
     let regions = elaborated.contains("\"kind\":\"region_check\"");
+    // An `evaluation` proof runs the pinned toolchain's goal-closing tactic
+    // API, so a module with one imports exactly those two Lean modules.
+    let evaluation = elaborated.contains("\"kind\":\"evaluation\"");
     let mut text = String::from("module\npublic import Init\n");
+    if evaluation {
+        text.push_str("meta import Lean.Elab.Tactic.Basic\nmeta import Lean.Meta.Tactic.Refl\n");
+    }
     if language_1_2 {
-        use crate::backend::runtime::{COLLECTIONS, LAWS, MODELS, PORTABLE, REASONING, REGIONS};
+        use crate::backend::runtime::{
+            ARRAYS, COLLECTIONS, LAWS, MODELS, PORTABLE, REASONING, REGIONS,
+        };
         for (used, runtime_module) in [
-            (runtime, PORTABLE),
+            (runtime || arrays, PORTABLE),
             (collections, COLLECTIONS),
             (models, MODELS),
             (reasoning, REASONING),
             (laws, LAWS),
+            (arrays, ARRAYS),
             (regions, REGIONS),
         ] {
             if used {
@@ -2375,6 +2654,7 @@ pub fn render_lean(
                         })?;
                         text.push_str(&equations);
                         if mutual.is_some()
+                            || parameters.len() > LEAN_STRUCTURAL_CANDIDATES
                             || (*executable
                                 && matches_earlier_parameter(parameters, recursive_argument, body))
                         {
@@ -2382,7 +2662,10 @@ pub fn render_lean(
                             // construction; Lean must confirm exactly that. So
                             // must an executable definition Lean could recurse
                             // otherwise, since its certificate A reduces the
-                            // definition on the checked argument.
+                            // definition on the checked argument, and a
+                            // definition with more parameters than Lean's
+                            // search considers, which Lean would otherwise
+                            // compile by well-founded recursion.
                             // Only the decreasing parameter is used after `=>`;
                             // naming the others would trip Lean's unused-variable
                             // linter, which fails verification.
@@ -2411,7 +2694,7 @@ pub fn render_lean(
                         // is reducible, so a proposition it names is decidable
                         // exactly when its body is, as a contract predicate
                         // over a finite domain must be.
-                        let attributes = if module.spec == "lexlean/semantic-module/2"
+                        let attributes = if module.spec == "lexlean/semantic-module/3"
                             && *result == SemanticType::Prop
                         {
                             "@[expose, reducible]"
@@ -2507,7 +2790,7 @@ pub fn render_lean(
             "phase lean-backend: semantic lowering produced a comment token",
         ));
     }
-    if module.spec == "lexlean/semantic-module/2" {
+    if module.spec == "lexlean/semantic-module/3" {
         emit_declarations(checked, &text, "semantic-lean-module", &starts, end)
     } else {
         Ok(emit(checked, &text, "semantic-lean-module"))
@@ -2619,7 +2902,7 @@ fn latex_model(
     match declaration {
         SemanticDeclaration::Artifact {
             role,
-            sha256,
+            kappa,
             length,
             schema,
             r#type,
@@ -2648,11 +2931,7 @@ fn latex_model(
                 },
             );
             latex_line(text, "Value type", &render.ty(r#type));
-            latex_line(
-                text,
-                "Content",
-                &format!("{length} bytes, SHA-256 {sha256}"),
-            );
+            latex_line(text, "Content", &format!("{length} bytes, κ-label {kappa}"));
             latex_line(text, "Axiom policy", &latex_policy(axioms));
         }
         SemanticDeclaration::Contract {
@@ -3312,11 +3591,12 @@ pub fn render_latex(
         prefix: module_prefix,
         lean_imports: &checked.document.import_lean,
         hypotheses: std::collections::BTreeMap::new(),
+        decrease_proofs: std::collections::BTreeMap::new(),
         document: true,
         qualify: None,
         injective: &[],
     };
-    let version_2 = module.spec == "lexlean/semantic-module/2";
+    let version_2 = module.spec == "lexlean/semantic-module/3";
     let mut text = String::from(
         "\\documentclass[11pt]{article}\n\\usepackage[T1]{fontenc}\n\\usepackage{amsmath,amssymb}\n\\begin{document}\n\\section*{Semantic declarations}\n",
     );
@@ -3551,6 +3831,7 @@ mod byte_literal_tests {
             prefix: "ByteFixture",
             lean_imports: &imports,
             hypotheses: std::collections::BTreeMap::new(),
+            decrease_proofs: std::collections::BTreeMap::new(),
             document,
             qualify: None,
             injective: &[],
@@ -3635,6 +3916,273 @@ mod byte_literal_tests {
         assert_eq!(
             render(false, &term),
             "(let __byte0 : Nat := 9; (__byte0, (let __byte0 : _root_.UInt8 := _root_.UInt8.ofNat (nat_lit 0); _root_.ByteArray.mk #[__byte0, __byte0, __byte0, __byte0])))"
+        );
+    }
+}
+
+#[cfg(test)]
+mod elaboration_tests {
+    //! Terms the checker accepts must reach Lean in a form Lean elaborates without an expected type to lean on.
+    use super::{tex_escape, MemberRef, Render, SemanticParameter, SemanticTerm, SemanticType};
+
+    fn render(term: &SemanticTerm) -> String {
+        render_in(false, None, term)
+    }
+
+    /// `qualify` is how a cross-check writes local references; `Shapes` is an
+    /// imported module whose Lean name is `Library.Shapes`.
+    fn render_in(document: bool, qualify: Option<&str>, term: &SemanticTerm) -> String {
+        let imports =
+            std::collections::BTreeMap::from([("Shapes".to_owned(), "Library.Shapes".to_owned())]);
+        Render {
+            prefix: "ElaborationFixture",
+            lean_imports: &imports,
+            hypotheses: std::collections::BTreeMap::new(),
+            decrease_proofs: std::collections::BTreeMap::new(),
+            document,
+            qualify,
+            injective: &[],
+        }
+        .term(term)
+    }
+
+    fn constructor(
+        module: Option<&str>,
+        name: &str,
+        type_arguments: Vec<SemanticType>,
+        arguments: Vec<SemanticTerm>,
+    ) -> SemanticTerm {
+        SemanticTerm::Constructor {
+            constructor: MemberRef {
+                module: module.map(str::to_owned),
+                name: name.to_owned(),
+            },
+            type_arguments,
+            arguments,
+        }
+    }
+
+    fn nat(value: &str) -> SemanticTerm {
+        SemanticTerm::Nat {
+            value: value.to_owned(),
+        }
+    }
+
+    fn list(element: SemanticType) -> SemanticType {
+        SemanticType::List {
+            element: Box::new(element),
+        }
+    }
+
+    fn option(value: SemanticType) -> SemanticType {
+        SemanticType::Option {
+            value: Box::new(value),
+        }
+    }
+
+    fn builtin(name: &str) -> MemberRef {
+        MemberRef {
+            module: None,
+            name: name.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_let_bound_rec_is_the_name_not_let_rec() {
+        let term = SemanticTerm::Let {
+            binder: SemanticParameter {
+                name: "rec".to_owned(),
+                r#type: SemanticType::Nat,
+            },
+            value: Box::new(SemanticTerm::Nat {
+                value: "1".to_owned(),
+            }),
+            body: Box::new(SemanticTerm::Var {
+                name: "rec".to_owned(),
+            }),
+        };
+        assert_eq!(render(&term), "(let «rec» : Nat := 1; rec)");
+    }
+
+    #[test]
+    fn a_constructor_with_type_arguments_carries_its_type() {
+        let term = SemanticTerm::Constructor {
+            constructor: builtin("Result.error"),
+            type_arguments: vec![SemanticType::Unit, SemanticType::Nat],
+            arguments: vec![SemanticTerm::Nat {
+                value: "3".to_owned(),
+            }],
+        };
+        assert_eq!(render(&term), "(Except.error (3) : Except (Nat) (Unit))");
+        let none = SemanticTerm::Constructor {
+            constructor: builtin("Option.none"),
+            type_arguments: vec![SemanticType::Bool],
+            arguments: Vec::new(),
+        };
+        assert_eq!(render(&none), "(Option.none : Option (Bool))");
+    }
+
+    #[test]
+    fn a_constructor_without_type_arguments_is_written_as_before() {
+        let term = SemanticTerm::Constructor {
+            constructor: MemberRef {
+                module: None,
+                name: "Shape.leaf".to_owned(),
+            },
+            type_arguments: Vec::new(),
+            arguments: vec![SemanticTerm::Nat {
+                value: "2".to_owned(),
+            }],
+        };
+        assert_eq!(render(&term), "Shape.leaf (2)");
+    }
+
+    #[test]
+    fn list_constructors_carry_the_builtin_list_type() {
+        let nil = constructor(None, "List.nil", vec![SemanticType::Nat], Vec::new());
+        let cons = constructor(
+            None,
+            "List.cons",
+            vec![SemanticType::Nat],
+            vec![nat("1"), nil.clone()],
+        );
+        let expected = "(List.cons (1) ((List.nil : List (Nat))) : List (Nat))";
+        assert_eq!(render(&cons), expected);
+        // A qualified cross-check must not take the built-in `List` for a
+        // local type of the module.
+        assert_eq!(render_in(false, Some("Own"), &cons), expected);
+        assert_eq!(render_in(true, None, &nil), "(List.nil : List (Nat))");
+    }
+
+    #[test]
+    fn a_local_generic_constructor_carries_its_owner_applied_to_its_arguments() {
+        let boxed = constructor(None, "Box.mk", vec![SemanticType::Bool], vec![nat("2")]);
+        assert_eq!(render(&boxed), "(Box.mk (2) : Box (Bool))");
+        assert_eq!(
+            render_in(false, Some("Own"), &boxed),
+            "(Own.Box.mk (2) : Own.Box (Bool))"
+        );
+        let pair = constructor(
+            None,
+            "Pair.mk",
+            vec![SemanticType::Nat, SemanticType::Bool],
+            vec![nat("1"), nat("2")],
+        );
+        assert_eq!(render(&pair), "(Pair.mk (1) (2) : Pair (Nat) (Bool))");
+    }
+
+    #[test]
+    fn an_imported_generic_constructor_carries_its_imported_owner() {
+        let boxed = constructor(
+            Some("Shapes"),
+            "Box.mk",
+            vec![SemanticType::Nat],
+            vec![nat("2")],
+        );
+        assert_eq!(
+            render(&boxed),
+            "(Library.Shapes.Box.mk (2) : Library.Shapes.Box (Nat))"
+        );
+        // An imported type that shares a built-in's name is still the
+        // imported type, as `constructor_signature` reads it.
+        let option = constructor(
+            Some("Shapes"),
+            "Option.some",
+            vec![SemanticType::Nat],
+            vec![nat("2")],
+        );
+        assert_eq!(
+            render(&option),
+            "(Library.Shapes.Option.some (2) : Library.Shapes.Option (Nat))"
+        );
+    }
+
+    #[test]
+    fn nested_polymorphic_constructors_each_carry_their_own_type() {
+        let none = constructor(None, "Option.none", vec![SemanticType::Nat], Vec::new());
+        let nil = constructor(
+            None,
+            "List.nil",
+            vec![option(SemanticType::Nat)],
+            Vec::new(),
+        );
+        let cons = constructor(
+            None,
+            "List.cons",
+            vec![option(SemanticType::Nat)],
+            vec![none, nil],
+        );
+        let some = constructor(
+            None,
+            "Option.some",
+            vec![list(option(SemanticType::Nat))],
+            vec![cons],
+        );
+        assert_eq!(
+            render(&some),
+            "(Option.some ((List.cons ((Option.none : Option (Nat))) ((List.nil : List (Option (Nat)))) : List (Option (Nat)))) : Option (List (Option (Nat))))"
+        );
+        let ok = constructor(
+            None,
+            "Result.ok",
+            vec![option(SemanticType::Nat), list(SemanticType::Bool)],
+            vec![constructor(
+                None,
+                "Option.some",
+                vec![SemanticType::Nat],
+                vec![nat("4")],
+            )],
+        );
+        assert_eq!(
+            render(&ok),
+            "(Except.ok ((Option.some (4) : Option (Nat))) : Except (List (Bool)) (Option (Nat)))"
+        );
+    }
+
+    #[test]
+    fn an_unused_rec_binder_is_the_unused_name_not_a_quoted_rec() {
+        let term = SemanticTerm::Let {
+            binder: SemanticParameter {
+                name: "rec".to_owned(),
+                r#type: SemanticType::Nat,
+            },
+            value: Box::new(nat("1")),
+            body: Box::new(nat("2")),
+        };
+        assert_eq!(render(&term), "(let _rec : Nat := 1; 2)");
+    }
+
+    #[test]
+    fn the_document_states_the_constructor_type_in_its_own_vocabulary() {
+        let map = SemanticType::Map {
+            key: Box::new(SemanticType::Nat),
+            value: Box::new(SemanticType::Bool),
+        };
+        let none = constructor(None, "Option.none", vec![map], Vec::new());
+        assert_eq!(
+            render_in(true, None, &none),
+            "(Option.none : Option (Map (Nat) (Bool)))"
+        );
+        assert_eq!(
+            render(&none),
+            "(Option.none : Option (List (Prod (Nat) (Bool))))"
+        );
+        let ok = constructor(
+            None,
+            "Result.ok",
+            vec![
+                SemanticType::Parameter {
+                    name: "value_type".to_owned(),
+                },
+                SemanticType::Nat,
+            ],
+            vec![SemanticTerm::Var {
+                name: "x".to_owned(),
+            }],
+        );
+        assert_eq!(
+            tex_escape(&render_in(true, None, &ok)),
+            "(Except.ok (x) : Except (Nat) (value\\_type))"
         );
     }
 }

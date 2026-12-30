@@ -12,7 +12,7 @@
 # version disagree.
 
 spec = "lexlean/oracle-overlap/1"
-version = 4
+version = 6
 
 [[construct]]
 key = "type.type"
@@ -57,6 +57,12 @@ probe = "Reasoning.Main.gradeLevel"
 refusal = "unresolved-external-call"
 scope = "closure"
 reason = "Only reasoner closures realize it, and the oracle refuses the reasoners as unresolved external calls: they iterate with definitions of the runtime module a generated module imports (§17.12), which the oracle's exporter does not follow; the probe is the smallest reasoner root of examples/reasoning, whose closure holds it among others."
+
+[[construct]]
+key = "type.array"
+kind = "not-runtime"
+disposition = "formal-only"
+reason = "Formal only: LexLean refuses a root whose closure reaches it (registry disposition formal-only: an array is realized by the generated Lean alone, and no production target has a realization of it), and the oracle is given no root that holds one, so neither compiler realizes it."
 
 [[construct]]
 key = "term.eq"
@@ -163,6 +169,14 @@ probe = "Coverage.Prims.widenings"
 refusal = "unresolved-external-call"
 scope = "closure"
 reason = "Realized in the corpus by the combined widening root `Coverage.Prims.widenings`, whose closure also widens signed fixed-width integers over `Int` and is refused by the oracle's exporter for its mathematical-integer call (`Int.neg`); LexLean lowers `to_nat` directly from the Semantic IR to one `Prim.conv` instruction (§17.14)."
+
+[[construct]]
+key = "primitive.update"
+kind = "oracle-refuses"
+probe = "Coverage.Prims.updates"
+refusal = "unresolved-external-call"
+scope = "closure"
+reason = "The in-place byte update elaborates to the runtime definition `LexLeanRuntime.update` (§17.12), a call the oracle's exporter does not follow, so it refuses the closures that hold it as unresolved external calls; the probe is the coverage root of examples/coverage whose closure holds it; LexLean lowers `update` directly from the Semantic IR to one `Prim.update` instruction (§17.14)."
 
 [[construct]]
 key = "primitive.map_insert"
@@ -347,6 +361,24 @@ probe = "Models.Main.classify"
 refusal = "escaping-local-function"
 scope = "closure"
 reason = "Realized only by the model elaborations of the neural classifiers, whose closures the oracle refuses (an escaping local function in the model's layer pipeline); the probe is a root of examples/models whose closure holds it among others."
+
+[[construct]]
+key = "primitive.array_from_list"
+kind = "not-runtime"
+disposition = "formal-only"
+reason = "Formal only: LexLean refuses a root whose closure reaches it (registry disposition formal-only: an array is realized by the generated Lean alone, and no production target has a realization of it), and the oracle is given no root that holds one, so neither compiler realizes it."
+
+[[construct]]
+key = "primitive.array_to_list"
+kind = "not-runtime"
+disposition = "formal-only"
+reason = "Formal only: LexLean refuses a root whose closure reaches it (registry disposition formal-only: an array is realized by the generated Lean alone, and no production target has a realization of it), and the oracle is given no root that holds one, so neither compiler realizes it."
+
+[[construct]]
+key = "primitive.array_set"
+kind = "not-runtime"
+disposition = "formal-only"
+reason = "Formal only: LexLean refuses a root whose closure reaches it (registry disposition formal-only: an array is realized by the generated Lean alone, and no production target has a realization of it), and the oracle is given no root that holds one, so neither compiler realizes it."
 
 [[construct]]
 key = "declaration.inductive.recursive"

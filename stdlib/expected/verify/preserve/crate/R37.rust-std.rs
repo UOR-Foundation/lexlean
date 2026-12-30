@@ -666,6 +666,7 @@ pub struct Bytes(Rc<[u8]>);
 impl Bytes {
     pub fn lit(octets: &[u8]) -> Bytes { Bytes(Rc::from(octets)) }
     pub fn octets(&self) -> &[u8] { &self.0 }
+    pub fn update(mut a: Bytes, i: u64, byte: u8) -> Option<Bytes> { let at = match usize::try_from(i) { Ok(at) => at, Err(_) => return None, }; if at >= a.0.len() { return None; }; tick(1); match Rc::get_mut(&mut a.0) { Some(cells) => { let slot: &mut [u8] = cells; slot[at] = byte; Some(a) }, None => { tick(a.0.len() as u64); let mut out = Vec::with_capacity(a.0.len()); out.extend_from_slice(&a.0); out[at] = byte; Some(Bytes(Rc::from(out))) }, } }
     pub fn append(a: Bytes, b: Bytes) -> Bytes { tick((a.0.len() + b.0.len()) as u64); let mut out = Vec::with_capacity(a.0.len() + b.0.len()); out.extend_from_slice(&a.0); out.extend_from_slice(&b.0); Bytes(Rc::from(out)) }
     pub fn length(&self) -> u64 { self.0.len() as u64 }
     pub fn index(&self, i: u64) -> Option<u8> { match usize::try_from(i) { Ok(at) => self.0.get(at).copied(), Err(_) => None, } }
@@ -855,8 +856,12 @@ pub fn format_int(p0: i64) -> Str {
     Str::format_i64(p0)
 }
 
-pub fn f0(v0: List<i64>, v1: List<i64>) -> R<List<i64>> {
-    f1(1u64, 0u64, 0i64, f2(64u64, v0, v1)?)
+pub fn update_bytes(p0: Bytes, p1: u64, p2: u8) -> Option<Bytes> {
+    Bytes::update(p0, p1, p2)
+}
+
+pub fn f0(v0: List<i64>) -> R<List<i64>> {
+    f1(2u64, 0u64, 0i64, v0)
 }
 
 pub fn f1(v0: u64, v1: u64, v2: i64, v3: List<i64>) -> R<List<i64>> {
@@ -871,81 +876,47 @@ pub fn f1(v0: u64, v1: u64, v2: i64, v3: List<i64>) -> R<List<i64>> {
             if nat_eq(a2, a3) {
                 f1(v0, 1u64, v4, v5)
             } else {
-                Ok(List::cons(f3(v0, f4(v2, v4)?)?, f1(v0, 0u64, 0i64, v5)?))
+                Ok(List::cons(f2(v0, f3(v2, v4)?)?, f1(v0, 0u64, 0i64, v5)?))
             }
         }
     }
 }
 
-pub fn f2(v0: u64, v1: List<i64>, v2: List<i64>) -> R<List<i64>> {
-    let m4 = v1;
-    match m4.uncons() {
-        None => {
-            Ok(List::<i64>::nil())
-        }
-        Some((v3, v4)) => {
-            let m5 = v2;
-            match m5.uncons() {
-                None => {
-                    Ok(List::<i64>::nil())
-                }
-                Some((v5, v6)) => {
-                    let a6 = v0;
-                    let a7 = 0u64;
-                    if nat_eq(a6, a7) {
-                        Ok(List::<i64>::nil())
-                    } else {
-                        Ok(List::cons({
-                            let a8 = v3;
-                            let a9 = v5;
-                            int_mul(a8, a9)?
-                        }, f2({
-                            let a10 = v0;
-                            let a11 = 1u64;
-                            nat_sub(a10, a11)
-                        }, v4, v6)?))
-                    }
-                }
-            }
-        }
-    }
-}
-
-pub fn f3(v0: u64, v1: i64) -> R<i64> {
-    let a12 = v0;
-    let a13 = 0u64;
-    if nat_eq(a12, a13) {
-        f5(v1)
+pub fn f2(v0: u64, v1: i64) -> R<i64> {
+    let a4 = v0;
+    let a5 = 0u64;
+    if nat_eq(a4, a5) {
+        f4(v1)
     } else {
-        let a14 = v0;
-        let a15 = 1u64;
-        if nat_eq(a14, a15) {
-            f6(v1)
+        let a6 = v0;
+        let a7 = 1u64;
+        if nat_eq(a6, a7) {
+            f5(v1)
         } else {
             Ok(v1)
         }
     }
 }
 
-pub fn f4(v0: i64, v1: i64) -> R<i64> {
-    let a17 = v0;
-    let a18 = {
-        let a16 = v1;
-        int_neg(a16)?
+pub fn f3(v0: i64, v1: i64) -> R<i64> {
+    let a9 = v0;
+    let a10 = {
+        let a8 = v1;
+        int_neg(a8)?
     };
-    int_sub(a17, a18)
+    int_sub(a9, a10)
 }
 
-pub fn f5(v0: i64) -> R<i64> {
-    let m22 = {
-        let a20 = v0;
-        let a21 = {
-            let a19 = 32768i64;
-            int_neg(a19)?
+pub fn f4(v0: i64) -> R<i64> {
+    let m14 = {
+        let a12 = v0;
+        let a13 = {
+            let a11 = 32768i64;
+            int_neg(a11)?
         };
-        compare(a20, a21)
+        compare(a12, a13)
     };
-    if match m22 {
+    if match m14 {
         Ordering::Less => {
             true
         }
@@ -956,15 +927,15 @@ pub fn f5(v0: i64) -> R<i64> {
             false
         }
     } {
-        let a23 = 32768i64;
-        int_neg(a23)
+        let a15 = 32768i64;
+        int_neg(a15)
     } else {
-        let m26 = {
-            let a24 = 32767i64;
-            let a25 = v0;
-            compare(a24, a25)
+        let m18 = {
+            let a16 = 32767i64;
+            let a17 = v0;
+            compare(a16, a17)
         };
-        if match m26 {
+        if match m18 {
             Ordering::Less => {
                 true
             }
@@ -982,16 +953,16 @@ pub fn f5(v0: i64) -> R<i64> {
     }
 }
 
-pub fn f6(v0: i64) -> R<i64> {
-    let m30 = {
-        let a28 = v0;
-        let a29 = {
-            let a27 = 2147483648i64;
-            int_neg(a27)?
+pub fn f5(v0: i64) -> R<i64> {
+    let m22 = {
+        let a20 = v0;
+        let a21 = {
+            let a19 = 2147483648i64;
+            int_neg(a19)?
         };
-        compare(a28, a29)
+        compare(a20, a21)
     };
-    if match m30 {
+    if match m22 {
         Ordering::Less => {
             true
         }
@@ -1002,14 +973,14 @@ pub fn f6(v0: i64) -> R<i64> {
             false
         }
     } {
-        f4(v0, 4294967296i64)
+        f3(v0, 4294967296i64)
     } else {
-        let m33 = {
-            let a31 = 2147483647i64;
-            let a32 = v0;
-            compare(a31, a32)
+        let m25 = {
+            let a23 = 2147483647i64;
+            let a24 = v0;
+            compare(a23, a24)
         };
-        if match m33 {
+        if match m25 {
             Ordering::Less => {
                 true
             }
@@ -1020,9 +991,9 @@ pub fn f6(v0: i64) -> R<i64> {
                 false
             }
         } {
-            let a34 = v0;
-            let a35 = 4294967296i64;
-            int_sub(a34, a35)
+            let a26 = v0;
+            let a27 = 4294967296i64;
+            int_sub(a26, a27)
         } else {
             Ok(v0)
         }

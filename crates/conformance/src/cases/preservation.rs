@@ -11,6 +11,16 @@ use serde_json::Value as Json;
 use crate::preservation::{self, Mutation, Report};
 use crate::support::{self, repo_root, P};
 
+/// The rows of a root's targets it is certified on: those with a Rust
+/// profile, which certificates B and E are about. A language target (SPEC.md
+/// §17.24) is projected uncertified and has neither.
+fn certified(
+    rows: &[lexlean::production::TargetRow],
+) -> impl Iterator<Item = &lexlean::production::TargetRow> {
+    rows.iter()
+        .filter(|row| lexlean::calculus::rust::Profile::named(&row.target).is_some())
+}
+
 /// The projects whose every production root is certified: the example that
 /// declares production roots, the coverage example, the models example, and
 /// the reasoning example (whose roots run reasoners, elaborated to ordinary
@@ -1775,17 +1785,11 @@ pub fn run(id: &str) {
                     }
                 }
             }
-            // A semantic module is JSON, and the JSON of the front end nests
-            // at most 128 levels: a chain of 100 `let`s is read (a family
-            // above certifies it) and a chain of 130 is refused, as the
-            // module that is not valid JSON of this reader, before any limit
-            // of this section.
-            let deep = crate::stress::let_chain_default(130);
-            let error = deep.check_fails_with("LLT4001");
-            assert!(
-                error.to_string().contains("recursion limit exceeded"),
-                "{error}"
-            );
+            // A semantic module nests as deeply as the project's
+            // max_scope_depth allows (1024 here; `SM-12` holds the bound): a
+            // chain of 130 `let`s, past the 128 levels of the JSON reader
+            // the front end once had, is read.
+            crate::stress::let_chain_default(130).check_ok();
             if let Some(stress) = stress {
                 let quadratic = stress
                     .join()
@@ -2392,10 +2396,10 @@ pub fn run(id: &str) {
                     )
                     .expect("the published certificate");
                     assert_eq!(
-                        row["sha256"].as_str(),
+                        row["kappa"].as_str(),
                         Some(
-                            lexlean::artifact::content_id::Sha256Digest::of(&text)
-                                .to_hex()
+                            lexlean::artifact::content_id::Kappa::of(&text)
+                                .label()
                                 .as_str()
                         ),
                         "{module}: the record binds the published certificate"
@@ -2403,17 +2407,17 @@ pub fn run(id: &str) {
                     // The program the certificates are about and each target's
                     // crate are published and bound too.
                     let digest = |path: &std::path::Path| {
-                        lexlean::artifact::content_id::Sha256Digest::of(
+                        lexlean::artifact::content_id::Kappa::of(
                             &std::fs::read(path).expect("a published file"),
                         )
-                        .to_hex()
+                        .label()
                     };
                     let index = rows
                         .iter()
                         .position(|candidate| candidate == row)
                         .expect("the row");
                     assert_eq!(
-                        row["program"]["sha256"].as_str(),
+                        row["program"]["kappa"].as_str(),
                         Some(
                             digest(&root.join(format!("preserve/program/R{index}.json"))).as_str()
                         ),
@@ -2422,7 +2426,7 @@ pub fn run(id: &str) {
                     for rendering in row["renderings"].as_array().expect("renderings") {
                         let target = rendering["target"].as_str().expect("a target");
                         assert_eq!(
-                            rendering["crate"]["sha256"].as_str(),
+                            rendering["crate"]["kappa"].as_str(),
                             Some(
                                 digest(&root.join(format!("preserve/crate/R{index}.{target}.rs")))
                                     .as_str()
@@ -2445,10 +2449,10 @@ pub fn run(id: &str) {
                             let text = std::fs::read(root.join("preserve").join(path))
                                 .expect("the published certificate");
                             assert_eq!(
-                                bound["sha256"].as_str(),
+                                bound["kappa"].as_str(),
                                 Some(
-                                    lexlean::artifact::content_id::Sha256Digest::of(&text)
-                                        .to_hex()
+                                    lexlean::artifact::content_id::Kappa::of(&text)
+                                        .label()
                                         .as_str()
                                 ),
                                 "{module}: the record binds the published certificate"
@@ -2461,10 +2465,10 @@ pub fn run(id: &str) {
                 )
                 .expect("attestation JSON");
                 assert_eq!(
-                    attestation["preservation"]["sha256"].as_str(),
+                    attestation["preservation"]["kappa"].as_str(),
                     Some(
-                        lexlean::artifact::content_id::Sha256Digest::of(&record_bytes)
-                            .to_hex()
+                        lexlean::artifact::content_id::Kappa::of(&record_bytes)
+                            .label()
                             .as_str()
                     ),
                     "the attestation binds preservation.json"
@@ -3514,7 +3518,7 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.to_hex()[..32].to_owned();
+                let hex = checked.semantic_id.hex()[..32].to_owned();
                 for (index, root) in roots(&checked).expect("the reports").iter().enumerate() {
                     let lowered =
                         lower_root(&linked, &root.module, &root.name, root.report, &limits)
@@ -3522,7 +3526,7 @@ pub fn run(id: &str) {
                     let module = format!("LexLeanPreserve.C{hex}.R{index}");
                     let fallible = lexlean::calculus::rust::fallible_functions(&lowered.program)
                         .expect("the fallible functions")[lowered.entry() as usize];
-                    for row in &root.report.targets {
+                    for row in certified(&root.report.targets) {
                         let module_b =
                             lexlean::production::rust_cert::module_for(&module, &row.target)
                                 .expect("a Rust target");
@@ -3818,7 +3822,7 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.to_hex()[..32].to_owned();
+                let hex = checked.semantic_id.hex()[..32].to_owned();
                 let environment: BTreeSet<String> =
                     lexlean::production::certificate::LIBRARY_MODULES
                         .iter()
@@ -4347,7 +4351,7 @@ pub fn run(id: &str) {
                 let checked = support::checked_project(&project);
                 let limits = support::limits(&project);
                 let linked = linked_modules(&checked);
-                let hex = checked.semantic_id.to_hex()[..32].to_owned();
+                let hex = checked.semantic_id.hex()[..32].to_owned();
                 let environment: BTreeSet<String> =
                     [lexlean::production::rust_cert::SOUNDNESS_MODULE.to_owned()]
                         .into_iter()
@@ -4357,7 +4361,7 @@ pub fn run(id: &str) {
                         lower_root(&linked, &root.module, &root.name, root.report, &limits)
                             .expect("the root lowers");
                     let module = format!("LexLeanPreserve.C{hex}.R{index}");
-                    for row in &root.report.targets {
+                    for row in certified(&root.report.targets) {
                         let profile = lexlean::calculus::rust::Profile::named(&row.target)
                             .expect("a Rust profile");
                         let krate = lexlean::calculus::rust::lower(&lowered.program, profile)
@@ -4399,11 +4403,29 @@ pub fn run(id: &str) {
                         }
                         // The rows are the text certificate's: the program, the
                         // crate, the flags, a theorem per function, the assembly,
-                        // and the root.
+                        // and the root; and, between the flags and the first
+                        // function, the lookups (SPEC.md §17.17, *Lookups*): the
+                        // function list's suffixes, last first, the crate items'
+                        // suffixes, last first, the steps of `findFunction`, its
+                        // chain, each function's fallibility, then the index
+                        // chain and each function's lookup.
                         let mut expected: Vec<String> = ["program", "krate", "flags"]
                             .iter()
                             .map(|row| format!("{module_b}.{row}"))
                             .collect();
+                        let functions = lowered.program.functions.len();
+                        let items = krate.items.len();
+                        expected.extend((0..=functions).rev().map(|k| format!("{module_b}.tl{k}")));
+                        expected.extend((0..=items).rev().map(|i| format!("{module_b}.it{i}")));
+                        expected.extend(
+                            ["stepE", "stepA", "stepF", "iteF"]
+                                .iter()
+                                .map(|row| format!("{module_b}.{row}")),
+                        );
+                        expected.extend((0..=items).map(|i| format!("{module_b}.fnd{i}")));
+                        expected.extend((0..functions).map(|k| format!("{module_b}.fal{k}")));
+                        expected.extend((0..functions).map(|k| format!("{module_b}.idx{k}")));
+                        expected.extend((0..functions).map(|k| format!("{module_b}.look{k}")));
                         expected.extend(
                             (0..lowered.program.functions.len())
                                 .map(|function| format!("{module_b}.fun{function}")),
@@ -4720,9 +4742,7 @@ pub fn run(id: &str) {
             );
         }
         "SP-17" => {
-            use crate::lean_literals::{
-                auxiliary_part_from, is_lean_syntax, scan_repository, scan_source,
-            };
+            use crate::lean_literals::{is_lean_syntax, scan_repository, scan_source};
             let root = repo_root();
             // The repository holds no Lean source text template.
             let found = scan_repository(root.as_std_path());
@@ -4763,16 +4783,14 @@ pub fn run(id: &str) {
                     planted[0].line, planted[0].literal
                 );
             }
-            // In the auxiliary module part of the backend, a template is
-            // reported, and a command line outside the allow-list too.
+            // The scan covers the whole of the backend, and a template in it
+            // is reported.
             let backend = std::fs::read_to_string(root.join("crates/lexlean/src/backend/lean.rs"))
                 .expect("the backend reads");
-            let from = auxiliary_part_from(&backend);
-            assert!(from > 1, "the backend has an auxiliary module part");
             let planted = scan_source(
                 "backend/lean.rs",
                 &format!("{backend}\nfn planted() -> String {{ String::from(\"namespace Planted\\nend Planted\\n\") }}\n"),
-                from,
+                1,
             );
             assert_eq!(
                 planted.len(),
@@ -4783,6 +4801,90 @@ pub fn run(id: &str) {
                 "SP-17 planted in backend/lean.rs: line {} `{}`",
                 planted[0].line, planted[0].literal
             );
+            // The shapes a one-literal, prefix-matching scan read past (#181):
+            // each is planted in the real source of the backend, once, and
+            // found once, and its line is the planted one.
+            let shapes: [(&str, &str); 10] = [
+                (
+                    "concat!",
+                    "fn planted() -> String { concat!(\"im\", \"port Lean\").to_owned() }\n",
+                ),
+                (
+                    "plus",
+                    "fn planted() -> String { String::from(\"import \") + \"Lean\" }\n",
+                ),
+                (
+                    "lines",
+                    "fn planted() -> String { [\"namespace\", \" Planted\\nend\", \" Planted\"].concat() }\n",
+                ),
+                (
+                    "escapes",
+                    "fn planted() -> String { String::from(\"import\\u{20}Lean\\x0a\") }\n",
+                ),
+                (
+                    "private theorem",
+                    "fn planted(n: u64) -> String { format!(\"private theorem {n} : {n} = {n}\\n  by decide\") }\n",
+                ),
+                (
+                    "inductive where",
+                    "fn planted(t: &str) -> String { format!(\"inductive {t} where\\n  | a\") }\n",
+                ),
+                (
+                    "end",
+                    "fn planted(ns: &str) -> String { format!(\"end {ns}\") }\n",
+                ),
+                (
+                    "#reduce",
+                    "fn planted() -> String { String::from(\"#reduce {}\") }\n",
+                ),
+                (
+                    "by simp",
+                    "fn planted() -> String { String::from(\"by simp [{}]\") }\n",
+                ),
+                (
+                    "allowed prefix",
+                    "fn planted(x: &str) -> String { format!(\" := by {x}\") }\n",
+                ),
+            ];
+            // Fragments that are clean alone: only the joined reading is Lean.
+            for fragment in ["im", "port Lean", "namespace", " Planted\nend", " Planted"] {
+                assert!(
+                    scan_source(
+                        "x.rs",
+                        &format!("fn f() {{ g(\"{}\"); }}\n", fragment.replace('\n', "\\n")),
+                        1
+                    )
+                    .is_empty(),
+                    "the fragment {fragment:?} is clean alone"
+                );
+            }
+            let joined: [(&str, &str); 2] = [
+                ("concat!", "import Lean"),
+                ("lines", "namespace Planted\nend Planted"),
+            ];
+            let backend_lines = backend.lines().count();
+            for (name, shape) in shapes {
+                let found = scan_source("backend/lean.rs", &format!("{backend}\n{shape}"), 1);
+                assert_eq!(
+                    found.len(),
+                    1,
+                    "SP-17 shape `{name}` is reported once: {found:?}"
+                );
+                assert!(
+                    found[0].line > backend_lines,
+                    "SP-17 shape `{name}` is the planted one: {found:?}"
+                );
+                if let Some((_, text)) = joined.iter().find(|(joined, _)| *joined == name) {
+                    assert_eq!(
+                        found[0].literal, *text,
+                        "SP-17 shape `{name}` is reported as its joined reading"
+                    );
+                }
+                eprintln!(
+                    "SP-17 shape `{name}`: line {} `{}`",
+                    found[0].line, found[0].literal
+                );
+            }
             // Test code is not production: the same template under
             // `#[cfg(test)]` is not reported, and the definition separates a
             // bare word, a diagnostic and Lean.
@@ -4798,7 +4900,12 @@ pub fn run(id: &str) {
                 "fun x => x",
                 "(.option {})",
                 "#print axioms {}",
-                "set_option maxHeartbeats 0\\n",
+                "set_option maxHeartbeats 0\n",
+                "private theorem t (n : Nat) : n = n\n  by decide",
+                "inductive T where\n  | a",
+                "end Planted",
+                "#reduce f x",
+                "by simp [foo]",
             ] {
                 assert!(is_lean_syntax(lean), "`{lean}` is Lean syntax");
             }
@@ -4808,17 +4915,24 @@ pub fn run(id: &str) {
                 "instance `{module}.{name}` is recursive",
                 "a match on a pair splits it",
                 "function {index} lowered",
+                "end of input",
+                "stopped by hand",
+                "a reading by simple means",
             ] {
                 assert!(!is_lean_syntax(plain), "`{plain}` is not Lean syntax");
             }
-            // Every allow-list entry is used: one that matches nothing is a
-            // hole that no longer has a reason.
-            for (file, beginning, reason) in crate::lean_literals::ALLOWED {
+            // Every allow-list entry is used: one that matches no text of its
+            // file as a whole, or one that is not Lean syntax, is a hole that
+            // no longer has a reason.
+            for (file, whole, reason) in crate::lean_literals::ALLOWED {
                 let source = std::fs::read_to_string(root.join("crates/lexlean/src").join(file))
                     .expect("an allowed file reads");
                 assert!(
-                    source.contains(&format!("\"{beginning}")),
-                    "the allow-list entry {file} `{beginning}` ({reason}) matches nothing"
+                    is_lean_syntax(whole)
+                        && crate::lean_literals::texts(&source, 1)
+                            .iter()
+                            .any(|(_, readings)| readings.iter().any(|text| text == whole)),
+                    "the allow-list entry {file} `{whole}` ({reason}) matches no whole text"
                 );
             }
         }
@@ -4839,6 +4953,8 @@ pub fn run(id: &str) {
         "SP-32" => super::recursive_argument::run(id),
         // §17.16, §17.17: an arm that returns a boxed field.
         "SP-33" => super::binder_arm::run(id),
+        // §17.12, §17.17: a definition Lean's search would not recurse structurally.
+        "SP-34" => super::wide_recursion::run(id),
         "SP-23" => {
             let syntax = support::module_json(
                 &std::fs::read_to_string(
@@ -4908,14 +5024,15 @@ pub fn run(id: &str) {
                     "formatDecimal",
                     "parseDecimal",
                     "parseDecimalInt",
-                    "formatDecimalInt"
+                    "formatDecimalInt",
+                    "bytesUpdate"
                 ],
                 "the list, byte, text, and number primitives of the std runtime (SP-29)"
             );
             assert_eq!(
                 machine.len(),
-                44,
-                "the first seventeen, the nine, and the eighteen std primitives"
+                45,
+                "the first seventeen, the nine, and the nineteen std primitives"
             );
             if !support::lean_backed("SP-23") {
                 return;
@@ -5349,7 +5466,7 @@ pub fn run(id: &str) {
                     let lowered =
                         lower_root(&modules, &root.module, &root.name, root.report, &limits)
                             .unwrap_or_else(|diagnostic| panic!("lowering failed: {diagnostic:?}"));
-                    for row in &root.report.targets {
+                    for row in certified(&root.report.targets) {
                         let profile = lexlean::calculus::rust::Profile::named(&row.target)
                             .expect("a Rust profile");
                         let krate = lexlean::calculus::rust::lower(&lowered.program, profile)

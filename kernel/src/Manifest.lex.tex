@@ -1,0 +1,196 @@
+\begin{lexlean}{Manifest}
+\useglossary{lexlean.std.nat@1.2.0}
+\importmodule{LexLeanKappa.Axis}
+\importmodule{LexLeanStd.Blake3}
+\importmodule{Ccmas}
+\title{Natural number addition}
+\begin{semanticmodule}
+definition{
+  name: text,
+  parameters: [literal : String],
+  result: Bytes,
+  body: (prim utf8_encode literal : Bytes)
+}
+
+definition{name: version, parameters: [], result: Bytes, body: (text "lexlean/manifest/1")}
+
+definition{
+  name: atoms,
+  parameters: [parts : (List Bytes)],
+  result: (List Bytes),
+  body: (match parts
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (Ccmas::atom head) (atoms tail))),
+  recursive_argument: parts
+}
+
+definition{
+  name: groupTexts,
+  parameters: [groups : (List (List Bytes))],
+  result: (List Bytes),
+  body: (match groups
+    | List.nil => (nil Bytes)
+    | List.cons head tail => (cons (Ccmas::listed (atoms head)) (groupTexts tail))),
+  recursive_argument: groups
+}
+
+definition{
+  name: writeTagged,
+  parameters: [tag : Bytes, naming : Bytes, groups : (List (List Bytes))],
+  result: Bytes,
+  body: (Ccmas::listed (cons (Ccmas::atom tag) (cons (Ccmas::atom naming) (groupTexts groups))))
+}
+
+definition{
+  name: write,
+  parameters: [groups : (List (List Bytes))],
+  result: Bytes,
+  body: (writeTagged (text "manifest") (version) groups)
+}
+
+definition{
+  name: facetGroup,
+  parameters: [role : String, mediaType : Bytes, content : (Option Bytes)],
+  result: (List (List Bytes)),
+  body: (match content
+    | Option.none => (nil (List Bytes))
+    | Option.some given => (cons (cons (text "facet") (cons (text role) (cons mediaType (cons (LexLeanStd.Blake3::blake3Label given) (nil Bytes))))) (nil (List Bytes)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: joined,
+  parameters: [left : (List (List Bytes)), right : (List (List Bytes))],
+  result: (List (List Bytes)),
+  body: (match left | List.nil => right | List.cons head tail => (cons head (joined tail right))),
+  recursive_argument: left
+}
+
+definition{
+  name: of,
+  parameters: [
+    kappa : Bytes,
+    treeMedia : Bytes,
+    jsonMedia : Bytes,
+    json : (Option Bytes),
+    texMedia : Bytes,
+    notation : (Option Bytes)
+  ],
+  result: Bytes,
+  body: (write (cons (cons (text "source") (cons kappa (cons treeMedia (cons (Ccmas::version) (nil Bytes))))) (joined (facetGroup "json" jsonMedia json) (facetGroup "notation" texMedia notation)))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: readAtoms,
+  parameters: [fuel : Nat, written : Bytes, place : Nat],
+  result: (Option ((List Bytes) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List Bytes) * Nat)])
+    | Nat.succ less => (match (Ccmas::atomAt written place)
+      | Option.none => (ctor Option.none [((List Bytes) * Nat)])
+      | Option.some found => (if (Ccmas::byteIs written (second found) 32) then (match (readAtoms less written ((second found) + 1))
+        | Option.none => (ctor Option.none [((List Bytes) * Nat)])
+        | Option.some later => (ctor Option.some [((List Bytes) * Nat)] ((cons (first found) (first later)), (second later)))) else (if (Ccmas::byteIs written (second found) 41) then (ctor Option.some [((List Bytes) * Nat)] ((cons (first found) (nil Bytes)), ((second found) + 1))) else (ctor Option.none [((List Bytes) * Nat)]))))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: readGroups,
+  parameters: [fuel : Nat, written : Bytes, place : Nat],
+  result: (Option ((List (List Bytes)) * Nat)),
+  body: (match fuel
+    | Nat.zero => (ctor Option.none [((List (List Bytes)) * Nat)])
+    | Nat.succ less => (if (Ccmas::byteIs written place 32) then (if (Ccmas::byteIs written (place + 1) 40) then (match (readAtoms ((prim length written : Nat) + 1) written (place + 2))
+      | Option.none => (ctor Option.none [((List (List Bytes)) * Nat)])
+      | Option.some found => (match (readGroups less written (second found))
+        | Option.none => (ctor Option.none [((List (List Bytes)) * Nat)])
+        | Option.some later => (ctor Option.some [((List (List Bytes)) * Nat)] ((cons (first found) (first later)), (second later))))) else (ctor Option.none [((List (List Bytes)) * Nat)])) else (ctor Option.some [((List (List Bytes)) * Nat)] ((nil (List Bytes)), place)))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: fuel
+}
+
+definition{
+  name: readTagged,
+  parameters: [written : Bytes, tag : Bytes, naming : Bytes],
+  result: (Option (List (List Bytes))),
+  body: (match (Ccmas::tagAt written 0)
+    | Option.none => (ctor Option.none [(List (List Bytes))])
+    | Option.some tagged => (if (prim equal (first tagged) tag : Bool) then (if (Ccmas::byteIs written (second tagged) 32) then (match (Ccmas::atomAt written ((second tagged) + 1))
+      | Option.none => (ctor Option.none [(List (List Bytes))])
+      | Option.some named => (if (prim equal (first named) naming : Bool) then (match (readGroups ((prim length written : Nat) + 1) written (second named))
+        | Option.none => (ctor Option.none [(List (List Bytes))])
+        | Option.some held => (if (Ccmas::byteIs written (second held) 41) then (if (((second held) + 1) =? (prim length written : Nat)) then (ctor Option.some [(List (List Bytes))] (first held)) else (ctor Option.none [(List (List Bytes))])) else (ctor Option.none [(List (List Bytes))]))) else (ctor Option.none [(List (List Bytes))]))) else (ctor Option.none [(List (List Bytes))])) else (ctor Option.none [(List (List Bytes))]))),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: read,
+  parameters: [written : Bytes],
+  result: (Option (List (List Bytes))),
+  body: (readTagged written (text "manifest") (version)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: item,
+  parameters: [parts : (List Bytes), index : Nat],
+  result: Bytes,
+  body: (match parts
+    | List.nil => 0x
+    | List.cons head tail => (match index
+      | Nat.zero => head
+      | Nat.succ previous => (item tail previous))),
+  recursive_argument: parts
+}
+
+definition{
+  name: rank,
+  parameters: [role : Bytes, mediaType : Bytes, jsonMedia : Bytes, texMedia : Bytes],
+  result: Nat,
+  body: (if (prim equal role (text "json") : Bool) then (if (prim equal mediaType jsonMedia : Bool) then 1 else 0) else (if (prim equal role (text "notation") : Bool) then (if (prim equal mediaType texMedia : Bool) then 2 else 0) else 0))
+}
+
+definition{
+  name: facetsStated,
+  parameters: [groups : (List (List Bytes)), above : Nat, jsonMedia : Bytes, texMedia : Bytes],
+  result: Bool,
+  body: (match groups
+    | List.nil => true
+    | List.cons head tail => (let stated : Nat := (rank (item head 1) (item head 2) jsonMedia texMedia); (if ((prim length head : Nat) =? 4) then (if (prim equal (item head 0) (text "facet") : Bool) then (if (above <? stated) then (if (LexLeanKappa.Axis::isLabelOn (text "blake3") (item head 3)) then (facetsStated tail stated jsonMedia texMedia) else false) else false) else false) else false))),
+  axioms: [Quot.sound, propext],
+  recursive_argument: groups
+}
+
+definition{
+  name: sourceStated,
+  parameters: [group : (List Bytes), treeMedia : Bytes],
+  result: Bool,
+  body: (if ((prim length group : Nat) =? 4) then (if (prim equal (item group 0) (text "source") : Bool) then (if (LexLeanKappa.Axis::isLabelOn (text "blake3") (item group 1)) then (if (prim equal (item group 2) treeMedia : Bool) then (prim equal (item group 3) (Ccmas::version) : Bool) else false) else false) else false) else false),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: valid,
+  parameters: [written : Bytes, treeMedia : Bytes, jsonMedia : Bytes, texMedia : Bytes],
+  result: Bool,
+  body: (match (read written)
+    | Option.none => false
+    | Option.some groups => (if (prim equal (write groups) written : Bool) then (match groups
+      | List.nil => false
+      | List.cons head tail => (if (sourceStated head treeMedia) then (facetsStated tail 0 jsonMedia texMedia) else false)) else false)),
+  axioms: [Quot.sound, propext]
+}
+
+definition{
+  name: sourceOf,
+  parameters: [written : Bytes],
+  result: Bytes,
+  body: (match (read written)
+    | Option.none => 0x
+    | Option.some groups => (match groups | List.nil => 0x | List.cons head tail => (item head 1))),
+  axioms: [Quot.sound, propext]
+}
+\end{semanticmodule}
+\end{lexlean}

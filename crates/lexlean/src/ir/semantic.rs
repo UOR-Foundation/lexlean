@@ -123,6 +123,14 @@ pub enum SemanticPrimitive {
     /// Language 1.2: the exact value of an unsigned fixed-width integer as a
     /// `Nat`, elaborated in linking as [`Self::ToInt`] is.
     ToNat,
+    /// Language 1.2 (arrays): the array holding the elements of a list, in
+    /// order (§17.12, *Arrays*).
+    ArrayFromList,
+    /// Language 1.2 (arrays): the list of an array's elements, in order.
+    ArrayToList,
+    /// Language 1.2 (arrays): the array with one element replaced; an
+    /// offset at or past the length leaves the array as it is.
+    ArraySet,
 }
 
 impl SemanticPrimitive {
@@ -158,14 +166,37 @@ impl SemanticPrimitive {
                 | Self::LessThan
                 | Self::ToInt
                 | Self::ToNat
+                | Self::ArrayFromList
+                | Self::ArrayToList
+                | Self::ArraySet
+        )
+    }
+
+    /// Whether the operation is one of the array primitives, which the
+    /// runtime module `LexLeanRuntime.Arrays` defines (§17.12, *Arrays*).
+    #[must_use]
+    pub const fn array(self) -> bool {
+        matches!(
+            self,
+            Self::ArrayFromList | Self::ArrayToList | Self::ArraySet
         )
     }
 
     /// Whether linking elaborates the operation to ordinary terms, so that
-    /// no backend, production analysis, or certificate receives it.
+    /// no backend, production analysis, or certificate receives it, when its
+    /// operand is fixed-width.
     #[must_use]
     pub const fn widening(self) -> bool {
         matches!(self, Self::ToInt | Self::ToNat)
+    }
+
+    /// Whether an application of the operation can survive linking as
+    /// itself: `to_int` of a `Nat` (`SM-45`), which no finite bit sum states
+    /// exactly, so every elaborated `to_int` is one and no elaborated
+    /// `to_nat` exists (§17.12, *Widening conversions* rule 3).
+    #[must_use]
+    pub const fn kept_by_linking(self) -> bool {
+        matches!(self, Self::ToInt)
     }
 
     /// Whether the operation is a bitwise primitive or shift read over
@@ -244,7 +275,10 @@ impl SemanticPrimitive {
             | Self::GraphTopological
             | Self::LessThan
             | Self::ToInt
-            | Self::ToNat => None,
+            | Self::ToNat
+            | Self::ArrayFromList
+            | Self::ArrayToList
+            | Self::ArraySet => None,
         }
     }
 
@@ -253,6 +287,8 @@ impl SemanticPrimitive {
     const fn language_1_2_construct(self) -> &'static str {
         if self.widening() {
             "widening primitive"
+        } else if self.array() {
+            "array primitive"
         } else {
             "collection primitive"
         }
@@ -317,7 +353,10 @@ impl SemanticPrimitive {
             | Self::GraphTopological
             | Self::LessThan
             | Self::ToInt
-            | Self::ToNat => None,
+            | Self::ToNat
+            | Self::ArrayFromList
+            | Self::ArrayToList
+            | Self::ArraySet => None,
         }
     }
 }
@@ -456,6 +495,10 @@ pub enum SemanticType {
     ContractViolation,
     /// Language 1.2 (reasoning): why a reasoner returned no verified answer.
     ReasoningFailure,
+    /// Language 1.2 (arrays): a sequence of fixed-width integers with
+    /// constant-time indexing, whose value is the list of its elements
+    /// (§17.12, *Arrays*).
+    Array { element: Box<Self> },
 }
 
 /// One explicit declaration parameter.
@@ -788,6 +831,15 @@ pub enum SemanticReflection {
 #[serde(deny_unknown_fields)]
 pub enum SemanticProof {
     Reflexivity,
+    /// Language 1.2: an equality checked by the kernel alone. The
+    /// elaborator's unifier never compares the two sides: the proof is
+    /// `Eq.refl` of the left side, and the kernel checks it by
+    /// definitional unfolding when the theorem is added, rejecting a
+    /// statement that does not hold. Validation gates the language version
+    /// only; it does not restrict the statement. The intended workload is a
+    /// closed equality between two evaluations, where `reflexivity` can
+    /// exhaust memory in the unifier (measured on long step-machine runs).
+    Evaluation,
     Decide,
     /// Language 1.2: a property of a decision fragment, proved by local box
     /// obligations (§17.12, *Decision regions*). The theorem states
@@ -1452,7 +1504,7 @@ pub enum SemanticDeclaration {
     Artifact {
         name: String,
         role: ArtifactRole,
-        sha256: String,
+        kappa: String,
         length: u64,
         schema: ArtifactSchema,
         r#type: SemanticType,
@@ -2103,7 +2155,7 @@ impl SemanticDeclaration {
     /// binder renamed positionally in binding order. Alpha-equivalent
     /// definitions share it; any other difference changes it.
     #[must_use]
-    pub fn alpha_identity(&self) -> Option<crate::artifact::content_id::Sha256Digest> {
+    pub fn alpha_identity(&self) -> Option<crate::artifact::content_id::Kappa> {
         let Self::Definition {
             name,
             type_parameters,
@@ -2163,12 +2215,11 @@ impl SemanticDeclaration {
             production: production.clone(),
         };
         let text = serde_json::to_string(&normalized).expect("definition serializes");
-        let canonical = crate::artifact::canonical_json::Json::parse(text.as_bytes())
+        // As deep as the linker admitted the definition (`max_scope_depth`).
+        let canonical = crate::artifact::canonical_json::Json::parse_unbounded(text.as_bytes())
             .expect("serialized definition is JSON")
             .to_canonical_string();
-        Some(crate::artifact::content_id::Sha256Digest::of(
-            canonical.as_bytes(),
-        ))
+        Some(crate::artifact::content_id::Kappa::of(canonical.as_bytes()))
     }
 }
 
@@ -2192,6 +2243,11 @@ pub struct SemanticFailure {
     pub code: crate::diagnostic::DiagnosticCode,
     /// The reason, naming the construct.
     pub reason: String,
+    /// The declaration the failure is about, by its index in source order,
+    /// when it arose while that declaration was checked: what a diagnostic
+    /// is placed on. `None` for a failure of the module as a whole, or of
+    /// several declarations together.
+    pub declaration: Option<usize>,
 }
 
 impl From<String> for SemanticFailure {
@@ -2199,6 +2255,7 @@ impl From<String> for SemanticFailure {
         Self {
             code: crate::code!("LLT4001"),
             reason,
+            declaration: None,
         }
     }
 }
@@ -2220,7 +2277,7 @@ fn type_node_count(ty: &SemanticType) -> u64 {
             parameters.iter().map(type_node_count).sum::<u64>() + type_node_count(result)
         }
         SemanticType::Map { key, value } => type_node_count(key) + type_node_count(value),
-        SemanticType::Set { element } => type_node_count(element),
+        SemanticType::Set { element } | SemanticType::Array { element } => type_node_count(element),
         SemanticType::Type
         | SemanticType::Parameter { .. }
         | SemanticType::Nat
@@ -2417,6 +2474,7 @@ fn term_node_count(term: &SemanticTerm) -> u64 {
 fn proof_node_count(proof: &SemanticProof) -> u64 {
     1 + match proof {
         SemanticProof::Reflexivity
+        | SemanticProof::Evaluation
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
         | SemanticProof::LinearArithmetic { .. }
@@ -2630,7 +2688,7 @@ fn ignored_member(
 pub fn semantic_module_spec(language: &str) -> Option<&'static str> {
     match language {
         crate::LANGUAGE_1_1 => Some("lexlean/semantic-module/1"),
-        crate::LANGUAGE_1_2 => Some("lexlean/semantic-module/2"),
+        crate::LANGUAGE_1_2 => Some("lexlean/semantic-module/3"),
         _ => None,
     }
 }
@@ -3016,6 +3074,7 @@ impl std::fmt::Display for SemanticType {
             Self::Product { left, right } => return write!(f, "Prod ({left}) ({right})"),
             Self::Map { key, value } => return write!(f, "Map ({key}) ({value})"),
             Self::Set { element } => return write!(f, "Set ({element})"),
+            Self::Array { element } => return write!(f, "Array ({element})"),
             Self::Function { parameters, result } => {
                 f.write_str("(")?;
                 for parameter in parameters {
@@ -3045,6 +3104,7 @@ fn language_1_2_type(ty: &SemanticType) -> Option<&'static str> {
         SemanticType::Function { .. } => Some("function type"),
         SemanticType::Map { .. } => Some("map type"),
         SemanticType::Set { .. } => Some("set type"),
+        SemanticType::Array { .. } => Some("array type"),
         SemanticType::ContractViolation => Some("contract_violation type"),
         SemanticType::ReasoningFailure => Some("reasoning_failure type"),
         SemanticType::Option { value: inner } | SemanticType::List { element: inner } => {
@@ -3202,6 +3262,7 @@ fn declaration_types(declaration: &SemanticDeclaration, visit: &mut impl FnMut(&
 fn proof_terms(proof: &SemanticProof, visit: &mut impl FnMut(&SemanticTerm)) {
     match proof {
         SemanticProof::Reflexivity
+        | SemanticProof::Evaluation
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
         | SemanticProof::LinearArithmetic { .. }
@@ -3243,6 +3304,7 @@ fn proof_terms(proof: &SemanticProof, visit: &mut impl FnMut(&SemanticTerm)) {
 fn proof_terms_mut(proof: &mut SemanticProof, visit: &mut impl FnMut(&mut SemanticTerm)) {
     match proof {
         SemanticProof::Reflexivity
+        | SemanticProof::Evaluation
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
         | SemanticProof::LinearArithmetic { .. }
@@ -3401,6 +3463,7 @@ pub const BACKEND_BARE_NAMES: [&str; 44] = [
 fn proof_binders(proof: &SemanticProof, visit: &mut impl FnMut(&str)) {
     match proof {
         SemanticProof::Reflexivity
+        | SemanticProof::Evaluation
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
         | SemanticProof::Congruence
@@ -3534,7 +3597,10 @@ fn declaration_binders(declaration: &SemanticDeclaration, visit: &mut impl FnMut
 /// through the project's module prefix without qualification, so no local
 /// binder may be spelled like any of them. Lean would otherwise resolve the
 /// reference to the binder after linking has accepted the module.
-fn check_binder_hygiene(module: &SemanticModule, module_prefix: &str) -> Result<(), String> {
+fn check_binder_hygiene(
+    module: &SemanticModule,
+    module_prefix: &str,
+) -> Result<(), SemanticFailure> {
     let declared: BTreeSet<&str> = module
         .declarations
         .iter()
@@ -3542,7 +3608,7 @@ fn check_binder_hygiene(module: &SemanticModule, module_prefix: &str) -> Result<
         .collect();
     let prefix_root = module_prefix.split('.').next().unwrap_or(module_prefix);
     let mut failure = None;
-    for declaration in &module.declarations {
+    for (index, declaration) in module.declarations.iter().enumerate() {
         declaration_binders(declaration, &mut |binder| {
             if failure.is_some() {
                 return;
@@ -3557,10 +3623,16 @@ fn check_binder_hygiene(module: &SemanticModule, module_prefix: &str) -> Result<
                 None
             };
             if let Some(what) = captured {
-                failure = Some(format!(
-                    "binder `{binder}` in `{}` is spelled like the {what} `{binder}` and would capture it in generated Lean",
-                    declaration.name()
-                ));
+                // The message names the declaration already; the index places
+                // the diagnostic on it.
+                failure = Some(SemanticFailure {
+                    code: crate::code!("LLT4001"),
+                    reason: format!(
+                        "binder `{binder}` in `{}` is spelled like the {what} `{binder}` and would capture it in generated Lean",
+                        declaration.name()
+                    ),
+                    declaration: Some(index),
+                });
             }
         });
     }
@@ -3664,7 +3736,8 @@ fn type_mentions_parameter(ty: &SemanticType, name: &str) -> bool {
         SemanticType::Parameter { name: parameter } => parameter == name,
         SemanticType::Option { value: inner }
         | SemanticType::List { element: inner }
-        | SemanticType::Set { element: inner } => type_mentions_parameter(inner, name),
+        | SemanticType::Set { element: inner }
+        | SemanticType::Array { element: inner } => type_mentions_parameter(inner, name),
         SemanticType::Result { ok, error }
         | SemanticType::Map {
             key: ok,
@@ -3707,6 +3780,7 @@ fn type_mentions_parameter(ty: &SemanticType, name: &str) -> bool {
 fn proof_type_arguments(proof: &SemanticProof, visit: &mut impl FnMut(&SemanticType)) {
     match proof {
         SemanticProof::Reflexivity
+        | SemanticProof::Evaluation
         | SemanticProof::LinearArithmetic { .. }
         | SemanticProof::Decide
         | SemanticProof::RegionCheck
@@ -3875,7 +3949,7 @@ impl SemanticModule {
 
 #[derive(Default)]
 struct Environment<'a> {
-    /// Whether the module is language-1.2 data (`lexlean/semantic-module/2`).
+    /// Whether the module is language-1.2 data (`lexlean/semantic-module/3`).
     language_1_2: bool,
     imports: &'a [String],
     types: BTreeMap<String, TypeInfo>,
@@ -4009,6 +4083,9 @@ fn qualify_type(ty: &SemanticType, module: &str) -> SemanticType {
         SemanticType::Map { key, value } => SemanticType::Map {
             key: Box::new(qualify_type(key, module)),
             value: Box::new(qualify_type(value, module)),
+        },
+        SemanticType::Array { element } => SemanticType::Array {
+            element: Box::new(qualify_type(element, module)),
         },
         SemanticType::Set { element } => SemanticType::Set {
             element: Box::new(qualify_type(element, module)),
@@ -4281,6 +4358,11 @@ fn check_type(ty: &SemanticType, env: &Environment<'_>) -> Result<(), String> {
             check_ordered_key(element)?;
             check_type(element, env)
         }
+        SemanticType::Array { element } => {
+            require_language_1_2(env, "array type")?;
+            check_array_element(element)?;
+            check_type(element, env)
+        }
         SemanticType::Named { member, arguments } => {
             check_member(member, env)?;
             for argument in arguments {
@@ -4332,7 +4414,9 @@ fn check_type_parameters(ty: &SemanticType, allowed: &BTreeSet<String>) -> Resul
             check_type_parameters(key, allowed)?;
             check_type_parameters(value, allowed)
         }
-        SemanticType::Set { element } => check_type_parameters(element, allowed),
+        SemanticType::Set { element } | SemanticType::Array { element } => {
+            check_type_parameters(element, allowed)
+        }
         SemanticType::Named { arguments, .. } => {
             for argument in arguments {
                 check_type_parameters(argument, allowed)?;
@@ -4431,7 +4515,9 @@ fn mentions_universe(ty: &SemanticType) -> bool {
             parameters.iter().any(mentions_universe) || mentions_universe(result)
         }
         SemanticType::Map { key, value } => mentions_universe(key) || mentions_universe(value),
-        SemanticType::Set { element } => mentions_universe(element),
+        SemanticType::Set { element } | SemanticType::Array { element } => {
+            mentions_universe(element)
+        }
         SemanticType::Parameter { .. }
         | SemanticType::Nat
         | SemanticType::Bool
@@ -4502,6 +4588,7 @@ fn integer_representation(ty: &SemanticType) -> Option<SemanticInteger> {
         | SemanticType::Function { .. }
         | SemanticType::Map { .. }
         | SemanticType::Set { .. }
+        | SemanticType::Array { .. }
         | SemanticType::ContractViolation
         | SemanticType::ReasoningFailure => return None,
     })
@@ -4628,7 +4715,9 @@ fn mentions_group(ty: &SemanticType, group: &BTreeSet<String>) -> bool {
         SemanticType::Map { key, value } => {
             mentions_group(key, group) || mentions_group(value, group)
         }
-        SemanticType::Set { element } => mentions_group(element, group),
+        SemanticType::Set { element } | SemanticType::Array { element } => {
+            mentions_group(element, group)
+        }
         SemanticType::Type
         | SemanticType::Parameter { .. }
         | SemanticType::Nat
@@ -4692,7 +4781,10 @@ fn classify_occurrence(
             }
             Ok(Occurrence::Absent)
         }
-        SemanticType::Function { .. } | SemanticType::Map { .. } | SemanticType::Set { .. } => {
+        SemanticType::Function { .. }
+        | SemanticType::Map { .. }
+        | SemanticType::Set { .. }
+        | SemanticType::Array { .. } => {
             if mentions_group(ty, group) {
                 return Err(format!(
                     "positivity violation in `{owner}`: a recursive occurrence under a function, map, or set type is not permitted"
@@ -4766,7 +4858,7 @@ fn constructible(
             constructible(left, group, inhabited) && constructible(right, group, inhabited)
         }
         SemanticType::Function { result, .. } => constructible(result, group, inhabited),
-        SemanticType::Map { .. } | SemanticType::Set { .. } => true,
+        SemanticType::Map { .. } | SemanticType::Set { .. } | SemanticType::Array { .. } => true,
         SemanticType::List { .. }
         | SemanticType::Option { .. }
         | SemanticType::Named { .. }
@@ -5215,7 +5307,9 @@ fn holds_function(
         SemanticType::Map { key, value } => {
             holds_function(key, env, visiting) || holds_function(value, env, visiting)
         }
-        SemanticType::Set { element } => holds_function(element, env, visiting),
+        SemanticType::Set { element } | SemanticType::Array { element } => {
+            holds_function(element, env, visiting)
+        }
         SemanticType::Type
         | SemanticType::Parameter { .. }
         | SemanticType::Nat
@@ -5488,7 +5582,8 @@ fn type_children(ty: &SemanticType) -> Vec<&SemanticType> {
         SemanticType::Named { arguments, .. } => arguments.iter().collect(),
         SemanticType::List { element: inner }
         | SemanticType::Option { value: inner }
-        | SemanticType::Set { element: inner } => vec![inner.as_ref()],
+        | SemanticType::Set { element: inner }
+        | SemanticType::Array { element: inner } => vec![inner.as_ref()],
         SemanticType::Result {
             ok: left,
             error: right,
@@ -5619,7 +5714,8 @@ fn family_constructors(
         | SemanticType::ReasoningFailure
         | SemanticType::Function { .. }
         | SemanticType::Map { .. }
-        | SemanticType::Set { .. } => Vec::new(),
+        | SemanticType::Set { .. }
+        | SemanticType::Array { .. } => Vec::new(),
     }
 }
 
@@ -6242,6 +6338,8 @@ pub(crate) enum PlannedNode<'a> {
 }
 
 pub(crate) struct CallSite {
+    /// Borrowed recursive call node identity for backend lowering.
+    pub(crate) address: usize,
     /// The group member called.
     pub(crate) callee: String,
     pub(crate) path: Vec<Step>,
@@ -6343,6 +6441,7 @@ pub(crate) fn well_founded_plan<'a>(
                     }
                 }
                 plan.sites.push(CallSite {
+                    address: std::ptr::from_ref(term) as usize,
                     callee: callee.clone(),
                     path: state.path.clone(),
                     arguments: arguments.clone(),
@@ -6691,8 +6790,47 @@ fn check_ordered_key(ty: &SemanticType) -> Result<(), String> {
             check_ordered_key(left)?;
             check_ordered_key(right)
         }
-        other @ (SemanticType::Type | SemanticType::Parameter { .. } | SemanticType::Prop | SemanticType::Unit | SemanticType::Bytes | SemanticType::Ordering | SemanticType::Option { .. } | SemanticType::Result { .. } | SemanticType::List { .. } | SemanticType::Named { .. } | SemanticType::Function { .. } | SemanticType::Map { .. } | SemanticType::Set { .. } | SemanticType::ContractViolation | SemanticType::ReasoningFailure) => Err(format!(
+        other @ (SemanticType::Type | SemanticType::Parameter { .. } | SemanticType::Prop | SemanticType::Unit | SemanticType::Bytes | SemanticType::Ordering | SemanticType::Option { .. } | SemanticType::Result { .. } | SemanticType::List { .. } | SemanticType::Named { .. } | SemanticType::Function { .. } | SemanticType::Map { .. } | SemanticType::Set { .. } | SemanticType::ContractViolation | SemanticType::ReasoningFailure | SemanticType::Array { .. }) => Err(format!(
             "type {other} has no canonical order and cannot key a map, set, or graph: its iteration order would be unspecified"
+        )),
+    }
+}
+
+/// §17.12 (arrays): an array holds values of one fixed-width integer type.
+/// Every other element type is refused, so that an array is always a flat
+/// sequence of machine integers and never a container of containers.
+fn check_array_element(ty: &SemanticType) -> Result<(), String> {
+    match ty {
+        SemanticType::Int8
+        | SemanticType::Int16
+        | SemanticType::Int32
+        | SemanticType::Int64
+        | SemanticType::UInt8
+        | SemanticType::UInt16
+        | SemanticType::UInt32
+        | SemanticType::UInt64 => Ok(()),
+        other @ (SemanticType::Type
+        | SemanticType::Parameter { .. }
+        | SemanticType::Nat
+        | SemanticType::Bool
+        | SemanticType::Prop
+        | SemanticType::Unit
+        | SemanticType::Int
+        | SemanticType::String
+        | SemanticType::Bytes
+        | SemanticType::Ordering
+        | SemanticType::Option { .. }
+        | SemanticType::Result { .. }
+        | SemanticType::List { .. }
+        | SemanticType::Named { .. }
+        | SemanticType::Product { .. }
+        | SemanticType::Function { .. }
+        | SemanticType::Map { .. }
+        | SemanticType::Set { .. }
+        | SemanticType::ContractViolation
+        | SemanticType::ReasoningFailure
+        | SemanticType::Array { .. }) => Err(format!(
+            "type {other} cannot be the element of an array: an array holds one fixed-width integer type (Int8, Int16, Int32, Int64, UInt8, UInt16, UInt32, or UInt64)"
         )),
     }
 }
@@ -7531,6 +7669,9 @@ fn substitute_type(
         SemanticType::Set { element } => SemanticType::Set {
             element: Box::new(substitute_type(element, substitutions)),
         },
+        SemanticType::Array { element } => SemanticType::Array {
+            element: Box::new(substitute_type(element, substitutions)),
+        },
         SemanticType::Type
         | SemanticType::Nat
         | SemanticType::Bool
@@ -7642,8 +7783,12 @@ fn infer_primitive(
             require_observed(arguments, core::slice::from_ref(&first), operation)?;
             exact_result(first)
         }
+        // A `Nat` source (language 1.2, §17.11) is admitted here and not by
+        // widening `integer_representation`, which also decides decimal
+        // parsing, formatting, and ordering; the language gate is in
+        // `infer_term`, which knows the language.
         P::CheckedConvert => {
-            if integer_representation(&first).is_none() {
+            if integer_representation(&first).is_none() && first != SemanticType::Nat {
                 return Err("primitive CheckedConvert requires an integer input".to_owned());
             }
             let SemanticType::Option { value } = result else {
@@ -7722,18 +7867,23 @@ fn infer_primitive(
         P::Length => {
             if !matches!(
                 first,
-                SemanticType::List { .. } | SemanticType::Bytes | SemanticType::String
+                SemanticType::List { .. }
+                    | SemanticType::Bytes
+                    | SemanticType::String
+                    | SemanticType::Array { .. }
             ) {
-                return Err("primitive Length requires list, bytes, or string".to_owned());
+                return Err("primitive Length requires list, bytes, string, or array".to_owned());
             }
             require_observed(arguments, core::slice::from_ref(&first), operation)?;
             exact_result(SemanticType::Nat)
         }
         P::Index => {
             let element = match &first {
-                SemanticType::List { element } => element.as_ref().clone(),
+                SemanticType::List { element } | SemanticType::Array { element } => {
+                    element.as_ref().clone()
+                }
                 SemanticType::Bytes => SemanticType::UInt8,
-                _ => return Err("primitive Index requires list or bytes".to_owned()),
+                _ => return Err("primitive Index requires list, bytes, or array".to_owned()),
             };
             require_observed(arguments, &[first, SemanticType::Nat], operation)?;
             exact_result(SemanticType::Option {
@@ -8048,12 +8198,14 @@ fn infer_primitive(
             require_observed(arguments, &[first.clone(), first.clone()], operation)?;
             exact_result(SemanticType::Bool)
         }
-        // Total: every fixed-width value is an `Int`, and every unsigned one a
-        // `Nat`, so neither returns an `Option`.
+        // Total: every fixed-width value and every `Nat` is an `Int`, and
+        // every unsigned fixed-width value a `Nat`, so neither returns an
+        // `Option`. `ToInt` is itself language-1.2-only, so its `Nat` source
+        // needs no language gate of its own (§17.12).
         P::ToInt => {
-            if !fixed_integer(&first) {
+            if !fixed_integer(&first) && first != SemanticType::Nat {
                 return Err(format!(
-                    "primitive ToInt requires a fixed-width integer, not {first}"
+                    "primitive ToInt requires a fixed-width integer or Nat, not {first}"
                 ));
             }
             require_observed(arguments, core::slice::from_ref(&first), operation)?;
@@ -8067,6 +8219,46 @@ fn infer_primitive(
             }
             require_observed(arguments, core::slice::from_ref(&first), operation)?;
             exact_result(SemanticType::Nat)
+        }
+        // §17.12 (arrays). An array is the list of its elements: the two
+        // conversions are inverse, and a write is total, so that every law
+        // about it is an equation and none carries an `Option`.
+        P::ArrayFromList => {
+            let SemanticType::List { element } = &first else {
+                return Err(format!(
+                    "primitive ArrayFromList requires a list, not {first}"
+                ));
+            };
+            check_array_element(element)?;
+            let array = SemanticType::Array {
+                element: element.clone(),
+            };
+            require_observed(arguments, core::slice::from_ref(&first), operation)?;
+            exact_result(array)
+        }
+        P::ArrayToList => {
+            let SemanticType::Array { element } = &first else {
+                return Err(format!(
+                    "primitive ArrayToList requires an array, not {first}"
+                ));
+            };
+            let list = SemanticType::List {
+                element: element.clone(),
+            };
+            require_observed(arguments, core::slice::from_ref(&first), operation)?;
+            exact_result(list)
+        }
+        P::ArraySet => {
+            let SemanticType::Array { element } = &first else {
+                return Err(format!("primitive ArraySet requires an array, not {first}"));
+            };
+            let element = element.as_ref().clone();
+            require_observed(
+                arguments,
+                &[first.clone(), SemanticType::Nat, element],
+                operation,
+            )?;
+            exact_result(first)
         }
     }
 }
@@ -8315,7 +8507,8 @@ fn branch_binder_types(
         | SemanticType::Ordering
         | SemanticType::Function { .. }
         | SemanticType::Map { .. }
-        | SemanticType::Set { .. }) => {
+        | SemanticType::Set { .. }
+        | SemanticType::Array { .. }) => {
             return Err(format!("cannot pattern match value of type {other}"));
         }
     })
@@ -8344,6 +8537,17 @@ fn infer_term(
             result,
         } => {
             let argument_types = arguments.iter().map(infer).collect::<Result<Vec<_>, _>>()?;
+            // The operand's type decides this construct's language, so the
+            // syntactic gate of `language_1_2_construct` cannot see it.
+            if *operation == SemanticPrimitive::CheckedConvert
+                && !env.language_1_2
+                && argument_types.first() == Some(&Some(SemanticType::Nat))
+            {
+                return Err(
+                    "`checked_convert of a Nat` is a language-1.2 construct; language 1.1 rejects it"
+                        .to_owned(),
+                );
+            }
             infer_primitive(*operation, &argument_types, result).map(Some)
         }
         SemanticTerm::Bool { .. } => Ok(Some(SemanticType::Bool)),
@@ -8733,6 +8937,7 @@ fn check_proof(
         // The fragment is read from the whole module (`regions::lower`), which
         // the module check runs once the theorem is admitted.
         SemanticProof::RegionCheck => require_language_1_2(env, "region_check proof"),
+        SemanticProof::Evaluation => require_language_1_2(env, "evaluation proof"),
         SemanticProof::LinearArithmetic { definitions } => {
             require_language_1_2(env, "linear_arithmetic proof")?;
             if definitions
@@ -8897,11 +9102,23 @@ fn check_proof(
                         definition.name.as_str(),
                         "Bool.and_eq_true" | "Nat.beq_eq" | "Nat.blt_eq"
                     );
+                // Language 1.2 adds the `<=` bridge and its reflexivity, and
+                // every registered law, named by its Lean name, as a rewrite
+                // the law module states (§17.12, *Fold laws*).
+                let bridge_1_2 = definition.module.is_none()
+                    && matches!(definition.name.as_str(), "Nat.ble_eq" | "Nat.le_refl");
+                let registered_law =
+                    definition.module.is_none() && laws::law_by_lean(&definition.name).is_some();
+                if bridge_1_2 || registered_law {
+                    require_language_1_2(env, &format!("simplify with {}", definition.name))?;
+                }
                 let local_hypothesis = definition.module.is_none()
                     && locals.get(&definition.name) == Some(&SemanticType::Prop);
                 if function_info(definition, env).is_none()
                     && !env.proof_rules.contains_key(&member_key(definition))
                     && !builtin_bridge
+                    && !bridge_1_2
+                    && !registered_law
                     && !local_hypothesis
                 {
                     return Err(format!(
@@ -9534,10 +9751,15 @@ fn elimination_binder_types(
     Ok(expected)
 }
 
+/// The nesting [`SemanticModule::parse`] reads, which is serde's own: deep
+/// enough for any module a default thread's stack can decode, debug or not.
+pub const DEFAULT_SEMANTIC_JSON_DEPTH: u64 = 127;
+
 impl SemanticModule {
     /// Decode canonical JSON and enforce all conservative semantic checks.
     /// `module_prefix` is the project's Lean module prefix, under which the
-    /// backend names every imported declaration.
+    /// backend names every imported declaration. The data may nest
+    /// [`DEFAULT_SEMANTIC_JSON_DEPTH`] levels; see [`Self::parse_bounded`].
     pub fn parse(
         text: &str,
         language: &str,
@@ -9546,17 +9768,44 @@ impl SemanticModule {
         imported_modules: &BTreeMap<String, &Self>,
         artifacts: &model::ArtifactStore,
     ) -> Result<Self, SemanticFailure> {
-        let module: Self = serde_json::from_str(text).map_err(|error| {
-            // The notation has already become JSON, so serde's coordinates
-            // cannot locate the offending term in the authored source.
-            if error.to_string().starts_with("recursion limit exceeded") {
-                "invalid semantic-module JSON: recursion limit exceeded (128-level semantic JSON bound); split long lists into smaller definitions joined by `prim append`".to_owned()
-            } else {
-                format!("invalid semantic-module JSON: {error}")
-            }
-        })?;
-        let canonical =
-            crate::artifact::canonical_json::Json::parse(text.as_bytes())?.to_canonical_string();
+        Self::parse_bounded(
+            text,
+            language,
+            module_prefix,
+            imports,
+            imported_modules,
+            artifacts,
+            DEFAULT_SEMANTIC_JSON_DEPTH,
+        )
+    }
+
+    /// [`Self::parse`] with the data nesting at most `max_depth` levels (the
+    /// linker passes `max_scope_depth` as the compile thread's stack hosts
+    /// it, §25.5). The decoder recurses once per level, so the caller decodes
+    /// on a stack sized for `max_depth`.
+    pub fn parse_bounded(
+        text: &str,
+        language: &str,
+        module_prefix: &str,
+        imports: &[String],
+        imported_modules: &BTreeMap<String, &Self>,
+        artifacts: &model::ArtifactStore,
+        max_depth: u64,
+    ) -> Result<Self, SemanticFailure> {
+        // Measured without recursing, so data too deep for the stack is
+        // refused before anything recurses on it. The notation has already
+        // become JSON, so no coordinate of it locates the term in the source.
+        let depth = crate::production::lower::json_depth(text);
+        if u64::try_from(depth).map_or(true, |depth| depth > max_depth) {
+            return Err(format!(
+                "invalid semantic-module JSON: nests {depth} levels, more than the {max_depth} that max_scope_depth allows; a list of n elements nests about n levels, so raise max_scope_depth or split long lists into smaller definitions joined by `prim append`"
+            )
+            .into());
+        }
+        let module: Self = crate::artifact::canonical_json::from_str_unbounded(text)
+            .map_err(|error| format!("invalid semantic-module JSON: {error}"))?;
+        let canonical = crate::artifact::canonical_json::Json::parse_unbounded(text.as_bytes())?
+            .to_canonical_string();
         if canonical != text {
             return Err("semantic-module JSON is not canonical".to_owned().into());
         }
@@ -9565,8 +9814,9 @@ impl SemanticModule {
         // member must survive into the typed value, except an explicitly
         // written default (an empty list or `false`) that serialization
         // omits.
-        let source: serde_json::Value = serde_json::from_str(text)
-            .map_err(|error| format!("invalid semantic-module JSON: {error}"))?;
+        let source: serde_json::Value =
+            crate::artifact::canonical_json::from_str_unbounded(text)
+                .map_err(|error| format!("invalid semantic-module JSON: {error}"))?;
         let typed = serde_json::to_value(&module).expect("semantic module serializes");
         if let Some(path) = ignored_member(&source, &typed, "$") {
             return Err(format!(
@@ -9640,6 +9890,43 @@ impl SemanticModule {
         imports: &[String],
         imported_modules: &BTreeMap<String, &Self>,
         artifacts: &model::ArtifactStore,
+    ) -> Result<model::Elaboration, SemanticFailure> {
+        // The declaration being checked when a check fails, so the failure
+        // is placed on it (§20.1) and names it.
+        let checking = std::cell::Cell::new(None);
+        self.validate_checking(
+            language,
+            module_prefix,
+            imports,
+            imported_modules,
+            artifacts,
+            &checking,
+        )
+        .map_err(|mut failure| {
+            if failure.declaration.is_none() {
+                if let Some(index) = checking.get() {
+                    let declaration: &SemanticDeclaration = &self.declarations[index];
+                    failure.reason = format!(
+                        "{} `{}`: {}",
+                        declaration.kind(),
+                        declaration.name(),
+                        failure.reason
+                    );
+                    failure.declaration = Some(index);
+                }
+            }
+            failure
+        })
+    }
+
+    fn validate_checking(
+        &self,
+        language: &str,
+        module_prefix: &str,
+        imports: &[String],
+        imported_modules: &BTreeMap<String, &Self>,
+        artifacts: &model::ArtifactStore,
+        checking: &std::cell::Cell<Option<usize>>,
     ) -> Result<model::Elaboration, SemanticFailure> {
         // §17.12: the discriminator is routed by the project language, never
         // inferred from the module, so one module cannot mean two things.
@@ -9963,6 +10250,7 @@ impl SemanticModule {
         // no spliced Lean text (§17.12).
         let mut text_imports: Vec<String> = Vec::new();
         for (index, declaration) in self.declarations.iter().enumerate() {
+            checking.set(Some(index));
             let name = declaration.name();
             if let SemanticDeclaration::Inductive {
                 mutual: Some(label),
@@ -10278,6 +10566,8 @@ impl SemanticModule {
                 }
             }
         }
+        // What follows checks the declarations together.
+        checking.set(None);
         let mut elaboration = elaboration.finish(
             &self.declarations,
             env.models.locals(),
@@ -10521,7 +10811,7 @@ mod family_order_tests {
 
     /// `A | c1 : List (Option A) -> List A -> A | c2 : Option (List A) -> A * A -> A
     /// | c3 : Result A Nat -> A`: the motives of the recursor the pinned Lean
-    /// 4.32.1 generates for it are, in order, `A`, `List (Option A)`,
+    /// 4.32.2 generates for it are, in order, `A`, `List (Option A)`,
     /// `List A`, `Option (List A)`, `A * A`, `Except Nat A`, `Option A`
     /// (checked with `#check @A.rec`): the maximal nested applications of the
     /// fields of `A`'s constructors in field order, and only then those found
@@ -10750,8 +11040,8 @@ mod tests {
     use std::collections::{BTreeMap, BTreeSet};
 
     use super::{
-        check_integer_literal, check_term, infer_primitive, Environment, SemanticInteger,
-        SemanticModule, SemanticPrimitive, SemanticTerm, SemanticType,
+        check_integer_literal, check_term, infer_primitive, infer_term, Environment,
+        SemanticInteger, SemanticModule, SemanticPrimitive, SemanticTerm, SemanticType,
     };
 
     const EMPTY_POLICY: &str = r#"{"declarations":[{"kind":"theorem","name":"zero_refl","parameters":[],"proof":{"kind":"reflexivity"},"statement":{"kind":"eq","left":{"kind":"nat","value":"0"},"right":{"kind":"nat","value":"0"}}}],"spec":"lexlean/semantic-module/1"}"#;
@@ -10797,7 +11087,7 @@ mod tests {
         )
         .expect("omitted hypotheses retain the existing semantic-module/1 form");
         let mut v2: serde_json::Value = serde_json::from_str(&module).expect("module JSON");
-        v2["spec"] = serde_json::json!("lexlean/semantic-module/2");
+        v2["spec"] = serde_json::json!("lexlean/semantic-module/3");
         let equality = v2["declarations"][0]["statement"].clone();
         v2["declarations"][0]["statement"] = serde_json::json!({
             "kind": "implies", "premise": equality, "conclusion": equality,
@@ -10823,7 +11113,7 @@ mod tests {
                 &super::model::ArtifactStore::new(u64::MAX, u64::MAX),
             );
             if hypotheses == Some(serde_json::json!([])) {
-                let error = parsed.expect_err("explicit v2 hypotheses must be nonempty");
+                let error = parsed.expect_err("explicit hypotheses must be nonempty");
                 assert!(
                     error
                         .reason
@@ -10831,9 +11121,67 @@ mod tests {
                     "{error}"
                 );
             } else {
-                parsed.expect("v2 omitted and nonempty hypotheses retain their semantics");
+                parsed.expect("schema /3 omitted and nonempty hypotheses retain their semantics");
             }
         }
+    }
+
+    #[test]
+    fn evaluation_proof_is_language_1_2_only() {
+        let module = |spec: &str| {
+            EMPTY_POLICY
+                .replace(r#"{"kind":"reflexivity"}"#, r#"{"kind":"evaluation"}"#)
+                .replace("lexlean/semantic-module/1", spec)
+                .replace(r#""kind":"theorem","#, r#""axioms":[],"kind":"theorem","#)
+        };
+        let parse = |text: &str, language: &str| {
+            SemanticModule::parse(
+                text,
+                language,
+                "Test",
+                &[],
+                &BTreeMap::new(),
+                &super::model::ArtifactStore::new(u64::MAX, u64::MAX),
+            )
+        };
+        let rejected = parse(&module("lexlean/semantic-module/1"), "1.1")
+            .expect_err("a language-1.1 module has no evaluation proof");
+        assert!(
+            format!("{rejected:?}").contains("evaluation proof"),
+            "{rejected:?}"
+        );
+        parse(&module("lexlean/semantic-module/3"), "1.2")
+            .expect("a language-1.2 theorem may be closed by evaluation");
+        // The proof reads and writes as exactly `{"kind":"evaluation"}`.
+        assert_eq!(
+            serde_json::to_string(&crate::ir::semantic::SemanticProof::Evaluation)
+                .expect("serializes"),
+            r#"{"kind":"evaluation"}"#
+        );
+        // The published v2 schema has the closed zero-argument alternative;
+        // the v1 schema does not, as language 1.1 rejects it.
+        let alternatives = |schema: &str| -> Vec<serde_json::Value> {
+            let schema: serde_json::Value = serde_json::from_str(schema).expect("a schema");
+            schema["$defs"]["proof"]["oneOf"]
+                .as_array()
+                .expect("proof alternatives")
+                .iter()
+                .filter(|alternative| alternative["properties"]["kind"]["const"] == "evaluation")
+                .cloned()
+                .collect()
+        };
+        assert_eq!(
+            alternatives(include_str!(
+                "../../../../schemas/semantic-module-v2.schema.json"
+            )),
+            vec![serde_json::json!({"additionalProperties": false,
+                "properties": {"kind": {"const": "evaluation"}},
+                "required": ["kind"], "type": "object"})]
+        );
+        assert!(alternatives(include_str!(
+            "../../../../schemas/semantic-module.schema.json"
+        ))
+        .is_empty());
     }
 
     #[test]
@@ -11088,11 +11436,74 @@ mod tests {
                 infer_primitive(P::ToNat, &typed(core::slice::from_ref(&ty)), &T::Nat).is_err()
             );
         }
-        for ty in [T::Int, T::Nat, T::Bool, T::Bytes, T::String] {
+        for ty in [T::Int, T::Bool, T::Bytes, T::String] {
             assert!(
                 infer_primitive(P::ToInt, &typed(core::slice::from_ref(&ty)), &T::Int).is_err()
             );
         }
+    }
+
+    /// `SM-45`: a `Nat` source of `to_int` (exact, to `Int`) and of
+    /// `checked_convert` (to `Option` of a fixed-width type only), without
+    /// admitting `Nat` anywhere `integer_representation` decides.
+    #[test]
+    fn nat_sources_of_to_int_and_checked_convert() {
+        use SemanticPrimitive as P;
+        use SemanticType as T;
+        accepts(P::ToInt, &[T::Nat], T::Int);
+        for target in [
+            T::Int8,
+            T::Int16,
+            T::Int32,
+            T::Int64,
+            T::UInt8,
+            T::UInt16,
+            T::UInt32,
+            T::UInt64,
+        ] {
+            accepts(P::CheckedConvert, &[T::Nat], option(target));
+        }
+        let nat = typed(&[T::Nat]);
+        for result in [option(T::Nat), option(T::Int), T::UInt8, T::Int, T::Nat] {
+            assert!(
+                infer_primitive(P::CheckedConvert, &nat, &result).is_err(),
+                "checked_convert of Nat to {result} must be refused"
+            );
+        }
+        for result in [T::Nat, option(T::Int)] {
+            assert!(infer_primitive(P::ToInt, &nat, &result).is_err());
+        }
+        assert!(infer_primitive(P::ToNat, &nat, &T::Nat).is_err());
+        assert!(infer_primitive(P::ToInt, &typed(&[T::Nat, T::Nat]), &T::Int).is_err());
+        // The predicate decimal text and ordering read is unchanged.
+        assert!(infer_primitive(P::ParseDecimal, &typed(&[T::String]), &option(T::Nat)).is_err());
+        assert!(infer_primitive(P::FormatDecimal, &nat, &T::String).is_err());
+    }
+
+    /// `SM-45`: language 1.1 refuses `checked_convert` of a `Nat`, which it
+    /// refused before as an unsupported source, and keeps every other source.
+    #[test]
+    fn checked_convert_of_nat_is_language_1_2_only() {
+        let term = |argument: SemanticTerm| SemanticTerm::Primitive {
+            operation: SemanticPrimitive::CheckedConvert,
+            arguments: vec![argument],
+            result: SemanticType::Option {
+                value: Box::new(SemanticType::UInt8),
+            },
+        };
+        let nat = term(SemanticTerm::Nat {
+            value: "255".to_owned(),
+        });
+        let int = term(SemanticTerm::Integer {
+            representation: SemanticInteger::Int,
+            value: "255".to_owned(),
+        });
+        let mut env = Environment::default();
+        let error = infer_term(&nat, &BTreeMap::new(), &env).expect_err("1.1 refuses");
+        assert!(error.contains("language 1.1 rejects it"), "{error}");
+        assert!(infer_term(&int, &BTreeMap::new(), &env).is_ok());
+        env.language_1_2 = true;
+        assert!(infer_term(&nat, &BTreeMap::new(), &env).is_ok());
     }
 
     #[test]

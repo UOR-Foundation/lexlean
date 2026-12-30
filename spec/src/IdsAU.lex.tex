@@ -115,5 +115,13 @@ definition{
   body: (record Rows::IdRow {id := "AU-14", level := "build", suite := "authoring", statement := "A source's module is the environment the structural parser opens: lexlean::surface::module::locate takes the first environment after the header and ends its body at the first end control atom, so a tooling or core module whose strings quote the begin and end markers of another kind is read by the authoring API, formatted, and decoded as its own kind and contributes its data form to the compiler-semantics ID, a module whose body holds an unescaped end marker is refused with LLP2003 and is found as no module, and on every committed source the parser reads the module found is the one it opens.", sections := "§17.21, §21.2, §24.8"}),
   executable: true
 }
+
+definition{
+  name: au15,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "AU-15", level := "build", suite := "authoring", statement := "Every string has one canonical notation that is NFC and free of the scalars SPEC.md §12.1 forbids: `quote` writes the quotation mark, the backslash, and the five controls that have a short escape with that escape, every other scalar of the escape set `language/notation-1.2.toml` (the scalars §12.1 forbids and every scalar whose Unicode 17.0.0 NFC quick check is not Yes or whose canonical combining class is not zero) as `\\uhhhh` within the Basic Multilingual Plane and as `\\Uhhhhhhhh` beyond it, in lower-case hexadecimal, and every other scalar raw; a `\\U` escape reads exactly eight hexadecimal digits of either case denoting a scalar value, and a surrogate, a value beyond U+10FFFF, or a malformed escape is refused with `LLP2001`; over every scalar value the escape set agrees with the pinned `unicode-normalization` tables, and the one-scalar string is written NFC and free of forbidden scalars and read back equal; `fmt` respells a string and never changes its value; the certified `quoteText` carries the same set; and canonical JSON is unchanged.", sections := "§12.1, §17.21.2, §17.21.6, §21.2"}),
+  executable: true
+}
 \end{semanticmodule}
 \end{lexlean}
