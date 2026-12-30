@@ -18,6 +18,8 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- On WASI, `init` is refused with `LLV7010` before it creates its destination or writes the
+  skeleton, as the other commands that change a project are (#494).
 - `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
   §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
   with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or

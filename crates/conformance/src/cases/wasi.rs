@@ -323,6 +323,31 @@ pub(crate) fn cli() {
         "CL-25: a refused fmt leaves the project as it was"
     );
 
+    // `init` creates its destination and writes the skeleton before any lock,
+    // so it is refused before that: the destination is not created (#494).
+    let scratch_init = P::empty();
+    let before = support::file_set(&scratch_init.root);
+    let (exit, stdout, stderr) = wasi(
+        &module,
+        &host,
+        &scratch_init.root,
+        &["--diagnostic-format", "json", "init", "fresh", "--name", "fresh", "--module-prefix", "Fresh"],
+    );
+    assert_eq!(exit, 3, "CL-25: init on WASI exits 3: {stdout}{stderr}");
+    assert!(
+        stdout.contains("LLV7010") && stdout.contains("this host has no file lock"),
+        "CL-25: init on WASI is refused with LLV7010: {stdout}{stderr}"
+    );
+    assert!(
+        !scratch_init.root.join("fresh").exists(),
+        "CL-25: a refused init does not create its destination"
+    );
+    assert_eq!(
+        support::file_set(&scratch_init.root),
+        before,
+        "CL-25: a refused init writes nothing"
+    );
+
     // The depth the linked stack hosts is enforced as on every host: input
     // within it checks as it does natively, and input beyond it is LLS8002,
     // never a trap, however deep the project allows (§8.3, §25.5).

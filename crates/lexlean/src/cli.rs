@@ -2158,6 +2158,20 @@ fn init_project(
     module_prefix: &str,
     language: &str,
 ) -> Result<(), LexLeanError> {
+    // `init` changes the file system before any project lock is taken, so on
+    // WASI, which has no file lock, it is refused before it creates the
+    // destination or writes the skeleton (§8.3, §21.8).
+    #[cfg(target_os = "wasi")]
+    {
+        let _ = (destination, name, module_prefix, language);
+        return Err(LexLeanError::from_diagnostic(Diagnostic::new(
+            code!("LLV7010"),
+            format!(
+                "{destination}: this host has no file lock, so it runs no command that changes the project"
+            ),
+        )));
+    }
+    #[cfg(not(target_os = "wasi"))]
     if !is_project_name(name) {
         return Err(usage_error(format!(
             "`{name}` is not a valid project name: `[a-z][a-z0-9-]{{0,62}}` (§10.1)"
