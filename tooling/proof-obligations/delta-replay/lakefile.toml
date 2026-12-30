@@ -1,0 +1,8 @@
+name = "delta_replay"
+version = "0.1.0"
+defaultTargets = ["delta-replay"]
+
+[[lean_exe]]
+name = "delta-replay"
+root = "DeltaReplay"
+supportInterpreter = true

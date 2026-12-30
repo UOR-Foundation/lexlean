@@ -115,6 +115,15 @@ enum CommandKind {
         /// Explicit input modules.
         inputs: Vec<Utf8PathBuf>,
     },
+    /// Write the proof obligations of a selection to stdout: one row per
+    /// declaration, named by its declaration ID (prototype, proposed CL-45).
+    Obligations {
+        /// Every module beneath every source root.
+        #[arg(long)]
+        all: bool,
+        /// Explicit input modules.
+        inputs: Vec<Utf8PathBuf>,
+    },
     /// Build a selection to the fixed content-addressed layout.
     Build {
         /// Write the output files to stdout as one document; publish nothing.
@@ -224,12 +233,13 @@ enum ProductionAction {
 }
 
 /// The command names, in the order of §23.4.
-const COMMAND_NAMES: [&str; 14] = [
+const COMMAND_NAMES: [&str; 15] = [
     "init",
     "lock",
     "check",
     "snapshot",
     "lean-modules",
+    "obligations",
     "build",
     "verify",
     "fmt",
@@ -635,7 +645,7 @@ const GENERATOR_FACETS_SPEC: &str = "lexlean/generator-facets/1";
 const PROJECTION_MEDIA_TYPE: &str = "application/vnd.lexlean.production-projection+json";
 
 /// The facets, the diagnostics first: it is the one a refusal is stated in.
-const FACETS: [Facet; 4] = [
+const FACETS: [Facet; 5] = [
     Facet {
         media_type: "application/vnd.lexlean.command-result+json",
         specs: &["lexlean/command-result/1"],
@@ -652,6 +662,12 @@ const FACETS: [Facet; 4] = [
         media_type: "application/vnd.lexlean.lean-modules+json",
         specs: &["lexlean/lean-modules/1"],
         command: &["--color", "never", "lean-modules"],
+        params: SELECTION_PARAMS,
+    },
+    Facet {
+        media_type: "application/vnd.lexlean.proof-obligations+json",
+        specs: &["lexlean/proof-obligations/1"],
+        command: &["--color", "never", "obligations"],
         params: SELECTION_PARAMS,
     },
     Facet {
@@ -1760,6 +1776,7 @@ fn run_request(
         CommandKind::Check { .. } => "check",
         CommandKind::Snapshot { .. } => "snapshot",
         CommandKind::LeanModules { .. } => "lean-modules",
+        CommandKind::Obligations { .. } => "obligations",
         CommandKind::Build { .. } => "build",
         CommandKind::Verify { .. } => "verify",
         CommandKind::Fmt { .. } => "fmt",
@@ -1881,6 +1898,19 @@ fn run_request(
                     outcome.ids.semantic_id = Some(rendered.semantic_id());
                     outcome.ids.build_id = Some(rendered.build_id());
                     outcome.document = Some(rendered.canonical_bytes());
+                    Ok(())
+                }
+                CommandKind::Obligations { all, inputs } => {
+                    // The `check` pipeline alone: no rendering, no lock,
+                    // nothing written.
+                    let (source_id, semantic_id, modules, document) =
+                        engine.obligations(&CheckRequest {
+                            selection: selection_from(all, inputs)?,
+                        })?;
+                    outcome.modules = modules;
+                    outcome.ids.source_id = Some(source_id);
+                    outcome.ids.semantic_id = Some(semantic_id);
+                    outcome.document = Some(document);
                     Ok(())
                 }
                 CommandKind::Build {

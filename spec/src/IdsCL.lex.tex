@@ -333,6 +333,14 @@ definition{
 }
 
 definition{
+  name: cl45,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "CL-45", level := "build", suite := "cli-api", statement := "lexlean obligations prints, and lexlean serve answers under application/vnd.lexlean.proof-obligations+json, one lexlean/proof-obligations/1 document for a selection: one row for each declaration of each language-1.2 semantic module, in source order, with its declaration ID, for a theorem its statement ID and proof kind, each project declaration it references with that declaration's ID, and the axiom policy verification's policy stage applies to it; the IDs are those build publishes, the document states no verdict and no proof term, the facet's body is byte for byte the command's stdout, the command takes no lock and writes nothing, a kept serve answers every state as a fresh process does, natively and on WASI, and an edit changes the ID of the declaration edited and of every declaration that reaches it by reference, and no other.", sections := "§23.4, §21.9"}),
+  executable: true
+}
+
+definition{
   name: cl48,
   parameters: [],
   result: Rows::IdRow,

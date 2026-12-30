@@ -18,6 +18,11 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- `lexlean obligations` prints, and `serve` answers as `application/vnd.lexlean.proof-obligations+json`, the
+  `lexlean/proof-obligations/1` document: one row per declaration of each language-1.2 semantic module, keyed
+  by its declaration ID (§21.9), with the IDs it references and the axiom policy verification applies to it, so
+  a host that keeps Lean's kernel's verdict under an ID checks again only what an edit reaches (`CL-45`, §23.4).
+  The document states no verdict and no proof term.
 - `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
   §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
   with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or
