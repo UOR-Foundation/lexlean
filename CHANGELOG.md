@@ -18,6 +18,9 @@ and Unreleased holds what has landed since.
 
 ## Unreleased
 
+- The conformance harnesses give rustc a 256 MiB stack, up from 64 MiB: on the macOS 15.8.3 Intel
+  runner image rustc stopped with SIGBUS deep in its parser's recursion on the generated harnesses of
+  `BS-38`, `BS-39` and `SL-05`, so the Intel lanes failed. No output changes.
 - `js-std`, JavaScript as a fourth language target over the imperative core (`PD-16`, `CL-56`, §17.13,
   §17.24, §24.7). Its language module, `language/js-1.2/JsLanguage.lex.tex`, states `ts-std`'s rows
   with their type syntax erased and its runtime as plain JavaScript, so a browser, Node.js, Deno or
