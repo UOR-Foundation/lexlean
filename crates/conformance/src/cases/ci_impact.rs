@@ -1544,7 +1544,7 @@ pub(crate) fn impact_decisions() {
             outputs("stacked", "false", "false", "false"),
             vec!["plan", "honesty", "vv"],
             into_line.clone(),
-            "may earn only LINUX_GATE DOCS_ROUTE, not DEVELOPMENT_SIGNAL",
+            "may earn only LINUX_GATE DOCS_ROUTE GOVERNANCE_ROUTE, not DEVELOPMENT_SIGNAL",
         ),
         (
             "a pull request into main planned without Intel",
@@ -1680,7 +1680,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     assert!(
         docs.contains("    name: documentation\n")
             && docs.contains("    needs: [plan]\n")
-            && docs.contains("    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true') }}\n")
+            && docs.contains("    if: ${{ needs.plan.result == 'success' && (needs.plan.outputs.docs == 'true' || needs.plan.outputs.full == 'true' || needs.plan.outputs.route == 'governance') }}\n")
             && docs.contains("--exact conformance_rp_03 conformance_rp_11 conformance_rp_12 \\\n")
             && docs.contains("grep -E '^test result: ok\\. 3 passed; 0 failed; 0 ignored' ci-evidence/docs.txt"),
         "§9.4: the documentation route runs RP-03, RP-11 and RP-12 and proves all three ran"
@@ -1766,7 +1766,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     assert!(
         classifier.contains("\ninventory_path=.github/documentation-inventory.tsv\n")
             && classifier.contains("    readme) [ \"$2\" = README.md ] ;;\n")
-            && classifier.contains("    guide) case \"$2\" in docs/*.md) return 0 ;; esac; return 1 ;;\n")
+            && classifier.contains("      case \"${2,,}\" in docs/readme.md|docs/adr|docs/adr/*|docs/architecture|docs/architecture/*) return 1 ;; esac\n      case \"$2\" in docs/*.md) return 0 ;; esac; return 1 ;;\n")
             && classifier.contains("    logo) [ \"$2\" = assets/lexlean-logo.png ] || [ \"$2\" = assets/lexlean-logo.svg ] ;;\n")
             && classifier.contains("  if ! load_inventory \"$base_tree\"; then\n"),
         "§9.4: the documentation paths are the audited ones; another needs its audit"
@@ -1798,7 +1798,7 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
     // route that runs it, or the path taken off the route, before it lands.
     // A reader that selects files by extension rather than by name is not
     // found this way; the audit records each.
-    let readers: [(&str, &str, &str); 31] = [
+    let readers: &[(&str, &str, &str)] = &[
         (
             "lexlean-logo",
             "xtask/src/audit/tests.rs",
@@ -1943,6 +1943,66 @@ pub(crate) fn impact_workflows(ci: &str, jobs: &[(String, String)]) {
             "lexlean-logo",
             ".github/scripts/test_documentation_inventory.py",
             "honesty: the classes' plants, in a temporary repository",
+        ),
+        (
+            "README.md",
+            ".github/scripts/architecture_coverage.py",
+            "architecture coverage: report-only policy reader or synthetic test; not a docs-route authority",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_coverage.py",
+            "architecture coverage: report-only policy reader or synthetic test; not a docs-route authority",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_coverage.py",
+            "architecture coverage: report-only policy reader or synthetic test; not a docs-route authority",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_gate.py",
+            "protected admission policy classification",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_governance_scope.py",
+            "trusted governance scope exclusion",
+        ),
+        (
+            "README.md",
+            ".github/scripts/architecture_impact.py",
+            "architecture policy path classification",
+        ),
+        (
+            "docs/",
+            ".github/scripts/architecture_impact.py",
+            "architecture policy path classification",
+        ),
+        (
+            "README.md",
+            ".github/scripts/test_architecture_ci_routing.py",
+            "synthetic routing fixture",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_ci_routing.py",
+            "synthetic routing fixture",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_gate.py",
+            "synthetic admission fixture",
+        ),
+        (
+            "README.md",
+            ".github/scripts/test_architecture_impact.py",
+            "synthetic impact fixture",
+        ),
+        (
+            "docs/",
+            ".github/scripts/test_architecture_impact.py",
+            "synthetic impact fixture",
         ),
         // #629's relocker test (#644) writes a tracked `README.md` of its own
         // temporary repository to see the relocker put it back; it never

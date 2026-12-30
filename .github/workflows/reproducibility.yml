@@ -57,8 +57,10 @@ jobs:
           REF: ${{ github.ref_name }}
         run: .github/ci-impact.sh repro-route
       - name: Install the pinned Rust toolchain
+        if: ${{ steps.route.outputs.route != 'governance' }}
         run: bash .github/retry.sh rustup toolchain install
-      - uses: taiki-e/install-action@b6b84cf49ebfe0176417bdce007c624f0db37f20 # v2.86.2
+      - if: ${{ steps.route.outputs.route != 'governance' }}
+        uses: taiki-e/install-action@b6b84cf49ebfe0176417bdce007c624f0db37f20 # v2.86.2
         with:
           tool: just
       # The gate builds each example project twice, in two distinct absolute
@@ -68,7 +70,7 @@ jobs:
       # absolute path at all — the stronger property, and the one that would
       # break first if it stopped holding.
       - name: Reproduce every example
-        if: ${{ steps.route.outputs.route != 'docs' }}
+        if: ${{ steps.route.outputs.route != 'docs' && steps.route.outputs.route != 'governance' }}
         run: just repro
       - name: Package the crate twice (documentation route)
         if: ${{ steps.route.outputs.route == 'docs' }}
@@ -88,3 +90,17 @@ jobs:
           sha256sum "$a"/package/lexlean-*.crate
           printf 'DOCS_ROUTE against %s: the crate packaged twice to the same bytes; no example rebuilt; not the whole recipe.\n' \
             "$BASELINE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Reproduce governance scope independently
+        if: ${{ steps.route.outputs.route == 'governance' }}
+        shell: bash
+        env:
+          BASELINE: ${{ steps.route.outputs.baseline }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$BASELINE" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --quiet --no-tags origin "$BASELINE"
+          test "$(bash .github/ci-impact.sh governance-repro-admit "$BASELINE" HEAD)" = GOVERNANCE_SCOPE_VERIFIED
+          python3 -I .github/scripts/architecture_governance_repro.py "$BASELINE" "$(git rev-parse HEAD)"
+          printf 'GOVERNANCE_SCOPE_REPRODUCED against %s; not the whole recipe.\n' "$BASELINE" >> "$GITHUB_STEP_SUMMARY"
