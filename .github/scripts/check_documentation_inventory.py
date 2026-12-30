@@ -42,6 +42,7 @@ from pathlib import PurePosixPath
 INVENTORY = ".github/documentation-inventory.tsv"
 DOCUMENTATION_CLASSES = ("readme", "guide", "logo")
 CLASSES = DOCUMENTATION_CLASSES + (
+    "banner",
     "generated",
     "contract",
     "release",
@@ -52,6 +53,7 @@ CLASSES = DOCUMENTATION_CLASSES + (
     "fixture",
 )
 LOGOS = ("assets/lexlean-logo.png", "assets/lexlean-logo.svg")
+BANNERS = ("assets/readme-banner.png", "assets/readme-banner.webp")
 ROW_PATH = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9._-]*(/[A-Za-z0-9_.][A-Za-z0-9._-]*)*", re.ASCII)
 
 # What looks like documentation: by extension, by a conventional file name,
@@ -100,13 +102,20 @@ def portable(path: str) -> bool:
     )
 
 
+def architecture_record(path: str) -> bool:
+    lower = path.lower()
+    return lower in ("docs/readme.md", "docs/adr", "docs/architecture") or lower.startswith(
+        ("docs/adr/", "docs/architecture/")
+    )
+
+
 def fits(klass: str, path: str) -> bool:
     """The shape of path each documentation class may hold, as the classifier
     (`documentation_class` in `.github/ci-impact.sh`) confines it."""
     if klass == "readme":
         return path == "README.md"
     if klass == "guide":
-        return path.startswith("docs/") and path.endswith(".md")
+        return path.startswith("docs/") and path.endswith(".md") and not architecture_record(path)
     if klass == "logo":
         return path in LOGOS
     return False
@@ -170,6 +179,20 @@ def audit_lists(source: str) -> tuple[list[str], list[str], list[str]]:
     return strings("LINKED_DOCUMENTS"), strings("LINKED_TREES"), images
 
 
+def banner_problem(path: str, data: bytes) -> str | None:
+    """Check the image envelope, not decoded pixel content."""
+    if path.endswith('.png'):
+        return None if data.startswith(b'\x89PNG\r\n\x1a\n') else 'does not begin with the PNG signature'
+    if (len(data) < 20 or data[:4] != b'RIFF' or data[8:12] != b'WEBP'
+            or int.from_bytes(data[4:8], 'little') + 8 != len(data)
+            or data[12:16] not in (b'VP8 ', b'VP8L', b'VP8X')):
+        return 'does not have a valid WebP RIFF header'
+    size = int.from_bytes(data[16:20], 'little')
+    if size == 0 or 20 + size + size % 2 > len(data):
+        return 'has an invalid WebP first chunk length'
+    return None
+
+
 def check(commit: str) -> tuple[list[str], Counter]:
     problems: list[str] = []
     try:
@@ -188,6 +211,8 @@ def check(commit: str) -> tuple[list[str], Counter]:
         if path not in entries:
             problems.append(f"{path}: classed `{klass}`, and the commit does not track it")
             continue
+        if klass == "banner" and path not in BANNERS:
+            problems.append(f"{path}: does not fit the full-gate banner class")
         if klass in DOCUMENTATION_CLASSES:
             if not fits(klass, path):
                 problems.append(f"{path}: does not fit the documentation class `{klass}`")
@@ -197,12 +222,28 @@ def check(commit: str) -> tuple[list[str], Counter]:
                 problems.append(f"{path}: classed `{klass}` but of mode {entries[path]}, not a regular file of mode 100644")
     for path in sorted(entries):
         shape = documentation_shape(path)
+        if architecture_record(path) and (rows.get(path) != "contract" or entries[path] != "100644"):
+            problems.append(f"{path}: architecture record requires contract class and regular mode 100644")
         if is_doclike(path) and path not in rows:
             problems.append(f"{path!r}: looks like documentation and the inventory does not class it")
         elif shape and rows.get(path) != shape:
             problems.append(
                 f"{path}: SPEC.md §9.4 makes it the documentation class `{shape}`, the inventory says `{rows.get(path)}`"
             )
+    # The banner pair is optional on older trees; once present or referenced,
+    # both exact paths must be registered regular blobs of their stated types.
+    # The banner class never enters DOCUMENTATION_CLASSES.
+    readme = git("cat-file", "blob", f"{commit}:README.md") if "README.md" in entries else b""
+    if any(path in entries or path.encode() in readme for path in BANNERS):
+        for path in BANNERS:
+            if rows.get(path) != "banner":
+                problems.append(f"{path}: canonical banner requires full-gate banner class")
+            if entries.get(path) != "100644":
+                problems.append(f"{path}: canonical banner requires regular mode 100644")
+                continue
+            problem = banner_problem(path, git("cat-file", "blob", f"{commit}:{path}"))
+            if problem:
+                problems.append(f"{path}: {problem}")
     documentation = {path for path, klass in rows.items() if klass in DOCUMENTATION_CLASSES}
     names = {path.rsplit("/", 1)[-1] for path in documentation}
 
