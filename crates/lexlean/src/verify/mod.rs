@@ -766,6 +766,29 @@ impl GeneratedBytes {
     }
 }
 
+/// Whether a generated module imports a Lean module that neither this
+/// verification staged under `src_root` nor the pinned toolchain ships in
+/// its library. Such an import comes from an outside library, which may turn
+/// on style linters: Mathlib's `linter.tacticAnalysis.introMerge` prints
+/// `Try this: intro ...` as a warning, and any warning fails verification.
+fn imports_outside_library(
+    build: &RenderedBuild,
+    src_root: &Utf8Path,
+    toolchain_root: &Utf8Path,
+) -> bool {
+    build.modules.iter().any(|module| {
+        store::imports(&module.lean_text).iter().any(|import| {
+            let relative = import.replace('.', "/");
+            let staged = src_root.join(format!("{relative}.lean"));
+            let shipped = toolchain_root
+                .join("lib")
+                .join("lean")
+                .join(format!("{relative}.olean"));
+            !staged.as_std_path().is_file() && !shipped.as_std_path().is_file()
+        })
+    })
+}
+
 /// Run the complete verification pipeline (§22.1) over a rendered build.
 /// The caller holds the project mutation lock for the whole run (§21.8).
 #[allow(clippy::too_many_lines)]
@@ -1552,6 +1575,13 @@ pub fn run_part(
         }
     }
 
+    // An outside library can turn on a style linter whose suggestion is a
+    // warning. The weak option turns off only that linter, and only when the
+    // library defines it. It is passed only when a generated module imports
+    // an outside library, so the recorded argv of every other project, and
+    // its committed expected output, stays as it was.
+    let outside_library = imports_outside_library(build, &src_root, &toolchain.root);
+
     // Stage 7: module elaboration in topological import order (§22.3).
     // A topological frontier contains no dependency edges, so its members
     // may run concurrently without making an imported olean observable
@@ -1734,15 +1764,22 @@ pub fn run_part(
                         module: Some(module_name.clone()),
                         program: &toolchain.lake.path,
                         executable_kappa: toolchain.lean.kappa,
-                        argv: vec![
-                            "env".to_owned(),
-                            "lean".to_owned(),
-                            "-R".to_owned(),
-                            src_root.to_string(),
-                            "-o".to_owned(),
-                            olean.to_string(),
-                            source.to_string(),
-                        ],
+                        argv: {
+                            let mut argv = vec!["env".to_owned(), "lean".to_owned()];
+                            if outside_library {
+                                argv.push(
+                                    "-Dweak.linter.tacticAnalysis.introMerge=false".to_owned(),
+                                );
+                            }
+                            argv.extend([
+                                "-R".to_owned(),
+                                src_root.to_string(),
+                                "-o".to_owned(),
+                                olean.to_string(),
+                                source.to_string(),
+                            ]);
+                            argv
+                        },
                         cwd: &workspace_root,
                         extra_env: vec![("LEAN_PATH".to_owned(), lean_path_env.clone())],
                         home: ChildHome::Toolchain {
