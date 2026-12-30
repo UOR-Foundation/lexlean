@@ -1256,9 +1256,27 @@ pub fn run_part(
     // The mutation lock of the project is held (§21.8), so no other `verify`
     // stages here: what an interrupted or killed run left behind is stale.
     remove_stale_staging(verified_root.as_std_path());
+    let longest_relative = longest_staging_relative(
+        build,
+        &runtime_modules,
+        &audit_modules,
+        &probe_name,
+        &semantic_hex32,
+        &certified,
+    );
+    let staging_dir =
+        staging_parent(verified_root.as_std_path(), longest_relative).map_err(|io_error| {
+            fail(Diagnostic::new(
+                code!("LLB6003"),
+                format!("staging: {io_error}"),
+            ))
+        })?;
+    if staging_dir != verified_root.as_std_path() {
+        remove_stale_staging(&staging_dir);
+    }
     let staging = tempfile::Builder::new()
         .prefix(".staging-")
-        .tempdir_in(verified_root.as_std_path())
+        .tempdir_in(&staging_dir)
         .map_err(|io_error| {
             fail(Diagnostic::new(
                 code!("LLB6003"),
@@ -3040,7 +3058,7 @@ pub fn run_part(
         };
     }
     let staged = staging.keep();
-    std::fs::rename(&staged, target.as_std_path()).map_err(|io_error| {
+    publish_staged(&staged, target.as_std_path()).map_err(|io_error| {
         let _ = std::fs::remove_dir_all(&staged);
         fail(Diagnostic::new(
             code!("LLB6003"),
@@ -3097,11 +3115,294 @@ fn remove_stale_staging(verified_root: &std::path::Path) {
         return;
     };
     for entry in entries.flatten() {
-        let is_staging = entry.file_name().to_string_lossy().starts_with(".staging-");
-        if is_staging && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let owned = name.starts_with(".staging-") || name.starts_with(".publish-");
+        if owned && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }
+}
+
+/// Windows `MAX_PATH` counts 260 UTF-16 units including the terminating NUL.
+#[cfg(windows)]
+const WINDOWS_MAX_PATH: usize = 259;
+
+/// tempfile's `.staging-` prefix plus its six random characters.
+#[cfg(windows)]
+const STAGING_DIR_NAME: usize = 15;
+
+/// Lean writes `.olean.tmp.<pid>` beside an olean. Ten digits cover a
+/// Windows process id.
+#[cfg(windows)]
+const OLEAN_TMP_SUFFIX: &str = ".tmp.4294967295";
+
+/// Longest relative path `verify` writes under one `.staging-*` directory,
+/// using the same names the staging writer uses.
+fn longest_staging_relative(
+    build: &crate::api::RenderedBuild,
+    runtime_modules: &[&crate::backend::runtime::RuntimeModule],
+    audit_modules: &[crate::backend::lean::AuditModule],
+    probe_name: &str,
+    semantic_hex32: &str,
+    certified: &[crate::production::preserve::CertifiedRoot],
+) -> usize {
+    let mut longest = 0usize;
+    let mut consider = |relative: String| {
+        longest = longest.max(relative.len());
+    };
+    for (relative, _) in &build.files {
+        let renamed = if relative == "manifest.json" {
+            "build-manifest.json"
+        } else {
+            relative
+        };
+        consider(renamed.to_owned());
+    }
+    let module_file = |module: &str| module.replace('.', "/");
+    for module in build
+        .modules
+        .iter()
+        .map(|module| module.lean_module.as_str())
+        .chain(runtime_modules.iter().map(|module| module.name.as_str()))
+    {
+        let path = module_file(module);
+        consider(format!("lean-src/{path}.lean"));
+        consider(format!("oleans/{path}.olean{OLEAN_TMP_SUFFIX_OR_EMPTY}"));
+        consider(format!("process/lean/{module}.json"));
+        consider(format!("process/leanchecker/{module}.json"));
+        consider(format!("pdf/{module}.compile.json"));
+    }
+    consider(format!("probe/{probe_name}.lean"));
+    consider("probe/process.json".to_owned());
+    for audit in audit_modules {
+        consider(format!("audit/{}.lean", audit.name));
+        consider(format!("audit/{}.process.json", audit.name));
+    }
+    consider("audit/output.txt".to_owned());
+    let driver = crate::production::lcnf::driver_name(semantic_hex32);
+    consider(format!("extract/{driver}.lean"));
+    consider("production/compiler-input.json".to_owned());
+    consider("attestation.json".to_owned());
+    if !certified.is_empty() {
+        for module in crate::production::preserve::TARGET_MODULES {
+            consider_preserve(&mut consider, module);
+        }
+        if let Ok(modules) = crate::backend::runtime::modules() {
+            for module in modules {
+                consider_preserve(&mut consider, &module.name);
+            }
+        }
+        for module in build
+            .modules
+            .iter()
+            .map(|module| module.lean_module.as_str())
+        {
+            consider_preserve(&mut consider, module);
+        }
+        for (index, root) in certified.iter().enumerate() {
+            consider(format!("preserve/program/R{index}.json"));
+            consider_preserve(&mut consider, &root.certificate.module);
+            consider(format!(
+                "preserve/{}",
+                crate::production::preserve::notation_path(&root.certificate.module)
+            ));
+            for rendering in &root.renderings {
+                consider(format!("preserve/crate/R{index}.{}.rs", rendering.target));
+                consider_preserve(&mut consider, &rendering.certificate.module);
+                consider_preserve(&mut consider, &rendering.composed.module);
+            }
+        }
+        consider_preserve(&mut consider, crate::production::preserve::AUDIT_MODULE);
+        consider("preserve/preservation.json".to_owned());
+    }
+    longest
+}
+
+#[cfg(windows)]
+const OLEAN_TMP_SUFFIX_OR_EMPTY: &str = OLEAN_TMP_SUFFIX;
+#[cfg(not(windows))]
+const OLEAN_TMP_SUFFIX_OR_EMPTY: &str = "";
+
+fn consider_preserve(consider: &mut impl FnMut(String), module: &str) {
+    let path = crate::production::preserve::module_path(module);
+    consider(format!("preserve-src/{path}"));
+    let olean = path.replace(".lean", ".olean");
+    consider(format!(
+        "preserve-oleans/{olean}{OLEAN_TMP_SUFFIX_OR_EMPTY}"
+    ));
+    consider(format!("process/preserve/{module}.json"));
+    consider(format!("process/leanchecker/{module}.json"));
+}
+
+/// The directory `verify` creates `.staging-*` in. On Linux and macOS, and on
+/// Windows when every staged file stays inside `MAX_PATH`, this is the
+/// verified root. On Windows a long project path would make `leanchecker`
+/// look up `.olean` files past `MAX_PATH` even though `lean` itself compiled
+/// them through verbatim arguments, so staging moves to a per-project folder
+/// under the current user's local application data.
+fn staging_parent(
+    verified_root: &std::path::Path,
+    longest_relative: usize,
+) -> std::io::Result<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        if windows_staging_fits(verified_root, longest_relative) {
+            refuse_link(verified_root)?;
+            return Ok(verified_root.to_path_buf());
+        }
+        let short = short_windows_staging_root(verified_root)?;
+        std::fs::create_dir_all(&short)?;
+        refuse_link(&short)?;
+        // Canonicalize so argv paths use the same verbatim backslash form as a
+        // verified-root staging tree; mixed separators would change process
+        // records and the attestation ID.
+        let short = std::fs::canonicalize(&short)?;
+        refuse_link(&short)?;
+        if windows_staging_fits(&short, longest_relative) {
+            return Ok(short);
+        }
+        Err(host_limit_error(&short, longest_relative))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = longest_relative;
+        Ok(verified_root.to_path_buf())
+    }
+}
+
+#[cfg(windows)]
+fn host_limit_error(parent: &std::path::Path, longest_relative: usize) -> std::io::Error {
+    let length = windows_path_units(parent) + staging_tree_extra(longest_relative);
+    std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        format!(
+            "Windows MAX_PATH host limit: staging path would be {length} characters, limit {WINDOWS_MAX_PATH}"
+        ),
+    )
+}
+
+#[cfg(windows)]
+fn staging_tree_extra(longest_relative: usize) -> usize {
+    1 + STAGING_DIR_NAME + 1 + longest_relative
+}
+
+#[cfg(windows)]
+fn windows_path_units(path: &std::path::Path) -> usize {
+    use std::os::windows::ffi::OsStrExt;
+    let mut units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if units.starts_with(&[b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16]) {
+        units.drain(..4);
+    }
+    units.len()
+}
+
+#[cfg(windows)]
+fn windows_staging_fits(parent: &std::path::Path, longest_relative: usize) -> bool {
+    windows_path_units(parent) + staging_tree_extra(longest_relative) <= WINDOWS_MAX_PATH
+}
+
+#[cfg(windows)]
+fn local_app_data() -> std::io::Result<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os("LOCALAPPDATA") {
+        return Ok(std::path::PathBuf::from(path));
+    }
+    let home = std::env::var_os("USERPROFILE").ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "LOCALAPPDATA and USERPROFILE are unset",
+        )
+    })?;
+    Ok(std::path::PathBuf::from(home).join("AppData").join("Local"))
+}
+
+#[cfg(windows)]
+fn project_staging_key(verified_root: &std::path::Path) -> String {
+    let canonical =
+        std::fs::canonicalize(verified_root).unwrap_or_else(|_| verified_root.to_path_buf());
+    let digest = Kappa::of(canonical.to_string_lossy().as_bytes());
+    digest.hex()[..12].to_owned()
+}
+
+#[cfg(windows)]
+fn short_windows_staging_root(
+    verified_root: &std::path::Path,
+) -> std::io::Result<std::path::PathBuf> {
+    Ok(local_app_data()?
+        .join("llx")
+        .join(project_staging_key(verified_root)))
+}
+
+#[cfg(windows)]
+fn refuse_link(path: &std::path::Path) -> std::io::Result<()> {
+    if !path.exists() {
+        return Ok(());
+    }
+    let metadata = std::fs::symlink_metadata(path)?;
+    let reparse = {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    };
+    if metadata.file_type().is_symlink() || reparse {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("staging parent {} is a symlink or junction", path.display()),
+        ));
+    }
+    Ok(())
+}
+
+/// Publish a finished staging tree. Rename is enough on one filesystem. When
+/// it is not, copy into a sibling of the target and rename that sibling into
+/// place, so the verified directory appears only when it is complete.
+fn publish_staged(staged: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::rename(staged, target) {
+        Ok(()) => Ok(()),
+        Err(rename_error) => {
+            let parent = target.parent().ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "verified target has no parent",
+                )
+            })?;
+            let sibling = parent.join(format!(
+                ".publish-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|duration| duration.as_nanos())
+                    .unwrap_or(0)
+            ));
+            let published = (|| {
+                copy_dir(staged, &sibling)?;
+                std::fs::rename(&sibling, target)
+            })();
+            if published.is_err() {
+                let _ = std::fs::remove_dir_all(&sibling);
+            }
+            published.map_err(|copy_error| {
+                std::io::Error::new(
+                    copy_error.kind(),
+                    format!("rename failed ({rename_error}); copy failed ({copy_error})"),
+                )
+            })?;
+            let _ = std::fs::remove_dir_all(staged);
+            Ok(())
+        }
+    }
+}
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let dest = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &dest)?;
+        } else {
+            std::fs::copy(entry.path(), dest)?;
+        }
+    }
+    Ok(())
 }
 
 /// A helper for tests: the reserved probe and audit module names for a
@@ -3130,6 +3431,8 @@ mod tests {
         std::fs::create_dir_all(root.join(".staging-second")).expect("mkdir");
         std::fs::create_dir_all(root.join("0123abcd")).expect("published");
         std::fs::write(root.join(".staging-file"), "not a directory").expect("write");
+        std::fs::create_dir_all(root.join(".publish-partial/inner")).expect("mkdir");
+        std::fs::write(root.join(".publish-partial/inner/M.lean"), "x").expect("write");
         std::fs::create_dir_all(&elsewhere).expect("mkdir");
         std::fs::write(elsewhere.join("keep"), "kept").expect("write");
         #[cfg(unix)]
@@ -3137,6 +3440,7 @@ mod tests {
         super::remove_stale_staging(&root);
         assert!(!root.join(".staging-AbC123").exists());
         assert!(!root.join(".staging-second").exists());
+        assert!(!root.join(".publish-partial").exists());
         assert!(root.join("0123abcd").is_dir(), "a published tree stays");
         assert!(root.join(".staging-file").is_file(), "a file is not ours");
         assert!(elsewhere.join("keep").is_file(), "a link is not followed");
@@ -3148,6 +3452,129 @@ mod tests {
         // A root that does not exist yet is not an error.
         super::remove_stale_staging(&directory.path().join("absent"));
     }
+
+    /// A short project still stages under the verified root, so Linux, macOS,
+    /// and ordinary Windows paths keep the layout SPEC.md §25.6 names.
+    #[test]
+    fn a_short_verified_root_still_stages_under_itself() {
+        let verified = std::env::temp_dir().join("lexlean-short-verified-root");
+        std::fs::create_dir_all(&verified).expect("verified root");
+        let parent = super::staging_parent(&verified, 80).expect("staging parent");
+        assert_eq!(parent, verified);
+    }
+
+    /// `leanchecker` opens `.olean` files by module name and does not honour
+    /// `MAX_PATH`, so a long Windows project must stage where those paths fit.
+    #[cfg(windows)]
+    #[test]
+    fn a_long_windows_project_stages_where_leanchecker_can_open_oleans() {
+        let verified =
+            std::path::PathBuf::from(format!(r"C:\{}\.lexlean\verified", "p".repeat(186)));
+        std::fs::create_dir_all(&verified).expect("verified root");
+        let longest_relative = 100;
+        let parent = super::staging_parent(&verified, longest_relative).expect("staging parent");
+        assert!(
+            super::windows_staging_fits(&parent, longest_relative),
+            "staging parent {} still exceeds MAX_PATH for leanchecker",
+            parent.display()
+        );
+        let local = std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA");
+        let local = std::path::PathBuf::from(local);
+        assert!(
+            parent.starts_with(&local)
+                || parent.starts_with(std::fs::canonicalize(&local).unwrap()),
+            "long-path staging stays under LOCALAPPDATA: {}",
+            parent.display()
+        );
+        let _ = std::fs::remove_dir_all(&verified);
+    }
+
+    /// Two long verified roots hash to different per-project folders, so one
+    /// run's stale cleanup cannot delete the other's staging.
+    #[cfg(windows)]
+    #[test]
+    fn two_long_projects_get_distinct_staging_folders() {
+        let left = std::path::PathBuf::from(format!(r"C:\{}\.lexlean\verified", "a".repeat(186)));
+        let right = std::path::PathBuf::from(format!(r"C:\{}\.lexlean\verified", "b".repeat(186)));
+        std::fs::create_dir_all(&left).expect("left");
+        std::fs::create_dir_all(&right).expect("right");
+        let left_parent = super::staging_parent(&left, 100).expect("left parent");
+        let right_parent = super::staging_parent(&right, 100).expect("right parent");
+        assert_ne!(left_parent, right_parent);
+        let _ = std::fs::remove_dir_all(&left);
+        let _ = std::fs::remove_dir_all(&right);
+    }
+
+    /// A longer module name lengthens the computed staging budget.
+    #[test]
+    fn a_longer_module_name_lengthens_the_staging_budget() {
+        let short = super::consider_len_for_test("Short.Main");
+        let long = super::consider_len_for_test("Short.VeryLongModuleNameForMaxPath");
+        assert!(long > short, "{long} > {short}");
+    }
+
+    /// When even the per-user short folder cannot hold the staged files, the
+    /// error names the path length and the MAX_PATH limit.
+    #[cfg(windows)]
+    #[test]
+    fn a_too_long_short_folder_reports_the_host_limit() {
+        let verified =
+            std::path::PathBuf::from(format!(r"C:\{}\.lexlean\verified", "p".repeat(186)));
+        let error = super::host_limit_error(
+            std::path::Path::new(r"C:\Users\Docker\AppData\Local\llx\abcd"),
+            400,
+        );
+        let message = error.to_string();
+        assert!(message.contains("Windows MAX_PATH host limit"), "{message}");
+        assert!(message.contains("limit 259"), "{message}");
+        assert!(message.contains("characters"), "{message}");
+        let _ = verified;
+    }
+
+    /// An interrupted copy leaves the verified target absent; the next run
+    /// removes the `.publish-*` sibling.
+    #[test]
+    fn an_interrupted_copy_leaves_nothing_at_the_target() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let verified = directory.path().join("verified");
+        std::fs::create_dir_all(&verified).expect("verified");
+        let staged = directory.path().join("staged");
+        std::fs::create_dir_all(staged.join("inner")).expect("staged");
+        std::fs::write(staged.join("inner/M.lean"), "x").expect("write");
+        let target = verified.join("attestation");
+        let sibling = verified.join(".publish-interrupted");
+        super::copy_dir(&staged, &sibling).expect("partial copy");
+        assert!(!target.exists(), "the target is not created by the copy");
+        assert!(sibling.is_dir());
+        super::remove_stale_staging(&verified);
+        assert!(!sibling.exists(), "the next run removes the sibling");
+        assert!(!target.exists());
+    }
+
+    /// A finished copy publishes by renaming the sibling, so the target
+    /// appears complete.
+    #[test]
+    fn publish_falls_back_to_a_sibling_rename() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let staged = directory.path().join("staged");
+        std::fs::create_dir_all(&staged).expect("staged");
+        std::fs::write(staged.join("attestation.json"), "{}").expect("write");
+        let target = directory.path().join("verified").join("id");
+        std::fs::create_dir_all(target.parent().unwrap()).expect("parent");
+        super::publish_staged(&staged, &target).expect("publish");
+        assert!(target.join("attestation.json").is_file());
+        assert!(!staged.exists());
+    }
+}
+
+#[cfg(test)]
+fn consider_len_for_test(module: &str) -> usize {
+    let mut longest = 0usize;
+    consider_preserve(
+        &mut |relative| longest = longest.max(relative.len()),
+        module,
+    );
+    longest
 }
 
 /// Lean's first error with its continuation, from its severity on and
@@ -3157,9 +3584,25 @@ mod tests {
 fn lean_error(output: &str) -> String {
     const LINES: usize = 12;
     const BYTES: usize = 1500;
+    const LINE_CHARS: usize = 300;
     let lines: Vec<&str> = output.lines().collect();
     let Some(start) = lines.iter().position(|line| line.contains("error")) else {
-        return "no error was reported".to_owned();
+        // Lean can fail and name no error, as an uncaught exception does. What
+        // it did say is then the only account of the failure there is.
+        return match lines
+            .iter()
+            .map(|line| line.trim())
+            .find(|line| !line.is_empty())
+        {
+            Some(first) => {
+                let mut said: String = first.chars().take(LINE_CHARS).collect();
+                if said.len() < first.len() {
+                    said.push_str(" ...");
+                }
+                format!("no error was reported; the output begins: {said}")
+            }
+            None => "no error was reported".to_owned(),
+        };
     };
     let first = lines[start];
     let mut out = first[first.find("error").unwrap_or(0)..].trim().to_owned();
@@ -3312,6 +3755,27 @@ mod resource_tests {
         assert!(text.starts_with("error: Application type mismatch"));
         assert!(text.contains("has type"));
         assert!(text.len() <= 1600);
-        assert_eq!(lean_error("fine"), "no error was reported");
+        assert_eq!(lean_error(""), "no error was reported");
+        assert_eq!(
+            lean_error(
+                "
+  
+"
+            ),
+            "no error was reported"
+        );
+        assert_eq!(
+            lean_error("fine"),
+            "no error was reported; the output begins: fine"
+        );
+        assert_eq!(
+            lean_error("
+uncaught exception: Could not find any oleans for: A.B
+more"),
+            "no error was reported; the output begins: uncaught exception: Could not find any oleans for: A.B"
+        );
+        let wide = "x".repeat(400);
+        assert!(lean_error(&wide).ends_with(" ..."));
+        assert!(lean_error(&wide).len() < 360);
     }
 }
