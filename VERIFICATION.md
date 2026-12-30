@@ -23411,6 +23411,98 @@ each plant removed, `conformance_rp_10` and `conformance_rp_19` pass.
 
 ## The plan and the release gate read a retried run's jobs in pages of 50 (§9.4, #603)
 
+## `simplify` discharges a conditional rule from a named hypothesis (`PF-25`, #291)
+
+Registered as `PF-29` at its v0.5 landing (`PF-28` is the natural-number
+laws row on release/v0.5; `PF-25` and `PF-26` were claimed on release/v0.4 by #507); the records below keep the number they were made under.
+
+A language-1.2 `simplify` may name the leading premises of its goal
+(`hypotheses`). It introduces them and puts them first in its `simp only` set,
+so that a prior theorem whose rewrite holds under a condition rewrites where a
+named hypothesis discharges the condition. The evidence is a module in the
+shape of UOR-Foundation/MCP#24's UTF-8 lead-byte classes (Table 3-7, the
+three-byte row of E1..EC), held by `conformance_pf_25` as `LEAD_BYTE_MODULE`:
+
+- `scanThree b1 b2 b3`, the scan of a three-byte sequence (0, or the position
+  of the first byte refused);
+- `lead_e1_ec_step`: `leadE1ToEC b1 = true → scanThree b1 b2 b3 = <the row's
+  nested conditional>`, by `linear_arithmetic`, axioms `[Quot.sound, propext]`;
+- `three_byte_zero_iff`: for all bounds, the conditional is 0 exactly when
+  both range flags hold, by `linear_arithmetic`, axioms
+  `[Classical.choice, Quot.sound, propext]`;
+- `three_byte_complete_zero_iff`: `leadE1ToEC b1 = true → (scanThree b1 b2 b3
+  = 0 ↔ both flags hold)`, by
+  `simplify{definitions: [lead_e1_ec_step, three_byte_zero_iff], hypotheses: [lead]}`,
+  which lowers to `intro lead` and `simp only [lead, lead_e1_ec_step,
+  three_byte_zero_iff]`, axioms `[Classical.choice, Quot.sound, propext]`.
+
+The records below are `lexlean lock` and `lexlean verify` of that module in a
+copy of `examples/language-1.2`, with the compiler of this branch at
+186f0284f, Lean 4.32.1, WSL Ubuntu on x86-64. Each plant was one edit in a
+separate worktree, run, and restored with `git checkout`; the worktree was
+clean after each.
+
+| Case | Edit | Observed |
+| --- | --- | --- |
+| the module as committed | none | `verified 1 module; attestation c288eec4e2dee2af837a728e6a91c57cf7bb9610edee6c0903b067927efe206b`; each theorem at its exact policy |
+| a hypothesis that does not imply the lemma's condition | the composed theorem's premise `leadE1ToEC b1 = true` made `leadED b1 = true` (the ED class) | ``error[LLV7002]: Lean rejected `LanguageTwelve.Main` (error): `simp` made no progress`` at `src/Main.lex.tex:49:1`; Lean neither leaves an open goal nor accepts the statement |
+| a forged policy | the composed theorem's axioms `[Classical.choice, Quot.sound, propext]` made `[Quot.sound, propext]` | ``error[LLV7005]: `LanguageTwelve.Main.three_byte_complete_zero_iff` violates its exact axiom policy: observed [Classical.choice, Quot.sound, propext]`` |
+| plant 1: the hypotheses dropped from the simp set (the `intro` kept), in `backend/semantic.rs` | `let rules = definitions.iter().map(...)` | `lexlean verify`: ``error[LLV7002]: Lean rejected `LanguageTwelve.Main` (error): `simp` made no progress`` at `src/Main.lex.tex:49:1`, so no other rule discharges the step lemma's condition. `conformance_pf_25` fails at its rendering check (`proofs.rs:1299`), printing `simp only [lead_e1_ec_step, three_byte_zero_iff]` |
+| plant 2: the case's ED copy made true (its premise is the step lemma's own class) | in `conformance_pf_25`, `leadED` made `leadE1ToEC` | the case fails: `verify fails` (`support.rs:818`), the copy now verifies |
+| plant 3: the case's forged policy made the observed one | in `conformance_pf_25`, `[Quot.sound, propext]` made `[Classical.choice, Quot.sound, propext]` | the case fails: `verify fails` (`support.rs:818`), the copy now verifies |
+| the skeleton, before the implementation (78a732a95) | none | `conformance_pf_25` fails: ``phase link: invalid semantic-module JSON: unknown field `hypotheses`, expected `definitions` `` (`LLT4001`) |
+
+Further, in `conformance_pf_25`, each of these is refused at linking with
+`LLT4001` before any build output: a hypothesis inside a `constructor` branch
+(`simplify names hypotheses only where its goal is the theorem's statement`),
+two names for a statement with one premise (`simplify names 2 hypothesis(es),
+but its goal has 1 leading premise(s)`), a parameter's name (``simplify
+hypothesis `b2` is already in scope or repeated``), the hypothesis named again
+among the definitions (``simplify names a forward or missing definition
+`lead` ``), and the form in the language-1.1 example (`` `simplify hypotheses`
+is a language-1.2 construct``).
+
+*What the evidence is.* The step lemma's condition is discharged by `simp`
+itself, which simplifies the condition with the same closed set: the named
+hypothesis rewrites `leadE1ToEC b1` to `true`. Plant 1 shows nothing else in
+the set discharges it, and the ED case shows a hypothesis that does not imply
+the condition leaves every rule unused, which Lean reports as an error rather
+than an open goal. The axioms are what Lean observed, not chosen: the step
+lemma's `linear_arithmetic` over the Boolean conditional observes no
+`Classical.choice`, and the zero test's does.
+
+
+## PF-25 preserves the nonempty supplied-hypotheses contract (#291, #303)
+
+The optional `simplify.hypotheses` field has a nonempty-array contract in both
+v2 schemas. Serde previously erased the distinction between omission and an
+explicit empty array, and the closed-member check permits omitted defaults.
+The field's deserializer now refuses an explicitly supplied empty array;
+`default` still supplies the omitted empty value, which serialization omits.
+No schema, language identity input, proof lowering or generated record changes.
+
+The focused `ir::semantic::tests::simplify_hypotheses_source_contract` test
+failed before the correction because `SemanticModule::parse` accepted the
+explicit empty array. It passes after the correction. The final case reads
+omitted and named authoring forms with the existing notation parser, retains
+the legacy v1 omitted-field parse, and parses a v2 leading-premise theorem
+under language 1.2 with omitted, nonempty and explicitly empty hypotheses:
+only the explicitly empty member is refused.
+
+PF-25 also gains the two refusal copies requested in its earlier review:
+a repeated hypothesis under a two-premise goal (so it reaches the duplicate
+check rather than the premise-count check), and a hypothesis spelled like a
+declaration. Direct CLI `lock`/`check` runs of the existing lead-byte fixture
+accept its original and omitted-hypotheses copies and reject the repeated,
+declaration-name and explicit-empty copies with `LLT4001` and their expected
+messages. These checks do not invoke Lean or claim to verify the proofs.
+
+The focused test, CLI build, lexlean/repo-conformance all-target/all-feature
+Clippy with warnings denied, formatting and diff whitespace checks pass.
+The full PF-25 conformance case, coordinated identity regeneration, merge of
+the current v0.5 line and complete acceptance gate remain the existing PR's
+integration work; this local source correction does not close #291.
+
 After the single failed job of run 45316289312 (the whole gate on
 `bd80fa37`, PR #619) was run again, GitHub answered every listing of that
 run's 70 jobs with HTTP 502 at 60 or more jobs a page (`attempts/1` still

@@ -217,6 +217,13 @@ definition{
   parameters: [],
   result: Rows::IdRow,
   body: (record Rows::IdRow {id := "PF-28", level := "build", suite := "proofs", statement := "The runtime module LexLeanRuntime.Laws states natural-number laws over the runtime's multiply, quotient, remainder, and subtract (commutativity, associativity, distributivity over addition and truncated subtraction, the unit and zero, the successor, monotonicity and cancellation of order, and the quotient and remainder identities by a positive divisor for every zero case), each row's axioms within propext; the language-1.2 law proof form applies each by name, and simplify accepts each by its Lean name as a rewrite, so every law verifies both ways, a language-1.2 simplify also accepts Nat.ble_eq and Nat.le_refl, a language-1.1 simplify naming a law is refused in linking, and a misstated instance is refused by Lean.", sections := "§17.12, §16"}),
+}
+
+definition{
+  name: pf29,
+  parameters: [],
+  result: Rows::IdRow,
+  body: (record Rows::IdRow {id := "PF-29", level := "build", suite := "proofs", statement := "The language-1.2 simplify proof form may name hypotheses: in order, the leading premises of its goal, which it introduces and adds to its simp only set before the definitions and theorems it names, so that a prior theorem whose rewrite holds under a condition rewrites where a named hypothesis discharges that condition; linking refuses a name where the goal is not the theorem's statement, more names than the goal's leading implications, a name already in scope or repeated, and the form under language 1.1, and Lean rejects a theorem whose hypotheses do not discharge the condition.", sections := "§17.12"}),
   executable: true
 }
 \end{semanticmodule}

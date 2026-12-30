@@ -275,6 +275,16 @@ and Unreleased holds what has landed since.
   own (`LLR3007`, `EX-09`). Locks, records, goldens, the production
   exports, and the compiler-semantics IDs are regenerated at the landing. The
   register is 472 IDs.
+- `simplify` names the hypotheses of its statement (`PF-29`, #291; `PF-28` is the natural-number laws row on release/v0.5): under
+  language 1.2 a `simplify` proof may carry `hypotheses`, names for the
+  leading premises of its goal. It introduces them and puts them first in its
+  `simp only` set, so a prior theorem whose rewrite holds under a condition
+  rewrites where a named hypothesis discharges that condition, and a theorem
+  whose hypotheses do not discharge it is rejected by Lean (`LLV7002`). The
+  rule set is still exactly what the source names. The semantic-module and
+  snapshot schemas gain the optional member, and `semantic_ir` and
+  `proof_lowering` move to 19 and 5 on top of release/v0.5, so the language-1.2 compiler-semantics
+  ID moves and every language-1.2 record is regenerated. Register 577.
 
 - Release identity (`RP-17`, `CL-18` amended, #113). SPEC.md §2.3 names the
   completion release: `0.5.0` when it satisfies the §30.4 criterion, `1.0.0`
