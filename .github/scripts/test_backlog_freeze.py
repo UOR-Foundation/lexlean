@@ -60,3 +60,32 @@ class Freeze(unittest.TestCase):
                 patch.object(b.json, "load", return_value={}):
             b.main()
             api.assert_not_called()
+
+    def test_metadata_signal_refreshes_live_inventory(self):
+        run = dict(event="pull_request", name="Backlog inventory signal",
+                   head_sha="no-longer-open")
+        with patch.object(b, "pages", side_effect=[[dict(number=719)], [self.pr]]), \
+                patch.object(b, "retired", return_value=False), \
+                patch.object(b, "evaluate") as evaluate, \
+                patch.dict(b.os.environ, GITHUB_EVENT_PATH="/dev/null"), \
+                patch.object(b.json, "load", return_value=dict(workflow_run=run)):
+            b.main()
+            evaluate.assert_called_once_with(self.pr, {719})
+
+    def test_ci_signal_remains_targeted(self):
+        run = dict(event="pull_request", name="ci", head_sha="h")
+        other = dict(number=741, head=dict(sha="other"))
+        with patch.object(b, "pages", side_effect=[[], [self.pr, other]]), \
+                patch.object(b, "evaluate") as evaluate, \
+                patch.dict(b.os.environ, GITHUB_EVENT_PATH="/dev/null"), \
+                patch.object(b.json, "load", return_value=dict(workflow_run=run)):
+            b.main()
+            evaluate.assert_called_once_with(self.pr, set())
+
+    def test_non_pr_run_is_ignored(self):
+        run = dict(event="push", name="ci")
+        with patch.object(b, "pages") as pages, \
+                patch.dict(b.os.environ, GITHUB_EVENT_PATH="/dev/null"), \
+                patch.object(b.json, "load", return_value=dict(workflow_run=run)):
+            b.main()
+            pages.assert_not_called()

@@ -1,0 +1,13 @@
+# ci already signals opened, reopened, synchronize and ready_for_review.
+# The trusted default-branch listener needs only the request, never PR content.
+name: Backlog inventory signal
+on:
+  pull_request:
+    types: [edited, closed]
+permissions: {}
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "Inventory reconciliation requested"
