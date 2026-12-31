@@ -181,11 +181,11 @@ Feature: proofs
     And the copy naming a missing declaration fails with LLT4001 and carries no sort repair
 
   @PF-26 @build
-  Scenario: The language-1.2 linear_arithmetic proof form decides a first-match chain of many conditions: when the fixed script leaves a goal open, a second attempt adds the law LexLeanLaws.ite_eq_iff, which reads an if equal to a value as the disjunction of its branches, each with its condition, and the propositional simplifications that drop every branch whose condition is decided, so a chain of fourteen conditions verifies for all inputs, a proof the fixed script closes keeps its axioms, and a false bound on the chain is refused by Lean.
+  Scenario: The language-1.2 linear_arithmetic proof form decides a first-match chain of many conditions: when the fixed script leaves a goal open, a second attempt adds the law LexLeanLaws.ite_eq_iff, which reads an if equal to a value as the disjunction of its branches, each with its condition, and the propositional simplifications that drop every branch whose condition is decided, so a chain of fourteen conditions verifies for all inputs; when neither attempt closes a goal, a third adds the lemmas that close a proposition the simplifier decided, so a theorem that a first-match chain over Boolean flags returns one of a set of values verifies; a proof an earlier attempt closes keeps its axioms, and a false bound on the chain is refused by Lean.
     Given the committed fold-laws example, whose band function is a first-match chain of fourteen less_than conditions, with theorems about its top and middle bands proved by linear_arithmetic
-    When it is rendered and verified, and a copy states the middle band one too low
-    Then the generated Lean is the fixed script, whose second attempt adds LexLeanLaws.ite_eq_iff, and it verifies for all inputs
-    And the false copy checks but fails verification with LLV7002
+    When it is rendered and verified, a copy states the middle band one too low, and a copy adds a first-match chain over Boolean flags with a theorem that it returns one of a set of values
+    Then the generated Lean is the fixed script, whose second attempt adds LexLeanLaws.ite_eq_iff and whose third adds the closing lemmas, and it verifies for all inputs
+    And the false copy checks but fails verification with LLV7002, and the Boolean-flag copy verifies
 
   @PF-27 @build
   Scenario: A Boolean branch constructor written bare in a cases proof whose scrutinee is a Bool parameter of its theorem is refused with LLT4001 carrying a quote repair that writes it as the string "false" or "true", and applying it makes the module check; a bare constructor under a scrutinee that is not a Bool parameter carries no quote repair.
