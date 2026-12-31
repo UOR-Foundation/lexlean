@@ -83,6 +83,11 @@
       "status": "accepted",
       "path": "docs/adr/ADR-0007-multiplication-order-laws.md",
       "revision": "c40e4163b4fc4a918143317060edf167914f4210"
+    },
+    "672": {
+      "status": "accepted",
+      "path": "docs/adr/ADR-0672-windows-toolchain-diagnostics.md",
+      "revision": "0b0ba38031600f7d04e8089c7e2ddb3ada12d5ec"
     }
   },
   "intake_exceptions": {
