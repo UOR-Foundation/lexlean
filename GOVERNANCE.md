@@ -25,3 +25,7 @@ the reviewed revision. Follow [verification requirements](VERIFICATION.md)
 and the release workflow in SPEC.md §9.4. An administrative merge does not
 establish technical qualification or authorize a release.
 Report vulnerabilities through the [security policy](SECURITY.md).
+
+## Authority
+
+Apply the existing authority and escalation rules in the [Foundation Governance Framework](https://github.com/UOR-Foundation/.github/blob/main/governance/GOVERNANCE.md); existing local roles and accepted decisions remain authoritative. See [MAINTAINERS.md](MAINTAINERS.md). No appointment is created here.

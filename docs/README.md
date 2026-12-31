@@ -15,3 +15,13 @@ Individual domain appointments remain unconfirmed.
 
 Record appointment evidence here when an owner confirms a delegation.
 Return to the [architecture index](../ARCHITECTURE_INDEX.md).
+
+## Repository implementation boundaries
+
+- [Repository architecture and source boundaries](architecture/repository-boundaries.md).
+
+## Embedded architecture registers
+
+These are existing component entrypoints and retain their own local verification scope. They do not inherit root qualification.
+
+- [research/atlas-core/ARCHITECTURE_INDEX.md](../research/atlas-core/ARCHITECTURE_INDEX.md)
