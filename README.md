@@ -9,7 +9,7 @@
 
 # LexLean
 
-[Spec](SPEC.md) · [Conformance](CONFORMANCE.md) · [Diagnostics](ERRORS.md) · [Evidence](VERIFICATION.md) · [Changelog](CHANGELOG.md) · [MNIST model](https://github.com/UOR-Foundation/MNIST)
+[Spec](SPEC.md) · [Conformance](CONFORMANCE.md) · [Diagnostics](ERRORS.md) · [Evidence](VERIFICATION.md) · [Changelog](CHANGELOG.md) · [MNIST model](https://github.com/UOR-Foundation/prismpm/tree/main/examples/mnist)
 
 **Write one precise description. Generate documentation and proof-checkable code from it.**
 
@@ -58,7 +58,7 @@ evidence is in [VERIFICATION.md](VERIFICATION.md).
 
 ## What it does
 
-LexLean compiles `.lex.tex` modules written in a closed controlled language: every word, symbol, and control must be declared by a versioned lexicon package, every sentence parses under a fixed grammar, and one typed intermediate representation generates both the canonical LaTeX document and the prose-free Lean 4 program. Verification compiles the generated Lean under the pinned `leanprover/lean4:v4.32.2` toolchain, replays every module with `leanchecker`, audits axioms with exact `#print axioms` parsing, and publishes a content-addressed attestation.
+LexLean compiles `.lex.tex` modules written in a closed controlled language: every word, symbol, and control must be declared by a versioned lexicon package, each authoring form parses under its fixed grammar, and one typed intermediate representation generates both the canonical LaTeX document and the prose-free Lean 4 program. Verification compiles the generated Lean under the pinned `leanprover/lean4:v4.32.2` toolchain, replays every module with `leanchecker`, audits axioms with exact `#print axioms` parsing, and publishes a content-addressed attestation.
 
 ```text
 lexlean init --name my-doc --module-prefix MyDoc
@@ -80,14 +80,16 @@ docker run --rm -v "$PWD:/work" ghcr.io/<owner>/lexlean:<version> verify
 ```
 
 `release.yml` publishes the image for a tagged release under the repository's
-owner, with the tag's version as the image tag. The only tag so far is
-`v0.1.0`, whose image is `ghcr.io/afflom/lexlean:0.1.0`.
+owner, with the tag's version as the image tag. The newest release as of
+2026-12-29 is `v0.4.7`, whose image is `ghcr.io/uor-foundation/lexlean:0.4.7`;
+the release notes give the image digest. A tag alone does not mean that a
+release was published: `v0.4.4` and `v0.4.5` are tagged and have no release.
 
 The image is around 4 GB, nearly all of it the pinned toolchain's compiled
 library — the part `verify` needs and the part a smaller image would have to
 leave out.
 
-Each [release](https://github.com/UOR-Foundation/LexLean/releases) also attaches one
+Each [release](https://github.com/UOR-Foundation/lexlean/releases) also attaches one
 binary per supported host (SPEC.md §8.3), the packaged crate, a CycloneDX bill
 of materials, `checksums.txt` over every other asset, and the `just vv`
 evidence for the tagged commit. A binary alone can `init`, `lock`, `fmt`,
@@ -140,6 +142,36 @@ end LexLeanExample.Main
 ```
 
 and the canonical LaTeX document, regenerated from IR rather than copied ("The goal follows by reflexivity."), plus source maps, coverage, and a manifest — all byte-reproducible across directories. `lexlean verify` then compiles the module under the pinned toolchain, replays it with `leanchecker`, parses `#print axioms` exactly, and records the empty observed axiom set in a content-addressed attestation.
+
+The example above uses the language-1.0 sentence notation. More complex
+applications use the structured language-1.2 authoring notation inside
+`\begin{semanticmodule}`. The notation is a readable representation of the
+canonical JSON semantic module, not an extension of the English sentence
+grammar.
+
+For example, the following definition is excerpted verbatim from
+[the helpdesk router](examples/helpdesk/src/Router.lex.tex):
+
+```latex
+definition{
+  name: mentions,
+  parameters: [request : Bytes, needle : Bytes],
+  result: Bool,
+  body: (match (LexLeanStd.Text::find request needle)
+    | Option.some position => true
+    | Option.none => false),
+  executable: true
+}
+```
+
+The full module also declares an inductive type and imports its text library.
+[Recursive data](examples/recursive-data/src/Types.lex.tex) and
+[models](examples/models/) use the same structured authoring form. The
+[language-1.1 semantic example](examples/semantic-1.1/src/Main.lex.tex)
+shows the JSON data form, `\semanticdata{...}`. These forms are distinct
+from the sentence notation above; the [Capabilities](#capabilities) table
+and [SPEC.md](SPEC.md) describe their supported constructs. Generated files
+under `expected/` are outputs, not authoring sources.
 
 The larger [native Atlas source graph](examples/uor-atlas/src/Atlas.lex.tex) is
 rooted by `Atlas.lex.tex` and uses the generic closed-core form for lossless
@@ -194,6 +226,7 @@ Every directory under [examples/](examples/) is discovered by the example gate (
 | [production-coverage](examples/production-coverage/) | Language-1.2 semantic preservation coverage (SPEC.md §17.17): 36 production roots across five modules that, with the roots of `production`, `models` and `reasoning` (the probes of `OR-02` covering the constructs no root realizes), exercise every runtime row of the production registry (§17.13) — fixed-width arithmetic at every width, text, bytes, and decimal parsing and formatting, records, options, generic and nested inductive types, higher-order functions with captures, structural, mutual, and well-founded recursion, and every collection template and key order; verification extracts every root and checks its certificate A. |
 | [models](examples/models/) | Language-1.2 models (SPEC.md §17.12) across nine modules: a stateful deterministic session with an invariant, a rule policy, a statistical triage and an integer feed-forward digit recognizer whose weights are content-addressed artifacts embedded with kernel-checked decodings, stateful ledgers in every contract shape whose evidence leaves runtime checks open, every composite form over stateless and stateful stages (stateful sequences with proved and checked junctions, stateful fan-out, product, and branch, and stages checked after they run), every claim kind discharged by statement-exact theorems and restated against the fixed model semantics, every runtime refusal decided by the kernel, and production roots that apply models through their required runtime checks, extracted through Lean. |
 | [reasoning](examples/reasoning/) | Language-1.2 reasoning machines (SPEC.md §17.12) across five modules: a clinical forward expert system whose eight guarded rules derive a multi-step triage with its invariant and termination proved, a generic terminating countdown, a deduplicating breadth-first jug planner, a depth-first search and a generate-and-verify reasoner over a model's proposals, an answer proved correct under the logic's invariant with its check erased, forged traces and inapplicable steps refused at run time, the six-counter ledger of each run and every generated theorem kernel-checked, and production roots extracted through Lean and transcribed to calculus programs the compiler project checks against the reasoners themselves. |
+| [decision-regions](examples/decision-regions/) | A language-1.2 first-match decision (a thermostat over temperature, humidity, and occupancy) whose four properties are proved by the `region_check` proof form (`PF-24`). |
 | [fold-laws](examples/fold-laws/) | Language-1.2 program equalities over all inputs (SPEC.md §17.12, *Fold laws*) across three modules: a clamped requantization step monotone and bounded for every `Int`, truncating division by positive and negative literals, order and equality over `UInt8` and `Int8`, additive folds over lists, sets, and maps equal as sums (doubling, counting, weighting, append in either order, reverse, debits against credits, a map's keys and values), a single-pass statistics fold and a fused parity fold proved by the `law` form, and `decide` only on closed instances. |
 | [helpdesk](examples/helpdesk/) | A text application written entirely from language-1.2 source and the source packages `std`, `std-models`, and `std-reasoning` (SPEC.md §17.22, `EX-09`): `dispatch : Bytes -> Bytes` trims the request with `Text`, scores it with an integer feed-forward model whose weights are content-addressed artifacts applied through its required precondition check, abstains with `decideOr` below a margin, commits through the generic `GateModel`, and plans the reply with the `Drain` reasoner; `classify` uses the model alone and `plan` the reasoner alone; the roots are exported with the packages committed under `tests/production-export/helpdesk/`. |
 | [uor-atlas](examples/uor-atlas/) | The complete native Atlas declaration and proof graph, including the census/group chain, `S37`, `S38`, and the authoritative integer-uniqueness statement `S43`; no handwritten Atlas module is a generated dependency. |
@@ -290,7 +323,7 @@ All are enforced by the same golden and conformance gates as everything else.
 
 ## Layout
 
-Language data lives in [language/](language/), claim data in [model/](model/), schemas in [schemas/](schemas/), the compiler in [crates/lexlean/](crates/lexlean/), gates in [xtask/](xtask/) and [crates/conformance/](crates/conformance/), the examples in [examples/](examples/), and the negative fixtures in [tests/negative/](tests/negative/). The projects written in LexLean itself are [compiler/](compiler/) (the production calculus, GNAF, and certification), [stdlib/](stdlib/) (the standard library), and [bootstrap/](bootstrap/) (the compiler's own components, beside the Rust they replace, the stage-0 oracle); the pinned differential oracle is described in [oracle/](oracle/) as validation evidence only, and the schemas of the stable API and the tooling interface are under [api/](api/) and [tooling/](tooling/). CI is in [.github/](.github/).
+Language data lives in [language/](language/), claim data in [model/](model/), schemas in [schemas/](schemas/), the compiler in [crates/lexlean/](crates/lexlean/), gates in [xtask/](xtask/) and [crates/conformance/](crates/conformance/), the examples in [examples/](examples/), and the negative fixtures in [tests/negative/](tests/negative/). The projects written in LexLean itself are [compiler/](compiler/) (the production calculus, GNAF, and certification), [stdlib/](stdlib/) (the standard library), [std-models/](std-models/) and [std-reasoning/](std-reasoning/) (its model and reasoning packages), and [bootstrap/](bootstrap/) (the compiler's own components, beside the Rust they replace, the stage-0 oracle); the pinned differential oracle is described in [oracle/](oracle/) as validation evidence only, and the schemas of the stable API and the tooling interface are under [api/](api/) and [tooling/](tooling/). The browser prover's driver is in [lean/wasm-prover/](lean/wasm-prover/), an unregistered lemma library in [reflect-library/](reflect-library/), and the imported Atlas Core research model in [research/atlas-core/](research/atlas-core/). CI is in [.github/](.github/).
 
 ## License
 
