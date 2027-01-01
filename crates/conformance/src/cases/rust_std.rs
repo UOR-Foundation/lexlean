@@ -338,9 +338,9 @@ fn differential() {
     // differential, the last by the compiler.
     for (what, from, to, caught) in [
         (
-            "a walk that counts two for a cell",
-            "tick(1); count += 1; cursor = &cell.tail;",
-            "tick(1); count += 2; cursor = &cell.tail;",
+            "a length that counts one more for a run",
+            "tick(*len as u64); count += *len as u64;",
+            "tick(*len as u64); count += *len as u64 + 1;",
             "length_list",
         ),
         (
@@ -356,9 +356,9 @@ fn differential() {
             "append_list",
         ),
         (
-            "an index that finds the next position",
-            "if position == i { return Some(cell.head.clone()); }",
-            "if position == i.wrapping_add(1) { return Some(cell.head.clone()); }",
+            "an index that reads the next position of a run",
+            "let k = i - position;",
+            "let k = (i - position).wrapping_add(1);",
             "index_list",
         ),
         (
@@ -375,8 +375,8 @@ fn differential() {
         ),
         (
             "a join that does not count its delimiters",
-            "tick(1); if !first { chars(&delimiter.0); out.push_str(&delimiter.0); }; first = false; chars(&cell.head.0);",
-            "tick(1); if !first { out.push_str(&delimiter.0); }; first = false; chars(&cell.head.0);",
+            "tick(1); if !first { chars(&delimiter.0); out.push_str(&delimiter.0); }; first = false; chars(&text.0);",
+            "tick(1); if !first { out.push_str(&delimiter.0); }; first = false; chars(&text.0);",
             "join",
         ),
         (
