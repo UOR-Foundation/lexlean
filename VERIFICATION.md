@@ -19891,7 +19891,7 @@ and the defect removed. The observed lines are the cases' own, cut for width.
 | a file `std-models/src/Hand.lean` | `conformance_sl_03` | `std-models/src/Hand.lean is Lean source` |
 | the manifest declares an `[[artifact_source]]` | `conformance_sl_03` | `the package declares no source package and no artifact` |
 | the law `margin_tie` is renamed away | `conformance_sl_03` | `the module states `margin_tie`` |
-| `leaderStep` keeps the last maximal score | `conformance_sl_03` | `LLV7002`: `Tactic `decide` proved that the proposition best [3, 9, 9, 4] = 1 is false` |
+| `leaderStep` keeps the last maximal score | `conformance_sl_03` | `LLV7019`: `best_first_maximal` is refuted (`LLV7002` before `VR-24`: `Tactic `decide` proved that the proposition best [3, 9, 9, 4] = 1 is false`) |
 | `drain_bound` states `Remaining x < second x`, a bound the ranking does not meet | `conformance_sl_04` | `LLT4010`: `reasoner `Drain` fuel bound: `drain_bound` does not state exactly the generated obligation` |
 | the manifest of `std-reasoning` declares a source package | `conformance_sl_04` | `the package declares no source package and no artifact` |
 | the abstention threshold is 1, not 2 | `conformance_ex_09` | `classify disagrees with the oracle: on "invoice down": 0 != 8` |
