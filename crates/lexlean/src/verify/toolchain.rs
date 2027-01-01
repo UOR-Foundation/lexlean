@@ -201,13 +201,19 @@ fn version_probe(
     })
 }
 
+/// The file a toolchain keeps the tool `name` in: the name with the host's
+/// executable suffix, `lean.exe` on Windows and `lean` elsewhere (§8.3).
+fn tool_file(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
+
 fn load_tool(
     bin_dir: &Utf8PathBuf,
     name: &str,
     version_argv: Option<&[&str]>,
     limits: &Limits,
 ) -> Result<Tool, Diagnostic> {
-    let path = bin_dir.join(name);
+    let path = bin_dir.join(tool_file(name));
     let bytes = std::fs::read(path.as_std_path()).map_err(|io_error| {
         environment(format!(
             "the pinned toolchain has no `{name}` executable: {path}: {io_error}"
@@ -298,7 +304,14 @@ pub(crate) fn reports_pinned_version(tool: &str, banner: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::reports_pinned_version;
+    use super::{reports_pinned_version, tool_file};
+
+    #[test]
+    fn a_tool_is_its_name_with_the_hosts_executable_suffix() {
+        let expected = if cfg!(windows) { "lean.exe" } else { "lean" };
+        assert_eq!(tool_file("lean"), expected);
+        assert!(tool_file("leanchecker").starts_with("leanchecker"));
+    }
 
     #[test]
     fn version_banners_require_the_exact_lean_version() {
